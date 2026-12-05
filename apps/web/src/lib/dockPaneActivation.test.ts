@@ -66,9 +66,6 @@ describe("dockPaneActivation", () => {
     expect(
       resolveDockPaneRuntimeMode({ kind: "browser", reason: "explicit", hydrated: false }),
     ).toBe("live");
-    expect(
-      resolveDockPaneRuntimeMode({ kind: "sidechat", reason: "explicit", hydrated: false }),
-    ).toBe("live");
   });
 
   describe("scheduleDeferredDockPaneHydration", () => {

@@ -1,4 +1,4 @@
-import type { StatsGetUsageAnalyticsResult } from "@synara/contracts";
+import type { StatsGetUsageAnalyticsResult } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -91,7 +91,7 @@ const result: StatsGetUsageAnalyticsResult = {
     },
   ],
   pricing: { status: "fresh", fetchedAt: null },
-  scope: "synara",
+  scope: "fhra",
   sessionFileProviders: [],
   projects: [{ projectId: "p-app", title: "App" }],
   unavailableProviders: ["cursor"],

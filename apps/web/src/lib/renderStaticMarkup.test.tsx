@@ -2,7 +2,7 @@ import { createContext, useContext, useId, useMemo, useState } from "react";
 import * as CompilerRuntime from "react/compiler-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CANVAS_PAGE_ICONS, type ProviderKind } from "@synara/contracts";
+import { CANVAS_PAGE_ICONS, type ProviderKind } from "@fhra/contracts";
 
 import { PROVIDER_ICON_COMPONENT_BY_PROVIDER, ProviderIcon } from "~/components/ProviderIcon";
 import { THREAD_ARCHIVE_ICON } from "~/components/ThreadArchiveActionButton";
@@ -31,7 +31,7 @@ import { renderStaticMarkup } from "./renderStaticMarkup";
 const compilerCache = (CompilerRuntime as unknown as { c: (size: number) => unknown[] }).c;
 
 describe("renderStaticMarkup", () => {
-  it("matches react-dom/server output across all icon libraries used in Synara", () => {
+  it("matches react-dom/server output across all icon libraries used in Fhra", () => {
     const cases: Array<readonly [string, () => React.ReactElement]> = [
       ["HandoffIcon", () => <HandoffIcon />],
       ["GitBranchIcon", () => <GitBranchIcon />],

@@ -28,7 +28,7 @@ import { CheckpointInvariantError, type CheckpointStoreError } from "../Errors.t
 import { GitCommandError } from "../../git/Errors.ts";
 import { GitCore } from "../../git/Services/GitCore.ts";
 import { CheckpointStore, type CheckpointStoreShape } from "../Services/CheckpointStore.ts";
-import { CheckpointRef } from "@synara/contracts";
+import { CheckpointRef } from "@fhra/contracts";
 import { CHECKPOINT_REFS_PREFIX } from "../Utils.ts";
 import {
   type CheckpointCommitMetadata,
@@ -197,17 +197,17 @@ const makeCheckpointStore = Effect.gen(function* () {
       }
 
       yield* Effect.acquireUseRelease(
-        fs.makeTempDirectory({ prefix: "synara-fs-checkpoint-" }),
+        fs.makeTempDirectory({ prefix: "fhra-fs-checkpoint-" }),
         (tempDir) =>
           Effect.gen(function* () {
             const tempIndexPath = path.join(tempDir, `index-${randomUUID()}`);
             const commitEnv: NodeJS.ProcessEnv = {
               ...process.env,
               GIT_INDEX_FILE: tempIndexPath,
-              GIT_AUTHOR_NAME: "Synara",
-              GIT_AUTHOR_EMAIL: "synara@users.noreply.github.com",
-              GIT_COMMITTER_NAME: "Synara",
-              GIT_COMMITTER_EMAIL: "synara@users.noreply.github.com",
+              GIT_AUTHOR_NAME: "Fhra",
+              GIT_AUTHOR_EMAIL: "fhra@users.noreply.github.com",
+              GIT_COMMITTER_NAME: "Fhra",
+              GIT_COMMITTER_EMAIL: "fhra@users.noreply.github.com",
             };
 
             const workingIndexInfo = yield* seedCheckpointIndex(input.cwd, tempIndexPath);
@@ -271,7 +271,7 @@ const makeCheckpointStore = Effect.gen(function* () {
               });
             }
 
-            const message = `Synara checkpoint ref=${input.checkpointRef}`;
+            const message = `Fhra checkpoint ref=${input.checkpointRef}`;
             // Anchor the recorded HEAD without trusting commit timestamps.
             const headCommit = yield* resolveHeadCommit(input.cwd);
             const newestReflogEntry = headCommit
@@ -742,7 +742,7 @@ const makeCheckpointStore = Effect.gen(function* () {
         args: ["rev-parse", "--show-toplevel"],
       })).stdout.trim();
       return yield* Effect.acquireUseRelease(
-        fs.makeTempDirectory({ prefix: "synara-checkpoint-authored-" }),
+        fs.makeTempDirectory({ prefix: "fhra-checkpoint-authored-" }),
         (tempDir) =>
           Effect.gen(function* () {
             const env = { ...process.env, GIT_INDEX_FILE: path.join(tempDir, "index") };
@@ -828,7 +828,7 @@ const makeCheckpointStore = Effect.gen(function* () {
         // Reconstruct the immutable provider revision in a fresh index. Never
         // seed from today's index/files or ask apply to merge a mismatched base.
         return yield* Effect.acquireUseRelease(
-          fs.makeTempDirectory({ prefix: "synara-provider-patch-" }),
+          fs.makeTempDirectory({ prefix: "fhra-provider-patch-" }),
           (tempDir) =>
             Effect.gen(function* () {
               const env = { ...process.env, GIT_INDEX_FILE: path.join(tempDir, "index") };
@@ -1103,7 +1103,7 @@ const makeCheckpointStore = Effect.gen(function* () {
       const affectedPaths = changedPaths.stdout.split("\0").filter((entry) => entry.length > 0);
 
       return yield* Effect.acquireUseRelease(
-        fs.makeTempDirectory({ prefix: "synara-checkpoint-undo-" }),
+        fs.makeTempDirectory({ prefix: "fhra-checkpoint-undo-" }),
         (tempDir) =>
           Effect.gen(function* () {
             const patchPath = path.join(tempDir, "turn.patch");

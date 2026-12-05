@@ -11,8 +11,8 @@ import {
   type InlineVisualBlock,
   type InlineVisualLeafBlock,
   type ThreadId,
-} from "@synara/contracts";
-import { INLINE_VISUAL_SERIES_COLORS } from "@synara/shared/inlineVisual";
+} from "@fhra/contracts";
+import { INLINE_VISUAL_SERIES_COLORS } from "@fhra/shared/inlineVisual";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 
@@ -98,7 +98,7 @@ export function InlineVisualBlocks({
     );
   }
   if (spec === null) {
-    return <BlocksNotice title={visual.title} message={t("chat:thisVisualNeedsANewerSynara")} />;
+    return <BlocksNotice title={visual.title} message={t("chat:thisVisualNeedsANewerFhra")} />;
   }
   return (
     <figure
@@ -193,6 +193,10 @@ function LeafBlock({
       return <InlineVisualCalculator block={block} stateKey={stateKey} />;
     case "choices":
       return <ChoicesBlock block={block} stateKey={stateKey} onSendChoice={actions.onSendChoice} />;
+    case "design-options":
+      return (
+        <DesignOptionsBlock block={block} stateKey={stateKey} onSendChoice={actions.onSendChoice} />
+      );
   }
 }
 
@@ -519,6 +523,188 @@ function ChoicesBlock({
           />
         ))}
       </div>
+    </div>
+  );
+}
+
+/** A labelled design variant the reader picks, with a small wireframe of the layout it names. */
+function DesignOptionsBlock({
+  block,
+  stateKey,
+  onSendChoice,
+}: {
+  readonly block: BlockOf<"design-options">;
+  readonly stateKey: string;
+  readonly onSendChoice: ((message: string) => void) | undefined;
+}) {
+  const { t } = useTranslation();
+
+  const [chosen, setChosen] = useInlineVisualState<number | null>(stateKey, null);
+  // A selection is consumed synchronously before React commits its disabled state.
+  const selectionPending = useRef(false);
+  return (
+    <div className="flex flex-col gap-2">
+      {block.prompt ? (
+        <div className="text-chat-sm text-muted-foreground">{block.prompt}</div>
+      ) : null}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2.5">
+        {block.options.map((option, index) => {
+          const selected = chosen === index;
+          const disabled = onSendChoice === undefined || (chosen !== null && !selected);
+          return (
+            <button
+              key={`${option.label}:${index}`}
+              type="button"
+              aria-pressed={selected}
+              disabled={disabled}
+              onClick={() => {
+                if (onSendChoice === undefined || chosen !== null || selectionPending.current)
+                  return;
+                selectionPending.current = true;
+                setChosen(index);
+                onSendChoice(option.message ?? option.label);
+              }}
+              className={cn(
+                "flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl border p-2 text-left transition-colors",
+                "border-[var(--rule)] bg-[var(--surface)]",
+                "enabled:hover:border-[color:color-mix(in_srgb,var(--chart-accent)_45%,var(--rule))]",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+                option.highlight && "border-[var(--chart-accent)]",
+                selected && "ring-2 ring-[var(--chart-accent)]",
+                disabled && !selected && "opacity-60",
+              )}
+            >
+              <DesignOptionPreview layout={option.layout} highlighted={option.highlight ?? false} />
+              <div className="flex min-w-0 items-center gap-1.5 px-0.5">
+                <span className="shrink-0 rounded-md border border-[var(--rule)] bg-[var(--background)] px-1.5 py-px font-mono text-chat-sm text-muted-foreground">
+                  {option.label}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-medium">{option.title}</span>
+                {option.highlight ? (
+                  <span className="shrink-0 rounded-full bg-[color:color-mix(in_srgb,var(--chart-accent)_14%,transparent)] px-2 py-px text-chat-sm font-medium text-[color:color-mix(in_srgb,var(--chart-accent)_80%,var(--foreground))]">
+                    {t("chat:recommended")}
+                  </span>
+                ) : selected ? (
+                  <CheckIcon className="size-4 shrink-0 text-[var(--chart-accent)]" aria-hidden />
+                ) : null}
+              </div>
+              {option.description ? (
+                <div className="px-0.5 text-chat-sm text-muted-foreground">
+                  {option.description}
+                </div>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function DesignOptionPreview({
+  layout,
+  highlighted,
+}: {
+  readonly layout: BlockOf<"design-options">["options"][number]["layout"];
+  readonly highlighted: boolean;
+}) {
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        "flex aspect-[16/10] w-full flex-col gap-1.5 overflow-hidden rounded-lg border p-1.5",
+        highlighted
+          ? "border-[color:color-mix(in_srgb,var(--chart-accent)_35%,var(--rule))] bg-[color:color-mix(in_srgb,var(--chart-accent)_6%,var(--background))]"
+          : "border-[var(--rule)] bg-[var(--background)]",
+      )}
+    >
+      <div className="flex items-center gap-1">
+        <span className="size-1.5 shrink-0 rounded-full bg-[var(--chart-muted)]" />
+        <WireBar className="h-1 w-5" />
+        <span className="ms-auto flex gap-1">
+          <WireBar className="h-1 w-3" />
+          <WireBar className="h-1 w-3" />
+        </span>
+      </div>
+      {layout === "centered" ? <CenteredWire /> : null}
+      {layout === "split" ? <SplitWire /> : null}
+      {layout === "editorial" ? <EditorialWire /> : null}
+      {layout === "bento" ? <BentoWire /> : null}
+    </div>
+  );
+}
+
+function WireBar({ className }: { readonly className: string }) {
+  return <span className={cn("block rounded-[2px] bg-[var(--chart-muted)]", className)} />;
+}
+
+function WireTile({ className }: { readonly className?: string }) {
+  return (
+    <span
+      className={cn(
+        "block rounded-[3px] border border-[var(--rule)] bg-[color:color-mix(in_srgb,var(--chart-muted)_32%,transparent)]",
+        className,
+      )}
+    />
+  );
+}
+
+function CenteredWire() {
+  return (
+    <>
+      <div className="flex flex-1 flex-col items-center justify-center gap-1">
+        <WireBar className="h-1.5 w-3/5" />
+        <WireBar className="h-1.5 w-2/5" />
+        <span className="mt-1 block h-1.5 w-1/4 rounded-full bg-[var(--chart-accent)]" />
+      </div>
+      <div className="grid grid-cols-3 gap-1">
+        <WireTile className="h-4" />
+        <WireTile className="h-4" />
+        <WireTile className="h-4" />
+      </div>
+    </>
+  );
+}
+
+function SplitWire() {
+  return (
+    <div className="grid flex-1 grid-cols-2 gap-1.5">
+      <div className="flex flex-col justify-center gap-1">
+        <WireBar className="h-1.5 w-full" />
+        <WireBar className="h-1 w-4/5" />
+        <WireBar className="h-1 w-3/5" />
+        <span className="mt-1 block h-1.5 w-1/2 rounded-full bg-[var(--chart-accent)]" />
+      </div>
+      <WireTile className="h-full" />
+    </div>
+  );
+}
+
+function EditorialWire() {
+  return (
+    <>
+      <div className="flex flex-1 gap-1.5">
+        <div className="flex w-1/2 flex-col justify-center gap-1">
+          <WireBar className="h-2 w-full" />
+          <WireBar className="h-2 w-4/5" />
+        </div>
+        <div className="flex w-1/2 flex-col justify-center gap-1">
+          <WireBar className="h-1 w-full" />
+          <WireBar className="h-1 w-full" />
+          <WireBar className="h-1 w-2/3" />
+        </div>
+      </div>
+      <span className="block h-px w-full shrink-0 bg-[var(--rule)]" />
+    </>
+  );
+}
+
+function BentoWire() {
+  return (
+    <div className="grid flex-1 grid-cols-3 grid-rows-2 gap-1">
+      <WireTile className="col-span-2 row-span-2" />
+      <WireTile />
+      <WireTile />
     </div>
   );
 }

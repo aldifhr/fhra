@@ -4,21 +4,21 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["SYNARA_STABLE_ACCOUNT_URL"],
+      "env": ["FHRA_STABLE_ACCOUNT_URL"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/server/src/persistence/Migrations.ts"],
       "outputs": ["dist-electron/**"],
     },
     "dev": {
-      "dependsOn": ["@synara/cli#build"],
+      "dependsOn": ["@fhra/cli#build"],
       "persistent": true,
     },
     "start": {
-      "dependsOn": ["build", "@synara/web#build", "@synara/cli#build"],
+      "dependsOn": ["build", "@fhra/web#build", "@fhra/cli#build"],
       "cache": false,
       "persistent": true,
     },
     "smoke-test": {
-      "dependsOn": ["build", "@synara/web#build", "@synara/cli#build"],
+      "dependsOn": ["build", "@fhra/web#build", "@fhra/cli#build"],
       "cache": false,
       "outputs": [],
     },

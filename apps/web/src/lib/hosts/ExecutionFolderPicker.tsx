@@ -4,8 +4,8 @@ import type {
   FilesystemBrowseInput,
   FilesystemBrowseResult,
   FilesystemCreateFolderInput,
-} from "@synara/contracts";
-import { normalizeProjectDirectoryName } from "@synara/shared/projectDirectoryName";
+} from "@fhra/contracts";
+import { normalizeProjectDirectoryName } from "@fhra/shared/projectDirectoryName";
 import { t } from "~/i18n";
 import { FolderPathInput } from "./FolderPathInput";
 import {
@@ -13,7 +13,7 @@ import {
   hasTrailingPathSeparator,
   preferredPathSeparator,
 } from "../projectPaths";
-import { describeErrorMessage } from "@synara/shared/errorMessages";
+import { describeErrorMessage } from "@fhra/shared/errorMessages";
 import {
   Dialog,
   DialogPopup,

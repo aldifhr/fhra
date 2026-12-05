@@ -6,7 +6,7 @@ import {
   resolveCodexHomeOverlayAccountSegment,
   resolveBaseCodexHomePath,
   resolveCodexHomeAllowlistCandidates,
-  resolveSynaraCodexHomeOverlayPath,
+  resolveFhraCodexHomeOverlayPath,
   resolveActiveCodexHomeWritePath,
 } from "./codexHomePaths.ts";
 
@@ -34,17 +34,17 @@ describe("Codex home paths", () => {
     assert.ok(!result.startsWith("~"));
   });
 
-  it("anchors the overlay under SYNARA_HOME when set", () => {
+  it("anchors the overlay under FHRA_HOME when set", () => {
     assert.equal(
-      resolveSynaraCodexHomeOverlayPath({ SYNARA_HOME: "/synara/runtime" }, "/users/me/.codex"),
-      path.join("/synara/runtime", "codex-home-overlay"),
+      resolveFhraCodexHomeOverlayPath({ FHRA_HOME: "/fhra/runtime" }, "/users/me/.codex"),
+      path.join("/fhra/runtime", "codex-home-overlay"),
     );
   });
 
   it("derives a default overlay beside the source home", () => {
     assert.equal(
-      resolveSynaraCodexHomeOverlayPath({}, "/users/me/.codex"),
-      path.join("/users/me", ".synara", "runtime", "codex-home-overlay"),
+      resolveFhraCodexHomeOverlayPath({}, "/users/me/.codex"),
+      path.join("/users/me", ".fhra", "runtime", "codex-home-overlay"),
     );
   });
   it("derives nested account overlays when given an account segment", () => {
@@ -56,12 +56,8 @@ describe("Codex home paths", () => {
 
     assert.ok(segment?.startsWith("work-"));
     assert.equal(
-      resolveSynaraCodexHomeOverlayPath(
-        { SYNARA_HOME: "/synara/runtime" },
-        "/users/me/.codex",
-        segment,
-      ),
-      path.join("/synara/runtime", "codex-home-overlay", "accounts", segment ?? ""),
+      resolveFhraCodexHomeOverlayPath({ FHRA_HOME: "/fhra/runtime" }, "/users/me/.codex", segment),
+      path.join("/fhra/runtime", "codex-home-overlay", "accounts", segment ?? ""),
     );
   });
 
@@ -78,10 +74,10 @@ describe("Codex home paths", () => {
   it("allowlists source and overlay homes when distinct", () => {
     assert.deepEqual(
       resolveCodexHomeAllowlistCandidates({
-        env: { SYNARA_HOME: "/synara/runtime" },
+        env: { FHRA_HOME: "/fhra/runtime" },
         homePath: "/users/me/.codex",
       }),
-      ["/users/me/.codex", path.join("/synara/runtime", "codex-home-overlay")],
+      ["/users/me/.codex", path.join("/fhra/runtime", "codex-home-overlay")],
     );
   });
 
@@ -93,13 +89,13 @@ describe("Codex home paths", () => {
     };
     const segment = resolveCodexHomeOverlayAccountSegment(accountInput);
     const candidates = resolveCodexHomeAllowlistCandidates({
-      env: { SYNARA_HOME: "/synara/runtime" },
+      env: { FHRA_HOME: "/fhra/runtime" },
       ...accountInput,
     });
     assert.deepEqual(candidates, [
       "/users/me/.codex",
-      path.join("/synara/runtime", "codex-home-overlay", "accounts", segment ?? ""),
-      path.join("/synara/runtime", "codex-home-overlay"),
+      path.join("/fhra/runtime", "codex-home-overlay", "accounts", segment ?? ""),
+      path.join("/fhra/runtime", "codex-home-overlay"),
       "/users/me/.codex_work",
     ]);
   });
@@ -110,21 +106,21 @@ describe("Codex home paths", () => {
       homePath: "/users/me/.codex",
     });
     const candidates = resolveCodexHomeAllowlistCandidates({
-      env: { SYNARA_HOME: "/synara/runtime" },
+      env: { FHRA_HOME: "/fhra/runtime" },
       homePath: "/users/me/.codex",
       accountId: "work",
     });
     assert.deepEqual(candidates, [
       "/users/me/.codex",
-      path.join("/synara/runtime", "codex-home-overlay", "accounts", segment ?? ""),
-      path.join("/synara/runtime", "codex-home-overlay"),
+      path.join("/fhra/runtime", "codex-home-overlay", "accounts", segment ?? ""),
+      path.join("/fhra/runtime", "codex-home-overlay"),
     ]);
   });
 
   it("keeps explicit shared homes isolated", () => {
     const env = {
       CODEX_HOME: "/users/me/.codex",
-      SYNARA_HOME: "/synara/runtime",
+      FHRA_HOME: "/fhra/runtime",
     };
     const segment = resolveCodexHomeOverlayAccountSegment({
       accountId: "codex_2",
@@ -137,7 +133,7 @@ describe("Codex home paths", () => {
         homePath: "/users/me/.codex",
         accountId: "codex_2",
       }),
-      path.join("/synara/runtime", "codex-home-overlay", "accounts", segment ?? ""),
+      path.join("/fhra/runtime", "codex-home-overlay", "accounts", segment ?? ""),
     );
   });
 
@@ -152,12 +148,12 @@ describe("Codex home paths", () => {
       resolveActiveCodexHomeWritePath({
         env: {
           CODEX_HOME: "/users/me/.codex",
-          SYNARA_HOME: "/synara/runtime",
+          FHRA_HOME: "/fhra/runtime",
         },
         homePath,
         accountId: "codex_2",
       }),
-      path.join("/synara/runtime", "codex-home-overlay", "accounts", segment ?? ""),
+      path.join("/fhra/runtime", "codex-home-overlay", "accounts", segment ?? ""),
     );
   });
 });

@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { SynaraCreateThreadSpec } from "./agentGateway";
+import { FhraCreateThreadSpec } from "./agentGateway";
 import {
   IsoDateTime,
   MessageId,
@@ -11,8 +11,13 @@ import {
   TurnId,
 } from "./baseSchemas";
 import { ChatAttachment, RuntimeMode } from "./orchestration";
+import { HubRoleCapability, HubRoleId, HubRoleLabel } from "./hubRoles";
+import { InlineVisualActivityPayload } from "./inlineVisual";
 
 export const NEW_HUB_MAX_CONCURRENT_WORKERS = 3;
+
+/** Newest visuals a worker published, kept so the coordinator card can show them. */
+export const HUB_WORK_VISUALS_MAX = 4;
 
 /** Server-fixed logical task key: normalized once and frozen at first persist. */
 export const HUB_TASK_KEY_MAX_LENGTH = 128;
@@ -63,6 +68,17 @@ export const HubWorkItem = Schema.Struct({
   taskKey: Schema.optional(HubWorkTaskKey),
   /** Short routing reason recorded when the task was decided. */
   routingReason: Schema.optional(Schema.String.check(Schema.isMaxLength(500))),
+  /** Frozen role this task runs as. Absent on unroled tasks and older records. */
+  roleId: Schema.optional(HubRoleId),
+  /** Label of the frozen role, so cards render without the current roster. */
+  roleLabel: Schema.optional(HubRoleLabel),
+  /**
+   * Visuals this task's worker published, oldest first. The coordinator card
+   * draws them from the worker thread so published choices stay usable there.
+   */
+  visuals: Schema.optional(
+    Schema.Array(InlineVisualActivityPayload).check(Schema.isMaxLength(HUB_WORK_VISUALS_MAX)),
+  ),
 });
 export type HubWorkItem = typeof HubWorkItem.Type;
 
@@ -95,8 +111,13 @@ export const HubWorkRecord = Schema.Struct({
   taskFingerprint: Schema.optional(TrimmedNonEmptyString),
   /** Short reason the coordinator recorded when routing this task. */
   routingReason: Schema.optional(Schema.String.check(Schema.isMaxLength(500))),
+  /**
+   * Gateway capability ceiling frozen from the task's role at submission.
+   * Absent for unroled tasks and records persisted before role enforcement.
+   */
+  roleCapabilities: Schema.optional(Schema.Array(HubRoleCapability).check(Schema.isMaxLength(8))),
   creationSpec: Schema.Struct({
-    ...SynaraCreateThreadSpec.fields,
+    ...FhraCreateThreadSpec.fields,
     // Snapshot the coordinator mode at submission, including Auto, without
     // exposing additional explicit modes on the MCP creation input.
     inheritedRuntimeMode: Schema.optional(RuntimeMode),
@@ -130,6 +151,9 @@ export function hubWorkItem(record: HubWorkRecord): HubWorkItem {
     updatedAt: record.updatedAt,
     ...(record.taskKey !== undefined ? { taskKey: record.taskKey } : {}),
     ...(record.routingReason !== undefined ? { routingReason: record.routingReason } : {}),
+    ...(record.roleId !== undefined ? { roleId: record.roleId } : {}),
+    ...(record.roleLabel !== undefined ? { roleLabel: record.roleLabel } : {}),
+    ...(record.visuals !== undefined ? { visuals: record.visuals } : {}),
   };
 }
 

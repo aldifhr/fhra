@@ -1,7 +1,7 @@
 import "../../../index.css";
 
-import type { CanvasCommentThread, CanvasEditLayersInput, CanvasWork } from "@synara/contracts";
-import { serializeDesignLayers } from "@synara/shared/designCanvasLayers";
+import type { CanvasCommentThread, CanvasEditLayersInput, CanvasWork } from "@fhra/contracts";
+import { serializeDesignLayers } from "@fhra/shared/designCanvasLayers";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useLayoutEffect } from "react";
 import { userEvent } from "vitest/browser";

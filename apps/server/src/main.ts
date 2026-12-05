@@ -1,16 +1,4 @@
 import { requestLocalRemoteAccess, saveRemoteInvitation } from "./remotePairing/cli";
-import { accountApiIssuer, accountStateDirectory, readAccountFile } from "./accountAuth";
-import { startRemoteBillingPolicy } from "./remoteBillingPolicy";
-import { DEFAULT_ACCOUNT_URL, resolveConfiguredAccountUrl } from "@synara/shared/account";
-import { HostConnectionRegistryService } from "./hostConnections/registry";
-import { observeControllerAccount } from "./hostConnections/accountObserver";
-import { RemoteDeviceTrustRepository } from "./persistence/Services/RemoteDeviceTrust";
-import { AuthControlPlane } from "./auth/Services/AuthControlPlane";
-import {
-  accountLiveActivityEnabled,
-  accountProfileSyncUnavailableReason,
-  remoteConnectionsUnavailableReason,
-} from "./remoteFeaturePolicy";
 /**
  * CliConfig - CLI/runtime bootstrap service definitions.
  *
@@ -32,20 +20,19 @@ import {
   ServiceMap,
   Stream,
 } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
 import { Command, Flag } from "effect/unstable/cli";
-import type { ServerSettings } from "@synara/contracts";
-import { NetService } from "@synara/shared/Net";
+import type { ServerSettings } from "@fhra/contracts";
+import { NetService } from "@fhra/shared/Net";
 import {
   MIGRATION_DIVERGENCE_CONSENT_ENV,
   MIGRATION_RUNTIME_SOURCE_DIGEST_ENV,
-} from "@synara/shared/migrationRecovery";
+} from "@fhra/shared/migrationRecovery";
 import {
   optionalBooleanEnvironmentConfig,
   optionalBooleanFlag,
   resolveBooleanConfig,
   type BooleanFlagInput,
-} from "@synara/shared/cli";
+} from "@fhra/shared/cli";
 import {
   DEFAULT_PORT,
   deriveServerPaths,
@@ -59,13 +46,12 @@ import {
   type ServerConfigShape,
 } from "./config";
 import {
-  SYNARA_BETA_BUNDLE_ID,
-  SYNARA_REMOTE_BUNDLE_ID,
-  SYNARA_DESKTOP_BUNDLE_ID_ENV,
-} from "@synara/shared/desktopIdentity";
+  FHRA_BETA_BUNDLE_ID,
+  FHRA_REMOTE_BUNDLE_ID,
+  FHRA_DESKTOP_BUNDLE_ID_ENV,
+} from "@fhra/shared/desktopIdentity";
 import { runBetaImportIfRequested } from "./betaImport";
 import { startBetaUsageSnapshotJob } from "./betaUsageSnapshot";
-import { startHostUsageSnapshotJob } from "./hostUsageSnapshot";
 import { LATEST_MIGRATION_ID } from "./persistence/Migrations";
 import { fixPath, resolveBaseDir } from "./os-jank";
 import { Open } from "./open";
@@ -87,12 +73,8 @@ import { Server } from "./effectServer";
 import { ServerLoggerLive } from "./serverLogger";
 import { ServerSettingsService, withoutNewThreadDefaultsOnlyChanges } from "./serverSettings";
 import { formatHostForUrl, isLoopbackHost, isWildcardHost } from "./startupAccess";
-import { startHostConnectivity } from "./hostConnectivity";
 import { startSshTrustedIngress } from "./hostConnections/sshTrustedIngress";
 import { ServerEnvironment } from "./environment/Services/ServerEnvironment";
-import { remoteTlsIdentityPath } from "./remoteTransport/certificates";
-import { registerRemoteAccessGrantedWake } from "./hostConnectivitySignals";
-import { superviseHostConnectivity } from "./hostConnectivitySupervisor";
 import { RemoteSessionRegistryService } from "./remoteSessions/sessionRegistry";
 import { OrchestrationEngineService } from "./orchestration/Services/OrchestrationEngine";
 import { startThreadRetentionJob } from "./threadRetention";
@@ -113,20 +95,8 @@ import {
   runAuthLogout,
   runStatus,
 } from "./accountAuth";
-import {
-  createAccountUsageReporter,
-  isAccountUsageRelevantEventType,
-} from "./accountUsageReporter";
-import { registerAccountUsageReporterNudge } from "./accountUsageReporterRegistry";
-import { createAccountLiveActivityReporter } from "./accountLiveActivityReporter";
-import { createAccountInboxReporter } from "./accountInboxReporter";
-import { RecapStatsQuery } from "./recapStats";
 import { canvasTurnEndedThread, endCanvasAgentTurn } from "./agentGateway/canvasLibraryTools";
-import { isServerBetaFeatureEnabled } from "./betaFeatureGate";
-import { ACCOUNT_INBOX_BETA_FEATURE } from "@synara/shared/betaFeatures";
-import { accountProBillingSource, createProEntitlementMonitor } from "./proEntitlement";
-import { registerProEntitlement } from "./proEntitlementRegistry";
-import { fetchSynaraServerStatus, formatSynaraServerStatus } from "./serverStatusCli";
+import { fetchFhraServerStatus, formatFhraServerStatus } from "./serverStatusCli";
 import {
   embeddedMigrationRuntimeSourceDigest,
   verifyMigrationRuntimeIdentity,
@@ -137,7 +107,7 @@ export class StartupError extends Data.TaggedError("StartupError")<{
   readonly cause?: unknown;
 }> {}
 
-const DESKTOP_SHUTDOWN_TOKEN_ENV_KEY = "SYNARA_DESKTOP_SHUTDOWN_TOKEN";
+const DESKTOP_SHUTDOWN_TOKEN_ENV_KEY = "FHRA_DESKTOP_SHUTDOWN_TOKEN";
 
 function consumeProcessEnvironmentValue(environmentKey: string): string | undefined {
   const matchingKeys =
@@ -158,7 +128,7 @@ interface CliInput {
   readonly mode: Option.Option<RuntimeMode>;
   readonly port: Option.Option<number>;
   readonly host: Option.Option<string>;
-  readonly synaraHome: Option.Option<string>;
+  readonly fhraHome: Option.Option<string>;
   readonly devUrl: Option.Option<URL>;
   readonly publicUrl: Option.Option<URL>;
   readonly sshForwardPort: Option.Option<number>;
@@ -194,7 +164,7 @@ export interface CliConfigShape {
  * CliConfig - Service tag for startup CLI/runtime helpers.
  */
 export class CliConfig extends ServiceMap.Service<CliConfig, CliConfigShape>()(
-  "synara/main/CliConfig",
+  "fhra/main/CliConfig",
 ) {
   static readonly layer = Layer.effect(
     CliConfig,
@@ -214,7 +184,7 @@ export class CliConfig extends ServiceMap.Service<CliConfig, CliConfigShape>()(
 }
 
 const CliEnvConfig = Config.all({
-  mode: Config.string("SYNARA_MODE").pipe(
+  mode: Config.string("FHRA_MODE").pipe(
     Config.option,
     Config.map(
       Option.match<RuntimeMode, string>({
@@ -223,25 +193,25 @@ const CliEnvConfig = Config.all({
       }),
     ),
   ),
-  port: Config.port("SYNARA_PORT").pipe(Config.option, Config.map(Option.getOrUndefined)),
-  host: Config.string("SYNARA_HOST").pipe(Config.option, Config.map(Option.getOrUndefined)),
-  synaraHome: Config.string("SYNARA_HOME").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  port: Config.port("FHRA_PORT").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  host: Config.string("FHRA_HOST").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  fhraHome: Config.string("FHRA_HOME").pipe(Config.option, Config.map(Option.getOrUndefined)),
   devUrl: Config.url("VITE_DEV_SERVER_URL").pipe(Config.option, Config.map(Option.getOrUndefined)),
-  publicUrl: Config.url("SYNARA_PUBLIC_URL").pipe(Config.option, Config.map(Option.getOrUndefined)),
-  sshForwardPort: Config.port("SYNARA_SSH_FORWARD_PORT").pipe(
+  publicUrl: Config.url("FHRA_PUBLIC_URL").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  sshForwardPort: Config.port("FHRA_SSH_FORWARD_PORT").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
-  allowInsecureRemote: optionalBooleanEnvironmentConfig("SYNARA_ALLOW_INSECURE_REMOTE"),
-  noBrowser: optionalBooleanEnvironmentConfig("SYNARA_NO_BROWSER"),
+  allowInsecureRemote: optionalBooleanEnvironmentConfig("FHRA_ALLOW_INSECURE_REMOTE"),
+  noBrowser: optionalBooleanEnvironmentConfig("FHRA_NO_BROWSER"),
   remoteBillingPolicyRequired: optionalBooleanEnvironmentConfig(
-    "SYNARA_REMOTE_BILLING_POLICY_REQUIRED",
+    "FHRA_REMOTE_BILLING_POLICY_REQUIRED",
   ),
-  authToken: Config.string("SYNARA_AUTH_TOKEN").pipe(
+  authToken: Config.string("FHRA_AUTH_TOKEN").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
-  desktopShutdownToken: Config.string("SYNARA_DESKTOP_SHUTDOWN_TOKEN").pipe(
+  desktopShutdownToken: Config.string("FHRA_DESKTOP_SHUTDOWN_TOKEN").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
@@ -254,14 +224,11 @@ const CliEnvConfig = Config.all({
     Config.map(Option.getOrUndefined),
   ),
   autoBootstrapProjectFromCwd: optionalBooleanEnvironmentConfig(
-    "SYNARA_AUTO_BOOTSTRAP_PROJECT_FROM_CWD",
+    "FHRA_AUTO_BOOTSTRAP_PROJECT_FROM_CWD",
   ),
-  trashDir: Config.string("SYNARA_TRASH_DIR").pipe(
-    Config.option,
-    Config.map(Option.getOrUndefined),
-  ),
-  logProviderEvents: optionalBooleanEnvironmentConfig("SYNARA_LOG_PROVIDER_EVENTS"),
-  logWebSocketEvents: optionalBooleanEnvironmentConfig("SYNARA_LOG_WS_EVENTS"),
+  trashDir: Config.string("FHRA_TRASH_DIR").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  logProviderEvents: optionalBooleanEnvironmentConfig("FHRA_LOG_PROVIDER_EVENTS"),
+  logWebSocketEvents: optionalBooleanEnvironmentConfig("FHRA_LOG_WS_EVENTS"),
 });
 
 const ServerConfigLive = (input: CliInput) =>
@@ -328,7 +295,7 @@ const ServerConfigLive = (input: CliInput) =>
       if (configuredPublicUrl && publicUrl === undefined) {
         return yield* new StartupError({
           message:
-            "SYNARA_PUBLIC_URL/--public-url must be an HTTPS root origin without credentials, path, query, or fragment (for example https://synara.example.com).",
+            "FHRA_PUBLIC_URL/--public-url must be an HTTPS root origin without credentials, path, query, or fragment (for example https://fhra.example.com).",
         });
       }
       const allowInsecureRemote = resolveBooleanConfig(
@@ -336,16 +303,16 @@ const ServerConfigLive = (input: CliInput) =>
         env.allowInsecureRemote,
         false,
       );
-      const configuredHome = Option.getOrUndefined(input.synaraHome) ?? env.synaraHome;
+      const configuredHome = Option.getOrUndefined(input.fhraHome) ?? env.fhraHome;
       const baseDir = yield* resolveBaseDir(configuredHome);
       const userHomeDir = OS.homedir();
       const derivedPaths = yield* deriveServerPaths(baseDir, devUrl);
       // A "Copy my data to Beta" request from a stable install lands as a
       // marker in this home; it must be consumed before the private state
       // directory (and its database) is created or repaired.
-      // Only Synara Beta consumes the marker, so a stray file in any other
+      // Only Fhra Beta consumes the marker, so a stray file in any other
       // home can never replace that install's database.
-      if (process.env[SYNARA_DESKTOP_BUNDLE_ID_ENV] === SYNARA_BETA_BUNDLE_ID) {
+      if (process.env[FHRA_DESKTOP_BUNDLE_ID_ENV] === FHRA_BETA_BUNDLE_ID) {
         const importResult = yield* Effect.tryPromise({
           try: () =>
             runBetaImportIfRequested({
@@ -365,7 +332,7 @@ const ServerConfigLive = (input: CliInput) =>
       yield* Effect.try({
         try: () => preparePrivateServerPaths(derivedPaths),
         catch: (cause) =>
-          new StartupError({ message: "Failed to secure Synara's local state directory", cause }),
+          new StartupError({ message: "Failed to secure Fhra's local state directory", cause }),
       });
       const noBrowser = resolveBooleanConfig(input.noBrowser, env.noBrowser, mode === "desktop");
       const authToken = Option.getOrUndefined(input.authToken) ?? env.authToken;
@@ -479,64 +446,16 @@ const makeServerProgram = (input: CliInput) =>
     const localSessions = yield* SessionCredentialService;
     const serverSettings = yield* ServerSettingsService;
     const remoteSessions = yield* RemoteSessionRegistryService;
-    const remoteTrust = yield* RemoteDeviceTrustRepository;
-    const authControlPlane = yield* AuthControlPlane;
     yield* cliConfig.fixPath;
 
     const config = yield* ServerConfig;
-    const accountStateDir = accountStateDirectory(config.baseDir, config.devUrl);
-    const billingAuthority =
-      resolveConfiguredAccountUrl({ env: process.env }) ?? DEFAULT_ACCOUNT_URL;
-    const sshCapabilityFile = process.env.SYNARA_SSH_CAPABILITY_FILE?.trim();
+    const sshCapabilityFile = process.env.FHRA_SSH_CAPABILITY_FILE?.trim();
     const trustedSshIngress =
-      process.env.SYNARA_SSH_TRUSTED_HOST === "1" &&
+      process.env.FHRA_SSH_TRUSTED_HOST === "1" &&
       sshCapabilityFile &&
       config.sshForwardPort !== undefined
         ? { port: config.sshForwardPort, capabilityFile: sshCapabilityFile }
         : undefined;
-    const shouldStartRemoteBillingPolicy =
-      config.remoteBillingPolicyRequired === true ||
-      (!trustedSshIngress && !remoteConnectionsUnavailableReason(config.stateDir));
-    // Synara Pro (the design canvas): restore the last confirmation for the signed-in account
-    // from disk before serving it, then re-check the subscription in the background.
-    const proEntitlement = createProEntitlementMonitor({
-      stateDir: accountStateDir,
-      ...accountProBillingSource({ baseDir: config.baseDir, devUrl: config.devUrl }),
-    });
-    // Restore billing policy and Pro entitlement concurrently before opening HTTP;
-    // keep the account hint applied before startRemoteBillingPolicy starts polling.
-    const [policy] = yield* Effect.promise(() =>
-      Promise.all([
-        (async () => {
-          const storedAccount = await readAccountFile(accountStateDir);
-          remoteSessions.setRemoteBillingEnforced(
-            storedAccount?.remoteBillingPolicy?.apiIssuer === accountApiIssuer(billingAuthority) &&
-              storedAccount.remoteBillingPolicy.enforced === true,
-          );
-          if (!shouldStartRemoteBillingPolicy) return null;
-          return startRemoteBillingPolicy({
-            stateDir: accountStateDir,
-            accountUrl: billingAuthority,
-            required: config.remoteBillingPolicyRequired === true,
-            remoteSessions,
-            // Without an auth token, a loopback server lets each local request in
-            // only while the policy is off (isLegacyTokenAuthorized), so it keeps polling.
-            pollWhileIdle: !config.authToken && isLoopbackHost(config.host) && !config.publicUrl,
-          });
-        })(),
-        proEntitlement.start(),
-      ]),
-    );
-    if (policy) {
-      yield* Effect.addFinalizer(() => Effect.promise(() => policy.stop()));
-    }
-    registerProEntitlement(proEntitlement);
-    yield* Effect.addFinalizer(() =>
-      Effect.promise(async () => {
-        registerProEntitlement(undefined);
-        await proEntitlement.stop();
-      }),
-    );
     yield* Effect.sync(() => startServerMemoryDiagnostics({ mode: config.mode }));
     // Usage snapshots read local archives, and live usage reads call the provider, in
     // promises that no request owns. Stop them on shutdown, and refuse new ones from then
@@ -576,52 +495,6 @@ const makeServerProgram = (input: CliInput) =>
         }),
       );
       yield* Effect.addFinalizer(() => Effect.promise(stopSshIngress));
-    } else if (!remoteConnectionsUnavailableReason(config.stateDir)) {
-      // Follows the credentials file for the server's lifetime: signing in and
-      // linking this machine starts managed remote connectivity, and unlinking
-      // stops it, with no restart in between.
-      const outboundConnections = yield* HostConnectionRegistryService;
-      const stopAccountObserver = observeControllerAccount(
-        outboundConnections,
-        accountStateDirectory(config.baseDir, config.devUrl),
-      );
-      yield* Effect.addFinalizer(() => Effect.sync(stopAccountObserver));
-      const hostConnectivity = yield* Effect.tryPromise(() =>
-        superviseHostConnectivity({
-          baseDir: accountStateDirectory(config.baseDir, config.devUrl),
-          tlsIdentityPath: remoteTlsIdentityPath(config.secretsDir),
-          start: () =>
-            startHostConnectivity({
-              config,
-              listeningPort: config.port,
-              localSessions,
-              remoteSessions,
-              remoteTrust,
-              authControlPlane,
-            }),
-          log: (message, detail) => console.warn(`[synara] ${message}`, detail ?? ""),
-        }),
-      ).pipe(
-        Effect.catch((cause) =>
-          Effect.logWarning("Host connectivity supervisor did not start.", {
-            cause: String(cause),
-          }).pipe(
-            Effect.as({
-              reconcile: () => Promise.resolve(),
-              wakeAfterRefusal: () => {},
-              stop: async () => {},
-            }),
-          ),
-        ),
-      );
-      // A billing read showing remote access granted lets a refused host retry its start.
-      registerRemoteAccessGrantedWake(hostConnectivity.wakeAfterRefusal);
-      yield* Effect.addFinalizer(() =>
-        Effect.promise(() => {
-          registerRemoteAccessGrantedWake(undefined);
-          return hostConnectivity.stop();
-        }),
-      );
     }
 
     const localUrl = `http://localhost:${config.port}`;
@@ -649,7 +522,7 @@ const makeServerProgram = (input: CliInput) =>
     // existing history first, then hide inactive threads from the app in the background.
     yield* startThreadRetentionJob(orchestrationEngine, projectionSnapshotQuery);
     // When an agent's turn ends, its canvas activity (the "agent working" outline and layer
-    // markers) is cleared. Clearing writes nothing, so it runs with or without Synara Pro.
+    // markers) is cleared. Clearing writes nothing, so it runs with or without Fhra Pro.
     yield* Effect.forkChild(
       Stream.runForEach(orchestrationEngine.streamDomainEvents, (event) => {
         const threadId = canvasTurnEndedThread(event);
@@ -658,70 +531,15 @@ const makeServerProgram = (input: CliInput) =>
           : Effect.void;
       }),
     );
-    if (isServerBetaFeatureEnabled(ACCOUNT_INBOX_BETA_FEATURE)) {
-      const inboxReporter = createAccountInboxReporter({
-        sql: yield* SqlClient.SqlClient,
-        recapQuery: yield* RecapStatsQuery,
-        baseDir: config.baseDir,
-        ...(config.devUrl ? { devUrl: config.devUrl } : {}),
-      });
-      yield* Effect.addFinalizer(() => Effect.sync(() => inboxReporter.stop()));
-    }
-    if (accountLiveActivityEnabled(config.stateDir)) {
-      const activityReporter = createAccountLiveActivityReporter({
-        sql: yield* SqlClient.SqlClient,
-        baseDir: config.baseDir,
-        stateDir: config.stateDir,
-        hostIdentityPath: config.hostIdentityPath,
-        completionPreviewTrust: {
-          remoteTrust,
-          tlsIdentityPath: remoteTlsIdentityPath(config.secretsDir),
-        },
-        remoteSessions: {
-          open: () => remoteSessions.size > 0,
-          onOpened: (listener) => remoteSessions.onRemoteConnectionOpened(listener),
-        },
-        ...(config.devUrl ? { devUrl: config.devUrl } : {}),
-      });
-      yield* Effect.addFinalizer(() => Effect.sync(() => activityReporter.stop()));
-    }
-    // Event-driven account usage sync: every committed usage-relevant domain
-    // event nudges the reporter, which debounces, recomputes recent per-minute
-    // buckets from the local projections, and pushes absolute values to the
-    // account. Best-effort and fully inert while signed out — like the host
-    // registration above, it must never delay or fail a boot.
-    if (!accountProfileSyncUnavailableReason()) {
-      const usageReporterSql = yield* SqlClient.SqlClient;
-      const accountUsageReporter = createAccountUsageReporter({
-        sql: usageReporterSql,
-        baseDir: config.baseDir,
-        ...(config.devUrl ? { devUrl: config.devUrl } : {}),
-      });
-      registerAccountUsageReporterNudge(() => void accountUsageReporter.flushNow());
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          registerAccountUsageReporterNudge(undefined);
-          accountUsageReporter.stop();
-        }),
-      );
-      yield* Effect.forkChild(
-        Stream.runForEach(orchestrationEngine.streamDomainEvents, (event) =>
-          isAccountUsageRelevantEventType(event.type)
-            ? Effect.sync(() => accountUsageReporter.notifyActivity())
-            : Effect.void,
-        ),
-      );
-    }
-    yield* startHostUsageSnapshotJob(config.baseDir);
     // Beta and Remote: anonymous 24h health counts for diagnostics. The desktop
     // relays them only while sharing is on; failures never break startup.
-    const desktopBundleId = process.env[SYNARA_DESKTOP_BUNDLE_ID_ENV];
-    if (desktopBundleId === SYNARA_BETA_BUNDLE_ID || desktopBundleId === SYNARA_REMOTE_BUNDLE_ID) {
+    const desktopBundleId = process.env[FHRA_DESKTOP_BUNDLE_ID_ENV];
+    if (desktopBundleId === FHRA_BETA_BUNDLE_ID || desktopBundleId === FHRA_REMOTE_BUNDLE_ID) {
       yield* startBetaUsageSnapshotJob(config.baseDir);
     }
     // Optional Claude OAuth keepalive. Disabled by default because it touches
     // Claude Code auth data in the background; users can opt in with
-    // SYNARA_CLAUDE_KEEPALIVE=1.
+    // FHRA_CLAUDE_KEEPALIVE=1.
     const claudeKeepalive = createClaudeCredentialKeepaliveController({
       homeDir: config.homeDir,
       log: (message) => Effect.runFork(Effect.logInfo(message)),
@@ -748,14 +566,14 @@ const makeServerProgram = (input: CliInput) =>
       Effect.forkChild,
     );
 
-    yield* Effect.logInfo("Synara running", makeServerStartupLogData(config));
+    yield* Effect.logInfo("Fhra running", makeServerStartupLogData(config));
     if (startupPairingUrl) {
       if (config.allowInsecureRemote && !config.publicUrl) {
         yield* Effect.logWarning(
           "INSECURE REMOTE ACCESS ENABLED: credentials and session traffic are unencrypted",
           {
             pairingUrl: startupPairingUrl,
-            hint: "Use only on a trusted LAN. Configure SYNARA_PUBLIC_URL behind HTTPS for protected remote access.",
+            hint: "Use only on a trusted LAN. Configure FHRA_PUBLIC_URL behind HTTPS for protected remote access.",
           },
         );
       }
@@ -804,8 +622,8 @@ const hostFlag = Flag.string("host").pipe(
   Flag.withDescription("Host/interface to bind (for example 127.0.0.1, 0.0.0.0, or a Tailnet IP)."),
   Flag.optional,
 );
-const synaraHomeFlag = Flag.string("home-dir").pipe(
-  Flag.withDescription("Base directory for all Synara data (equivalent to SYNARA_HOME)."),
+const fhraHomeFlag = Flag.string("home-dir").pipe(
+  Flag.withDescription("Base directory for all Fhra data (equivalent to FHRA_HOME)."),
   Flag.optional,
 );
 const devUrlFlag = Flag.string("dev-url").pipe(
@@ -816,20 +634,20 @@ const devUrlFlag = Flag.string("dev-url").pipe(
 const publicUrlFlag = Flag.string("public-url").pipe(
   Flag.withSchema(Schema.URLFromString),
   Flag.withDescription(
-    "HTTPS public root origin provided by a TLS-terminating reverse proxy (equivalent to SYNARA_PUBLIC_URL).",
+    "HTTPS public root origin provided by a TLS-terminating reverse proxy (equivalent to FHRA_PUBLIC_URL).",
   ),
   Flag.optional,
 );
 const sshForwardPortFlag = Flag.integer("ssh-forward-port").pipe(
   Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }))),
   Flag.withDescription(
-    "Loopback-only credential-gated WebSocket port for SSH forwarding (equivalent to SYNARA_SSH_FORWARD_PORT).",
+    "Loopback-only credential-gated WebSocket port for SSH forwarding (equivalent to FHRA_SSH_FORWARD_PORT).",
   ),
   Flag.optional,
 );
 const allowInsecureRemoteFlag = optionalBooleanFlag("allow-insecure-remote", {
   description:
-    "Explicitly allow unencrypted authenticated remote access on a trusted LAN (equivalent to SYNARA_ALLOW_INSECURE_REMOTE).",
+    "Explicitly allow unencrypted authenticated remote access on a trusted LAN (equivalent to FHRA_ALLOW_INSECURE_REMOTE).",
 });
 const noBrowserFlag = optionalBooleanFlag("no-browser", {
   description: "Disable automatic browser opening.",
@@ -846,11 +664,11 @@ const autoBootstrapProjectFromCwdFlag = optionalBooleanFlag("auto-bootstrap-proj
 });
 const logProviderEventsFlag = optionalBooleanFlag("log-provider-events", {
   description:
-    "Emit native/canonical provider NDJSON logs for debugging (equivalent to SYNARA_LOG_PROVIDER_EVENTS).",
+    "Emit native/canonical provider NDJSON logs for debugging (equivalent to FHRA_LOG_PROVIDER_EVENTS).",
 });
 const logWebSocketEventsFlag = optionalBooleanFlag("log-websocket-events", {
   description:
-    "Emit server-side logs for outbound WebSocket push traffic (equivalent to SYNARA_LOG_WS_EVENTS).",
+    "Emit server-side logs for outbound WebSocket push traffic (equivalent to FHRA_LOG_WS_EVENTS).",
   aliases: ["log-ws-events"],
 });
 
@@ -861,16 +679,16 @@ const mcpIntegrationFlag = Flag.string("integration").pipe(
   Flag.optional,
 );
 
-// Base `synara` command defined before the MCP subcommands so they can yield
-// its parsed input (notably `--home-dir` / `synaraHome`) via Effect's command
+// Base `fhra` command defined before the MCP subcommands so they can yield
+// its parsed input (notably `--home-dir` / `fhraHome`) via Effect's command
 // context. This avoids a duplicate `--home-dir` flag between the root command
 // and its MCP subcommands, which the Effect CLI assigns to the parent and
 // leaves the subcommand flag unset.
-const baseServerCommand = Command.make("synara", {
+const baseServerCommand = Command.make("fhra", {
   mode: modeFlag,
   port: portFlag,
   host: hostFlag,
-  synaraHome: synaraHomeFlag,
+  fhraHome: fhraHomeFlag,
   devUrl: devUrlFlag,
   publicUrl: publicUrlFlag,
   sshForwardPort: sshForwardPortFlag,
@@ -880,7 +698,7 @@ const baseServerCommand = Command.make("synara", {
   autoBootstrapProjectFromCwd: autoBootstrapProjectFromCwdFlag,
   logProviderEvents: logProviderEventsFlag,
   logWebSocketEvents: logWebSocketEventsFlag,
-}).pipe(Command.withDescription("Run the Synara server."));
+}).pipe(Command.withDescription("Run the Fhra server."));
 
 const mcpServeCommand = Command.make(
   "serve",
@@ -888,7 +706,7 @@ const mcpServeCommand = Command.make(
   ({ integration }) =>
     Effect.gen(function* () {
       const parent = yield* baseServerCommand;
-      const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(parent.synaraHome));
+      const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(parent.fhraHome));
       yield* Effect.tryPromise({
         try: () =>
           serveExternalMcpStdio({
@@ -901,7 +719,7 @@ const mcpServeCommand = Command.make(
     }),
 ).pipe(
   Command.withDescription(
-    "Serve the paired Synara external MCP integration over stdio for Codex, Claude, and other MCP clients.",
+    "Serve the paired Fhra external MCP integration over stdio for Codex, Claude, and other MCP clients.",
   ),
 );
 
@@ -909,13 +727,13 @@ const mcpPairCommand = Command.make(
   "pair",
   {
     code: Flag.string("code").pipe(
-      Flag.withDescription("Short-lived pairing code issued by Synara Settings."),
+      Flag.withDescription("Short-lived pairing code issued by Fhra Settings."),
     ),
   },
   ({ code }) =>
     Effect.gen(function* () {
       const parent = yield* baseServerCommand;
-      const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(parent.synaraHome));
+      const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(parent.fhraHome));
       const paired = yield* Effect.tryPromise({
         try: () =>
           pairExternalMcpClient({
@@ -925,21 +743,21 @@ const mcpPairCommand = Command.make(
         catch: (cause) => new StartupError({ message: "External MCP pairing failed.", cause }),
       });
       process.stdout.write(
-        `Paired Synara external MCP integration "${paired.paired.name}".\nCredential stored privately at ${paired.storePath}.\nConfigure the MCP client command as: ${externalMcpShellCommand(externalMcpLauncher(["mcp", "serve", "--integration", paired.paired.integrationId, "--home-dir", baseDir]))}\n`,
+        `Paired Fhra external MCP integration "${paired.paired.name}".\nCredential stored privately at ${paired.storePath}.\nConfigure the MCP client command as: ${externalMcpShellCommand(externalMcpLauncher(["mcp", "serve", "--integration", paired.paired.integrationId, "--home-dir", baseDir]))}\n`,
       );
       if (process.platform === "win32") {
         process.stdout.write(
-          "Windows note: Synara stores this credential under your user profile, but Windows does not expose POSIX 0600 permission checks. Protect the profile and its Synara data directory.\n",
+          "Windows note: Fhra stores this credential under your user profile, but Windows does not expose POSIX 0600 permission checks. Protect the profile and its Fhra data directory.\n",
         );
       }
     }),
-).pipe(Command.withDescription("Pair this CLI with a user-approved Synara MCP integration."));
+).pipe(Command.withDescription("Pair this CLI with a user-approved Fhra MCP integration."));
 
 const serverStatusCommand = Command.make(
   "status",
   {
     url: Flag.string("url").pipe(
-      Flag.withDescription("Synara server base URL to probe."),
+      Flag.withDescription("Fhra server base URL to probe."),
       Flag.optional,
     ),
     json: Flag.boolean("json").pipe(
@@ -953,7 +771,7 @@ const serverStatusCommand = Command.make(
       const discovered = Option.isSome(url)
         ? { url: url.value }
         : (() => {
-            const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(parent.synaraHome));
+            const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(parent.fhraHome));
             try {
               const runtime = discoverServerRuntime(baseDir);
               return { url: runtime.state.origin, runtime };
@@ -962,7 +780,7 @@ const serverStatusCommand = Command.make(
                 error:
                   cause instanceof Error
                     ? cause.message
-                    : "Failed to discover a running Synara server.",
+                    : "Failed to discover a running Fhra server.",
               };
             }
           })();
@@ -979,7 +797,7 @@ const serverStatusCommand = Command.make(
                 if ("runtime" in discovered) {
                   await verifyServerRuntime(discovered.runtime, globalThis.fetch);
                 }
-                return await fetchSynaraServerStatus({ url: discovered.url });
+                return await fetchFhraServerStatus({ url: discovered.url });
               } catch (cause) {
                 return {
                   reachable: false as const,
@@ -988,31 +806,31 @@ const serverStatusCommand = Command.make(
                   error:
                     cause instanceof Error
                       ? cause.message
-                      : "Failed to verify the discovered Synara server.",
+                      : "Failed to verify the discovered Fhra server.",
                 };
               }
             });
       process.stdout.write(
-        json ? `${JSON.stringify(result, null, 2)}\n` : `${formatSynaraServerStatus(result)}\n`,
+        json ? `${JSON.stringify(result, null, 2)}\n` : `${formatFhraServerStatus(result)}\n`,
       );
       if (!result.ready) {
         process.exitCode = 1;
       }
     }),
-).pipe(Command.withDescription("Check whether a Synara server is reachable and ready."));
+).pipe(Command.withDescription("Check whether a Fhra server is reachable and ready."));
 
 const serverToolsCommand = Command.make("server").pipe(
-  Command.withDescription("Inspect and manage a running Synara server."),
+  Command.withDescription("Inspect and manage a running Fhra server."),
   Command.withSubcommands([serverStatusCommand]),
 );
 
 const mcpCommand = Command.make("mcp").pipe(
-  Command.withDescription("Manage Synara's loopback external MCP bridge."),
+  Command.withDescription("Manage Fhra's loopback external MCP bridge."),
   Command.withSubcommands([mcpServeCommand, mcpPairCommand]),
 );
 
 const accountUrlFlag = Flag.string("account-url").pipe(
-  Flag.withDescription(`Synara account server to talk to (overrides ${ACCOUNT_URL_ENV_NAME}).`),
+  Flag.withDescription(`Fhra account server to talk to (overrides ${ACCOUNT_URL_ENV_NAME}).`),
   Flag.optional,
 );
 
@@ -1040,7 +858,7 @@ const baseAuthCommand = Command.make("auth", {
 const authLogoutCommand = Command.make("logout", {}, () =>
   Effect.gen(function* () {
     const root = yield* baseServerCommand;
-    const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(root.synaraHome));
+    const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(root.fhraHome));
     // No `--account-url` gate: logout uses the URL stored at login, so it must
     // keep working after the ambient env var is unset.
     yield* Effect.tryPromise({
@@ -1058,7 +876,7 @@ const authCommand = baseAuthCommand.pipe(
   Command.withHandler(({ accountUrl, deviceCode }) =>
     Effect.gen(function* () {
       const root = yield* baseServerCommand;
-      const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(root.synaraHome));
+      const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(root.fhraHome));
       if (deviceCode) {
         const resolved = yield* requireAccountUrl(accountUrl);
         yield* Effect.tryPromise({
@@ -1107,7 +925,7 @@ const authCommand = baseAuthCommand.pipe(
 const statusCommand = Command.make("status", { accountUrl: accountUrlFlag }, ({ accountUrl }) =>
   Effect.gen(function* () {
     const parent = yield* baseServerCommand;
-    const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(parent.synaraHome));
+    const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(parent.fhraHome));
     yield* Effect.tryPromise({
       try: () =>
         runStatus({
@@ -1128,7 +946,7 @@ const remoteListCommand = Command.make("list", {}, () =>
     const result = yield* Effect.tryPromise({
       try: () =>
         requestLocalRemoteAccess(
-          resolveExternalMcpBaseDir(Option.getOrUndefined(parent.synaraHome)),
+          resolveExternalMcpBaseDir(Option.getOrUndefined(parent.fhraHome)),
           { operation: "list" },
         ),
       catch: (cause) =>
@@ -1150,7 +968,7 @@ const remoteInviteCommand = Command.make(
       yield* Effect.tryPromise({
         try: async () => {
           const result = await requestLocalRemoteAccess(
-            resolveExternalMcpBaseDir(Option.getOrUndefined(parent.synaraHome)),
+            resolveExternalMcpBaseDir(Option.getOrUndefined(parent.fhraHome)),
             { operation: "create-invitation" },
           );
           await saveRemoteInvitation(output, result);
@@ -1172,7 +990,7 @@ const remoteApproveCommand = Command.make(
       yield* Effect.tryPromise({
         try: () =>
           requestLocalRemoteAccess(
-            resolveExternalMcpBaseDir(Option.getOrUndefined(parent.synaraHome)),
+            resolveExternalMcpBaseDir(Option.getOrUndefined(parent.fhraHome)),
             { operation: "approve", inviteId, deviceJkt },
           ),
         catch: (cause) =>
@@ -1190,7 +1008,7 @@ const remoteRejectCommand = Command.make(
       yield* Effect.tryPromise({
         try: () =>
           requestLocalRemoteAccess(
-            resolveExternalMcpBaseDir(Option.getOrUndefined(parent.synaraHome)),
+            resolveExternalMcpBaseDir(Option.getOrUndefined(parent.fhraHome)),
             { operation: "cancel-invitation", inviteId },
           ),
         catch: (cause) =>
@@ -1222,4 +1040,4 @@ const serverCommand = baseServerCommand.pipe(
   ]),
 );
 
-export const synaraCli = serverCommand;
+export const fhraCli = serverCommand;

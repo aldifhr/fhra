@@ -3,11 +3,7 @@
 // Layer: Settings view
 // Exports: ChatsSettingsView
 
-import {
-  type SidechatExpiry,
-  THREAD_TITLE_MAX_WORDS_OPTIONS,
-  type ThreadTitleMaxWords,
-} from "@synara/contracts";
+import { THREAD_TITLE_MAX_WORDS_OPTIONS, type ThreadTitleMaxWords } from "@fhra/contracts";
 import {
   type AppSettingsBinding,
   type FollowUpBehavior,
@@ -36,14 +32,8 @@ const FOLLOW_UP_BEHAVIOR_OPTIONS = [
   { value: "steer", label: "chat:queuedActions_steer" },
 ] as const satisfies ReadonlyArray<{ value: FollowUpBehavior; label: string }>;
 
-const SIDECHAT_EXPIRY_OPTIONS = [
-  { value: "1h", label: "settings:1Hour" },
-  { value: "24h", label: "settings:24Hours" },
-  { value: "never", label: "settings:detail_never" },
-] as const satisfies ReadonlyArray<{ value: SidechatExpiry; label: string }>;
-
 const GITHUB_LINK_OPEN_TARGET_LABELS = {
-  app: "settings:inSynara",
+  app: "settings:inFhra",
   browser: "settings:inAppBrowser",
   external: "settings:externalBrowser",
 } as const satisfies Record<GitHubLinkOpenTarget, string>;
@@ -90,32 +80,6 @@ export function ChatsSettingsView(binding: AppSettingsBinding) {
               onValueChange={(value) => updateSettings({ followUpBehavior: value })}
               ariaLabel={t("settings:followUpBehavior")}
               options={FOLLOW_UP_BEHAVIOR_OPTIONS}
-            />
-          }
-        />
-
-        <SettingsRow
-          id="setting-side-chat-expiry"
-          title="settings:sideChatExpiry"
-          description="settings:expireASideChatAfterItSitsIdleUnviewed"
-          resetAction={
-            settings.sidechatExpiry !== defaults.sidechatExpiry ? (
-              <SettingResetButton
-                label={t("settings:sideChatExpiry2")}
-                onClick={() =>
-                  updateSettings({
-                    sidechatExpiry: defaults.sidechatExpiry,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <SettingsSegmentedControl
-              value={settings.sidechatExpiry}
-              onValueChange={(value) => updateSettings({ sidechatExpiry: value })}
-              ariaLabel={t("settings:sideChatExpiry")}
-              options={SIDECHAT_EXPIRY_OPTIONS}
             />
           }
         />

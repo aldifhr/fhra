@@ -7,7 +7,7 @@
 import {
   DESKTOP_TOP_BAR_TRAFFIC_LIGHT_GUTTER_CSS_VAR,
   resolveMacDesktopTopBarTrafficLightGutterCssPx,
-} from "@synara/shared/desktopChrome";
+} from "@fhra/shared/desktopChrome";
 import { useLayoutEffect } from "react";
 
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
@@ -26,9 +26,9 @@ import { isMacNavigatorPlatform } from "~/lib/utils";
 export const DESKTOP_TOP_BAR_TRAFFIC_LIGHT_GUTTER_CLASS = "desktop-top-bar-traffic-light-gutter";
 
 /**
- * Marks a route's top bar: route headers sit on the shell band
- * above the inset content block (`index.css` paints them in the shell tone). Every top bar
- * already takes one of the gutter class names below, so the gutter hooks carry the marker.
+ * Marks a route's top bar: route headers sit inside the inset content block, and `index.css`
+ * keeps them transparent so the block's own surface shows through. Every top bar already
+ * takes one of the gutter class names below, so the gutter hooks carry the marker.
  */
 export const RAIL_LAYOUT_TOP_BAR_CLASS = "app-top-bar";
 

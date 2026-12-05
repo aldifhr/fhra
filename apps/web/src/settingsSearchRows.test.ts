@@ -13,7 +13,7 @@ import {
   readSettingsSearchRows,
   SETTINGS_ROW_SOURCES,
 } from "../scripts/settingsSearchRows";
-import { isSettingsSectionAvailable, SETTINGS_SECTION_IDS } from "./settingsNavigation";
+import { SETTINGS_SECTION_IDS } from "./settingsNavigation";
 import { ROW_APPLIES, ROW_EXTRA_KEYWORDS, SETTINGS_SEARCH_ENTRIES } from "./settingsSearchIndex";
 import { GENERATED_SETTINGS_SEARCH_ROWS } from "./settingsSearchRows.generated";
 
@@ -26,7 +26,6 @@ describe("generated settings search rows", () => {
     const targets = new Set(SETTINGS_SEARCH_ENTRIES.map((entry) => entry.target));
     for (const row of GENERATED_SETTINGS_SEARCH_ROWS) {
       expect(SETTINGS_SECTION_IDS).toContain(row.section);
-      expect(isSettingsSectionAvailable(row.section, () => true)).toBe(true);
       expect(targets.has(row.target)).toBe(true);
     }
   });

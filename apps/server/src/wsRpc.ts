@@ -1,5 +1,8 @@
-import { designCanvasAccess, onDesignCanvasAccessChange } from "./designCanvasAccess";
 import { makeCanvasRpcHandlers, projectExistsFrom } from "./wsCanvasRpc";
+import {
+  fetchCustomProviderModels,
+  testCustomProviderConnection,
+} from "./provider/customProviderEndpoints";
 import { AgentGateway } from "./agentGateway/Services/AgentGateway";
 import {
   desktopUpdateAuthorityForSession,
@@ -9,17 +12,9 @@ import {
 } from "./desktopUpdateRpc";
 import { QueuedTurnPromotionRepository } from "./persistence/Services/QueuedTurnPromotions";
 import { AutomationRepository } from "./persistence/Services/AutomationRepository";
-import { RemoteAgentResult } from "@synara/contracts";
-import { parseComputerInvocation } from "@synara/shared/computerInvocation";
-import { superviseHostConnections } from "./hostConnections/supervisor";
-import { remoteConnectionsUnavailableReason } from "./remoteFeaturePolicy";
-import { accountStateDirectory } from "./accountAuth";
-import { REMOTE_NATIVE_UNAVAILABLE } from "@synara/shared/remoteCapabilities";
-import { AuthControlPlane } from "./auth/Services/AuthControlPlane";
-import { RemoteDeviceTrustRepository } from "./persistence/Services/RemoteDeviceTrust";
-import { makeRemoteAccessManagement, remotePairingChannel } from "./remotePairing/management";
-import { RemoteHostTrustRepository } from "./persistence/Services/RemoteHostTrust";
-import { readAccountCredentials, accountApiIssuer } from "./accountAuth";
+import { RemoteAgentResult } from "@fhra/contracts";
+import { parseComputerInvocation } from "@fhra/shared/computerInvocation";
+import { REMOTE_NATIVE_UNAVAILABLE } from "@fhra/shared/remoteCapabilities";
 import { EditorDebugService } from "./editor/debugService";
 import type { EditorLanguageService } from "./editor/languageService";
 import { requireNativeEditor } from "./editor/nativeEditorGate";
@@ -78,7 +73,7 @@ import {
   type ServerDiagnosticsResult,
   type ServerLifecycleStreamEvent,
   type ServerSettings,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { clamp } from "effect/Number";
 import {
   Cause,
@@ -96,12 +91,11 @@ import * as Arr from "effect/Array";
 import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
 import { RpcSerialization, RpcServer } from "effect/unstable/rpc";
 
-import { createAccountSession } from "./accountSession";
 import { AutomationService } from "./automation/Services/AutomationService";
 import { TodoService } from "./todo/Services/TodoService";
 import { isServerBetaFeatureEnabled } from "./betaFeatureGate";
 import { readInlineVisual } from "./inlineVisualStore";
-import { INLINE_VISUALS_BETA_FEATURE } from "@synara/shared/betaFeatures";
+import { INLINE_VISUALS_BETA_FEATURE } from "@fhra/shared/betaFeatures";
 import { ProjectAgentService } from "./projectAgent/Services/ProjectAgentService";
 import { isGroupCoordinatorHostProject } from "./projectAgent/groupCoordinatorHost";
 import {
@@ -151,19 +145,16 @@ import { CheckpointDiffQuery } from "./checkpointing/Services/CheckpointDiffQuer
 import { resolveThreadWorkspaceCwd } from "./checkpointing/Utils";
 import { ServerConfig, type ServerConfigShape } from "./config";
 import { realpathNearestExisting } from "./realpathNearestExisting";
-import { isGroupContainerKind } from "@synara/shared/projectContainers";
-import { workspaceRootsEqual } from "@synara/shared/threadWorkspace";
-import { WORKSPACE_FILE_WRITE_CONFLICT_CODE } from "@synara/shared/workspaceFileWrite";
+import { isGroupContainerKind } from "@fhra/shared/projectContainers";
+import { workspaceRootsEqual } from "@fhra/shared/threadWorkspace";
+import { WORKSPACE_FILE_WRITE_CONFLICT_CODE } from "@fhra/shared/workspaceFileWrite";
 import {
   mergeProviderStartOptions,
   providerStartOptionsFromInstance,
   resolveModelSelectionInstanceId,
   resolveProviderInstance,
-} from "@synara/shared/providerInstances";
-import {
-  isThreadDetailEventFor,
-  THREAD_DETAIL_EVENT_TYPES,
-} from "@synara/shared/threadDetailEvents";
+} from "@fhra/shared/providerInstances";
+import { isThreadDetailEventFor, THREAD_DETAIL_EVENT_TYPES } from "@fhra/shared/threadDetailEvents";
 import { listStudioThreadOutputs } from "./studioOutputs";
 import {
   ensureStudioWorkspaceInstructionsFiles,
@@ -226,12 +217,13 @@ import { makeProjectImportHandlers } from "./orchestration/projectImportRoute";
 import { makeProjectImportRepository } from "./persistence/projectImportRepository";
 import { OrchestrationEngineService } from "./orchestration/Services/OrchestrationEngine";
 import { ProviderCommandReactor } from "./orchestration/Services/ProviderCommandReactor";
-import { SidechatExpiryReactor } from "./orchestration/Services/SidechatExpiryReactor";
 import { ProjectionStateIncompleteError } from "./persistence/Errors";
 import { ProjectionSnapshotQuery } from "./orchestration/Services/ProjectionSnapshotQuery";
 import { shouldPublishThreadShellForEvent } from "./orchestration/threadShellEvents";
 import { ProviderDiscoveryService } from "./provider/Services/ProviderDiscoveryService";
-import { discoverSkillsCatalog, synaraSkillsDir } from "./provider/skillsCatalog";
+import { discoverSkillsCatalog, fhraSkillsDir } from "./provider/skillsCatalog";
+import { installSkill, previewSkillInstall } from "./provider/skillInstall";
+import { searchSkillsSh } from "./provider/skillSearch";
 import { recoverUnregisteredGitHubCheckout } from "./project/githubProjectRegistration";
 import { ProviderAdapterRegistry } from "./provider/Services/ProviderAdapterRegistry";
 import { ProviderHealth } from "./provider/Services/ProviderHealth";
@@ -284,17 +276,11 @@ import {
   WsConnectionSessionsLive,
   type WsConnectionSession,
 } from "./wsConnectionSessions";
-import { makeAccountRpcHandlers } from "./wsAccountRpc";
 import { makeMcpConnectorRpcHandlers } from "./wsMcpConnectorRpc";
-import { makeHostsRpcHandlers } from "./wsHostsRpc";
 import {
   RemoteSessionRegistryService,
   type RemoteSessionRegistry,
 } from "./remoteSessions/sessionRegistry";
-import { HostConnectionRegistryService } from "./hostConnections/registry";
-import { makeHostConnectionsPort } from "./hostConnections/port";
-import { makeSshHostRuntime } from "./hostConnections/sshHostRuntime";
-import { version as serverVersion } from "../package.json" with { type: "json" };
 import { isOwnerRole, projectProviderStatusesForWsSession } from "./wsOwnerOnly";
 import {
   negotiateWsCompatibility,
@@ -538,6 +524,60 @@ function isShellRelevantEvent(event: OrchestrationEvent): boolean {
   );
 }
 
+const localOnlyAccountAndHostsUnavailable = () =>
+  Effect.fail(
+    new WsRpcError({
+      message: "Account and remote-access features are unavailable in this local-only build.",
+      retryable: false,
+    }),
+  );
+
+// This build removes the account/sign-in and remote-host surface. The contract
+// group still declares those methods, so register inert refusals to keep the
+// handler map complete without wiring an account session, host trust, device
+// trust, or remote connectivity. Remove these keys together with the contract
+// methods when @fhra/contracts drops the account/hosts RPCs.
+const localOnlyAccountAndHostsRpcHandlers = {
+  [WS_METHODS.accountStatus]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountBillingStatus]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountBillingCheckout]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountBillingPortal]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountSendOtp]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountAuthenticateOtp]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountBeginSso]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountCompleteSso]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountCancelSso]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountUsageSummary]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountSaveInboxRecap]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountListInboxRecaps]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountDeleteInboxRecap]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountUpdateProfile]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountUploadAvatar]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountDeleteAvatar]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountDelete]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountSignOut]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.accountOpenVerificationUrl]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsList]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsUpdate]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsDelete]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsListDevices]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsRevokeDevice]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsApproveDeviceLink]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsRequestGrant]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsEnrollment]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsUnlinkLocalHost]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsListSessions]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsEndSession]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsBeginSyncKeyPairing]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsOfferSyncKey]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsReceiveSyncKey]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsConfirmSyncKey]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsRemoteAccess]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsConnect]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsDisconnect]: localOnlyAccountAndHostsUnavailable,
+  [WS_METHODS.hostsListConnections]: localOnlyAccountAndHostsUnavailable,
+};
+
 const makeWsRpcHandlersLayer = () =>
   AdmittedWsFeatureRpcGroup.toLayer(
     Effect.gen(function* () {
@@ -589,7 +629,6 @@ const makeWsRpcHandlersLayer = () =>
       const open = yield* Open;
       const orchestrationEngine = yield* OrchestrationEngineService;
       const providerCommandReactor = yield* ProviderCommandReactor;
-      const sidechatExpiryReactor = yield* SidechatExpiryReactor;
       const path = yield* Path.Path;
       const pullRequests = yield* PullRequestService;
       const pullRequestAutoFix = yield* PullRequestAutoFixService;
@@ -646,7 +685,6 @@ const makeWsRpcHandlersLayer = () =>
       const workspaceEntries = yield* WorkspaceEntries;
       const workspaceFileSystem = yield* WorkspaceFileSystem;
       const threadDiagnostics = yield* ThreadDiagnosticsQuery;
-      const remoteSessions = yield* RemoteSessionRegistryService;
       const eventStore = yield* OrchestrationEventStore;
       const providerRuntimeEvents = yield* ProviderRuntimeEventRepository;
       const readOwnerThreadDiagnostics = makeOwnerThreadDiagnosticReader({
@@ -666,13 +704,6 @@ const makeWsRpcHandlersLayer = () =>
       // group without a device engine; the handlers below then refuse cleanly
       // with the same unsupported-platform answer the backend would give.
       const deviceService = Option.getOrUndefined(yield* Effect.serviceOption(DeviceService));
-      // One per server, not per connection: it owns the credential file, and
-      // the pending sign-in attempts it tracks have to outlive the WebSocket
-      // that started them so a reconnecting client can still complete one.
-      const accountSession = createAccountSession({
-        baseDir: config.baseDir,
-        ...(config.devUrl ? { devUrl: config.devUrl } : {}),
-      });
       const computerService = Option.getOrUndefined(yield* Effect.serviceOption(ComputerService));
       const connectionSessions = yield* WsConnectionSessions;
       const computerInterests = new ComputerEventInterests(connectionSessions.onClose);
@@ -734,14 +765,6 @@ const makeWsRpcHandlersLayer = () =>
               ),
             ),
       });
-      const trackSidechatVisibility =
-        (threadId: ThreadId) =>
-        <A, E, R>(stream: Stream.Stream<A, E, R>): Stream.Stream<A, E, R> =>
-          Stream.unwrap(
-            Effect.acquireRelease(sidechatExpiryReactor.viewStarted(threadId), () =>
-              sidechatExpiryReactor.viewEnded(threadId),
-            ).pipe(Effect.as(stream)),
-          );
       const recordThreadStreamOverflow = (threadId: string, report: LiveUiStreamDropReport) =>
         threadDiagnostics
           .recordOperationalDiagnostic({
@@ -1105,7 +1128,6 @@ const makeWsRpcHandlersLayer = () =>
               Effect.logWarning("editor discovery failed", { cause }).pipe(Effect.as([])),
             ),
           ),
-          designCanvas: designCanvasAccess(),
         };
       });
 
@@ -1345,7 +1367,7 @@ const makeWsRpcHandlersLayer = () =>
 
       const rpcEffect = <A, E, R>(effect: Effect.Effect<A, E, R>, fallbackMessage: string) =>
         effect.pipe(Effect.mapError((cause) => toWsRpcError(cause, fallbackMessage)));
-      // Every canvas RPC and its event stream refuse without Synara Pro; see wsCanvasRpc.ts.
+      // The canvas RPCs and their event stream; see wsCanvasRpc.ts.
       const canvasRpcHandlers = makeCanvasRpcHandlers({
         stateDir: config.stateDir,
         projectExists: projectExistsFrom(projectionReadModelQuery.getProjectShellById),
@@ -1364,123 +1386,6 @@ const makeWsRpcHandlersLayer = () =>
         toRpcError: toWsRpcError,
       });
 
-      /**
-       * The account RPCs are owner-only, entirely — reads included; see
-       * wsAccountRpc.ts, which owns the guard, the error mappings, and the
-       * handler bodies.
-       */
-      const accountRpcHandlers = makeAccountRpcHandlers({
-        accountSession,
-        openBrowser: (url) => open.openBrowser(url),
-      });
-      const hostConnectionRegistry = yield* HostConnectionRegistryService;
-      const hostTrust = yield* RemoteHostTrustRepository;
-      const deviceTrust = yield* RemoteDeviceTrustRepository;
-      const authControlPlane = yield* AuthControlPlane;
-      const readRemoteAccountBinding = async () => {
-        const credentials = await readAccountCredentials(
-          accountStateDirectory(config.baseDir, config.devUrl),
-        );
-        if (!credentials?.userId) return undefined;
-        const local = await Effect.runPromise(serverEnvironment.getDescriptor);
-        return {
-          controllerEnvironmentId: local.environmentId,
-          accountAuthority: accountApiIssuer(credentials.accountUrl),
-          userId: credentials.userId,
-          organizationId: credentials.organizationId,
-        };
-      };
-      const sshHosts = makeSshHostRuntime({
-        config,
-        desktopVersion: serverVersion,
-        readBinding: readRemoteAccountBinding,
-        remoteEntitlement: () => accountSession.remoteEntitlement(),
-      });
-      const hostConnections = makeHostConnectionsPort({
-        accountSession,
-        registry: hostConnectionRegistry,
-        sshHosts,
-        sshExecutionScope: async (environmentId) => {
-          const binding = await readRemoteAccountBinding();
-          return binding
-            ? {
-                environmentId,
-                channel: remotePairingChannel(),
-                accountAuthority: binding.accountAuthority,
-                userId: binding.userId,
-                organizationId: binding.organizationId,
-              }
-            : undefined;
-        },
-        setDesired: async (hostId, desired) => {
-          const binding = await readRemoteAccountBinding();
-          if (binding) await Effect.runPromise(hostTrust.setDesired(binding, hostId, desired));
-        },
-        listPaired: async () => {
-          const binding = await readRemoteAccountBinding();
-          if (!binding) return [];
-          return (await Effect.runPromise(hostTrust.listPaired(binding))).map(
-            ({ hostId, environmentId }) => ({ hostId, environmentId }),
-          );
-        },
-        listDesired: async () => {
-          const binding = await readRemoteAccountBinding();
-          if (!binding) return [];
-          return (await Effect.runPromise(hostTrust.listDesired(binding))).map(
-            ({ hostId, environmentId, label }) => ({ hostId, environmentId, label }),
-          );
-        },
-        readTrust: async (host) => {
-          const credentials = await readAccountCredentials(
-            accountStateDirectory(config.baseDir, config.devUrl),
-          );
-          if (!credentials?.userId) return undefined;
-          const local = await Effect.runPromise(serverEnvironment.getDescriptor);
-          const trusted = await Effect.runPromise(
-            hostTrust.get(
-              {
-                controllerEnvironmentId: local.environmentId,
-                accountAuthority: accountApiIssuer(credentials.accountUrl),
-                userId: credentials.userId,
-                organizationId: credentials.organizationId,
-              },
-              host.environmentId,
-            ),
-          );
-          return trusted?.pairedAt && trusted.hostId === host.id
-            ? {
-                ...trusted,
-                executionScope: {
-                  environmentId: trusted.environmentId,
-                  channel: trusted.channel,
-                  accountAuthority: accountApiIssuer(credentials.accountUrl),
-                  userId: credentials.userId,
-                  organizationId: credentials.organizationId,
-                },
-              }
-            : undefined;
-        },
-      });
-      if (!remoteConnectionsUnavailableReason(config.stateDir)) {
-        const stopConnections = superviseHostConnections(hostConnections, hostConnectionRegistry);
-        yield* Effect.addFinalizer(() => Effect.sync(stopConnections));
-      }
-      const hostsRpcHandlers = makeHostsRpcHandlers({
-        remoteAccess: makeRemoteAccessManagement({
-          config,
-          environment: serverEnvironment,
-          control: authControlPlane,
-          devices: deviceTrust,
-          hosts: hostTrust,
-          account: accountSession,
-          connections: hostConnectionRegistry,
-          sshHosts,
-        }),
-        accountSession,
-        remoteSessions,
-        hostConnections,
-        sshHosts,
-      });
       const tasksEnabled = isServerBetaFeatureEnabled("tasks");
       const tasksUnavailableError = () =>
         new WsRpcError({
@@ -2033,7 +1938,6 @@ const makeWsRpcHandlersLayer = () =>
                       }),
                     ),
               ),
-              trackSidechatVisibility(input.threadId),
             ),
           ),
         [ORCHESTRATION_WS_METHODS.unsubscribeThread]: () => Effect.void,
@@ -2271,7 +2175,7 @@ const makeWsRpcHandlersLayer = () =>
                     operationId: input.operationId,
                     kind: "phase",
                     phase: "registering",
-                    message: "Adding project to Synara",
+                    message: "Adding project to Fhra",
                   });
 
                   const { command: normalizedCommand, prepareWorkspaceRoot } =
@@ -3059,31 +2963,14 @@ const makeWsRpcHandlersLayer = () =>
                       payload: { providers },
                     })),
                   ),
-                  Stream.merge(
-                    bufferLiveUiStream(serverSettings.streamViews, {
-                      label: "server.settings",
-                      onDroppedEvents: failLiveUiStreamForSnapshotResync,
-                    }).pipe(
-                      Stream.map((settings) => ({
-                        type: "settingsUpdated" as const,
-                        payload: { settings },
-                      })),
-                    ),
-                    // Synara Pro confirmed or lost: clients refetch the config and show or lock
-                    // the canvas. Only the access change rides along, not keybinding issues.
-                    Stream.callback<ServerConfigStreamEvent>((queue) =>
-                      Effect.gen(function* () {
-                        const unwatch = onDesignCanvasAccessChange((designCanvas) => {
-                          Effect.runFork(
-                            Queue.offer(queue, {
-                              type: "configUpdated",
-                              payload: { issues: [], providers: [], designCanvas },
-                            }).pipe(Effect.asVoid),
-                          );
-                        });
-                        yield* Effect.addFinalizer(() => Effect.sync(unwatch));
-                      }),
-                    ),
+                  bufferLiveUiStream(serverSettings.streamViews, {
+                    label: "server.settings",
+                    onDroppedEvents: failLiveUiStreamForSnapshotResync,
+                  }).pipe(
+                    Stream.map((settings) => ({
+                      type: "settingsUpdated" as const,
+                      payload: { settings },
+                    })),
                   ),
                 ),
               ),
@@ -3160,27 +3047,60 @@ const makeWsRpcHandlersLayer = () =>
               discoverSkillsCatalog({
                 cwd: input.cwd ?? null,
                 homeDir: config.homeDir,
-                synaraBaseDir: config.baseDir,
+                fhraBaseDir: config.baseDir,
                 includeDuplicateOrigins: true,
               }),
             ).pipe(
               Effect.map((skills) => ({
                 skills,
-                synaraSkillsDir: synaraSkillsDir(config.baseDir),
+                fhraSkillsDir: fhraSkillsDir(config.baseDir),
               })),
             ),
             "Failed to list the skills catalog",
+          ),
+        [WS_METHODS.providerPreviewSkillInstall]: (input) =>
+          rpcEffect(
+            Effect.tryPromise(() =>
+              previewSkillInstall({
+                baseDir: config.baseDir,
+                source: input.source,
+                ...(input.ref ? { ref: input.ref } : {}),
+              }),
+            ),
+            "Failed to read the skill",
+          ),
+        [WS_METHODS.providerInstallSkill]: (input) =>
+          rpcEffect(
+            Effect.tryPromise(() =>
+              installSkill({
+                baseDir: config.baseDir,
+                source: input.source,
+                ...(input.ref ? { ref: input.ref } : {}),
+              }),
+            ),
+            "Failed to install the skill",
+          ),
+        [WS_METHODS.providerSearchSkills]: (input) =>
+          rpcEffect(
+            Effect.tryPromise(() => searchSkillsSh(input.query)),
+            "Failed to search skills.sh",
           ),
         [WS_METHODS.providerListPlugins]: (input) =>
           rpcEffect(providerDiscoveryService.listPlugins(input), "Failed to list plugins"),
         [WS_METHODS.providerReadPlugin]: (input) =>
           rpcEffect(providerDiscoveryService.readPlugin(input), "Failed to read plugin"),
+        [WS_METHODS.providerFetchCustomProviderModels]: (input) =>
+          rpcEffect(fetchCustomProviderModels(input), "Failed to fetch custom provider models"),
+        [WS_METHODS.providerTestCustomProviderConnection]: (input) =>
+          rpcEffect(
+            testCustomProviderConnection(input),
+            "Failed to test the custom provider connection",
+          ),
         [WS_METHODS.providerListModels]: (input) =>
           rpcEffect(providerDiscoveryService.listModels(input), "Failed to list models"),
         [WS_METHODS.providerListAgents]: (input) =>
           rpcEffect(providerDiscoveryService.listAgents(input), "Failed to list agents"),
-        ...accountRpcHandlers,
-        ...hostsRpcHandlers,
+        ...localOnlyAccountAndHostsRpcHandlers,
         [WS_METHODS.automationList]: (input) =>
           rpcEffect(automationService.list(input), "Failed to list automations"),
         [WS_METHODS.automationGetMemory]: ({ automationId }) =>
@@ -3783,7 +3703,7 @@ export function authenticateRpcWebSocketUpgrade(input: {
     input.request.url?.searchParams.has("wsToken") ||
     input.request.headers.authorization ||
     Object.entries(input.request.cookies).some(
-      ([name, value]) => /^synara_session(?:_\d+)?$/.test(name) && Boolean(value),
+      ([name, value]) => /^fhra_session(?:_\d+)?$/.test(name) && Boolean(value),
     );
   const route = (remoteBillingEnforced: boolean): "local" | "authenticate" => {
     // The local desktop retains its private-token authority even with a stale browser cookie.
@@ -3973,7 +3893,7 @@ function makeWsNegotiateHttpRouteLayer() {
               headers: { "Cache-Control": "no-store", Vary: "Origin" },
             });
           }
-          // The desktop app fetches cross-origin (synara://app); reflect only
+          // The desktop app fetches cross-origin (fhra://app); reflect only
           // origins the WS upgrade itself would trust.
           const origin = normalizeCorsOrigin(request.headers.origin);
           const corsHeaders =

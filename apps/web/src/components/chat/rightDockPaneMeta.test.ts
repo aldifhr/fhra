@@ -1,18 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import type { ThreadId } from "@synara/contracts";
 import { type RightDockPane } from "~/rightDockStore.logic";
-import {
-  buildRightDockPaneLabelOverrides,
-  resolveRightDockPaneLabel,
-  resolveRightDockLauncherItems,
-} from "./rightDockPaneMeta";
+import { resolveRightDockLauncherItems } from "./rightDockPaneMeta";
 
 function makePane(
   input: Partial<RightDockPane> & Pick<RightDockPane, "id" | "kind">,
 ): RightDockPane {
   return {
-    threadId: null,
     diffTurnId: null,
     diffFilePath: null,
     filePath: null,
@@ -32,7 +26,7 @@ describe("resolveRightDockLauncherItems", () => {
         hasGitRepository: true,
         hasReview: true,
       }).map(({ kind }) => kind),
-    ).toEqual(["diff", "terminal", "browser", "explorer", "sidechat", "git"]);
+    ).toEqual(["diff", "terminal", "browser", "explorer", "git"]);
   });
 
   it("hides workspace-backed tools while no workspace is ready", () => {
@@ -42,7 +36,7 @@ describe("resolveRightDockLauncherItems", () => {
         hasGitRepository: false,
         hasReview: false,
       }).map(({ kind }) => kind),
-    ).toEqual(["terminal", "browser", "sidechat"]);
+    ).toEqual(["terminal", "browser"]);
   });
 
   it("hides review for a clean Git repository", () => {
@@ -52,7 +46,7 @@ describe("resolveRightDockLauncherItems", () => {
         hasGitRepository: true,
         hasReview: false,
       }).map(({ kind }) => kind),
-    ).toEqual(["terminal", "browser", "explorer", "sidechat", "git"]);
+    ).toEqual(["terminal", "browser", "explorer", "git"]);
   });
 
   it("offers the simulator only when the server can host one", () => {
@@ -65,7 +59,7 @@ describe("resolveRightDockLauncherItems", () => {
         hasReview: false,
         hasDeviceSupport: true,
       }).map(({ kind }) => kind),
-    ).toEqual(["terminal", "browser", "explorer", "sidechat", "device"]);
+    ).toEqual(["terminal", "browser", "explorer", "device"]);
 
     expect(
       resolveRightDockLauncherItems({
@@ -75,35 +69,5 @@ describe("resolveRightDockLauncherItems", () => {
         hasDeviceSupport: false,
       }).map(({ kind }) => kind),
     ).not.toContain("device");
-  });
-});
-
-describe("buildRightDockPaneLabelOverrides", () => {
-  it("uses the embedded sidechat thread title for its hidden-header tab", () => {
-    const pane = makePane({
-      id: "sidechat:thread-child",
-      kind: "sidechat",
-      threadId: "thread-child" as ThreadId,
-    });
-
-    const overrides = buildRightDockPaneLabelOverrides(
-      [pane],
-      [{ id: "thread-child", title: "Investigate the parser" }],
-    );
-
-    expect(resolveRightDockPaneLabel(pane, overrides)).toBe("Investigate the parser");
-  });
-
-  it("keeps the generic sidechat label until the child thread is hydrated", () => {
-    const pane = makePane({
-      id: "sidechat:thread-child",
-      kind: "sidechat",
-      threadId: "thread-child" as ThreadId,
-    });
-
-    const overrides = buildRightDockPaneLabelOverrides([pane], []);
-
-    expect(overrides).toBeUndefined();
-    expect(resolveRightDockPaneLabel(pane, overrides)).toBe("Side chats");
   });
 });

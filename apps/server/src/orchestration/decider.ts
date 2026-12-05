@@ -1,4 +1,4 @@
-import { importedUserMessageText } from "@synara/shared/threadTranscript";
+import { importedUserMessageText } from "@fhra/shared/threadTranscript";
 import { isDeepStrictEqual } from "node:util";
 import type {
   OrchestrationCommand,
@@ -9,11 +9,11 @@ import type {
   OrchestrationThreadPullRequestLink,
   ProjectKind,
   ThreadGoalAchievement,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   ASYNC_USER_INPUT_ALREADY_ANSWERED,
   formatAsyncUserInputResponse,
-} from "@synara/shared/asyncUserInput";
+} from "@fhra/shared/asyncUserInput";
 import {
   EventId,
   MessageId,
@@ -25,13 +25,13 @@ import {
   THREAD_GOAL_ACHIEVEMENTS_MAX_COUNT,
   TurnId,
   CommandId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   deriveAssociatedWorktreeMetadata,
   deriveAssociatedWorktreeMetadataPatch,
   workspaceRootsEqual,
-} from "@synara/shared/threadWorkspace";
-import { collectSubagentDescendants } from "@synara/shared/threadHierarchy";
+} from "@fhra/shared/threadWorkspace";
+import { collectSubagentDescendants } from "@fhra/shared/threadHierarchy";
 import {
   findPullRequestLink,
   linkPullRequest,
@@ -40,15 +40,14 @@ import {
   resolveCurrentPullRequest,
   syncDiscoveredPullRequest,
   unlinkPullRequest,
-} from "@synara/shared/threadPullRequestLinks";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
-import { autoRuntimeModeSelectionIssue } from "@synara/shared/runtimeMode";
-import { isGroupContainerKind } from "@synara/shared/projectContainers";
-import { providerSupportsNativeTurnSteering } from "@synara/shared/providerMetadata";
+} from "@fhra/shared/threadPullRequestLinks";
+import { autoRuntimeModeSelectionIssue } from "@fhra/shared/runtimeMode";
+import { isGroupContainerKind } from "@fhra/shared/projectContainers";
+import { providerSupportsNativeTurnSteering } from "@fhra/shared/providerMetadata";
 import {
   collectTailTurnIds,
   resolveTailUserMessageEditTarget,
-} from "@synara/shared/conversationEdit";
+} from "@fhra/shared/conversationEdit";
 import { Effect } from "effect";
 
 import { computerActivationMetadata } from "../computer/computerActivation.ts";
@@ -63,12 +62,6 @@ import { withProjectRelocationEvents } from "./projectRelocation.ts";
 import { buildForkThreadTitle } from "./forkThreadTitle.ts";
 import { hasNativeHandoffMessages } from "./handoff.ts";
 import { resolveStableMessageTurnId } from "./messageTurnId.ts";
-import {
-  isExpiredSidechat,
-  latestSidechatActivityAt,
-  SIDECHAT_EXPIRED_EXECUTION_MESSAGE,
-  sidechatActivityInstantsEqual,
-} from "./sidechatLifecycle.ts";
 import {
   findSpaceById,
   isLegacyHomeChatContainerRow,
@@ -128,44 +121,6 @@ const GROUP_CONTAINER_PROJECT_KIND_SET = new Set<ProjectKind>(["studio", "group"
 // Kinds that claim exclusive ownership of a workspace root. Chat containers are excluded: they
 // use placeholder roots (e.g. the home dir) that legitimately coexist with real projects.
 const WORKSPACE_OWNING_PROJECT_KIND_SET = new Set<ProjectKind>(["project", "studio", "group"]);
-
-function validateSidechatExecutionAvailable(
-  command: Pick<OrchestrationCommand, "type">,
-  thread: Pick<OrchestrationThread, "sidechatExpiredAt">,
-) {
-  return isExpiredSidechat(thread)
-    ? Effect.fail(
-        new OrchestrationCommandInvariantError({
-          commandType: command.type,
-          detail: SIDECHAT_EXPIRED_EXECUTION_MESSAGE,
-        }),
-      )
-    : Effect.void;
-}
-
-// A standalone sidechat is a top-level, user-created thread in the project's own checkout:
-// no source thread to fork or return to, no parent, no worktree or branch switch.
-function validateStandaloneSidechatCreate(
-  command: Extract<OrchestrationCommand, { type: "thread.create" }>,
-) {
-  const conflict =
-    command.sourceThreadId !== undefined ||
-    command.sourceTurnId !== undefined ||
-    command.creationSource !== undefined ||
-    command.parentThreadId != null
-      ? "A standalone side chat cannot also have a source or parent thread."
-      : (command.envMode ?? "local") !== "local" || command.worktreePath != null
-        ? "A standalone side chat runs in the project's local checkout."
-        : null;
-  return conflict === null
-    ? Effect.void
-    : Effect.fail(
-        new OrchestrationCommandInvariantError({
-          commandType: command.type,
-          detail: conflict,
-        }),
-      );
-}
 
 function validateAutoRuntimeMode(
   command: OrchestrationCommand,
@@ -856,7 +811,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         thread.settledAt != null ||
         thread.parentThreadId != null ||
         thread.interactionMode === "plan" ||
-        isExpiredSidechat(thread) ||
         thread.claudeCacheReview != null ||
         !Number.isFinite(resetMs) ||
         resetMs <= Date.parse(command.createdAt) ||
@@ -892,7 +846,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         thread.archivedAt != null ||
         thread.settledAt != null ||
         thread.parentThreadId != null ||
-        isExpiredSidechat(thread) ||
         thread.latestTurn?.turnId !== recovery.turnId ||
         thread.latestTurn.state !== "error" ||
         thread.modelSelection.provider !== recovery.provider ||
@@ -1473,15 +1426,11 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         threadId: command.threadId,
       });
       // Provider-native threads mirror subagents the provider already runs;
-      // Synara never starts a session for them, so the Auto-mode capability
+      // Fhra never starts a session for them, so the Auto-mode capability
       // check can only reject the projection (and durably poison the runtime
       // journal replaying it), never prevent an unverified Auto session.
       if (command.creationSource !== "provider_native") {
         yield* validateAutoRuntimeMode(command, command.modelSelection, command.runtimeMode);
-      }
-      const sidechatContext = command.sidechatContext ?? null;
-      if (sidechatContext !== null) {
-        yield* validateStandaloneSidechatCreate(command);
       }
       return {
         ...withEventBase({
@@ -1517,14 +1466,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
           subagentNickname: command.subagentNickname,
           subagentRole: command.subagentRole,
           forkSourceThreadId: null,
-          // A standalone sidechat starts its inactivity clock at creation, like a forked one.
-          ...(sidechatContext !== null
-            ? {
-                sidechatContext,
-                sidechatLastActivityAt: command.createdAt,
-                sidechatExpiredAt: null,
-              }
-            : {}),
           // A PR carried into a new thread comes from the PR checkout flow (or a draft that
           // inherited it), so it is an explicit link that branch discovery must not drop.
           lastKnownPr: command.lastKnownPr ?? null,
@@ -1686,12 +1627,10 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         payload: {
           threadId: command.threadId,
           projectId: command.projectId,
-          title: command.sidechatSourceThreadId
-            ? command.title
-            : buildForkThreadTitle(
-                sourceThread,
-                listThreadsByProjectId(readModel, command.projectId),
-              ),
+          title: buildForkThreadTitle(
+            sourceThread,
+            listThreadsByProjectId(readModel, command.projectId),
+          ),
           modelSelection: command.modelSelection,
           runtimeMode: command.runtimeMode,
           interactionMode: command.interactionMode,
@@ -1710,9 +1649,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
           ...(command.throughMessageId !== undefined
             ? { forkSourceMessageId: command.throughMessageId }
             : {}),
-          sidechatSourceThreadId: command.sidechatSourceThreadId,
-          sidechatLastActivityAt: command.sidechatSourceThreadId ? command.createdAt : null,
-          sidechatExpiredAt: null,
           handoff: null,
           createdAt: command.createdAt,
           updatedAt: command.createdAt,
@@ -1724,36 +1660,7 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
       // clock floors on the new thread's own createdAt/updatedAt (see
       // `threadRetention.getThreadLastActivityMs`) so a fork of an old conversation
       // is never born past the retention cutoff.
-      if (
-        command.importedMessages === "source-thread" &&
-        (command.sidechatSourceThreadId !== sourceThread.id ||
-          command.throughMessageId !== undefined)
-      ) {
-        return yield* new OrchestrationCommandInvariantError({
-          commandType: command.type,
-          detail: "Copying the complete source transcript requires a Side chat of that thread.",
-        });
-      }
-      const importedMessages =
-        command.importedMessages === "source-thread"
-          ? sourceThread.messages.flatMap((message) =>
-              (message.role === "user" || message.role === "assistant") && !message.streaming
-                ? [
-                    {
-                      messageId: MessageId.makeUnsafe(crypto.randomUUID()),
-                      role: message.role,
-                      text:
-                        message.role === "user"
-                          ? importedUserMessageText(message.text, message.id)
-                          : message.text,
-                      attachments: message.attachments,
-                      createdAt: message.createdAt,
-                      updatedAt: message.updatedAt,
-                    },
-                  ]
-                : [],
-            )
-          : command.importedMessages;
+      const importedMessages = command.importedMessages;
       const importedMessageEvents: ReadonlyArray<Omit<OrchestrationEvent, "sequence">> =
         importedMessages.map((message) => ({
           ...withEventBase({
@@ -1778,89 +1685,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         }));
 
       return [createdEvent, ...importedMessageEvents];
-    }
-
-    case "thread.sidechat.activity.record": {
-      const thread = yield* requireThread({ readModel, command, threadId: command.threadId });
-      if (!isSidechatThread(thread)) {
-        return yield* new OrchestrationCommandInvariantError({
-          commandType: command.type,
-          detail: `Thread '${command.threadId}' is not a side chat.`,
-        });
-      }
-      if (thread.sidechatExpiredAt) {
-        return yield* new OrchestrationCommandInvariantError({
-          commandType: command.type,
-          detail: `Side chat '${command.threadId}' already expired.`,
-        });
-      }
-      const lastActivityAt = latestSidechatActivityAt(
-        thread.sidechatLastActivityAt,
-        command.activityAt,
-      );
-      return {
-        ...withEventBase({
-          aggregateKind: "thread",
-          aggregateId: command.threadId,
-          occurredAt: lastActivityAt,
-          commandId: command.commandId,
-        }),
-        type: "thread.sidechat-activity-recorded",
-        payload: { threadId: command.threadId, lastActivityAt },
-      };
-    }
-
-    case "thread.sidechat.expire": {
-      const thread = yield* requireThread({ readModel, command, threadId: command.threadId });
-      if (!isSidechatThread(thread)) {
-        return yield* new OrchestrationCommandInvariantError({
-          commandType: command.type,
-          detail: `Thread '${command.threadId}' is not a side chat.`,
-        });
-      }
-      if (thread.sidechatExpiredAt) {
-        return yield* new OrchestrationCommandInvariantError({
-          commandType: command.type,
-          detail: `Side chat '${command.threadId}' already expired.`,
-        });
-      }
-      const lastActivityAt = thread.sidechatLastActivityAt ?? thread.updatedAt ?? thread.createdAt;
-      if (!sidechatActivityInstantsEqual(lastActivityAt, command.expectedLastActivityAt)) {
-        return yield* new OrchestrationCommandInvariantError({
-          commandType: command.type,
-          detail: `Side chat '${command.threadId}' became active before expiry.`,
-        });
-      }
-      if (
-        thread.latestTurn?.state === "running" ||
-        thread.session?.status === "starting" ||
-        thread.session?.status === "running"
-      ) {
-        return yield* new OrchestrationCommandInvariantError({
-          commandType: command.type,
-          detail: `Side chat '${command.threadId}' still has a running turn.`,
-        });
-      }
-      if (thread.hasPendingApprovals || thread.hasPendingUserInput) {
-        return yield* new OrchestrationCommandInvariantError({
-          commandType: command.type,
-          detail: `Side chat '${command.threadId}' still has a pending interaction.`,
-        });
-      }
-      return {
-        ...withEventBase({
-          aggregateKind: "thread",
-          aggregateId: command.threadId,
-          occurredAt: command.expiredAt,
-          commandId: command.commandId,
-        }),
-        type: "thread.sidechat-expired",
-        payload: {
-          threadId: command.threadId,
-          expectedLastActivityAt: command.expectedLastActivityAt,
-          expiredAt: command.expiredAt,
-        },
-      };
     }
 
     case "thread.delete": {
@@ -2053,8 +1877,7 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         thread.archivedAt == null &&
         thread.parentThreadId == null &&
         thread.interactionMode !== "plan" &&
-        !threadHasInFlightTurn(thread) &&
-        !isExpiredSidechat(thread);
+        !threadHasInFlightTurn(thread);
       const metadataEvent: Omit<OrchestrationEvent, "sequence"> = {
         ...withEventBase({
           aggregateKind: "thread",
@@ -2365,7 +2188,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         command,
         threadId: command.threadId,
       });
-      yield* validateSidechatExecutionAvailable(command, targetThread);
       const gatewayCompletion = command.gatewayCompletionPrecondition;
       // Stop and session-stop requests record this turn's cancellation. A stopped
       // session status alone is not one: idle provider runtimes are released routinely.
@@ -2683,7 +2505,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
           !target ||
           target.deletedAt != null ||
           target.archivedAt != null ||
-          isExpiredSidechat(target) ||
           command.hold.session.threadId !== command.threadId ||
           command.hold.session.status !== "ready" ||
           (command.review !== null &&
@@ -2816,7 +2637,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         command,
         threadId: command.threadId,
       });
-      yield* validateSidechatExecutionAvailable(command, thread);
       if (threadHasCheckpointRevertInProgress(thread)) {
         return yield* new OrchestrationCommandInvariantError({
           commandType: command.type,
@@ -2966,7 +2786,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         command,
         threadId: command.threadId,
       });
-      yield* validateSidechatExecutionAvailable(command, thread);
       yield* requireApprovalNotResponded({
         readModel,
         command,
@@ -3005,7 +2824,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         command,
         threadId: command.threadId,
       });
-      yield* validateSidechatExecutionAvailable(command, thread);
       const answers = omitNullUserInputAnswers(command);
       return {
         ...withEventBase({
@@ -3138,7 +2956,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         command,
         threadId: command.threadId,
       });
-      yield* validateSidechatExecutionAvailable(command, thread);
       if (threadHasCheckpointRevertInProgress(thread)) {
         return yield* new OrchestrationCommandInvariantError({
           commandType: command.type,
@@ -3264,7 +3081,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         command,
         threadId: command.threadId,
       });
-      yield* validateSidechatExecutionAvailable(command, thread);
       return {
         ...withEventBase({
           aggregateKind: "thread",
@@ -3289,7 +3105,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         command,
         threadId: command.threadId,
       });
-      yield* validateSidechatExecutionAvailable(command, thread);
       if (command.resumePrecondition !== undefined) {
         const violation = threadResumePreconditionViolation(thread, command.resumePrecondition);
         if (violation !== null) {
@@ -3750,7 +3565,7 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
 function usageLimitMetadataEvent(
   command: {
     readonly commandId: CommandId;
-    readonly threadId: import("@synara/contracts").ThreadId;
+    readonly threadId: import("@fhra/contracts").ThreadId;
   },
   patch: Partial<Extract<OrchestrationEvent, { type: "thread.meta-updated" }>["payload"]>,
 ): Omit<Extract<OrchestrationEvent, { type: "thread.meta-updated" }>, "sequence"> {

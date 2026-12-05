@@ -5,7 +5,7 @@ import {
   type ServerListProviderUsageInput,
   type ServerProviderUsageSnapshot,
   type ServerSettingsView,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,8 +43,8 @@ async function renderAccounts(
       {showSettings ? (
         <div className="flex items-start gap-6 p-6">
           <div
-            data-testid="usage-rail"
-            className="flex w-12 shrink-0 flex-col items-center gap-1 rounded-lg bg-sidebar py-2"
+            data-testid="usage-footer"
+            className="flex h-80 w-64 shrink-0 flex-col justify-end rounded-lg bg-sidebar p-2"
           >
             <AppRailUsage onOpenUsageSettings={onOpenUsageSettings} />
           </div>

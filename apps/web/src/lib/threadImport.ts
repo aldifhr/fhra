@@ -6,7 +6,7 @@ import type {
   ProviderComposerCapabilities,
   ProviderInstanceId,
   ProviderKind,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 import type { ProviderInstanceOption } from "../appSettings";
 

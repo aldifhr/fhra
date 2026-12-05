@@ -5,12 +5,12 @@ import { ServerEnvironment } from "../../environment/Services/ServerEnvironment"
 import { HostConnectionRegistryService } from "../../hostConnections/registry";
 import { ProjectionThreadMessageRepository } from "../../persistence/Services/ProjectionThreadMessages.ts";
 /**
- * AgentGatewayLive - Synara app-control MCP tool surface.
+ * AgentGatewayLive - Fhra app-control MCP tool surface.
  *
- * Implements the `synara_*` tools served over `POST /mcp` (streamable HTTP,
+ * Implements the `fhra_*` tools served over `POST /mcp` (streamable HTTP,
  * stateless JSON responses). Every provider session gets this endpoint plus a
  * thread-bound bearer token injected at session start, so any agent running in
- * a Synara thread can list/read/create/steer threads and manage heartbeat
+ * a Fhra thread can list/read/create/steer threads and manage heartbeat
  * automations - the same host-tool pattern the Codex desktop app uses.
  *
  * All tools delegate to existing services (OrchestrationEngine dispatch,
@@ -29,7 +29,8 @@ import {
   INLINE_VISUAL_ACTIVITY_KIND,
   CANVAS_TURN_ACTIVITY_KIND,
   EventId,
-  SYNARA_GATEWAY_MAX_THREADS_PER_OPERATION,
+  FHRA_GATEWAY_MAX_THREADS_PER_OPERATION,
+  HUB_ROLE_ID_MAX_LENGTH,
   MessageId,
   ProjectId,
   THREAD_GOAL_MAX_CHARS,
@@ -46,11 +47,11 @@ import {
   type RuntimeMode,
   type ServerProviderStatus,
   type TurnDispatchMode,
-} from "@synara/contracts";
-import { runtimeModeEscalatesPrivilege } from "@synara/shared/runtimeMode";
-import { INLINE_VISUALS_BETA_FEATURE } from "@synara/shared/betaFeatures";
-import { pullRequestLinkKey, visiblePullRequestLinks } from "@synara/shared/threadPullRequestLinks";
-import { deriveProviderInstances, isProviderKind } from "@synara/shared/providerInstances";
+} from "@fhra/contracts";
+import { runtimeModeEscalatesPrivilege } from "@fhra/shared/runtimeMode";
+import { INLINE_VISUALS_BETA_FEATURE } from "@fhra/shared/betaFeatures";
+import { pullRequestLinkKey, visiblePullRequestLinks } from "@fhra/shared/threadPullRequestLinks";
+import { deriveProviderInstances, isProviderKind } from "@fhra/shared/providerInstances";
 import { Effect, Layer, Option } from "effect";
 
 import { GitCore } from "../../git/Services/GitCore.ts";
@@ -111,6 +112,7 @@ import { OrchestrationCommandReceiptRepository } from "../../persistence/Service
 import { QueuedTurnPromotionRepository } from "../../persistence/Services/QueuedTurnPromotions";
 import { HubWorkRepository } from "../../persistence/Services/HubWorkRepository";
 import { ProjectAgentRepository } from "../../persistence/Services/ProjectAgentRepository";
+import type { AgentGatewayCapability } from "../Services/AgentGatewaySessionRegistry.ts";
 import { ManagedAttachmentRepository } from "../../persistence/Services/ManagedAttachments";
 import { resolveHubWorkSource, renderHubWorkPrompt } from "../hubWorkSource";
 import { cloneDelegatedAttachments } from "../delegatedAttachments";
@@ -129,7 +131,7 @@ import {
   makeAgentGatewayComputerTools,
   type AgentGatewayComputerToolsOptions,
 } from "../computerTools.ts";
-import { isSynaraComputerToolFamilyName } from "../computerToolPermission.ts";
+import { isFhraComputerToolFamilyName } from "../computerToolPermission.ts";
 import { ComputerService } from "../../computer/Services/ComputerService.ts";
 import { computerApprovalGate } from "../../computer/ComputerApprovalGate.ts";
 import { makeComputerForegroundConsent } from "../computerForegroundConsent.ts";
@@ -172,7 +174,7 @@ const providerInstanceAvailability = (
 // tool definition, so repeating the full policy here adds tens of thousands of
 // context characters per round without adding authority or safety.
 const AGENT_GATEWAY_INSTRUCTIONS =
-  "Synara tools are thread-scoped. Use browser_* only for Synara's shared in-app browser runtime; follow the provider-delivered <synara_host_context> for full policy.";
+  "Fhra tools are thread-scoped. Use browser_* only for Fhra's shared in-app browser runtime; follow the provider-delivered <fhra_host_context> for full policy.";
 
 function readThreadGoalArg(args: Record<string, unknown>): string {
   if (!("goal" in args)) {
@@ -425,6 +427,21 @@ export const makeAgentGateway = Effect.gen(function* () {
   const projectRepository = Option.getOrUndefined(
     yield* Effect.serviceOption(ProjectAgentRepository),
   );
+  // A Hub worker's frozen role narrows its gateway capabilities. The record is
+  // read per request so the ceiling follows the frozen task, not a re-lease.
+  const resolveCallerCapabilityCeiling = (
+    threadId: string,
+  ): Effect.Effect<ReadonlySet<AgentGatewayCapability> | null> =>
+    hubRepository === undefined
+      ? Effect.succeed(null)
+      : hubRepository.findByWorker(ThreadId.makeUnsafe(threadId)).pipe(
+          Effect.map((record) =>
+            record?.roleCapabilities === undefined
+              ? null
+              : new Set<AgentGatewayCapability>(record.roleCapabilities),
+          ),
+          Effect.catch(() => Effect.succeed(null)),
+        );
   const attachmentRepository = Option.getOrUndefined(
     yield* Effect.serviceOption(ManagedAttachmentRepository),
   );
@@ -487,13 +504,13 @@ export const makeAgentGateway = Effect.gen(function* () {
     maxItems: 16,
     items: { type: "string" },
     description:
-      "IDs of original human messages in this coordinator conversation. Omit only when delegating the current human turn. Synara forwards their canonical text and attachments.",
+      "IDs of original human messages in this coordinator conversation. Omit only when delegating the current human turn. Fhra forwards their canonical text and attachments.",
   };
   const taskKeySchema = {
     type: "string",
     maxLength: 128,
     description:
-      "Stable identity of this task inside the request. In a Hub, pass one short lowercase key per task (letters, digits, '.', '_', ':', '-'). Synara freezes the key at the first decision, so retrying or restarting with the same key reuses the same worker instead of creating a second one, while a new key adds a new task from the same original message. Ignore this outside Hubs.",
+      "Stable identity of this task inside the request. In a Hub, pass one short lowercase key per task (letters, digits, '.', '_', ':', '-'). Fhra freezes the key at the first decision, so retrying or restarting with the same key reuses the same worker instead of creating a second one, while a new key adds a new task from the same original message. Ignore this outside Hubs.",
   };
   const routingReasonSchema = {
     type: "string",
@@ -501,14 +518,20 @@ export const makeAgentGateway = Effect.gen(function* () {
     description:
       "One short sentence explaining to the user why this task is routed to a worker. Recorded with the task card; it grants no permission.",
   };
+  const roleIdSchema = {
+    type: "string",
+    maxLength: HUB_ROLE_ID_MAX_LENGTH,
+    description:
+      "Role from this Hub's configured roster. The Hub validates and freezes it with the task. Ignore outside Hubs, and omit when no roster is configured.",
+  };
 
   const createThreads: ToolEntry = {
     requiredCapability: "thread:write",
     requiresActiveTurn: true,
     definition: {
-      name: "synara_create_threads",
+      name: "fhra_create_threads",
       description:
-        "Create an exact batch of 1–20 standalone Synara threads. Hub coordinators instead submit durable workItems to the Hub queue: accepted does not mean started, and workerThreadId is available after admission. Give each Hub task a stable taskKey: the Hub freezes that key at the first decision, so a retry after a crash or a restart replays the same worker, while a new key from the same original message adds another task. Worktree threads start on a Synara-managed temporary branch pinned at baseRef (or the selected checkout's HEAD) and copy local checkout changes plus .worktreeinclude files when the ref is that checkout's HEAD; on the first turn Synara may rename the branch after the prompt and publish it. Validation/preflight failures create nothing and may be corrected with the same requestId; durable retries replay the exact operation. Each created thread's result includes a ready-to-use link (`thread://<threadId>`); when you mention a thread in a message to the user, write it as a markdown link like [title](thread://<threadId>).",
+        "Create an exact batch of 1–20 standalone Fhra threads. Hub coordinators instead submit durable workItems to the Hub queue: accepted does not mean started, and workerThreadId is available after admission. Give each Hub task a stable taskKey: the Hub freezes that key at the first decision, so a retry after a crash or a restart replays the same worker, while a new key from the same original message adds another task. Worktree threads start on a Fhra-managed temporary branch pinned at baseRef (or the selected checkout's HEAD) and copy local checkout changes plus .worktreeinclude files when the ref is that checkout's HEAD; on the first turn Fhra may rename the branch after the prompt and publish it. Validation/preflight failures create nothing and may be corrected with the same requestId; durable retries replay the exact operation. Each created thread's result includes a ready-to-use link (`thread://<threadId>`); when you mention a thread in a message to the user, write it as a markdown link like [title](thread://<threadId>).",
       inputSchema: {
         type: "object",
         properties: {
@@ -525,7 +548,7 @@ export const makeAgentGateway = Effect.gen(function* () {
           threads: {
             type: "array",
             minItems: 1,
-            maxItems: SYNARA_GATEWAY_MAX_THREADS_PER_OPERATION,
+            maxItems: FHRA_GATEWAY_MAX_THREADS_PER_OPERATION,
             items: {
               type: "object",
               properties: {
@@ -537,6 +560,7 @@ export const makeAgentGateway = Effect.gen(function* () {
                 contextMessageIds: contextMessageIdsSchema,
                 taskKey: taskKeySchema,
                 routingReason: routingReasonSchema,
+                roleId: roleIdSchema,
                 prompt: { type: "string" },
                 title: { type: "string" },
                 target: {
@@ -565,7 +589,7 @@ export const makeAgentGateway = Effect.gen(function* () {
         additionalProperties: false,
       },
       annotations: {
-        title: "Create Synara threads",
+        title: "Create Fhra threads",
         readOnlyHint: false,
         destructiveHint: true,
         idempotentHint: true,
@@ -579,9 +603,9 @@ export const makeAgentGateway = Effect.gen(function* () {
     requiredCapability: "thread:write",
     requiresActiveTurn: true,
     definition: {
-      name: "synara_create_thread",
+      name: "fhra_create_thread",
       description:
-        "Create exactly one standalone Synara thread. Hub coordinators receive a durable workItems entry that can remain queued until a worker slot is available; pass a stable taskKey so a retry after a crash or restart reuses the same worker. Worktree threads start on a Synara-managed temporary branch pinned at baseRef; on the first turn Synara may rename the branch after the prompt and publish it. For two or more threads use one synara_create_threads call instead. The result includes a ready-to-use link (`thread://<threadId>`); when you mention the thread in a message to the user, write it as a markdown link like [title](thread://<threadId>).",
+        "Create exactly one standalone Fhra thread. Hub coordinators receive a durable workItems entry that can remain queued until a worker slot is available; pass a stable taskKey so a retry after a crash or restart reuses the same worker. Worktree threads start on a Fhra-managed temporary branch pinned at baseRef; on the first turn Fhra may rename the branch after the prompt and publish it. For two or more threads use one fhra_create_threads call instead. The result includes a ready-to-use link (`thread://<threadId>`); when you mention the thread in a message to the user, write it as a markdown link like [title](thread://<threadId>).",
       inputSchema: {
         type: "object",
         properties: {
@@ -599,6 +623,7 @@ export const makeAgentGateway = Effect.gen(function* () {
           contextMessageIds: contextMessageIdsSchema,
           taskKey: taskKeySchema,
           routingReason: routingReasonSchema,
+          roleId: roleIdSchema,
           prompt: { type: "string" },
           title: { type: "string" },
           target: {
@@ -628,7 +653,7 @@ export const makeAgentGateway = Effect.gen(function* () {
         additionalProperties: false,
       },
       annotations: {
-        title: "Create a Synara thread",
+        title: "Create a Fhra thread",
         readOnlyHint: false,
         destructiveHint: true,
         idempotentHint: true,
@@ -656,6 +681,7 @@ export const makeAgentGateway = Effect.gen(function* () {
           "contextMessageIds",
           "taskKey",
           "routingReason",
+          "roleId",
           "projectId",
           "environment",
           "baseRef",
@@ -703,7 +729,7 @@ export const makeAgentGateway = Effect.gen(function* () {
     requiredCapability: "thread:write",
     requiresActiveTurn: true,
     definition: {
-      name: "synara_send_message",
+      name: "fhra_send_message",
       description: FOLLOW_UP_DISPATCH_DESCRIPTION,
       inputSchema: {
         type: "object",
@@ -720,7 +746,7 @@ export const makeAgentGateway = Effect.gen(function* () {
         required: ["threadId", "message"],
         additionalProperties: false,
       },
-      annotations: { title: "Send a Synara message", ...WRITE_TOOL_ANNOTATIONS },
+      annotations: { title: "Send a Fhra message", ...WRITE_TOOL_ANNOTATIONS },
     },
     handler: (args, context) =>
       Effect.gen(function* () {
@@ -882,8 +908,8 @@ export const makeAgentGateway = Effect.gen(function* () {
     requiredCapability: "thread:write",
     requiresActiveTurn: true,
     definition: {
-      name: "synara_interrupt_thread",
-      description: "Interrupt the running turn of a Synara thread.",
+      name: "fhra_interrupt_thread",
+      description: "Interrupt the running turn of a Fhra thread.",
       inputSchema: {
         type: "object",
         properties: {
@@ -892,7 +918,7 @@ export const makeAgentGateway = Effect.gen(function* () {
         required: ["threadId"],
         additionalProperties: false,
       },
-      annotations: { title: "Interrupt a Synara thread", ...WRITE_TOOL_ANNOTATIONS },
+      annotations: { title: "Interrupt a Fhra thread", ...WRITE_TOOL_ANNOTATIONS },
     },
     handler: (args, context) =>
       Effect.gen(function* () {
@@ -929,8 +955,8 @@ export const makeAgentGateway = Effect.gen(function* () {
     requiredCapability: "thread:write",
     requiresActiveTurn: true,
     definition: {
-      name: "synara_set_thread_title",
-      description: "Rename a Synara thread.",
+      name: "fhra_set_thread_title",
+      description: "Rename a Fhra thread.",
       inputSchema: {
         type: "object",
         properties: {
@@ -940,7 +966,7 @@ export const makeAgentGateway = Effect.gen(function* () {
         required: ["threadId", "title"],
         additionalProperties: false,
       },
-      annotations: { title: "Rename a Synara thread", ...WRITE_TOOL_ANNOTATIONS },
+      annotations: { title: "Rename a Fhra thread", ...WRITE_TOOL_ANNOTATIONS },
     },
     handler: (args, context) =>
       Effect.gen(function* () {
@@ -988,9 +1014,9 @@ export const makeAgentGateway = Effect.gen(function* () {
     requiredCapability: "thread:write",
     requiresActiveTurn: true,
     definition: {
-      name: "synara_set_thread_pull_request",
+      name: "fhra_set_thread_pull_request",
       description:
-        "Link a pull request to a Synara thread. A thread can have several; linking adds to the list and never replaces other links, and linking an already-linked PR only refreshes it and succeeds with wasLinked=true. Link each PR you create, take over, or push to for the thread's work, including every PR of a stack. Do not link PRs you only read, review, or mention. Defaults to your own thread when threadId is omitted.",
+        "Link a pull request to a Fhra thread. A thread can have several; linking adds to the list and never replaces other links, and linking an already-linked PR only refreshes it and succeeds with wasLinked=true. Link each PR you create, take over, or push to for the thread's work, including every PR of a stack. Do not link PRs you only read, review, or mention. Defaults to your own thread when threadId is omitted.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1057,9 +1083,9 @@ export const makeAgentGateway = Effect.gen(function* () {
     requiredCapability: "thread:write",
     requiresActiveTurn: true,
     definition: {
-      name: "synara_unlink_thread_pull_request",
+      name: "fhra_unlink_thread_pull_request",
       description:
-        "Remove a pull request link from a Synara thread, for example one linked by mistake. This only removes the association: it does not close, merge, or change the pull request on GitHub. Succeeds with wasLinked=false when the PR was not linked. Defaults to your own thread when threadId is omitted.",
+        "Remove a pull request link from a Fhra thread, for example one linked by mistake. This only removes the association: it does not close, merge, or change the pull request on GitHub. Succeeds with wasLinked=false when the PR was not linked. Defaults to your own thread when threadId is omitted.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1106,9 +1132,9 @@ export const makeAgentGateway = Effect.gen(function* () {
     requiredCapability: "thread:write",
     requiresActiveTurn: true,
     definition: {
-      name: "synara_set_thread_archived",
+      name: "fhra_set_thread_archived",
       description:
-        "Archive or unarchive a Synara thread. Defaults to your own thread when threadId is omitted.",
+        "Archive or unarchive a Fhra thread. Defaults to your own thread when threadId is omitted.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1118,7 +1144,7 @@ export const makeAgentGateway = Effect.gen(function* () {
         required: ["archived"],
         additionalProperties: false,
       },
-      annotations: { title: "Update a Synara thread", ...WRITE_TOOL_ANNOTATIONS },
+      annotations: { title: "Update a Fhra thread", ...WRITE_TOOL_ANNOTATIONS },
     },
     handler: (args, context) =>
       Effect.gen(function* () {
@@ -1162,9 +1188,9 @@ export const makeAgentGateway = Effect.gen(function* () {
     requiredCapability: "thread:write",
     requiresActiveTurn: true,
     definition: {
-      name: "synara_set_thread_goal",
+      name: "fhra_set_thread_goal",
       description:
-        "Set a persistent goal for a thread. Only set a goal when the user has explicitly asked for one (for example, 'keep working until X' or 'the goal of this thread is Y') or when dispatching a thread explicitly created to pursue a stated objective. Do NOT infer or invent goals from ordinary tasks or set one as a side effect of normal work. Clearing requires the same explicit user intent. When the active goal's objective has been accomplished, pass achieved: true instead of clearing: Synara records the achievement (with the time it took) and clears the goal. If the same external blocker prevents meaningful progress for three consecutive goal turns, pass blocked: true to pause the goal. Do not mark a goal blocked merely because the work is difficult, incomplete, or would benefit from clarification.",
+        "Set a persistent goal for a thread. Only set a goal when the user has explicitly asked for one (for example, 'keep working until X' or 'the goal of this thread is Y') or when dispatching a thread explicitly created to pursue a stated objective. Do NOT infer or invent goals from ordinary tasks or set one as a side effect of normal work. Clearing requires the same explicit user intent. When the active goal's objective has been accomplished, pass achieved: true instead of clearing: Fhra records the achievement (with the time it took) and clears the goal. If the same external blocker prevents meaningful progress for three consecutive goal turns, pass blocked: true to pause the goal. Do not mark a goal blocked merely because the work is difficult, incomplete, or would benefit from clarification.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1192,7 +1218,7 @@ export const makeAgentGateway = Effect.gen(function* () {
         required: [],
         additionalProperties: false,
       },
-      annotations: { title: "Set a Synara thread goal", ...WRITE_TOOL_ANNOTATIONS },
+      annotations: { title: "Set a Fhra thread goal", ...WRITE_TOOL_ANNOTATIONS },
     },
     handler: (args, context) =>
       Effect.gen(function* () {
@@ -1472,7 +1498,7 @@ export const makeAgentGateway = Effect.gen(function* () {
           kind: COMPUTER_SETUP_REQUIRED_ACTIVITY_KIND,
           summary: "Computer control needs setup",
           // The grant names ride along so the card can say which permission is
-          // missing rather than "a permission Synara needs"; an empty list is a
+          // missing rather than "a permission Fhra needs"; an empty list is a
           // backend that refused without naming one, and the card falls back.
           // The build signature rides with them because on a locally built copy
           // the switch in System Settings can already be on — its grant pinned
@@ -1718,7 +1744,7 @@ export const makeAgentGateway = Effect.gen(function* () {
             envMode: "local",
             branch: null,
             worktreePath: null,
-            creationSource: "synara_mcp",
+            creationSource: "fhra_mcp",
             sourceThreadId: ThreadId.makeUnsafe(sourceThreadId),
             ...(sourceTurnId !== null ? { sourceTurnId: TurnId.makeUnsafe(sourceTurnId) } : {}),
             createdAt: isoNow(),
@@ -1793,6 +1819,26 @@ export const makeAgentGateway = Effect.gen(function* () {
           // An identical retry reuses the command id with a later timestamp. The
           // first attempt already recorded this visual, so the retry succeeds.
           Effect.catchTag("OrchestrationCommandIdentityCollisionError", () => Effect.void),
+          // A Hub task's card mirrors what its worker publishes, so the
+          // coordinator sees the same options without opening the worker thread.
+          Effect.tap(() =>
+            hubGateway === null
+              ? Effect.void
+              : hubGateway.service
+                  .recordVisual({
+                    callerThreadId: ThreadId.makeUnsafe(threadId),
+                    // Spelled out: the activity payload always carries a format.
+                    visual: { ...payload, format: payload.format ?? "html" },
+                  })
+                  .pipe(
+                    Effect.catch((error) =>
+                      Effect.logWarning("Failed to mirror a Hub worker visual", {
+                        threadId,
+                        error: String(error),
+                      }),
+                    ),
+                  ),
+          ),
         );
     },
   });
@@ -1841,7 +1887,7 @@ export const makeAgentGateway = Effect.gen(function* () {
     });
 
     const tools: ReadonlyArray<ToolEntry> = [
-      // Stable and Beta; each canvas tool withholds itself without Synara Pro (designCanvasToolRefusal).
+      // Canvas tools (Stable and Beta).
       ...canvasTools,
       ...readTools,
       ...diagnosticTools,
@@ -1926,15 +1972,16 @@ export const makeAgentGateway = Effect.gen(function* () {
           : tools,
       onCapabilityDenied: surfaceCapabilityDenial,
       // Namespace-insensitive: a session that never saw the catalog reaches
-      // for prefixed spellings (synara_computer_click,
-      // mcp__synara__computer_click). Those must deny with the card, never die
+      // for prefixed spellings (fhra_computer_click,
+      // mcp__fhra__computer_click). Those must deny with the card, never die
       // as Unknown-tool. The exact set stays as a backstop for any catalog
       // computer name outside the static family list.
       isComputerToolName: (toolName) =>
-        computerToolNames.has(toolName) || isSynaraComputerToolFamilyName(toolName),
+        computerToolNames.has(toolName) || isFhraComputerToolFamilyName(toolName),
       computerControlCapability: COMPUTER_CONTROL_CAPABILITY,
       instructions: AGENT_GATEWAY_INSTRUCTIONS,
       requireThreadShell,
+      resolveCallerCapabilityCeiling,
     });
 
     cachedGatewayRuntime = { tools, handleMcpPost };

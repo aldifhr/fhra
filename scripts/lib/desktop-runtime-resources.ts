@@ -2,7 +2,7 @@
 // Purpose: Stages runtime resources without bundling installer-only artwork.
 // Layer: Release/build helper
 
-import type { SynaraPackagedDesktopFlavor } from "@synara/shared/desktopIdentity";
+import type { FhraPackagedDesktopFlavor } from "@fhra/shared/desktopIdentity";
 import { Effect, FileSystem, Path } from "effect";
 
 import { BETA_ASSET_PATHS, BRAND_ASSET_PATHS } from "./brand-assets.ts";
@@ -14,7 +14,7 @@ import { BETA_ASSET_PATHS, BRAND_ASSET_PATHS } from "./brand-assets.ts";
 const BUNDLE_ONLY_RESOURCE_ENTRIES = new Set([
   "dmgly",
   "Assets.car",
-  "Synara.icns",
+  "Fhra.icns",
   "cua-driver",
   "cloudflared",
 ]);
@@ -22,7 +22,7 @@ const BUNDLE_ONLY_RESOURCE_ENTRIES = new Set([
 export const stageDesktopRuntimeResources = Effect.fn("stageDesktopRuntimeResources")(function* (
   buildResourcesDir: string,
   runtimeResourcesDir: string,
-  options?: { readonly flavor: SynaraPackagedDesktopFlavor; readonly repositoryRoot: string },
+  options?: { readonly flavor: FhraPackagedDesktopFlavor; readonly repositoryRoot: string },
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;

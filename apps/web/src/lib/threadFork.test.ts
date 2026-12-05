@@ -4,7 +4,7 @@ import {
   ThreadId,
   type NativeApi,
   type ThreadHandoffImportedMessage,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Thread } from "../types";
@@ -15,8 +15,6 @@ type ForkCandidate = Parameters<typeof canForkThread>[0]["thread"];
 function threadWith(overrides: { parentThreadId?: string }, streaming: boolean): ForkCandidate {
   return {
     parentThreadId: null,
-    sidechatSourceThreadId: null,
-    sidechatContext: null,
     messages: [{ role: "assistant", streaming }],
     ...overrides,
   } as ForkCandidate;

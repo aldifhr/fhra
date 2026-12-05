@@ -1,11 +1,9 @@
 "use client";
 
-import { canvasDockHostId } from "~/rightDockStore.logic";
-
 import { Toast, type ToastObject } from "@base-ui/react/toast";
 import { useMemo, useEffect, useEffectEvent, useState, type CSSProperties } from "react";
 import { useParams } from "@tanstack/react-router";
-import { ThreadId, type DesktopDiagnosticIssue } from "@synara/contracts";
+import { ThreadId, type DesktopDiagnosticIssue } from "@fhra/contracts";
 import { reportHandledIssue } from "~/lib/rendererErrorDiagnostics";
 import { DiagnosticReportAction } from "../DiagnosticReportAction";
 import { CopyTextButton } from "./copyTextButton";
@@ -39,7 +37,6 @@ import {
 } from "./notificationSurface";
 import { useDiffRouteSearch } from "../../hooks/useDiffRouteSearch";
 import { selectSplitView, useSplitViewStore } from "../../splitViewStore";
-import { selectRightDockState, useRightDockStore } from "../../rightDockStore";
 import {
   resolveVisibleToastThreadIds,
   shouldRenderToastForVisibleThreads,
@@ -156,7 +153,6 @@ function shouldRenderForActiveThread(
 }
 
 function useVisibleThreadIdsFromRoute(): ReadonlySet<ThreadId> {
-  const canvasWorkId = useParams({ strict: false, select: (params) => params.workId ?? null });
   const activeThreadId = useParams({
     strict: false,
     select: (params) =>
@@ -166,18 +162,10 @@ function useVisibleThreadIdsFromRoute(): ReadonlySet<ThreadId> {
   const splitView = useSplitViewStore(
     useMemo(() => selectSplitView(routeSearch.splitViewId ?? null), [routeSearch.splitViewId]),
   );
-  const rightDockState = useRightDockStore(
-    useMemo(
-      () => selectRightDockState(canvasWorkId ? canvasDockHostId(canvasWorkId) : activeThreadId),
-      [activeThreadId, canvasWorkId],
-    ),
-  );
 
   return resolveVisibleToastThreadIds({
     activeThreadId,
     splitView,
-    rightDockRendered: routeSearch.view !== "editor",
-    rightDockState,
   });
 }
 

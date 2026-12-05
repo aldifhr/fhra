@@ -4,7 +4,7 @@ import type {
   ProviderInstanceId,
   RuntimeMode,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 export function deriveTurnStartModelSelection(input: {
   readonly currentModelSelection: ModelSelection;
@@ -19,7 +19,7 @@ export function deriveTurnStartModelSelection(input: {
     : input.currentModelSelection;
 }
 
-// Sidechats and handoffs import source transcript rows for provider context.
+// Handoffs import source transcript rows for provider context.
 // Those imports must not freeze the first-turn provider the way native history does.
 export function countNativeTurnStartMessages(
   messages: ReadonlyArray<{ readonly source?: string | null }>,

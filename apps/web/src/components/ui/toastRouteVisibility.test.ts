@@ -1,4 +1,4 @@
-import { ProjectId, ThreadId } from "@synara/contracts";
+import { ProjectId, ThreadId } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -10,7 +10,6 @@ import type { SplitView } from "../../splitViewStore";
 const PROJECT_ID = ProjectId.makeUnsafe("project-1");
 const THREAD_A = ThreadId.makeUnsafe("thread-a");
 const THREAD_B = ThreadId.makeUnsafe("thread-b");
-const THREAD_C = ThreadId.makeUnsafe("thread-c");
 
 function createSplitView(): SplitView {
   const firstLeaf = {
@@ -56,114 +55,20 @@ function createSplitView(): SplitView {
 }
 
 describe("resolveVisibleToastThreadIds", () => {
-  it("includes the active sidechat when its host dock is visible", () => {
+  it("includes the active thread in a single chat", () => {
     expect(
       resolveVisibleToastThreadIds({
         activeThreadId: THREAD_A,
         splitView: null,
-        rightDockRendered: true,
-        rightDockState: {
-          open: true,
-          activePaneId: "sidechat-pane",
-          panes: [
-            {
-              id: "sidechat-pane",
-              kind: "sidechat",
-              threadId: THREAD_B,
-              diffTurnId: null,
-              diffFilePath: null,
-              filePath: null,
-              pullRequestProjectId: null,
-              pullRequestRepository: null,
-              pullRequestNumber: null,
-              pullRequestInitialTab: null,
-            },
-          ],
-        },
-      }),
-    ).toEqual(new Set([THREAD_A, THREAD_B]));
-  });
-
-  it("does not treat hidden or inactive sidechat panes as visible", () => {
-    expect(
-      resolveVisibleToastThreadIds({
-        activeThreadId: THREAD_A,
-        splitView: null,
-        rightDockRendered: true,
-        rightDockState: {
-          open: false,
-          activePaneId: "sidechat-pane",
-          panes: [
-            {
-              id: "sidechat-pane",
-              kind: "sidechat",
-              threadId: THREAD_B,
-              diffTurnId: null,
-              diffFilePath: null,
-              filePath: null,
-              pullRequestProjectId: null,
-              pullRequestRepository: null,
-              pullRequestNumber: null,
-              pullRequestInitialTab: null,
-            },
-          ],
-        },
       }),
     ).toEqual(new Set([THREAD_A]));
   });
 
-  it("ignores persisted dock state while the editor route hides the dock", () => {
-    expect(
-      resolveVisibleToastThreadIds({
-        activeThreadId: THREAD_A,
-        splitView: null,
-        rightDockRendered: false,
-        rightDockState: {
-          open: true,
-          activePaneId: "sidechat-pane",
-          panes: [
-            {
-              id: "sidechat-pane",
-              kind: "sidechat",
-              threadId: THREAD_B,
-              diffTurnId: null,
-              diffFilePath: null,
-              filePath: null,
-              pullRequestProjectId: null,
-              pullRequestRepository: null,
-              pullRequestNumber: null,
-              pullRequestInitialTab: null,
-            },
-          ],
-        },
-      }),
-    ).toEqual(new Set([THREAD_A]));
-  });
-
-  it("ignores persisted dock state while the route is rendering a split", () => {
+  it("includes every thread rendered in a split", () => {
     expect(
       resolveVisibleToastThreadIds({
         activeThreadId: THREAD_A,
         splitView: createSplitView(),
-        rightDockRendered: true,
-        rightDockState: {
-          open: true,
-          activePaneId: "sidechat-pane",
-          panes: [
-            {
-              id: "sidechat-pane",
-              kind: "sidechat",
-              threadId: THREAD_C,
-              diffTurnId: null,
-              diffFilePath: null,
-              filePath: null,
-              pullRequestProjectId: null,
-              pullRequestRepository: null,
-              pullRequestNumber: null,
-              pullRequestInitialTab: null,
-            },
-          ],
-        },
       }),
     ).toEqual(new Set([THREAD_A, THREAD_B]));
   });

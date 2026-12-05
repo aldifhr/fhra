@@ -13,19 +13,19 @@ import type {
   SpaceId,
   ThreadId,
   TurnId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   APPROVAL_ALREADY_ANSWERED_INVARIANT_MARKER,
   THREAD_NOT_ARCHIVED_INVARIANT_MARKER,
-} from "@synara/shared/errorMessages";
+} from "@fhra/shared/errorMessages";
 import {
   isGroupContainerKind,
   isLegacyHomeChatContainerRow as isSharedLegacyHomeChatContainerRow,
   isOrdinaryProjectRow as isSharedOrdinaryProjectRow,
-} from "@synara/shared/projectContainers";
-import { isPendingInteractionAwaitingResponse } from "@synara/shared/pendingInteractions";
-import { findProjectFolderProblem } from "@synara/shared/projectFolders";
-import { normalizeWorkspaceRootForComparison } from "@synara/shared/threadWorkspace";
+} from "@fhra/shared/projectContainers";
+import { isPendingInteractionAwaitingResponse } from "@fhra/shared/pendingInteractions";
+import { findProjectFolderProblem } from "@fhra/shared/projectFolders";
+import { normalizeWorkspaceRootForComparison } from "@fhra/shared/threadWorkspace";
 import { Effect } from "effect";
 
 import { OrchestrationCommandInvariantError } from "./Errors.ts";
@@ -59,7 +59,7 @@ export function threadHasInFlightTurn(thread: {
 }
 
 /**
- * True when a Stop, or a stop of the idle session, cancelled `turnId`. Work Synara
+ * True when a Stop, or a stop of the idle session, cancelled `turnId`. Work Fhra
  * would start on its own to follow that turn must not run. The field predates this
  * use and keeps its usage-limit name.
  */

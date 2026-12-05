@@ -3,12 +3,12 @@
 // Layer: Runtime gate (consumed by settings projection and provider messaging)
 // Exports: SERVER_DESKTOP_FLAVOR, isServerBetaFeatureEnabled
 
-import { desktopFlavorFromBundleId, isBetaFeatureEnabled } from "@synara/shared/betaFeatures";
-import { SYNARA_DESKTOP_BUNDLE_ID_ENV } from "@synara/shared/desktopIdentity";
+import { desktopFlavorFromBundleId, isBetaFeatureEnabled } from "@fhra/shared/betaFeatures";
+import { FHRA_DESKTOP_BUNDLE_ID_ENV } from "@fhra/shared/desktopIdentity";
 
 /** The hosting desktop's flavor; "unknown" (non-desktop hosts) keeps Beta-only features on. */
 export const SERVER_DESKTOP_FLAVOR = desktopFlavorFromBundleId(
-  process.env[SYNARA_DESKTOP_BUNDLE_ID_ENV],
+  process.env[FHRA_DESKTOP_BUNDLE_ID_ENV],
 );
 
 export const isServerBetaFeatureEnabled = (feature: string): boolean =>

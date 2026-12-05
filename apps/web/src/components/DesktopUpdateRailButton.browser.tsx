@@ -1,6 +1,6 @@
 import "../index.css";
 
-import { DEFAULT_SERVER_SETTINGS_VIEW, type DesktopUpdateState } from "@synara/contracts";
+import { DEFAULT_SERVER_SETTINGS_VIEW, type DesktopUpdateState } from "@fhra/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { page, userEvent } from "vitest/browser";
@@ -22,14 +22,7 @@ import { getAppTypographyScale } from "~/lib/appTypography";
 import { CircleQuestionIcon } from "~/lib/icons";
 import { serverQueryKeys } from "~/lib/serverReactQuery";
 import { resolveTasksSurfaceSlot } from "~/sidebarNavOrdering";
-import {
-  AppRail,
-  appRailButtonClassName,
-  railItemGlyphs,
-  RAIL_MORE_GLYPHS,
-  type AppRailItem,
-} from "./AppRail";
-import { AppRailUsage } from "./AppRailUsage";
+import { AppRail, appRailButtonClassName, railItemGlyphs, type AppRailItem } from "./AppRail";
 import { DesktopUpdateRailButton } from "./DesktopUpdateRailButton";
 import { SidebarIconButton } from "./SidebarIconButton";
 
@@ -83,20 +76,6 @@ function RailFixture({
       defaultOptions: { queries: { retry: false, enabled: false } },
     });
     queryClient.setQueryData(serverQueryKeys.settings(), DEFAULT_SERVER_SETTINGS_VIEW);
-    queryClient.setQueryData(
-      serverQueryKeys.scopedProviderUsage("other"),
-      ["codex", "claudeAgent"].map((provider) => ({
-        provider,
-        updatedAt: new Date().toISOString(),
-        source: "fixture",
-        status: "ok",
-        usageLines: [],
-        limits: [
-          { window: "5h", usedPercent: 25 },
-          { window: "Weekly", usedPercent: 40 },
-        ],
-      })),
-    );
     return queryClient;
   });
   const ids = buildRailItemOrder({
@@ -119,18 +98,9 @@ function RailFixture({
             id: `space:${index}`,
             label: `Space ${index + 1}`,
           }))}
-          moreSlot={
-            <SidebarIconButton
-              icon={RAIL_MORE_GLYPHS.idle}
-              label="More"
-              size="lg"
-              className={appRailButtonClassName(false)}
-            />
-          }
           bottomItems={[item("settings")]}
           bottomSlot={
             <>
-              <AppRailUsage onOpenUsageSettings={vi.fn()} />
               <SidebarIconButton
                 icon={CircleQuestionIcon}
                 label="Help"
@@ -165,8 +135,6 @@ describe("desktop update rail control", () => {
       );
       const screen = await render(<RailFixture flavor={flavor} />);
       try {
-        await expect.element(page.getByRole("button", { name: /^Codex usage:/ })).toBeVisible();
-        await expect.element(page.getByRole("button", { name: /^Claude usage:/ })).toBeVisible();
         const settingsButton = page
           .getByRole("button", { name: "Settings", exact: true })
           .element();
@@ -178,13 +146,18 @@ describe("desktop update rail control", () => {
         expect(after).toBeLessThanOrEqual(620);
         const rail = page.getByRole("navigation", { name: "Primary" }).element();
         const bottomFirst = page
-          .getByRole("button", { name: /^Codex usage:/ })
+          .getByRole("button", { name: "Help", exact: true })
           .element()
           .getBoundingClientRect();
-        const more = page.getByRole("button", { name: "More", exact: true }).element();
-        more.focus();
-        expect(document.activeElement).toBe(more);
-        expect(more.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottomFirst.top);
+        // The last shortcut is the rail's last scrolling control: it must stay above
+        // the bottom stack, and focusing it must not push the stack off the rail.
+        const lastShortcut = page
+          .getByRole("button", { name: /^Space \d+$/ })
+          .elements()
+          .at(-1)!;
+        lastShortcut.focus();
+        expect(document.activeElement).toBe(lastShortcut);
+        expect(lastShortcut.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottomFirst.top);
         expect(rail.getBoundingClientRect().bottom).toBeLessThanOrEqual(620);
         const help = page
           .getByRole("button", { name: "Help", exact: true })

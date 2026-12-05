@@ -1,12 +1,12 @@
 import http from "node:http";
 import type { Duplex } from "node:stream";
-import { signDpopProof } from "@synara/shared/deviceKey";
+import { signDpopProof } from "@fhra/shared/deviceKey";
 import {
   remoteResourcePresentationUrl,
   remoteResourceRoute,
   REMOTE_RESOURCE_PATH,
-} from "@synara/shared/remoteResources";
-import type { RemoteResourceReference } from "@synara/contracts";
+} from "@fhra/shared/remoteResources";
+import type { RemoteResourceReference } from "@fhra/contracts";
 import { openRemoteTlsChannel, type DialIdentity, type RemoteChannelInput } from "./dialer";
 import { proxyResourceRequest, resourceRequestHeaders } from "../remoteTransport/resourceProxy";
 

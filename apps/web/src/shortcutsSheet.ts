@@ -12,7 +12,7 @@ import {
   type KeybindingCommand,
   type ResolvedKeybindingRule,
   type ResolvedKeybindingsConfig,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { NATIVE_EDITOR_ON } from "./betaFeatures";
 import { canvasShortcutSheetRows } from "./components/canvas/editor/canvasShortcuts";
 import { t } from "./i18n";
@@ -50,8 +50,6 @@ interface BuildShortcutSheetSectionsOptions {
   projectScripts: ReadonlyArray<ProjectScript>;
   platform: string;
   context: ShortcutSheetContext;
-  /** List the canvas's own keys: only where the host serves the canvas (Synara Pro). */
-  canvas?: boolean;
 }
 
 interface ShortcutDefinition {
@@ -248,11 +246,6 @@ const AVAILABLE_NOW_DEFINITIONS: readonly ShortcutDefinition[] = [
     command: "diff.change.previous",
     label: "Previous change",
     description: "Jump the diff viewport to the previous changed file.",
-  },
-  {
-    command: "sidechat.toggle",
-    label: "Toggle side chat",
-    description: "Open or hide a side chat beside the main conversation.",
   },
   {
     command: "browser.toggle",
@@ -744,22 +737,20 @@ export function buildShortcutSheetSections(
 
   // The canvas handles these itself while it has focus. They come from the canvas's own key
   // rules, so the sheet cannot drift from what the keys do.
-  if (options.canvas === true) {
-    sections.push({
-      id: "canvas",
-      title: t("workspace:canvasShortcutsSection"),
-      description: t("workspace:canvasShortcutsSectionDescription"),
-      tone: "muted",
-      entries: canvasShortcutSheetRows(options.platform).map((row) => ({
-        id: row.id,
-        command: null,
-        binding: null,
-        label: t(row.label),
-        description: "",
-        shortcutLabel: row.shortcutLabel,
-      })),
-    });
-  }
+  sections.push({
+    id: "canvas",
+    title: t("workspace:canvasShortcutsSection"),
+    description: t("workspace:canvasShortcutsSectionDescription"),
+    tone: "muted",
+    entries: canvasShortcutSheetRows(options.platform).map((row) => ({
+      id: row.id,
+      command: null,
+      binding: null,
+      label: t(row.label),
+      description: "",
+      shortcutLabel: row.shortcutLabel,
+    })),
+  });
 
   return sections;
 }

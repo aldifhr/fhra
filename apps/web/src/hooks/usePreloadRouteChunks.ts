@@ -5,9 +5,9 @@ import { useStore } from "~/store";
 
 const SETTINGS_PRELOAD_AFTER_HYDRATION_DELAY_MS = 2_500;
 
-/** Warms the programmatic routes that do not get Link intent preloading.
- *  New chat needs its chunk immediately. Settings (~547 KB) waits until after
- *  the initial workspace snapshot has hydrated and settled. */
+/** Warms the programmatic surfaces that do not get Link intent preloading.
+ *  New chat needs its chunk immediately. The Settings dialog (~547 KB) waits until
+ *  after the initial workspace snapshot has hydrated and settled. */
 export function usePreloadRouteChunks() {
   const router = useRouter();
 
@@ -27,9 +27,7 @@ export function usePreloadRouteChunks() {
   }, [router]);
 
   useWarmAfterHydration(() => {
-    void Promise.resolve(router.loadRouteChunk(router.routesById["/_chat/settings"])).catch(
-      () => undefined,
-    );
+    void import("../components/settings/SettingsDialog").catch(() => undefined);
   });
 }
 

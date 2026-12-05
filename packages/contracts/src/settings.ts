@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { IsoDateTime, NonNegativeInt, TrimmedString } from "./baseSchemas";
+import { CustomProviders } from "./customProviders";
 import { DEFAULT_GIT_TEXT_GENERATION_MODEL } from "./model";
 import { ModelSelection, ProviderKind, RuntimeMode, ThreadEnvironmentMode } from "./orchestration";
 import { ProviderInstanceConfigMap, ProviderInstanceId } from "./providerInstance";
@@ -10,9 +11,6 @@ const CustomModels = Schema.Array(Schema.String.check(Schema.isMaxLength(256))).
 );
 export const DEFAULT_CODEX_ACCOUNT_ID = "default";
 
-// How long an idle side chat stays usable before the server expires it.
-export const SidechatExpiry = Schema.Literals(["1h", "24h", "never"]);
-export type SidechatExpiry = typeof SidechatExpiry.Type;
 export const THREAD_TITLE_MAX_WORDS_OPTIONS = [3, 4, 5, 6, 7, 8] as const;
 export const ThreadTitleMaxWords = Schema.Literals(THREAD_TITLE_MAX_WORDS_OPTIONS);
 export type ThreadTitleMaxWords = typeof ThreadTitleMaxWords.Type;
@@ -69,7 +67,7 @@ export const ClaudeServerProviderSettings = Schema.Struct({
   enableArtifacts: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
   // On by default: resuming a large session after a long pause re-caches the
   // whole history in one request, which can take several percent of a usage
-  // window. Synara asks the way Claude Code's interactive resume prompt does;
+  // window. Fhra asks the way Claude Code's interactive resume prompt does;
   // embedded (SDK) Claude Code alone never asks.
   confirmColdCacheResume: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
 });
@@ -174,7 +172,6 @@ export const ServerSettings = Schema.Struct({
   // The GitHub inbox reads one repository per project (the preferred remote). When true it also
   // reads the project's other GitHub remotes, such as the upstream of a fork.
   githubInboxIncludeUpstreams: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
-  sidechatExpiry: SidechatExpiry.pipe(Schema.withDecodingDefault(() => "1h")),
   threadTitleMaxWords: ThreadTitleMaxWords.pipe(
     Schema.withDecodingDefault(() => DEFAULT_THREAD_TITLE_MAX_WORDS),
   ),
@@ -184,7 +181,7 @@ export const ServerSettings = Schema.Struct({
   sourceControlCustomInstructions: SourceControlCustomInstructions.pipe(
     Schema.withDecodingDefault(() => ""),
   ),
-  // Ends the description of a pull request Synara creates with a "Created with Synara" link.
+  // Ends the description of a pull request Fhra creates with a "Created with Fhra" link.
   gitAttributionEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
   textGenerationModelSelection: ModelSelection.pipe(
     Schema.withDecodingDefault(() => ({
@@ -205,6 +202,9 @@ export const ServerSettings = Schema.Struct({
     omp: OmpServerProviderSettings.pipe(Schema.withDecodingDefault(() => ({}))),
   }).pipe(Schema.withDecodingDefault(() => ({}))),
   providerInstances: ProviderInstanceConfigMap.pipe(Schema.withDecodingDefault(() => ({}))),
+  // User-defined OpenAI-compatible endpoints (base URL, API key, model) that sit
+  // beside the provider-native runtimes instead of replacing one.
+  customProviders: CustomProviders.pipe(Schema.withDecodingDefault(() => [])),
   skills: SkillsServerSettings.pipe(Schema.withDecodingDefault(() => ({}))),
   newThreadDefaults: NewThreadDefaults.pipe(Schema.withDecodingDefault(() => ({}))),
   // When the first-run welcome tour was completed or skipped. Server-backed so a
@@ -246,7 +246,6 @@ export const ServerSettingsPatch = Schema.Struct({
   defaultThreadEnvMode: Schema.optionalKey(ThreadEnvironmentMode),
   addProjectBaseDirectory: Schema.optionalKey(StringSetting),
   githubInboxIncludeUpstreams: Schema.optionalKey(Schema.Boolean),
-  sidechatExpiry: Schema.optionalKey(SidechatExpiry),
   threadTitleMaxWords: Schema.optionalKey(ThreadTitleMaxWords),
   sourceControlWritingStyle: Schema.optionalKey(SourceControlWritingStyle),
   sourceControlCustomInstructions: Schema.optionalKey(SourceControlCustomInstructions),
@@ -306,6 +305,9 @@ export const ServerSettingsPatch = Schema.Struct({
     }),
   ),
   providerInstances: Schema.optionalKey(ProviderInstanceConfigMap),
+  // Replaced whole: a custom provider the user removed must not come back from a
+  // deep merge, and the panel sends the complete list it edited.
+  customProviders: Schema.optionalKey(CustomProviders),
   skills: Schema.optionalKey(
     Schema.Struct({
       disabled: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isMaxLength(256)))),

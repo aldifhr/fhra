@@ -12,8 +12,8 @@ import {
   type ProviderKind,
   type ResolvedKeybindingsConfig,
   type ThreadId,
-} from "@synara/contracts";
-import { isGenericChatThreadTitle } from "@synara/shared/chatThreads";
+} from "@fhra/contracts";
+import { isGenericChatThreadTitle } from "@fhra/shared/chatThreads";
 import React, { useEffect, useRef, useState } from "react";
 import type { ThreadPrimarySurface } from "../../types";
 import GitActionsControl from "../GitActionsControl";
@@ -135,7 +135,6 @@ interface ChatHeaderProps {
   rightDockOpen?: boolean;
   onToggleRightDock?: () => void;
   surfaceMode?: "single" | "split";
-  isSidechat?: boolean;
   // When provided, the header collapses the
   // Open-in-editor + git-actions + diff-toggle cluster into one Environment button that
   // drives the Environment panel; otherwise the legacy cluster is rendered.
@@ -482,7 +481,6 @@ export function ChatHeader({
   rightDockOpen: rightDockOpenProp,
   onToggleRightDock,
   surfaceMode: surfaceModeProp,
-  isSidechat: isSidechatProp,
   environment: environmentProp,
   projectPanel = null,
   libraryPanel = null,
@@ -511,7 +509,6 @@ export function ChatHeader({
   const diffDisabledReason = diffDisabledReasonProp ?? null;
   const rightDockOpen = rightDockOpenProp ?? false;
   const surfaceMode = surfaceModeProp ?? "single";
-  const isSidechat = isSidechatProp ?? false;
   const environment = environmentProp ?? null;
   const editorChatControls = editorChatControlsProp ?? null;
   const projectCrumb = projectCrumbProp ?? null;
@@ -532,7 +529,6 @@ export function ChatHeader({
   const isSplitPane = surfaceMode === "split";
   const showDiffTotals = hasChanges && !isSplitPane;
   const threadIconKind = resolveChatHeaderThreadIconKind(activeThreadEntryPoint, activeThreadTitle);
-  const showSidechatTitleChip = isSidechat && compact;
 
   useEffect(() => {
     const el = headerRef.current;
@@ -709,13 +705,7 @@ export function ChatHeader({
                     </span>
                   </>
                 ) : null}
-                <div
-                  className={cn(
-                    "flex min-w-0 items-center gap-2",
-                    showSidechatTitleChip &&
-                      "rounded-lg bg-secondary py-1 pl-2 pr-1 text-secondary-foreground",
-                  )}
-                >
+                <div className="flex min-w-0 items-center gap-2">
                   {threadIconKind === "none" ? null : (
                     <span
                       className="inline-flex size-3.5 shrink-0 items-center justify-center"
@@ -740,22 +730,6 @@ export function ChatHeader({
                     {activeThreadTitle}
                   </h2>
                   <ChatComputerLabel />
-                  {showSidechatTitleChip && !isSplitPane && onCloseThreadPane ? (
-                    <IconButton
-                      variant="chrome"
-                      size="icon-xs"
-                      label={t("chat:header_closeSelectedSide")}
-                      tooltip={t("chat:header_closeSelectedSide")}
-                      tooltipSide="bottom"
-                      className="size-5 rounded-lg [-webkit-app-region:no-drag] [&_svg]:size-3"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onCloseThreadPane();
-                      }}
-                    >
-                      <XIcon />
-                    </IconButton>
-                  ) : null}
                 </div>
                 {editorChatControls ? (
                   <EditorRailTabs

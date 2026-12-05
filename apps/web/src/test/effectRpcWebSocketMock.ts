@@ -11,7 +11,7 @@ import {
   WS_SERVER_CAPABILITIES,
   type OrchestrationReadModel,
   type OrchestrationShellSnapshot,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 export interface EffectRpcWebSocketClient {
   readonly send: (data: string) => void;
@@ -174,10 +174,6 @@ export function createShellSnapshotFromReadModel(
         subagentNickname: thread.subagentNickname ?? null,
         subagentRole: thread.subagentRole ?? null,
         forkSourceThreadId: thread.forkSourceThreadId ?? null,
-        sidechatSourceThreadId: thread.sidechatSourceThreadId ?? null,
-        sidechatContext: thread.sidechatContext ?? null,
-        sidechatLastActivityAt: thread.sidechatLastActivityAt ?? null,
-        sidechatExpiredAt: thread.sidechatExpiredAt ?? null,
         latestTurn: thread.latestTurn,
         latestUserMessageAt: thread.latestUserMessageAt ?? null,
         hasPendingApprovals: thread.hasPendingApprovals ?? false,

@@ -8,7 +8,7 @@ import type {
   ProjectImportDestination,
   ProjectImportProvider,
   ProviderInstanceId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 import { ComposerPickerMenuPopup } from "~/components/chat/ComposerPickerMenuPopup";
 import { Button } from "~/components/ui/button";

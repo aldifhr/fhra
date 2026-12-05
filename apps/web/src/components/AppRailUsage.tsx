@@ -1,13 +1,14 @@
 import { rateLimitWindowDisplayLabel } from "~/lib/rateLimits";
 // FILE: AppRailUsage.tsx
-// Purpose: Provider usage rings at the bottom of the app rail, above Help: the provider glyph inside a
-//          remaining-quota ring, a hover card with every limit, click opens Settings → Usage.
-// Layer: App shell component
-// Depends on: the shared provider-usage menu model and panel content, so the rail reads the
+// Purpose: Provider usage rings at the bottom of the sidebar panel, above the debug tools: the
+//          provider glyph inside a remaining-quota ring, a hover card with every limit, click opens
+//          Settings → Usage.
+// Layer: Sidebar component
+// Depends on: the shared provider-usage menu model and panel content, so the footer reads the
 //             same numbers as the chat header chip, the Environment panel, and Settings.
 
-import { DEFAULT_SERVER_SETTINGS_VIEW, type ServerProviderUsageSnapshot } from "@synara/contracts";
-import { deriveProviderInstances } from "@synara/shared/providerInstances";
+import { DEFAULT_SERVER_SETTINGS_VIEW, type ServerProviderUsageSnapshot } from "@fhra/contracts";
+import { deriveProviderInstances } from "@fhra/shared/providerInstances";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAppSettings, type RailUsageWindow } from "~/appSettings";
@@ -48,7 +49,7 @@ const RING_TONE_CLASS_NAME: Record<RailUsageRingTone, { stroke: string; dot: str
   critical: { stroke: "stroke-red-500", dot: "bg-red-500" },
 };
 
-// Geometry in px inside the rail's 36px button. Two tracks take a larger box, thinner
+// Geometry in px inside the footer's 36px button. Two tracks take a larger box, thinner
 // strokes and a smaller glyph, so the tracks keep a 2.25px gap and the glyph clears the
 // inner one.
 const SINGLE_RING = { size: 28, stroke: 2.5, svgClassName: "size-7", iconClassName: "size-3.5" };
@@ -171,8 +172,9 @@ function AppRailUsageRing({
       </PreviewCardTrigger>
       <PreviewCardPopup
         {...SIDEBAR_HOVER_CARD_POPUP_PROPS}
-        // The rings sit at the rail's foot, so the card grows upward from them.
-        align="end"
+        // The rings sit at the sidebar's foot, so the card grows upward from them.
+        side="top"
+        align="start"
         sideOffset={6}
         className={SIDEBAR_HOVER_CARD_SURFACE_CLASS_NAME}
       >
@@ -210,7 +212,8 @@ function AppRailUsageRing({
   );
 }
 
-/** Sits above Help: a ring per selected account, with the windows chosen in Settings → Usage. */
+/** Sits in the sidebar's footer: a ring per selected account, with the windows chosen in
+ *  Settings → Usage. */
 export function AppRailUsage({
   onOpenUsageSettings,
   deferUsage = false,
@@ -247,7 +250,9 @@ export function AppRailUsage({
   }
 
   return (
-    <>
+    // One row at the panel's foot: up to four rings share it, and they wrap only when the
+    // sidebar is at its narrowest.
+    <div className="flex flex-wrap items-center gap-1 px-1">
       {accounts.map((account) => (
         <AppRailUsageRing
           key={account.instance.instanceId}
@@ -264,6 +269,6 @@ export function AppRailUsage({
           onOpenUsageSettings={onOpenUsageSettings}
         />
       ))}
-    </>
+    </div>
   );
 }

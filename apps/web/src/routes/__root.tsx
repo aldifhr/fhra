@@ -1,6 +1,5 @@
 import { readWorkspaceFrame } from "../lib/hosts/workspaceFrame";
 import { subscribeWorkspaceKeybindings } from "../lib/hosts/workspaceKeybindings";
-import { onControllerStateChange } from "../lib/hosts/connectionClients";
 import { EditorDirtyRouteGuard } from "../components/EditorDirtyRouteGuard";
 import {
   ORCHESTRATION_STREAM_OVERFLOW_CODE,
@@ -15,10 +14,10 @@ import {
   type ServerProviderStatus,
   type ServerSettingsView,
   type WsCompatibilityError,
-} from "@synara/contracts";
-import { defaultTerminalTitleForCliKind } from "@synara/shared/terminalThreads";
+} from "@fhra/contracts";
+import { defaultTerminalTitleForCliKind } from "@fhra/shared/terminalThreads";
 import { BrowserVaultDialog } from "~/components/BrowserVault";
-import { isThreadDetailEventFor } from "@synara/shared/threadDetailEvents";
+import { isThreadDetailEventFor } from "@fhra/shared/threadDetailEvents";
 import {
   Outlet,
   createRootRouteWithContext,
@@ -43,33 +42,36 @@ import { Throttler } from "@tanstack/react-pacer";
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
 import { isBetaFeatureOn } from "../betaFeatures";
 import { DesktopWindowControls } from "../components/DesktopWindowControls";
+import { StartupSplashHandoff } from "../components/StartupSplashHandoff";
 import { RunningChatsQuitCoordinator } from "../components/RunningChatsQuitCoordinator";
 import { AppSnapCoordinator } from "../components/AppSnapCoordinator";
 import { AppSnapWelcomeDialog } from "../components/AppSnapWelcomeDialog";
 import { BetaWelcomeDialog } from "../components/BetaWelcomeDialog";
-import { useOnboarding } from "../onboarding/useOnboarding";
+import { useOnboardingStartupGate } from "../onboarding/useOnboarding";
 import { ProjectImportAnnouncementDialog } from "../projectImport/ProjectImportAnnouncementDialog";
-import { ConnectionLaunchAnnouncements } from "../components/hosts/IosBetaAnnouncement";
-import { ProductAnalyticsAnnouncement } from "../components/ProductAnalyticsAnnouncement";
 import { useProjectImportDialogStore } from "../projectImport/projectImportDialogStore";
 import { FeatureTourDialog } from "../components/FeatureTourDialog";
 import { SafariAccessOnboarding } from "../components/SafariAccessOnboarding";
 import { NewThreadDefaultsSyncCoordinator } from "../components/NewThreadDefaultsSyncCoordinator";
 import { AgentCursorDesktopSync } from "../components/settings/agentCursorDesktopSync";
-import { settingsChangedBeyondNewThreadDefaults } from "@synara/shared/serverSettings";
+import { settingsChangedBeyondNewThreadDefaults } from "@fhra/shared/serverSettings";
 import { QueuedComposerDrainCoordinator } from "../components/QueuedComposerDrainCoordinator";
 import {
   isSessionOrLatestTurnRunning,
   isSessionOrLatestTurnStartingOrRunning,
 } from "../session-logic";
-import { GlobalAccountDialogs } from "../components/account/GlobalAccountDialogs";
-import { HostDiscoverabilityPrompt } from "../components/hosts/HostDiscoverabilityPrompt";
 const FeedbackDialog = lazy(() =>
   import("../components/FeedbackDialog").then((module) => ({
     default: module.FeedbackDialog,
   })),
 );
+const SettingsDialog = lazy(() =>
+  import("../components/settings/SettingsDialog").then((module) => ({
+    default: module.SettingsDialog,
+  })),
+);
 import { SETTINGS_TARGETS } from "../settingsNavigation";
+import { useSettingsDialogStore } from "../settingsDialogStore";
 const ShortcutsDialog = lazy(() => import("../components/ShortcutsDialog"));
 const WhatsNewDialog = lazy(() => import("../components/WhatsNewDialog"));
 const WhatsNewPopoutCard = lazy(() =>
@@ -89,7 +91,6 @@ import { useFeatureFlags } from "../featureFlags";
 import { useFocusedChatContext } from "../focusedChatContext";
 import { useFeedbackDialogStore } from "../feedbackDialogStore";
 import type { FeedbackThreadContext } from "../feedback";
-import { invalidateAccountStatus } from "../lib/accountReactQuery";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import {
   invalidateProviderUsageQueries,
@@ -212,12 +213,6 @@ import { resolveSplitViewThreadIds, selectSplitView, useSplitViewStore } from ".
 import { useProjectAgentSummariesStore } from "../components/chat/project/useProjectAgentSummaries";
 import { collectGroupProjectIds } from "../lib/groupProjects";
 import { resolveChatIndexRestoreRoute } from "./-chatIndexRoute.logic";
-import { useRightDockStore } from "../rightDockStore";
-import {
-  canvasDockHostId,
-  GITHUB_INBOX_DOCK_HOST_ID,
-  resolveVisibleDockSidechatThreadIds,
-} from "../rightDockStore.logic";
 import { arraysShallowEqual } from "../storeNormalization";
 import { providerModelDiscoveryInvalidationFingerprint } from "../lib/providerDiscoveryInvalidation";
 import {
@@ -252,7 +247,6 @@ import {
   shouldInvalidateProviderQueriesForEvent,
 } from "./-rootEventInvalidation";
 import { createDesktopProjectRecoveryAttemptGate } from "./-desktopProjectRecoveryAttempt";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
 import { t, useTranslation } from "~/i18n";
 import { runThenSettle } from "~/lib/settle";
 
@@ -385,6 +379,8 @@ function RootRouteView() {
   if (compatibilityIssue) {
     return (
       <>
+        {/* Retires the startup wordmark index.html paints, which no route splash holds here. */}
+        <StartupSplashHandoff />
         <TransportCompatibilityView issue={compatibilityIssue} />
         {desktopChrome}
       </>
@@ -394,6 +390,7 @@ function RootRouteView() {
   if (!readNativeApi()) {
     return (
       <>
+        <StartupSplashHandoff />
         <div className="flex h-screen flex-col bg-background text-foreground">
           <div className="flex flex-1 items-center justify-center">
             <p className="text-ui leading-snug text-muted-foreground">
@@ -416,15 +413,12 @@ function RootRouteView() {
           <ProviderStatusRefreshCoordinator />
           <ProviderModelDiscoveryWarmer />
           <GlobalShortcutsDialog />
+          <GlobalSettingsDialog />
           <BrowserVaultDialog />
           <GlobalFeedbackDialog />
-          <GlobalAccountDialogs />
-          {/* Mounted globally because the host it asks about registers itself
-              at sign-in, wherever the user happens to be in the app. */}
-          {!readWorkspaceFrame() && <HostDiscoverabilityPrompt />}
           {!readWorkspaceFrame() && <GlobalWhatsNewSurface />}
           <TaskCompletionNotifications />
-          {/* Subscribes only while the host serves the canvas (Synara Pro). */}
+          {/* Subscribes whenever the host serves the canvas. */}
           <CanvasEventBridge />
           <QueuedComposerDrainCoordinator />
           <NewThreadDefaultsSyncCoordinator />
@@ -439,15 +433,14 @@ function RootRouteView() {
                   <FeatureTourDialog />
                 </AppSnapWelcomeDialog>
               </SafariAccessOnboarding>
-              <GlobalOnboardingDialog />
+              <OnboardingStartupGate />
               <ProjectImportAnnouncementDialog />
-              <ProductAnalyticsAnnouncement />
-              <ConnectionLaunchAnnouncements />
             </>
           )}
           <GlobalProjectImportDialog />
           <AppSnapCoordinator />
           <DesktopProjectBootstrap />
+          <StartupSplashHandoff />
           <Outlet />
         </AnchoredToastProvider>
       </ToastProvider>
@@ -461,16 +454,16 @@ function TransportCompatibilityView({ issue }: { issue: WsCompatibilityError }) 
 
   const title =
     issue.action === "update-client"
-      ? t("common:thisSynaraClientNeedsAnUpdate")
+      ? t("common:thisFhraClientNeedsAnUpdate")
       : issue.action === "update-server"
-        ? t("common:theSynaraServerNeedsAnUpdate")
-        : t("common:synaraNeedsToReconnectWithAMatchingBuild");
+        ? t("common:theFhraServerNeedsAnUpdate")
+        : t("common:fhraNeedsToReconnectWithAMatchingBuild");
   const guidance =
     issue.action === "update-client"
       ? "Update or reload this client, then reconnect."
       : issue.action === "update-server"
         ? "Update or restart the server, then reload this client."
-        : "Reload the app. If this repeats, restart Synara so the client and server use matching builds.";
+        : "Reload the app. If this repeats, restart Fhra so the client and server use matching builds.";
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10 text-foreground sm:px-6">
@@ -668,7 +661,7 @@ async function runProviderUpdateAll(params: {
         if (!isProviderKind(driver)) {
           failures.push({
             provider,
-            reason: "This provider driver cannot be updated by this Synara build.",
+            reason: "This provider driver cannot be updated by this Fhra build.",
           });
           continue;
         }
@@ -784,8 +777,8 @@ function ProviderUpdateNotifications({
 }) {
   const { t } = useTranslation();
 
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const openSettings = useSettingsDialogStore((state) => state.openSettings);
   const { settings } = useAppSettings();
   const serverConfigQuery = useQuery(serverConfigQueryOptions());
   const serverSettingsQuery = useQuery(serverSettingsQueryOptions());
@@ -877,10 +870,7 @@ function ProviderUpdateNotifications({
             toastManager.close(toastId);
             activeToastRef.current = null;
           }
-          void navigate({
-            to: "/settings",
-            search: { section: "providers", target: SETTINGS_TARGETS.providerUpdates },
-          });
+          openSettings({ section: "providers", target: SETTINGS_TARGETS.providerUpdates });
         },
       },
       data: {
@@ -894,7 +884,7 @@ function ProviderUpdateNotifications({
       },
     });
     activeToastRef.current = { kind: "prompt", key: notificationKey, toastId };
-  }, [isUpdatingAll, navigate, notificationKey, oneClickProviders, outdatedProviders, t]);
+  }, [isUpdatingAll, notificationKey, oneClickProviders, openSettings, outdatedProviders, t]);
 
   return null;
 }
@@ -957,6 +947,26 @@ function GlobalShortcutsDialog() {
   );
 }
 
+function GlobalSettingsDialog() {
+  const isOpen = useSettingsDialogStore((state) => state.isOpen);
+  const closeSettings = useSettingsDialogStore((state) => state.closeSettings);
+  const [hasOpened, setHasOpened] = useState(false);
+  if (isOpen && !hasOpened) setHasOpened(true);
+
+  if (!hasOpened) return null;
+
+  return (
+    <Suspense fallback={null}>
+      <SettingsDialog
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!open) closeSettings();
+        }}
+      />
+    </Suspense>
+  );
+}
+
 function GlobalFeedbackDialog() {
   const { activeProject, focusedThreadId } = useFocusedChatContext();
   const isOpen = useFeedbackDialogStore((state) => state.isOpen);
@@ -995,30 +1005,11 @@ function GlobalFeedbackDialog() {
   );
 }
 
-// The dialog pulls in the provider sign-in terminal (xterm and addons), so it stays out
-// of the eager router graph and only loads the first time the tour actually opens.
-const OnboardingDialog = lazy(() =>
-  import("../onboarding/OnboardingDialog").then((module) => ({
-    default: module.OnboardingDialog,
-  })),
-);
-
-function GlobalOnboardingDialog() {
-  const onboarding = useOnboarding();
-  // Stay mounted after the first open so the close animation can play and a replay
-  // from Settings does not re-suspend.
-  const [hasOpened, setHasOpened] = useState(false);
-  if (onboarding.isOpen && !hasOpened) setHasOpened(true);
-  if (!hasOpened) return null;
-  return (
-    <Suspense fallback={null}>
-      <OnboardingDialog
-        open={onboarding.isOpen}
-        onOpenChange={onboarding.onOpenChange}
-        onComplete={onboarding.complete}
-      />
-    </Suspense>
-  );
+// The first-run welcome tour was removed. This marker only settles the shared startup
+// gate that announcements and the app tour wait on.
+function OnboardingStartupGate() {
+  useOnboardingStartupGate();
+  return null;
 }
 
 const ProjectImportDialog = lazy(() =>
@@ -1045,7 +1036,6 @@ function GlobalWhatsNewSurface() {
   // just the plumbing that renders them together so they share one entry.
   const {
     currentEntry,
-    allEntries,
     currentVersion,
     isPopoutVisible,
     isDialogOpen,
@@ -1074,7 +1064,6 @@ function GlobalWhatsNewSurface() {
           open={isDialogOpen}
           onOpenChange={onDialogOpenChange}
           currentEntry={currentEntry}
-          allEntries={allEntries}
           currentVersion={currentVersion}
         />
       ) : null}
@@ -1089,44 +1078,50 @@ function RootRouteErrorView({ error, reset }: ErrorComponentProps) {
   const details = errorDetails(error);
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10 text-foreground sm:px-6">
-      <div className="pointer-events-none absolute inset-0 opacity-80">
-        <div className="absolute inset-x-0 top-0 h-44 bg-[radial-gradient(44rem_16rem_at_top,color-mix(in_srgb,var(--color-red-500)_16%,transparent),transparent)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(145deg,color-mix(in_srgb,var(--background)_90%,var(--color-black))_0%,var(--background)_55%)]" />
-      </div>
-
-      <section className="relative w-full max-w-xl rounded-2xl border border-border bg-card/90 p-6 shadow-2xl shadow-black/20 backdrop-blur-md sm:p-8">
-        <p className="text-ui-sm font-semibold text-muted-foreground">{APP_DISPLAY_NAME}</p>
-        <h1 className="mt-3 text-2xl font-semibold sm:text-3xl">
-          {t("common:somethingWentWrong")}
-        </h1>
-        <p className="mt-2 text-ui leading-relaxed text-muted-foreground">{message}</p>
-
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Button size="sm" className={dialogActionButtonClassName} onClick={() => reset()}>
-            {t("chat:profile_tryAgain")}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className={dialogActionButtonClassName}
-            onClick={() => window.location.reload()}
-          >
-            {t("common:common_reloadApp")}
-          </Button>
+    <>
+      {/* A failed boot never reaches a route splash, so the startup wordmark retires here. */}
+      <StartupSplashHandoff />
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10 text-foreground sm:px-6">
+        <div className="pointer-events-none absolute inset-0 opacity-80">
+          <div className="absolute inset-x-0 top-0 h-44 bg-[radial-gradient(44rem_16rem_at_top,color-mix(in_srgb,var(--color-red-500)_16%,transparent),transparent)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(145deg,color-mix(in_srgb,var(--background)_90%,var(--color-black))_0%,var(--background)_55%)]" />
         </div>
 
-        <details className="group mt-5 overflow-hidden rounded-lg border border-border bg-background/55">
-          <summary className="cursor-pointer list-none px-3 py-2 text-ui leading-snug font-medium text-muted-foreground">
-            <span className="group-open:hidden">{t("common:common_showErrorDetails")}</span>
-            <span className="hidden group-open:inline">{t("common:common_hideErrorDetails")}</span>
-          </summary>
-          <pre className="max-h-56 overflow-auto border-t border-border bg-background/80 px-3 py-2 text-xs text-foreground">
-            {details}
-          </pre>
-        </details>
-      </section>
-    </div>
+        <section className="relative w-full max-w-xl rounded-2xl border border-border bg-card/90 p-6 shadow-2xl shadow-black/20 backdrop-blur-md sm:p-8">
+          <p className="text-ui-sm font-semibold text-muted-foreground">{APP_DISPLAY_NAME}</p>
+          <h1 className="mt-3 text-2xl font-semibold sm:text-3xl">
+            {t("common:somethingWentWrong")}
+          </h1>
+          <p className="mt-2 text-ui leading-relaxed text-muted-foreground">{message}</p>
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button size="sm" className={dialogActionButtonClassName} onClick={() => reset()}>
+              {t("chat:profile_tryAgain")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className={dialogActionButtonClassName}
+              onClick={() => window.location.reload()}
+            >
+              {t("common:common_reloadApp")}
+            </Button>
+          </div>
+
+          <details className="group mt-5 overflow-hidden rounded-lg border border-border bg-background/55">
+            <summary className="cursor-pointer list-none px-3 py-2 text-ui leading-snug font-medium text-muted-foreground">
+              <span className="group-open:hidden">{t("common:common_showErrorDetails")}</span>
+              <span className="hidden group-open:inline">
+                {t("common:common_hideErrorDetails")}
+              </span>
+            </summary>
+            <pre className="max-h-56 overflow-auto border-t border-border bg-background/80 px-3 py-2 text-xs text-foreground">
+              {details}
+            </pre>
+          </details>
+        </section>
+      </div>
+    </>
   );
 }
 
@@ -1352,7 +1347,6 @@ function EventRouter() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const pathname = useCommittedPathname();
-  const canvasWorkId = useParams({ strict: false, select: (params) => params.workId ?? null });
   const routeThreadId = useParams({
     strict: false,
     select: (params) => (params.threadId ? ThreadId.makeUnsafe(params.threadId) : null),
@@ -1370,27 +1364,7 @@ function EventRouter() {
           : [],
     [activeSplitView, routeThreadId],
   );
-  // Right-dock sidechat panes render a full ChatView for their embedded thread,
-  // so they need a detail lease exactly like split-view panes: without one the
-  // sidechat's snapshot never syncs and its transcript stays on the loading state.
-  // The Inbox route (`/pull-requests`) hosts a thread-less dock for standalone side chats.
-  const dockStateByThreadId = useRightDockStore((store) => store.dockStateByThreadId);
-  const isGitHubInboxRoute = pathname === "/pull-requests" || pathname === "/pull-requests/";
-  const visibleThreadIds = useMemo(
-    () => [
-      ...hostThreadIds,
-      ...resolveVisibleDockSidechatThreadIds({
-        dockRendered: routeSearch.view !== "editor",
-        dockStateByThreadId,
-        hostThreadIds: isGitHubInboxRoute
-          ? [...hostThreadIds, GITHUB_INBOX_DOCK_HOST_ID]
-          : canvasWorkId
-            ? [...hostThreadIds, canvasDockHostId(canvasWorkId)]
-            : hostThreadIds,
-      }),
-    ],
-    [canvasWorkId, dockStateByThreadId, hostThreadIds, isGitHubInboxRoute, routeSearch.view],
-  );
+  const visibleThreadIds = hostThreadIds;
   const retainedThreadIds = useRetainedThreadDetailIds();
   const threadsHydrated = useStore((store) => store.threadsHydrated);
   const serverThreadIdSet = useMemo(() => new Set(serverThreadIds), [serverThreadIds]);
@@ -1420,16 +1394,6 @@ function EventRouter() {
         : visibleThreadIds,
     [speculativeRestoredThreadId, visibleThreadIds],
   );
-  const sidebarThreadSummaryById = useStore((store) => store.sidebarThreadSummaryById);
-  const sidechatThreadIdSet = useMemo(
-    () =>
-      new Set(
-        serverThreadIds.filter((threadId) =>
-          isSidechatThread(sidebarThreadSummaryById[threadId] ?? {}),
-        ),
-      ),
-    [serverThreadIds, sidebarThreadSummaryById],
-  );
   // Stabilize the lease array by content: `serverThreads` re-emits on every
   // streaming update, and an identity-changing lease list would enqueue a no-op
   // subscription reconcile per render onto the serialized subscribe chain.
@@ -1437,7 +1401,6 @@ function EventRouter() {
     visibleThreadIds: effectiveVisibleThreadIds,
     retainedThreadIds,
     serverThreadIds: serverThreadIdSet,
-    retentionExcludedThreadIds: sidechatThreadIdSet,
   });
   const [stableSubscribedThreadIds, setStableSubscribedThreadIds] =
     useState(nextSubscribedThreadIds);
@@ -3184,9 +3147,6 @@ function EventRouter() {
         });
       }
     });
-    const unsubControllerState = onControllerStateChange((state) => {
-      if (state === "open") void invalidateAccountStatus(queryClient).catch(() => undefined);
-    });
     const unsubServerSettingsUpdated = onServerSettingsUpdated((payload) => {
       const previousSettings = queryClient.getQueryData<ServerSettingsView>(
         serverQueryKeys.settings(),
@@ -3395,7 +3355,6 @@ function EventRouter() {
       unsubServerConfigUpdated();
       unsubWorkspaceKeybindings?.();
       unsubProviderStatusesUpdated();
-      unsubControllerState();
       unsubTransportOpenCount();
       unsubServerSettingsUpdated();
     };

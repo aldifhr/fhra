@@ -12,10 +12,10 @@ describe("attachmentPaths", () => {
     assert.equal(normalizeAttachmentRelativePath("..assets/image.png"), "..assets/image.png");
     assert.equal(
       resolveAttachmentRelativePath({
-        attachmentsDir: "/tmp/synara-attachments",
+        attachmentsDir: "/tmp/fhra-attachments",
         relativePath: "..assets/image.png",
       }),
-      path.resolve("/tmp/synara-attachments", "..assets/image.png"),
+      path.resolve("/tmp/fhra-attachments", "..assets/image.png"),
     );
   });
 

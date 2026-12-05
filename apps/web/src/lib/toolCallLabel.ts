@@ -2,11 +2,11 @@
 // Purpose: Normalizes generic tool-call titles and humanizes command executions for timeline rows.
 // Layer: UI utility
 // Exports: deriveReadableToolTitle, deriveReadableCommandDisplay, deriveFriendlyCommandTarget, command icon classifiers, deriveInlineCommandCall, deriveLiteralCommand, deriveCommandReadTargets, normalizeCompactToolLabel, isGenericToolTitle, extractWebFetchUrl
-// Depends on: @synara/contracts tool lifecycle item types
+// Depends on: @fhra/contracts tool lifecycle item types
 
-import type { ToolLifecycleItemType } from "@synara/contracts";
+import type { ToolLifecycleItemType } from "@fhra/contracts";
 import { t } from "~/i18n";
-import { BROWSER_TOOL_TITLES } from "@synara/shared/browserAutomationPresentation";
+import { BROWSER_TOOL_TITLES } from "@fhra/shared/browserAutomationPresentation";
 import {
   COMPUTER_TOOL_TITLE_KEYS,
   computerToolName,
@@ -122,13 +122,13 @@ export interface ReadableToolTitleInput {
   readonly isRunning?: boolean;
 }
 
-interface SynaraMcpToolSourcePresentation {
+interface FhraMcpToolSourcePresentation {
   readonly running: string;
   readonly completed: string;
   readonly failed: string;
 }
 
-type SynaraMcpToolPresentation = Readonly<Record<SynaraMcpToolStatus, string>>;
+type FhraMcpToolPresentation = Readonly<Record<FhraMcpToolStatus, string>>;
 
 // Historical messages still contain retired tools; presentation does not expose them to agents.
 const BROWSER_HISTORY_TITLES = {
@@ -147,1040 +147,1031 @@ const BROWSER_HISTORY_TITLES = {
   browser_evaluate: "Evaluate browser expression",
 } as const;
 type BrowserHistoryToolName = keyof typeof BROWSER_HISTORY_TITLES;
-type SynaraBrowserToolName = `synara_${BrowserHistoryToolName}`;
+type FhraBrowserToolName = `fhra_${BrowserHistoryToolName}`;
 const BROWSER_HISTORY_TOOL_NAMES = Object.keys(BROWSER_HISTORY_TITLES) as BrowserHistoryToolName[];
 const BROWSER_TOOL_NAME_SET = new Set<string>(BROWSER_HISTORY_TOOL_NAMES);
 
-const SYNARA_BROWSER_TOOL_PRESENTATIONS = Object.fromEntries(
+const FHRA_BROWSER_TOOL_PRESENTATIONS = Object.fromEntries(
   BROWSER_HISTORY_TOOL_NAMES.map((toolName) => {
     const title = BROWSER_HISTORY_TITLES[toolName];
-    return [`synara_${toolName}`, { running: title, completed: title, failed: title }];
+    return [`fhra_${toolName}`, { running: title, completed: title, failed: title }];
   }),
-) as Record<SynaraBrowserToolName, SynaraMcpToolSourcePresentation>;
+) as Record<FhraBrowserToolName, FhraMcpToolSourcePresentation>;
 
 /**
  * The desktop tools, spoken. Every browser tool had a curated presentation and
  * every computer tool had none, so the most consequential rows in the
  * transcript — an agent moving a pointer on the user's own machine — fell
- * through to the invented "Synara is handling computer click" fallback.
+ * through to the invented "Fhra is handling computer click" fallback.
  *
  * The wording deliberately keeps the machine in the sentence ("this computer's
  * desktop") rather than saying "the desktop", because on the backends that
  * matter it is the user's own.
  */
-const SYNARA_COMPUTER_TOOL_PRESENTATIONS = {
-  synara_computer_screenshot: presentComputerTool("taking a screenshot", "took a screenshot"),
-  synara_computer_get_state: presentComputerTool("reading the screen", "read the screen"),
-  synara_computer_get_screen_size: presentComputerTool(
-    "measuring the screen",
-    "measured the screen",
-  ),
-  synara_computer_list_windows: presentComputerTool("listing windows", "listed the windows"),
-  synara_computer_list_apps: presentComputerTool("listing apps", "listed the apps"),
-  synara_computer_verify_state: presentComputerTool(
+const FHRA_COMPUTER_TOOL_PRESENTATIONS = {
+  fhra_computer_screenshot: presentComputerTool("taking a screenshot", "took a screenshot"),
+  fhra_computer_get_state: presentComputerTool("reading the screen", "read the screen"),
+  fhra_computer_get_screen_size: presentComputerTool("measuring the screen", "measured the screen"),
+  fhra_computer_list_windows: presentComputerTool("listing windows", "listed the windows"),
+  fhra_computer_list_apps: presentComputerTool("listing apps", "listed the apps"),
+  fhra_computer_verify_state: presentComputerTool(
     "checking desktop state",
     "checked desktop state",
   ),
-  synara_computer_zoom: presentComputerTool("zooming into a window", "zoomed into a window"),
-  synara_computer_get_accessibility_tree: presentComputerTool(
+  fhra_computer_zoom: presentComputerTool("zooming into a window", "zoomed into a window"),
+  fhra_computer_get_accessibility_tree: presentComputerTool(
     "listing apps and windows",
     "listed apps and windows",
   ),
-  synara_computer_get_cursor_position: presentComputerTool(
+  fhra_computer_get_cursor_position: presentComputerTool(
     "reading the cursor position",
     "read the cursor position",
   ),
-  synara_computer_help: presentComputerTool(
+  fhra_computer_help: presentComputerTool(
     "reading the Computer playbook",
     "read the Computer playbook",
   ),
-  synara_computer_click: presentComputerTool("clicking the desktop", "clicked the desktop"),
-  synara_computer_move_cursor: presentComputerTool("moving the cursor", "moved the cursor"),
-  synara_computer_drag: presentComputerTool("dragging on the desktop", "dragged on the desktop"),
-  synara_computer_scroll: presentComputerTool("scrolling the desktop", "scrolled the desktop"),
-  synara_computer_type_text: presentComputerTool("typing on the desktop", "typed on the desktop"),
-  synara_computer_press_key: presentComputerTool("pressing a key", "pressed a key"),
-  synara_computer_set_value: presentComputerTool("setting a field", "set a field"),
-  synara_computer_select_text: presentComputerTool("selecting text", "selected text"),
-  synara_computer_perform_action: presentComputerTool(
-    "activating a control",
-    "activated a control",
-  ),
-  synara_computer_launch_app: presentComputerTool("opening an app", "opened an app"),
-  synara_computer_activate_window: presentComputerTool("activating a window", "activated a window"),
-  synara_computer_set_window_frame: presentComputerTool(
+  fhra_computer_click: presentComputerTool("clicking the desktop", "clicked the desktop"),
+  fhra_computer_move_cursor: presentComputerTool("moving the cursor", "moved the cursor"),
+  fhra_computer_drag: presentComputerTool("dragging on the desktop", "dragged on the desktop"),
+  fhra_computer_scroll: presentComputerTool("scrolling the desktop", "scrolled the desktop"),
+  fhra_computer_type_text: presentComputerTool("typing on the desktop", "typed on the desktop"),
+  fhra_computer_press_key: presentComputerTool("pressing a key", "pressed a key"),
+  fhra_computer_set_value: presentComputerTool("setting a field", "set a field"),
+  fhra_computer_select_text: presentComputerTool("selecting text", "selected text"),
+  fhra_computer_perform_action: presentComputerTool("activating a control", "activated a control"),
+  fhra_computer_launch_app: presentComputerTool("opening an app", "opened an app"),
+  fhra_computer_activate_window: presentComputerTool("activating a window", "activated a window"),
+  fhra_computer_set_window_frame: presentComputerTool(
     "moving or resizing a window",
     "moved or resized a window",
   ),
-  synara_computer_invoke_menu: presentComputerTool("invoking a menu item", "invoked a menu item"),
-  synara_computer_kill_app: presentComputerTool("force-quitting an app", "force-quit an app"),
-  synara_computer_set_window_minimized: presentComputerTool(
+  fhra_computer_invoke_menu: presentComputerTool("invoking a menu item", "invoked a menu item"),
+  fhra_computer_kill_app: presentComputerTool("force-quitting an app", "force-quit an app"),
+  fhra_computer_set_window_minimized: presentComputerTool(
     "changing a window's visibility",
     "changed a window's visibility",
   ),
-  synara_computer_set_app_visibility: presentComputerTool(
+  fhra_computer_set_app_visibility: presentComputerTool(
     "changing an app's visibility",
     "changed an app's visibility",
   ),
-  synara_computer_wait: presentComputerTool("waiting for the desktop", "waited for the desktop"),
-  synara_computer_read_clipboard: presentComputerTool(
-    "reading the clipboard",
-    "read the clipboard",
-  ),
-  synara_computer_write_clipboard: presentComputerTool(
+  fhra_computer_wait: presentComputerTool("waiting for the desktop", "waited for the desktop"),
+  fhra_computer_read_clipboard: presentComputerTool("reading the clipboard", "read the clipboard"),
+  fhra_computer_write_clipboard: presentComputerTool(
     "writing to the clipboard",
     "wrote to the clipboard",
   ),
-  synara_computer_paste: presentComputerTool("pasting text", "pasted text"),
-  synara_computer_run: presentComputerTool("running a desktop sequence", "ran a desktop sequence"),
-  synara_computer_inspect: presentComputerTool("inspecting the computer", "inspected the computer"),
-  synara_computer_spaces: presentComputerTool(
+  fhra_computer_paste: presentComputerTool("pasting text", "pasted text"),
+  fhra_computer_run: presentComputerTool("running a desktop sequence", "ran a desktop sequence"),
+  fhra_computer_inspect: presentComputerTool("inspecting the computer", "inspected the computer"),
+  fhra_computer_spaces: presentComputerTool(
     "inspecting desktop Spaces",
     "inspected desktop Spaces",
   ),
-  synara_computer_browser_state: presentComputerTool(
+  fhra_computer_browser_state: presentComputerTool(
     "reading the browser page",
     "read the browser page",
   ),
-  synara_computer_browser_prepare: presentComputerTool("preparing a browser", "prepared a browser"),
-  synara_computer_browser_navigate: presentComputerTool(
+  fhra_computer_browser_prepare: presentComputerTool("preparing a browser", "prepared a browser"),
+  fhra_computer_browser_navigate: presentComputerTool(
     "opening a browser page",
     "opened a browser page",
   ),
-  synara_computer_browser_click: presentComputerTool(
+  fhra_computer_browser_click: presentComputerTool(
     "clicking in the browser",
     "clicked in the browser",
   ),
-  synara_computer_browser_type: presentComputerTool(
+  fhra_computer_browser_type: presentComputerTool(
     "typing in a browser field",
     "typed in a browser field",
   ),
-  synara_computer_browser_dialog: presentComputerTool(
+  fhra_computer_browser_dialog: presentComputerTool(
     "handling a browser dialog",
     "handled a browser dialog",
   ),
-  synara_computer_browser_upload: presentComputerTool(
+  fhra_computer_browser_upload: presentComputerTool(
     "attaching files in the browser",
     "attached files in the browser",
   ),
-  synara_computer_browser_download: presentComputerTool("downloading a file", "downloaded a file"),
-  synara_computer_browser_pointer: presentComputerTool(
+  fhra_computer_browser_download: presentComputerTool("downloading a file", "downloaded a file"),
+  fhra_computer_browser_pointer: presentComputerTool(
     "using the pointer in the browser",
     "used the pointer in the browser",
   ),
-  synara_computer_browser_press: presentComputerTool(
+  fhra_computer_browser_press: presentComputerTool(
     "pressing Enter in the browser",
     "pressed Enter in the browser",
   ),
-} as const satisfies Record<`synara_${ComputerToolName}`, SynaraMcpToolSourcePresentation>;
+} as const satisfies Record<`fhra_${ComputerToolName}`, FhraMcpToolSourcePresentation>;
 
-function presentComputerTool(present: string, past: string): SynaraMcpToolSourcePresentation {
+function presentComputerTool(present: string, past: string): FhraMcpToolSourcePresentation {
   return {
-    running: `Synara is ${present}`,
-    completed: `Synara ${past}`,
-    failed: `Synara couldn't finish ${present}`,
+    running: `Fhra is ${present}`,
+    completed: `Fhra ${past}`,
+    failed: `Fhra couldn't finish ${present}`,
   };
 }
 
-const SYNARA_MCP_TOOL_PRESENTATIONS = {
-  synara_context: {
-    running: "Synara is checking its context",
-    completed: "Synara checked its context",
-    failed: "Synara couldn't check its context",
+const FHRA_MCP_TOOL_PRESENTATIONS = {
+  fhra_context: {
+    running: "Fhra is checking its context",
+    completed: "Fhra checked its context",
+    failed: "Fhra couldn't check its context",
   },
-  synara_capabilities: {
-    running: "Synara is checking available agents",
-    completed: "Synara checked available agents",
-    failed: "Synara couldn't check available agents",
+  fhra_capabilities: {
+    running: "Fhra is checking available agents",
+    completed: "Fhra checked available agents",
+    failed: "Fhra couldn't check available agents",
   },
-  synara_overview: {
-    running: "Synara is gathering an overview",
-    completed: "Synara gathered an overview",
-    failed: "Synara couldn't gather an overview",
+  fhra_overview: {
+    running: "Fhra is gathering an overview",
+    completed: "Fhra gathered an overview",
+    failed: "Fhra couldn't gather an overview",
   },
-  synara_list_allowed_projects: {
-    running: "Synara is listing allowed projects",
-    completed: "Synara listed allowed projects",
-    failed: "Synara couldn't list allowed projects",
+  fhra_list_allowed_projects: {
+    running: "Fhra is listing allowed projects",
+    completed: "Fhra listed allowed projects",
+    failed: "Fhra couldn't list allowed projects",
   },
-  synara_create_task: {
-    running: "Synara is creating a task",
-    completed: "Synara created a task",
-    failed: "Synara couldn't create a task",
+  fhra_create_task: {
+    running: "Fhra is creating a task",
+    completed: "Fhra created a task",
+    failed: "Fhra couldn't create a task",
   },
-  synara_wait_for_task: {
-    running: "Synara is waiting for a task",
-    completed: "Synara finished waiting for a task",
-    failed: "Synara couldn't wait for a task",
+  fhra_wait_for_task: {
+    running: "Fhra is waiting for a task",
+    completed: "Fhra finished waiting for a task",
+    failed: "Fhra couldn't wait for a task",
   },
-  synara_read_task: {
-    running: "Synara is reading a task",
-    completed: "Synara read a task",
-    failed: "Synara couldn't read a task",
+  fhra_read_task: {
+    running: "Fhra is reading a task",
+    completed: "Fhra read a task",
+    failed: "Fhra couldn't read a task",
   },
-  synara_list_projects: {
-    running: "Synara is listing projects",
-    completed: "Synara listed projects",
-    failed: "Synara couldn't list projects",
+  fhra_list_projects: {
+    running: "Fhra is listing projects",
+    completed: "Fhra listed projects",
+    failed: "Fhra couldn't list projects",
   },
-  synara_list_threads: {
-    running: "Synara is listing threads",
-    completed: "Synara listed threads",
-    failed: "Synara couldn't list threads",
+  fhra_list_threads: {
+    running: "Fhra is listing threads",
+    completed: "Fhra listed threads",
+    failed: "Fhra couldn't list threads",
   },
-  synara_read_thread: {
-    running: "Synara is reading a thread",
-    completed: "Synara read a thread",
-    failed: "Synara couldn't read a thread",
+  fhra_read_thread: {
+    running: "Fhra is reading a thread",
+    completed: "Fhra read a thread",
+    failed: "Fhra couldn't read a thread",
   },
-  synara_read_thread_activity: {
-    running: "Synara is reading thread activity",
-    completed: "Synara read thread activity",
-    failed: "Synara couldn't read thread activity",
+  fhra_read_thread_activity: {
+    running: "Fhra is reading thread activity",
+    completed: "Fhra read thread activity",
+    failed: "Fhra couldn't read thread activity",
   },
-  synara_read_thread_events: {
-    running: "Synara is reading thread events",
-    completed: "Synara read thread events",
-    failed: "Synara couldn't read thread events",
+  fhra_read_thread_events: {
+    running: "Fhra is reading thread events",
+    completed: "Fhra read thread events",
+    failed: "Fhra couldn't read thread events",
   },
-  synara_read_thread_runtime_events: {
-    running: "Synara is reading thread runtime events",
-    completed: "Synara read thread runtime events",
-    failed: "Synara couldn't read thread runtime events",
+  fhra_read_thread_runtime_events: {
+    running: "Fhra is reading thread runtime events",
+    completed: "Fhra read thread runtime events",
+    failed: "Fhra couldn't read thread runtime events",
   },
-  synara_diagnose_thread: {
-    running: "Synara is diagnosing a thread",
-    completed: "Synara diagnosed a thread",
-    failed: "Synara couldn't diagnose a thread",
+  fhra_diagnose_thread: {
+    running: "Fhra is diagnosing a thread",
+    completed: "Fhra diagnosed a thread",
+    failed: "Fhra couldn't diagnose a thread",
   },
-  synara_create_thread: {
-    running: "Synara is creating a thread",
-    completed: "Synara created a thread",
-    failed: "Synara couldn't create a thread",
+  fhra_create_thread: {
+    running: "Fhra is creating a thread",
+    completed: "Fhra created a thread",
+    failed: "Fhra couldn't create a thread",
   },
-  synara_create_threads: {
-    running: "Synara is creating threads",
-    completed: "Synara created threads",
-    failed: "Synara couldn't create threads",
+  fhra_create_threads: {
+    running: "Fhra is creating threads",
+    completed: "Fhra created threads",
+    failed: "Fhra couldn't create threads",
   },
-  synara_wait_for_threads: {
-    running: "Synara is waiting for threads",
-    completed: "Synara finished waiting for threads",
-    failed: "Synara couldn't wait for threads",
+  fhra_wait_for_threads: {
+    running: "Fhra is waiting for threads",
+    completed: "Fhra finished waiting for threads",
+    failed: "Fhra couldn't wait for threads",
   },
-  synara_send_message: {
-    running: "Synara is sending a message",
-    completed: "Synara sent a message",
-    failed: "Synara couldn't send a message",
+  fhra_send_message: {
+    running: "Fhra is sending a message",
+    completed: "Fhra sent a message",
+    failed: "Fhra couldn't send a message",
   },
-  synara_read_kanban_board: {
-    running: "Synara is reading the board",
-    completed: "Synara read the board",
-    failed: "Synara couldn't read the board",
+  fhra_read_kanban_board: {
+    running: "Fhra is reading the board",
+    completed: "Fhra read the board",
+    failed: "Fhra couldn't read the board",
   },
-  synara_read_kanban_card: {
-    running: "Synara is reading a board card",
-    completed: "Synara read a board card",
-    failed: "Synara couldn't read a board card",
+  fhra_read_kanban_card: {
+    running: "Fhra is reading a board card",
+    completed: "Fhra read a board card",
+    failed: "Fhra couldn't read a board card",
   },
-  synara_create_kanban_task: {
-    running: "Synara is creating a board task",
-    completed: "Synara created a board task",
-    failed: "Synara couldn't create a board task",
+  fhra_create_kanban_task: {
+    running: "Fhra is creating a board task",
+    completed: "Fhra created a board task",
+    failed: "Fhra couldn't create a board task",
   },
-  synara_move_kanban_card: {
-    running: "Synara is moving a board card",
-    completed: "Synara moved a board card",
-    failed: "Synara couldn't move a board card",
+  fhra_move_kanban_card: {
+    running: "Fhra is moving a board card",
+    completed: "Fhra moved a board card",
+    failed: "Fhra couldn't move a board card",
   },
-  synara_show_visual: {
-    running: "Synara is showing a visual",
-    completed: "Synara showed a visual",
-    failed: "Synara couldn't show a visual",
+  fhra_show_visual: {
+    running: "Fhra is showing a visual",
+    completed: "Fhra showed a visual",
+    failed: "Fhra couldn't show a visual",
   },
-  synara_create_todo: {
-    running: "Synara is adding a to-do",
-    completed: "Synara added a to-do",
-    failed: "Synara couldn't add a to-do",
+  fhra_create_todo: {
+    running: "Fhra is adding a to-do",
+    completed: "Fhra added a to-do",
+    failed: "Fhra couldn't add a to-do",
   },
-  synara_list_todos: {
-    running: "Synara is reading your to-dos",
-    completed: "Synara read your to-dos",
-    failed: "Synara couldn't read your to-dos",
+  fhra_list_todos: {
+    running: "Fhra is reading your to-dos",
+    completed: "Fhra read your to-dos",
+    failed: "Fhra couldn't read your to-dos",
   },
-  synara_update_todo: {
-    running: "Synara is updating a to-do",
-    completed: "Synara updated a to-do",
-    failed: "Synara couldn't update a to-do",
+  fhra_update_todo: {
+    running: "Fhra is updating a to-do",
+    completed: "Fhra updated a to-do",
+    failed: "Fhra couldn't update a to-do",
   },
-  synara_interrupt_thread: {
-    running: "Synara is interrupting a thread",
-    completed: "Synara interrupted a thread",
-    failed: "Synara couldn't interrupt a thread",
+  fhra_interrupt_thread: {
+    running: "Fhra is interrupting a thread",
+    completed: "Fhra interrupted a thread",
+    failed: "Fhra couldn't interrupt a thread",
   },
-  synara_set_thread_title: {
-    running: "Synara is renaming a thread",
-    completed: "Synara renamed a thread",
-    failed: "Synara couldn't rename a thread",
+  fhra_set_thread_title: {
+    running: "Fhra is renaming a thread",
+    completed: "Fhra renamed a thread",
+    failed: "Fhra couldn't rename a thread",
   },
-  synara_set_thread_archived: {
-    running: "Synara is updating a thread",
-    completed: "Synara updated a thread",
-    failed: "Synara couldn't update a thread",
+  fhra_set_thread_archived: {
+    running: "Fhra is updating a thread",
+    completed: "Fhra updated a thread",
+    failed: "Fhra couldn't update a thread",
   },
-  synara_create_automation: {
-    running: "Synara is creating an automation",
-    completed: "Synara created an automation",
-    failed: "Synara couldn't create an automation",
+  fhra_create_automation: {
+    running: "Fhra is creating an automation",
+    completed: "Fhra created an automation",
+    failed: "Fhra couldn't create an automation",
   },
-  synara_list_automations: {
-    running: "Synara is listing automations",
-    completed: "Synara listed automations",
-    failed: "Synara couldn't list automations",
+  fhra_list_automations: {
+    running: "Fhra is listing automations",
+    completed: "Fhra listed automations",
+    failed: "Fhra couldn't list automations",
   },
-  synara_view_automation: {
-    running: "Synara is viewing an automation",
-    completed: "Synara viewed an automation",
-    failed: "Synara couldn't view an automation",
+  fhra_view_automation: {
+    running: "Fhra is viewing an automation",
+    completed: "Fhra viewed an automation",
+    failed: "Fhra couldn't view an automation",
   },
-  synara_update_automation: {
-    running: "Synara is updating an automation",
-    completed: "Synara updated an automation",
-    failed: "Synara couldn't update an automation",
+  fhra_update_automation: {
+    running: "Fhra is updating an automation",
+    completed: "Fhra updated an automation",
+    failed: "Fhra couldn't update an automation",
   },
-  synara_update_automation_memory: {
-    running: "Synara is updating automation memory",
-    completed: "Synara updated automation memory",
-    failed: "Synara couldn't update automation memory",
+  fhra_update_automation_memory: {
+    running: "Fhra is updating automation memory",
+    completed: "Fhra updated automation memory",
+    failed: "Fhra couldn't update automation memory",
   },
-  synara_report_automation_result: {
-    running: "Synara is reporting an automation result",
-    completed: "Synara reported an automation result",
-    failed: "Synara couldn't report an automation result",
+  fhra_report_automation_result: {
+    running: "Fhra is reporting an automation result",
+    completed: "Fhra reported an automation result",
+    failed: "Fhra couldn't report an automation result",
   },
-  synara_cancel_automation: {
-    running: "Synara is stopping an automation",
-    completed: "Synara stopped an automation",
-    failed: "Synara couldn't stop an automation",
+  fhra_cancel_automation: {
+    running: "Fhra is stopping an automation",
+    completed: "Fhra stopped an automation",
+    failed: "Fhra couldn't stop an automation",
   },
-  ...SYNARA_BROWSER_TOOL_PRESENTATIONS,
-  ...SYNARA_COMPUTER_TOOL_PRESENTATIONS,
-} as const satisfies Record<string, SynaraMcpToolSourcePresentation>;
+  ...FHRA_BROWSER_TOOL_PRESENTATIONS,
+  ...FHRA_COMPUTER_TOOL_PRESENTATIONS,
+} as const satisfies Record<string, FhraMcpToolSourcePresentation>;
 
 // Semantic presentation IDs are separate from the source titles used to classify historical events.
-const SYNARA_MCP_TOOL_PRESENTATION_KEYS = {
-  synara_computer_screenshot: {
-    running: "common:synaraIsTakingAScreenshot",
-    completed: "common:synaraTookAScreenshot",
-    failed: "common:synaraCouldnTFinishTakingAScreenshot",
-    cancelled: "common:synaraStoppedTakingAScreenshot",
-  },
-  synara_computer_get_state: {
-    running: "common:synaraIsReadingTheScreen",
-    completed: "common:synaraReadTheScreen",
-    failed: "common:synaraCouldnTFinishReadingTheScreen",
-    cancelled: "common:synaraStoppedReadingTheScreen",
-  },
-  synara_computer_get_screen_size: {
-    running: "common:synaraIsMeasuringTheScreen",
-    completed: "common:synaraMeasuredTheScreen",
-    failed: "common:synaraCouldnTFinishMeasuringTheScreen",
-    cancelled: "common:synaraStoppedMeasuringTheScreen",
-  },
-  synara_computer_list_windows: {
-    running: "common:synaraIsListingWindows",
-    completed: "common:synaraListedTheWindows",
-    failed: "common:synaraCouldnTFinishListingWindows",
-    cancelled: "common:synaraStoppedListingWindows",
-  },
-  synara_computer_list_apps: {
-    running: "common:synaraIsListingApps",
-    completed: "common:synaraListedTheApps",
-    failed: "common:synaraCouldnTFinishListingApps",
-    cancelled: "common:synaraStoppedListingApps",
-  },
-  synara_computer_verify_state: {
-    running: "common:synaraIsCheckingDesktopState",
-    completed: "common:synaraCheckedDesktopState",
-    failed: "common:synaraCouldnTFinishCheckingDesktopState",
-    cancelled: "common:synaraStoppedCheckingDesktopState",
-  },
-  synara_computer_zoom: {
-    running: "common:synaraIsZoomingIntoAWindow",
-    completed: "common:synaraZoomedIntoAWindow",
-    failed: "common:synaraCouldnTFinishZoomingIntoAWindow",
-    cancelled: "common:synaraStoppedZoomingIntoAWindow",
-  },
-  synara_computer_get_accessibility_tree: {
-    running: "common:synaraIsListingAppsAndWindows",
-    completed: "common:synaraListedAppsAndWindows",
-    failed: "common:synaraCouldnTFinishListingAppsAndWindows",
-    cancelled: "common:synaraStoppedListingAppsAndWindows",
-  },
-  synara_computer_get_cursor_position: {
-    running: "common:synaraIsReadingTheCursorPosition",
-    completed: "common:synaraReadTheCursorPosition",
-    failed: "common:synaraCouldnTFinishReadingTheCursorPosition",
-    cancelled: "common:synaraStoppedReadingTheCursorPosition",
-  },
-  synara_computer_help: {
-    running: "common:synaraIsReadingTheComputerPlaybook",
-    completed: "common:synaraReadTheComputerPlaybook",
-    failed: "common:synaraCouldnTFinishReadingTheComputerPlaybook",
-    cancelled: "common:synaraStoppedReadingTheComputerPlaybook",
-  },
-  synara_computer_click: {
-    running: "common:synaraIsClickingTheDesktop",
-    completed: "common:synaraClickedTheDesktop",
-    failed: "common:synaraCouldnTFinishClickingTheDesktop",
-    cancelled: "common:synaraStoppedClickingTheDesktop",
-  },
-  synara_computer_move_cursor: {
-    running: "common:synaraIsMovingTheCursor",
-    completed: "common:synaraMovedTheCursor",
-    failed: "common:synaraCouldnTFinishMovingTheCursor",
-    cancelled: "common:synaraStoppedMovingTheCursor",
-  },
-  synara_computer_drag: {
-    running: "common:synaraIsDraggingOnTheDesktop",
-    completed: "common:synaraDraggedOnTheDesktop",
-    failed: "common:synaraCouldnTFinishDraggingOnTheDesktop",
-    cancelled: "common:synaraStoppedDraggingOnTheDesktop",
-  },
-  synara_computer_scroll: {
-    running: "common:synaraIsScrollingTheDesktop",
-    completed: "common:synaraScrolledTheDesktop",
-    failed: "common:synaraCouldnTFinishScrollingTheDesktop",
-    cancelled: "common:synaraStoppedScrollingTheDesktop",
-  },
-  synara_computer_type_text: {
-    running: "common:synaraIsTypingOnTheDesktop",
-    completed: "common:synaraTypedOnTheDesktop",
-    failed: "common:synaraCouldnTFinishTypingOnTheDesktop",
-    cancelled: "common:synaraStoppedTypingOnTheDesktop",
-  },
-  synara_computer_press_key: {
-    running: "common:synaraIsPressingAKey",
-    completed: "common:synaraPressedAKey",
-    failed: "common:synaraCouldnTFinishPressingAKey",
-    cancelled: "common:synaraStoppedPressingAKey",
-  },
-  synara_computer_set_value: {
-    running: "common:synaraIsSettingAField",
-    completed: "common:synaraSetAField",
-    failed: "common:synaraCouldnTFinishSettingAField",
-    cancelled: "common:synaraStoppedSettingAField",
-  },
-  synara_computer_select_text: {
-    running: "common:synaraIsSelectingText",
-    completed: "common:synaraSelectedText",
-    failed: "common:synaraCouldnTFinishSelectingText",
-    cancelled: "common:synaraStoppedSelectingText",
-  },
-  synara_computer_perform_action: {
-    running: "common:synaraIsActivatingAControl",
-    completed: "common:synaraActivatedAControl",
-    failed: "common:synaraCouldnTFinishActivatingAControl",
-    cancelled: "common:synaraStoppedActivatingAControl",
-  },
-  synara_computer_launch_app: {
-    running: "common:synaraIsOpeningAnApp",
-    completed: "common:synaraOpenedAnApp",
-    failed: "common:synaraCouldnTFinishOpeningAnApp",
-    cancelled: "common:synaraStoppedOpeningAnApp",
-  },
-  synara_computer_activate_window: {
-    running: "common:synaraIsActivatingAWindow",
-    completed: "common:synaraActivatedAWindow",
-    failed: "common:synaraCouldnTFinishActivatingAWindow",
-    cancelled: "common:synaraStoppedActivatingAWindow",
-  },
-  synara_computer_set_window_frame: {
-    running: "common:synaraIsMovingOrResizingAWindow",
-    completed: "common:synaraMovedOrResizedAWindow",
-    failed: "common:synaraCouldnTFinishMovingOrResizingAWindow",
-    cancelled: "common:synaraStoppedMovingOrResizingAWindow",
-  },
-  synara_computer_invoke_menu: {
-    running: "common:synaraIsInvokingAMenuItem",
-    completed: "common:synaraInvokedAMenuItem",
-    failed: "common:synaraCouldnTFinishInvokingAMenuItem",
-    cancelled: "common:synaraStoppedInvokingAMenuItem",
-  },
-  synara_computer_kill_app: {
-    running: "common:synaraIsForceQuittingAnApp",
-    completed: "common:synaraForceQuitAnApp",
-    failed: "common:synaraCouldnTFinishForceQuittingAnApp",
-    cancelled: "common:synaraStoppedForceQuittingAnApp",
-  },
-  synara_computer_set_window_minimized: {
-    running: "common:synaraIsChangingAWindowSVisibility",
-    completed: "common:synaraChangedAWindowSVisibility",
-    failed: "common:synaraCouldnTFinishChangingAWindowSVisibility",
-    cancelled: "common:synaraStoppedChangingAWindowSVisibility",
-  },
-  synara_computer_set_app_visibility: {
-    running: "common:synaraIsChangingAnAppSVisibility",
-    completed: "common:synaraChangedAnAppSVisibility",
-    failed: "common:synaraCouldnTFinishChangingAnAppSVisibility",
-    cancelled: "common:synaraStoppedChangingAnAppSVisibility",
-  },
-  synara_computer_wait: {
-    running: "common:synaraIsWaitingForTheDesktop",
-    completed: "common:synaraWaitedForTheDesktop",
-    failed: "common:synaraCouldnTFinishWaitingForTheDesktop",
-    cancelled: "common:synaraStoppedWaitingForTheDesktop",
-  },
-  synara_computer_read_clipboard: {
-    running: "common:synaraIsReadingTheClipboard",
-    completed: "common:synaraReadTheClipboard",
-    failed: "common:synaraCouldnTFinishReadingTheClipboard",
-    cancelled: "common:synaraStoppedReadingTheClipboard",
-  },
-  synara_computer_write_clipboard: {
-    running: "common:synaraIsWritingToTheClipboard",
-    completed: "common:synaraWroteToTheClipboard",
-    failed: "common:synaraCouldnTFinishWritingToTheClipboard",
-    cancelled: "common:synaraStoppedWritingToTheClipboard",
-  },
-  synara_computer_paste: {
-    running: "common:synaraIsPastingText",
-    completed: "common:synaraPastedText",
-    failed: "common:synaraCouldnTFinishPastingText",
-    cancelled: "common:synaraStoppedPastingText",
-  },
-  synara_computer_run: {
-    running: "common:synaraIsRunningADesktopSequence",
-    completed: "common:synaraRanADesktopSequence",
-    failed: "common:synaraCouldnTFinishRunningADesktopSequence",
-    cancelled: "common:synaraStoppedRunningADesktopSequence",
-  },
-  synara_computer_inspect: {
-    running: "common:synaraIsInspectingTheComputer",
-    completed: "common:synaraInspectedTheComputer",
-    failed: "common:synaraCouldnTFinishInspectingTheComputer",
-    cancelled: "common:synaraStoppedInspectingTheComputer",
-  },
-  synara_computer_spaces: {
-    running: "common:synaraIsInspectingDesktopSpaces",
-    completed: "common:synaraInspectedDesktopSpaces",
-    failed: "common:synaraCouldnTFinishInspectingDesktopSpaces",
-    cancelled: "common:synaraStoppedInspectingDesktopSpaces",
-  },
-  synara_computer_browser_state: {
-    running: "common:synaraIsReadingTheBrowserPage",
-    completed: "common:synaraReadTheBrowserPage",
-    failed: "common:synaraCouldnTFinishReadingTheBrowserPage",
-    cancelled: "common:synaraStoppedReadingTheBrowserPage",
-  },
-  synara_computer_browser_prepare: {
-    running: "common:synaraIsPreparingABrowser",
-    completed: "common:synaraPreparedABrowser",
-    failed: "common:synaraCouldnTFinishPreparingABrowser",
-    cancelled: "common:synaraStoppedPreparingABrowser",
-  },
-  synara_computer_browser_navigate: {
-    running: "common:synaraIsOpeningABrowserPage",
-    completed: "common:synaraOpenedABrowserPage",
-    failed: "common:synaraCouldnTFinishOpeningABrowserPage",
-    cancelled: "common:synaraStoppedOpeningABrowserPage",
-  },
-  synara_computer_browser_click: {
-    running: "common:synaraIsClickingInTheBrowser",
-    completed: "common:synaraClickedInTheBrowser",
-    failed: "common:synaraCouldnTFinishClickingInTheBrowser",
-    cancelled: "common:synaraStoppedClickingInTheBrowser",
-  },
-  synara_computer_browser_type: {
-    running: "common:synaraIsTypingInABrowserField",
-    completed: "common:synaraTypedInABrowserField",
-    failed: "common:synaraCouldnTFinishTypingInABrowserField",
-    cancelled: "common:synaraStoppedTypingInABrowserField",
-  },
-  synara_computer_browser_dialog: {
-    running: "common:synaraIsHandlingABrowserDialog",
-    completed: "common:synaraHandledABrowserDialog",
-    failed: "common:synaraCouldnTFinishHandlingABrowserDialog",
-    cancelled: "common:synaraStoppedHandlingABrowserDialog",
-  },
-  synara_computer_browser_upload: {
-    running: "common:synaraIsAttachingFilesInTheBrowser",
-    completed: "common:synaraAttachedFilesInTheBrowser",
-    failed: "common:synaraCouldnTFinishAttachingFilesInTheBrowser",
-    cancelled: "common:synaraStoppedAttachingFilesInTheBrowser",
-  },
-  synara_computer_browser_download: {
-    running: "common:synaraIsDownloadingAFile",
-    completed: "common:synaraDownloadedAFile",
-    failed: "common:synaraCouldnTFinishDownloadingAFile",
-    cancelled: "common:synaraStoppedDownloadingAFile",
-  },
-  synara_computer_browser_pointer: {
-    running: "common:synaraIsUsingThePointerInTheBrowser",
-    completed: "common:synaraUsedThePointerInTheBrowser",
-    failed: "common:synaraCouldnTFinishUsingThePointerInThe",
-    cancelled: "common:synaraStoppedUsingThePointerInTheBrowser",
-  },
-  synara_computer_browser_press: {
-    running: "common:synaraIsPressingEnterInTheBrowser",
-    completed: "common:synaraPressedEnterInTheBrowser",
-    failed: "common:synaraCouldnTFinishPressingEnterInTheBrowser",
-    cancelled: "common:synaraStoppedPressingEnterInTheBrowser",
-  },
-  synara_context: {
-    running: "chat:synaraIsCheckingItsContext",
-    completed: "chat:synaraCheckedItsContext",
-    failed: "chat:synaraCouldnTCheckItsContext",
-    cancelled: "common:synaraStoppedCheckingItsContext",
-  },
-  synara_capabilities: {
-    running: "chat:synaraIsCheckingAvailableAgents",
-    completed: "chat:synaraCheckedAvailableAgents",
-    failed: "chat:synaraCouldnTCheckAvailableAgents",
-    cancelled: "common:synaraStoppedCheckingAvailableAgents",
-  },
-  synara_overview: {
-    running: "chat:synaraIsGatheringAnOverview",
-    completed: "chat:synaraGatheredAnOverview",
-    failed: "chat:synaraCouldnTGatherAnOverview",
-    cancelled: "common:synaraStoppedGatheringAnOverview",
-  },
-  synara_list_allowed_projects: {
-    running: "chat:synaraIsListingAllowedProjects",
-    completed: "chat:synaraListedAllowedProjects",
-    failed: "chat:synaraCouldnTListAllowedProjects",
-    cancelled: "common:synaraStoppedListingAllowedProjects",
-  },
-  synara_create_task: {
-    running: "chat:synaraIsCreatingATask",
-    completed: "chat:synaraCreatedATask",
-    failed: "chat:synaraCouldnTCreateATask",
-    cancelled: "common:synaraStoppedCreatingATask",
-  },
-  synara_wait_for_task: {
-    running: "chat:synaraIsWaitingForATask",
-    completed: "chat:synaraFinishedWaitingForATask",
-    failed: "chat:synaraCouldnTWaitForATask",
-    cancelled: "common:synaraStoppedWaitingForATask",
-  },
-  synara_read_task: {
-    running: "chat:synaraIsReadingATask",
-    completed: "chat:synaraReadATask",
-    failed: "chat:synaraCouldnTReadATask",
-    cancelled: "common:synaraStoppedReadingATask",
-  },
-  synara_list_projects: {
-    running: "chat:synaraIsListingProjects",
-    completed: "chat:synaraListedProjects",
-    failed: "chat:synaraCouldnTListProjects",
-    cancelled: "common:synaraStoppedListingProjects",
-  },
-  synara_list_threads: {
-    running: "chat:synaraIsListingThreads",
-    completed: "chat:synaraListedThreads",
-    failed: "chat:synaraCouldnTListThreads",
-    cancelled: "common:synaraStoppedListingThreads",
-  },
-  synara_read_thread: {
-    running: "chat:synaraIsReadingAThread",
-    completed: "chat:synaraReadAThread",
-    failed: "chat:synaraCouldnTReadAThread",
-    cancelled: "common:synaraStoppedReadingAThread",
-  },
-  synara_read_thread_activity: {
-    running: "chat:synaraIsReadingThreadActivity",
-    completed: "chat:synaraReadThreadActivity",
-    failed: "chat:synaraCouldnTReadThreadActivity",
-    cancelled: "common:synaraStoppedReadingThreadActivity",
-  },
-  synara_read_thread_events: {
-    running: "chat:synaraIsReadingThreadEvents",
-    completed: "chat:synaraReadThreadEvents",
-    failed: "chat:synaraCouldnTReadThreadEvents",
-    cancelled: "common:synaraStoppedReadingThreadEvents",
-  },
-  synara_read_thread_runtime_events: {
-    running: "chat:synaraIsReadingThreadRuntimeEvents",
-    completed: "chat:synaraReadThreadRuntimeEvents",
-    failed: "chat:synaraCouldnTReadThreadRuntimeEvents",
-    cancelled: "common:synaraStoppedReadingThreadRuntimeEvents",
-  },
-  synara_diagnose_thread: {
-    running: "chat:synaraIsDiagnosingAThread",
-    completed: "chat:synaraDiagnosedAThread",
-    failed: "chat:synaraCouldnTDiagnoseAThread",
-    cancelled: "common:synaraStoppedDiagnosingAThread",
-  },
-  synara_create_thread: {
-    running: "chat:synaraIsCreatingAThread",
-    completed: "chat:synaraCreatedAThread",
-    failed: "chat:synaraCouldnTCreateAThread",
-    cancelled: "common:synaraStoppedCreatingAThread",
-  },
-  synara_create_threads: {
-    running: "chat:synaraIsCreatingThreads",
-    completed: "chat:synaraCreatedThreads",
-    failed: "chat:synaraCouldnTCreateThreads",
-    cancelled: "common:synaraStoppedCreatingThreads",
-  },
-  synara_wait_for_threads: {
-    running: "chat:synaraIsWaitingForThreads",
-    completed: "chat:synaraFinishedWaitingForThreads",
-    failed: "chat:synaraCouldnTWaitForThreads",
-    cancelled: "common:synaraStoppedWaitingForThreads",
-  },
-  synara_send_message: {
-    running: "chat:synaraIsSendingAMessage",
-    completed: "chat:synaraSentAMessage",
-    failed: "chat:synaraCouldnTSendAMessage",
-    cancelled: "common:synaraStoppedSendingAMessage",
-  },
-  synara_read_kanban_board: {
-    running: "chat:synaraIsReadingTheBoard",
-    completed: "chat:synaraReadTheBoard",
-    failed: "chat:synaraCouldnTReadTheBoard",
-    cancelled: "common:synaraStoppedReadingTheBoard",
-  },
-  synara_read_kanban_card: {
-    running: "chat:synaraIsReadingABoardCard",
-    completed: "chat:synaraReadABoardCard",
-    failed: "chat:synaraCouldnTReadABoardCard",
-    cancelled: "common:synaraStoppedReadingABoardCard",
-  },
-  synara_create_kanban_task: {
-    running: "chat:synaraIsCreatingABoardTask",
-    completed: "chat:synaraCreatedABoardTask",
-    failed: "chat:synaraCouldnTCreateABoardTask",
-    cancelled: "common:synaraStoppedCreatingABoardTask",
-  },
-  synara_move_kanban_card: {
-    running: "chat:synaraIsMovingABoardCard",
-    completed: "chat:synaraMovedABoardCard",
-    failed: "chat:synaraCouldnTMoveABoardCard",
-    cancelled: "common:synaraStoppedMovingABoardCard",
-  },
-  synara_show_visual: {
-    running: "chat:synaraIsShowingAVisual",
-    completed: "chat:synaraShowedAVisual",
-    failed: "chat:synaraCouldnTShowAVisual",
-    cancelled: "common:synaraStoppedShowingAVisual",
-  },
-  synara_create_todo: {
-    running: "chat:synaraIsAddingAToDo",
-    completed: "chat:synaraAddedAToDo",
-    failed: "chat:synaraCouldnTAddAToDo",
-    cancelled: "common:synaraStoppedAddingAToDo",
-  },
-  synara_list_todos: {
-    running: "chat:synaraIsReadingYourToDos",
-    completed: "chat:synaraReadYourToDos",
-    failed: "chat:synaraCouldnTReadYourToDos",
-    cancelled: "common:synaraStoppedReadingYourToDos",
-  },
-  synara_update_todo: {
-    running: "chat:synaraIsUpdatingAToDo",
-    completed: "chat:synaraUpdatedAToDo",
-    failed: "chat:synaraCouldnTUpdateAToDo",
-    cancelled: "common:synaraStoppedUpdatingAToDo",
-  },
-  synara_interrupt_thread: {
-    running: "chat:synaraIsInterruptingAThread",
-    completed: "chat:synaraInterruptedAThread",
-    failed: "chat:synaraCouldnTInterruptAThread",
-    cancelled: "common:synaraStoppedInterruptingAThread",
-  },
-  synara_set_thread_title: {
-    running: "chat:synaraIsRenamingAThread",
-    completed: "chat:synaraRenamedAThread",
-    failed: "chat:synaraCouldnTRenameAThread",
-    cancelled: "common:synaraStoppedRenamingAThread",
-  },
-  synara_set_thread_archived: {
-    running: "chat:synaraIsUpdatingAThread",
-    completed: "chat:synaraUpdatedAThread",
-    failed: "chat:synaraCouldnTUpdateAThread",
-    cancelled: "common:synaraStoppedUpdatingAThread",
-  },
-  synara_create_automation: {
-    running: "chat:synaraIsCreatingAnAutomation",
-    completed: "chat:synaraCreatedAnAutomation",
-    failed: "chat:synaraCouldnTCreateAnAutomation",
-    cancelled: "common:synaraStoppedCreatingAnAutomation",
-  },
-  synara_list_automations: {
-    running: "chat:synaraIsListingAutomations",
-    completed: "chat:synaraListedAutomations",
-    failed: "chat:synaraCouldnTListAutomations",
-    cancelled: "common:synaraStoppedListingAutomations",
-  },
-  synara_view_automation: {
-    running: "chat:synaraIsViewingAnAutomation",
-    completed: "chat:synaraViewedAnAutomation",
-    failed: "chat:synaraCouldnTViewAnAutomation",
-    cancelled: "common:synaraStoppedViewingAnAutomation",
-  },
-  synara_update_automation: {
-    running: "chat:synaraIsUpdatingAnAutomation",
-    completed: "chat:synaraUpdatedAnAutomation",
-    failed: "chat:synaraCouldnTUpdateAnAutomation",
-    cancelled: "common:synaraStoppedUpdatingAnAutomation",
-  },
-  synara_update_automation_memory: {
-    running: "chat:synaraIsUpdatingAutomationMemory",
-    completed: "chat:synaraUpdatedAutomationMemory",
-    failed: "chat:synaraCouldnTUpdateAutomationMemory",
-    cancelled: "common:synaraStoppedUpdatingAutomationMemory",
-  },
-  synara_report_automation_result: {
-    running: "chat:synaraIsReportingAnAutomationResult",
-    completed: "chat:synaraReportedAnAutomationResult",
-    failed: "chat:synaraCouldnTReportAnAutomationResult",
-    cancelled: "common:synaraStoppedReportingAnAutomationResult",
-  },
-  synara_cancel_automation: {
-    running: "chat:synaraIsStoppingAnAutomation",
-    completed: "chat:synaraStoppedAnAutomation",
-    failed: "chat:synaraCouldnTStopAnAutomation",
-    cancelled: "common:synaraStoppedStoppingAnAutomation",
-  },
-  synara_browser_status: {
+const FHRA_MCP_TOOL_PRESENTATION_KEYS = {
+  fhra_computer_screenshot: {
+    running: "common:fhraIsTakingAScreenshot",
+    completed: "common:fhraTookAScreenshot",
+    failed: "common:fhraCouldnTFinishTakingAScreenshot",
+    cancelled: "common:fhraStoppedTakingAScreenshot",
+  },
+  fhra_computer_get_state: {
+    running: "common:fhraIsReadingTheScreen",
+    completed: "common:fhraReadTheScreen",
+    failed: "common:fhraCouldnTFinishReadingTheScreen",
+    cancelled: "common:fhraStoppedReadingTheScreen",
+  },
+  fhra_computer_get_screen_size: {
+    running: "common:fhraIsMeasuringTheScreen",
+    completed: "common:fhraMeasuredTheScreen",
+    failed: "common:fhraCouldnTFinishMeasuringTheScreen",
+    cancelled: "common:fhraStoppedMeasuringTheScreen",
+  },
+  fhra_computer_list_windows: {
+    running: "common:fhraIsListingWindows",
+    completed: "common:fhraListedTheWindows",
+    failed: "common:fhraCouldnTFinishListingWindows",
+    cancelled: "common:fhraStoppedListingWindows",
+  },
+  fhra_computer_list_apps: {
+    running: "common:fhraIsListingApps",
+    completed: "common:fhraListedTheApps",
+    failed: "common:fhraCouldnTFinishListingApps",
+    cancelled: "common:fhraStoppedListingApps",
+  },
+  fhra_computer_verify_state: {
+    running: "common:fhraIsCheckingDesktopState",
+    completed: "common:fhraCheckedDesktopState",
+    failed: "common:fhraCouldnTFinishCheckingDesktopState",
+    cancelled: "common:fhraStoppedCheckingDesktopState",
+  },
+  fhra_computer_zoom: {
+    running: "common:fhraIsZoomingIntoAWindow",
+    completed: "common:fhraZoomedIntoAWindow",
+    failed: "common:fhraCouldnTFinishZoomingIntoAWindow",
+    cancelled: "common:fhraStoppedZoomingIntoAWindow",
+  },
+  fhra_computer_get_accessibility_tree: {
+    running: "common:fhraIsListingAppsAndWindows",
+    completed: "common:fhraListedAppsAndWindows",
+    failed: "common:fhraCouldnTFinishListingAppsAndWindows",
+    cancelled: "common:fhraStoppedListingAppsAndWindows",
+  },
+  fhra_computer_get_cursor_position: {
+    running: "common:fhraIsReadingTheCursorPosition",
+    completed: "common:fhraReadTheCursorPosition",
+    failed: "common:fhraCouldnTFinishReadingTheCursorPosition",
+    cancelled: "common:fhraStoppedReadingTheCursorPosition",
+  },
+  fhra_computer_help: {
+    running: "common:fhraIsReadingTheComputerPlaybook",
+    completed: "common:fhraReadTheComputerPlaybook",
+    failed: "common:fhraCouldnTFinishReadingTheComputerPlaybook",
+    cancelled: "common:fhraStoppedReadingTheComputerPlaybook",
+  },
+  fhra_computer_click: {
+    running: "common:fhraIsClickingTheDesktop",
+    completed: "common:fhraClickedTheDesktop",
+    failed: "common:fhraCouldnTFinishClickingTheDesktop",
+    cancelled: "common:fhraStoppedClickingTheDesktop",
+  },
+  fhra_computer_move_cursor: {
+    running: "common:fhraIsMovingTheCursor",
+    completed: "common:fhraMovedTheCursor",
+    failed: "common:fhraCouldnTFinishMovingTheCursor",
+    cancelled: "common:fhraStoppedMovingTheCursor",
+  },
+  fhra_computer_drag: {
+    running: "common:fhraIsDraggingOnTheDesktop",
+    completed: "common:fhraDraggedOnTheDesktop",
+    failed: "common:fhraCouldnTFinishDraggingOnTheDesktop",
+    cancelled: "common:fhraStoppedDraggingOnTheDesktop",
+  },
+  fhra_computer_scroll: {
+    running: "common:fhraIsScrollingTheDesktop",
+    completed: "common:fhraScrolledTheDesktop",
+    failed: "common:fhraCouldnTFinishScrollingTheDesktop",
+    cancelled: "common:fhraStoppedScrollingTheDesktop",
+  },
+  fhra_computer_type_text: {
+    running: "common:fhraIsTypingOnTheDesktop",
+    completed: "common:fhraTypedOnTheDesktop",
+    failed: "common:fhraCouldnTFinishTypingOnTheDesktop",
+    cancelled: "common:fhraStoppedTypingOnTheDesktop",
+  },
+  fhra_computer_press_key: {
+    running: "common:fhraIsPressingAKey",
+    completed: "common:fhraPressedAKey",
+    failed: "common:fhraCouldnTFinishPressingAKey",
+    cancelled: "common:fhraStoppedPressingAKey",
+  },
+  fhra_computer_set_value: {
+    running: "common:fhraIsSettingAField",
+    completed: "common:fhraSetAField",
+    failed: "common:fhraCouldnTFinishSettingAField",
+    cancelled: "common:fhraStoppedSettingAField",
+  },
+  fhra_computer_select_text: {
+    running: "common:fhraIsSelectingText",
+    completed: "common:fhraSelectedText",
+    failed: "common:fhraCouldnTFinishSelectingText",
+    cancelled: "common:fhraStoppedSelectingText",
+  },
+  fhra_computer_perform_action: {
+    running: "common:fhraIsActivatingAControl",
+    completed: "common:fhraActivatedAControl",
+    failed: "common:fhraCouldnTFinishActivatingAControl",
+    cancelled: "common:fhraStoppedActivatingAControl",
+  },
+  fhra_computer_launch_app: {
+    running: "common:fhraIsOpeningAnApp",
+    completed: "common:fhraOpenedAnApp",
+    failed: "common:fhraCouldnTFinishOpeningAnApp",
+    cancelled: "common:fhraStoppedOpeningAnApp",
+  },
+  fhra_computer_activate_window: {
+    running: "common:fhraIsActivatingAWindow",
+    completed: "common:fhraActivatedAWindow",
+    failed: "common:fhraCouldnTFinishActivatingAWindow",
+    cancelled: "common:fhraStoppedActivatingAWindow",
+  },
+  fhra_computer_set_window_frame: {
+    running: "common:fhraIsMovingOrResizingAWindow",
+    completed: "common:fhraMovedOrResizedAWindow",
+    failed: "common:fhraCouldnTFinishMovingOrResizingAWindow",
+    cancelled: "common:fhraStoppedMovingOrResizingAWindow",
+  },
+  fhra_computer_invoke_menu: {
+    running: "common:fhraIsInvokingAMenuItem",
+    completed: "common:fhraInvokedAMenuItem",
+    failed: "common:fhraCouldnTFinishInvokingAMenuItem",
+    cancelled: "common:fhraStoppedInvokingAMenuItem",
+  },
+  fhra_computer_kill_app: {
+    running: "common:fhraIsForceQuittingAnApp",
+    completed: "common:fhraForceQuitAnApp",
+    failed: "common:fhraCouldnTFinishForceQuittingAnApp",
+    cancelled: "common:fhraStoppedForceQuittingAnApp",
+  },
+  fhra_computer_set_window_minimized: {
+    running: "common:fhraIsChangingAWindowSVisibility",
+    completed: "common:fhraChangedAWindowSVisibility",
+    failed: "common:fhraCouldnTFinishChangingAWindowSVisibility",
+    cancelled: "common:fhraStoppedChangingAWindowSVisibility",
+  },
+  fhra_computer_set_app_visibility: {
+    running: "common:fhraIsChangingAnAppSVisibility",
+    completed: "common:fhraChangedAnAppSVisibility",
+    failed: "common:fhraCouldnTFinishChangingAnAppSVisibility",
+    cancelled: "common:fhraStoppedChangingAnAppSVisibility",
+  },
+  fhra_computer_wait: {
+    running: "common:fhraIsWaitingForTheDesktop",
+    completed: "common:fhraWaitedForTheDesktop",
+    failed: "common:fhraCouldnTFinishWaitingForTheDesktop",
+    cancelled: "common:fhraStoppedWaitingForTheDesktop",
+  },
+  fhra_computer_read_clipboard: {
+    running: "common:fhraIsReadingTheClipboard",
+    completed: "common:fhraReadTheClipboard",
+    failed: "common:fhraCouldnTFinishReadingTheClipboard",
+    cancelled: "common:fhraStoppedReadingTheClipboard",
+  },
+  fhra_computer_write_clipboard: {
+    running: "common:fhraIsWritingToTheClipboard",
+    completed: "common:fhraWroteToTheClipboard",
+    failed: "common:fhraCouldnTFinishWritingToTheClipboard",
+    cancelled: "common:fhraStoppedWritingToTheClipboard",
+  },
+  fhra_computer_paste: {
+    running: "common:fhraIsPastingText",
+    completed: "common:fhraPastedText",
+    failed: "common:fhraCouldnTFinishPastingText",
+    cancelled: "common:fhraStoppedPastingText",
+  },
+  fhra_computer_run: {
+    running: "common:fhraIsRunningADesktopSequence",
+    completed: "common:fhraRanADesktopSequence",
+    failed: "common:fhraCouldnTFinishRunningADesktopSequence",
+    cancelled: "common:fhraStoppedRunningADesktopSequence",
+  },
+  fhra_computer_inspect: {
+    running: "common:fhraIsInspectingTheComputer",
+    completed: "common:fhraInspectedTheComputer",
+    failed: "common:fhraCouldnTFinishInspectingTheComputer",
+    cancelled: "common:fhraStoppedInspectingTheComputer",
+  },
+  fhra_computer_spaces: {
+    running: "common:fhraIsInspectingDesktopSpaces",
+    completed: "common:fhraInspectedDesktopSpaces",
+    failed: "common:fhraCouldnTFinishInspectingDesktopSpaces",
+    cancelled: "common:fhraStoppedInspectingDesktopSpaces",
+  },
+  fhra_computer_browser_state: {
+    running: "common:fhraIsReadingTheBrowserPage",
+    completed: "common:fhraReadTheBrowserPage",
+    failed: "common:fhraCouldnTFinishReadingTheBrowserPage",
+    cancelled: "common:fhraStoppedReadingTheBrowserPage",
+  },
+  fhra_computer_browser_prepare: {
+    running: "common:fhraIsPreparingABrowser",
+    completed: "common:fhraPreparedABrowser",
+    failed: "common:fhraCouldnTFinishPreparingABrowser",
+    cancelled: "common:fhraStoppedPreparingABrowser",
+  },
+  fhra_computer_browser_navigate: {
+    running: "common:fhraIsOpeningABrowserPage",
+    completed: "common:fhraOpenedABrowserPage",
+    failed: "common:fhraCouldnTFinishOpeningABrowserPage",
+    cancelled: "common:fhraStoppedOpeningABrowserPage",
+  },
+  fhra_computer_browser_click: {
+    running: "common:fhraIsClickingInTheBrowser",
+    completed: "common:fhraClickedInTheBrowser",
+    failed: "common:fhraCouldnTFinishClickingInTheBrowser",
+    cancelled: "common:fhraStoppedClickingInTheBrowser",
+  },
+  fhra_computer_browser_type: {
+    running: "common:fhraIsTypingInABrowserField",
+    completed: "common:fhraTypedInABrowserField",
+    failed: "common:fhraCouldnTFinishTypingInABrowserField",
+    cancelled: "common:fhraStoppedTypingInABrowserField",
+  },
+  fhra_computer_browser_dialog: {
+    running: "common:fhraIsHandlingABrowserDialog",
+    completed: "common:fhraHandledABrowserDialog",
+    failed: "common:fhraCouldnTFinishHandlingABrowserDialog",
+    cancelled: "common:fhraStoppedHandlingABrowserDialog",
+  },
+  fhra_computer_browser_upload: {
+    running: "common:fhraIsAttachingFilesInTheBrowser",
+    completed: "common:fhraAttachedFilesInTheBrowser",
+    failed: "common:fhraCouldnTFinishAttachingFilesInTheBrowser",
+    cancelled: "common:fhraStoppedAttachingFilesInTheBrowser",
+  },
+  fhra_computer_browser_download: {
+    running: "common:fhraIsDownloadingAFile",
+    completed: "common:fhraDownloadedAFile",
+    failed: "common:fhraCouldnTFinishDownloadingAFile",
+    cancelled: "common:fhraStoppedDownloadingAFile",
+  },
+  fhra_computer_browser_pointer: {
+    running: "common:fhraIsUsingThePointerInTheBrowser",
+    completed: "common:fhraUsedThePointerInTheBrowser",
+    failed: "common:fhraCouldnTFinishUsingThePointerInThe",
+    cancelled: "common:fhraStoppedUsingThePointerInTheBrowser",
+  },
+  fhra_computer_browser_press: {
+    running: "common:fhraIsPressingEnterInTheBrowser",
+    completed: "common:fhraPressedEnterInTheBrowser",
+    failed: "common:fhraCouldnTFinishPressingEnterInTheBrowser",
+    cancelled: "common:fhraStoppedPressingEnterInTheBrowser",
+  },
+  fhra_context: {
+    running: "chat:fhraIsCheckingItsContext",
+    completed: "chat:fhraCheckedItsContext",
+    failed: "chat:fhraCouldnTCheckItsContext",
+    cancelled: "common:fhraStoppedCheckingItsContext",
+  },
+  fhra_capabilities: {
+    running: "chat:fhraIsCheckingAvailableAgents",
+    completed: "chat:fhraCheckedAvailableAgents",
+    failed: "chat:fhraCouldnTCheckAvailableAgents",
+    cancelled: "common:fhraStoppedCheckingAvailableAgents",
+  },
+  fhra_overview: {
+    running: "chat:fhraIsGatheringAnOverview",
+    completed: "chat:fhraGatheredAnOverview",
+    failed: "chat:fhraCouldnTGatherAnOverview",
+    cancelled: "common:fhraStoppedGatheringAnOverview",
+  },
+  fhra_list_allowed_projects: {
+    running: "chat:fhraIsListingAllowedProjects",
+    completed: "chat:fhraListedAllowedProjects",
+    failed: "chat:fhraCouldnTListAllowedProjects",
+    cancelled: "common:fhraStoppedListingAllowedProjects",
+  },
+  fhra_create_task: {
+    running: "chat:fhraIsCreatingATask",
+    completed: "chat:fhraCreatedATask",
+    failed: "chat:fhraCouldnTCreateATask",
+    cancelled: "common:fhraStoppedCreatingATask",
+  },
+  fhra_wait_for_task: {
+    running: "chat:fhraIsWaitingForATask",
+    completed: "chat:fhraFinishedWaitingForATask",
+    failed: "chat:fhraCouldnTWaitForATask",
+    cancelled: "common:fhraStoppedWaitingForATask",
+  },
+  fhra_read_task: {
+    running: "chat:fhraIsReadingATask",
+    completed: "chat:fhraReadATask",
+    failed: "chat:fhraCouldnTReadATask",
+    cancelled: "common:fhraStoppedReadingATask",
+  },
+  fhra_list_projects: {
+    running: "chat:fhraIsListingProjects",
+    completed: "chat:fhraListedProjects",
+    failed: "chat:fhraCouldnTListProjects",
+    cancelled: "common:fhraStoppedListingProjects",
+  },
+  fhra_list_threads: {
+    running: "chat:fhraIsListingThreads",
+    completed: "chat:fhraListedThreads",
+    failed: "chat:fhraCouldnTListThreads",
+    cancelled: "common:fhraStoppedListingThreads",
+  },
+  fhra_read_thread: {
+    running: "chat:fhraIsReadingAThread",
+    completed: "chat:fhraReadAThread",
+    failed: "chat:fhraCouldnTReadAThread",
+    cancelled: "common:fhraStoppedReadingAThread",
+  },
+  fhra_read_thread_activity: {
+    running: "chat:fhraIsReadingThreadActivity",
+    completed: "chat:fhraReadThreadActivity",
+    failed: "chat:fhraCouldnTReadThreadActivity",
+    cancelled: "common:fhraStoppedReadingThreadActivity",
+  },
+  fhra_read_thread_events: {
+    running: "chat:fhraIsReadingThreadEvents",
+    completed: "chat:fhraReadThreadEvents",
+    failed: "chat:fhraCouldnTReadThreadEvents",
+    cancelled: "common:fhraStoppedReadingThreadEvents",
+  },
+  fhra_read_thread_runtime_events: {
+    running: "chat:fhraIsReadingThreadRuntimeEvents",
+    completed: "chat:fhraReadThreadRuntimeEvents",
+    failed: "chat:fhraCouldnTReadThreadRuntimeEvents",
+    cancelled: "common:fhraStoppedReadingThreadRuntimeEvents",
+  },
+  fhra_diagnose_thread: {
+    running: "chat:fhraIsDiagnosingAThread",
+    completed: "chat:fhraDiagnosedAThread",
+    failed: "chat:fhraCouldnTDiagnoseAThread",
+    cancelled: "common:fhraStoppedDiagnosingAThread",
+  },
+  fhra_create_thread: {
+    running: "chat:fhraIsCreatingAThread",
+    completed: "chat:fhraCreatedAThread",
+    failed: "chat:fhraCouldnTCreateAThread",
+    cancelled: "common:fhraStoppedCreatingAThread",
+  },
+  fhra_create_threads: {
+    running: "chat:fhraIsCreatingThreads",
+    completed: "chat:fhraCreatedThreads",
+    failed: "chat:fhraCouldnTCreateThreads",
+    cancelled: "common:fhraStoppedCreatingThreads",
+  },
+  fhra_wait_for_threads: {
+    running: "chat:fhraIsWaitingForThreads",
+    completed: "chat:fhraFinishedWaitingForThreads",
+    failed: "chat:fhraCouldnTWaitForThreads",
+    cancelled: "common:fhraStoppedWaitingForThreads",
+  },
+  fhra_send_message: {
+    running: "chat:fhraIsSendingAMessage",
+    completed: "chat:fhraSentAMessage",
+    failed: "chat:fhraCouldnTSendAMessage",
+    cancelled: "common:fhraStoppedSendingAMessage",
+  },
+  fhra_read_kanban_board: {
+    running: "chat:fhraIsReadingTheBoard",
+    completed: "chat:fhraReadTheBoard",
+    failed: "chat:fhraCouldnTReadTheBoard",
+    cancelled: "common:fhraStoppedReadingTheBoard",
+  },
+  fhra_read_kanban_card: {
+    running: "chat:fhraIsReadingABoardCard",
+    completed: "chat:fhraReadABoardCard",
+    failed: "chat:fhraCouldnTReadABoardCard",
+    cancelled: "common:fhraStoppedReadingABoardCard",
+  },
+  fhra_create_kanban_task: {
+    running: "chat:fhraIsCreatingABoardTask",
+    completed: "chat:fhraCreatedABoardTask",
+    failed: "chat:fhraCouldnTCreateABoardTask",
+    cancelled: "common:fhraStoppedCreatingABoardTask",
+  },
+  fhra_move_kanban_card: {
+    running: "chat:fhraIsMovingABoardCard",
+    completed: "chat:fhraMovedABoardCard",
+    failed: "chat:fhraCouldnTMoveABoardCard",
+    cancelled: "common:fhraStoppedMovingABoardCard",
+  },
+  fhra_show_visual: {
+    running: "chat:fhraIsShowingAVisual",
+    completed: "chat:fhraShowedAVisual",
+    failed: "chat:fhraCouldnTShowAVisual",
+    cancelled: "common:fhraStoppedShowingAVisual",
+  },
+  fhra_create_todo: {
+    running: "chat:fhraIsAddingAToDo",
+    completed: "chat:fhraAddedAToDo",
+    failed: "chat:fhraCouldnTAddAToDo",
+    cancelled: "common:fhraStoppedAddingAToDo",
+  },
+  fhra_list_todos: {
+    running: "chat:fhraIsReadingYourToDos",
+    completed: "chat:fhraReadYourToDos",
+    failed: "chat:fhraCouldnTReadYourToDos",
+    cancelled: "common:fhraStoppedReadingYourToDos",
+  },
+  fhra_update_todo: {
+    running: "chat:fhraIsUpdatingAToDo",
+    completed: "chat:fhraUpdatedAToDo",
+    failed: "chat:fhraCouldnTUpdateAToDo",
+    cancelled: "common:fhraStoppedUpdatingAToDo",
+  },
+  fhra_interrupt_thread: {
+    running: "chat:fhraIsInterruptingAThread",
+    completed: "chat:fhraInterruptedAThread",
+    failed: "chat:fhraCouldnTInterruptAThread",
+    cancelled: "common:fhraStoppedInterruptingAThread",
+  },
+  fhra_set_thread_title: {
+    running: "chat:fhraIsRenamingAThread",
+    completed: "chat:fhraRenamedAThread",
+    failed: "chat:fhraCouldnTRenameAThread",
+    cancelled: "common:fhraStoppedRenamingAThread",
+  },
+  fhra_set_thread_archived: {
+    running: "chat:fhraIsUpdatingAThread",
+    completed: "chat:fhraUpdatedAThread",
+    failed: "chat:fhraCouldnTUpdateAThread",
+    cancelled: "common:fhraStoppedUpdatingAThread",
+  },
+  fhra_create_automation: {
+    running: "chat:fhraIsCreatingAnAutomation",
+    completed: "chat:fhraCreatedAnAutomation",
+    failed: "chat:fhraCouldnTCreateAnAutomation",
+    cancelled: "common:fhraStoppedCreatingAnAutomation",
+  },
+  fhra_list_automations: {
+    running: "chat:fhraIsListingAutomations",
+    completed: "chat:fhraListedAutomations",
+    failed: "chat:fhraCouldnTListAutomations",
+    cancelled: "common:fhraStoppedListingAutomations",
+  },
+  fhra_view_automation: {
+    running: "chat:fhraIsViewingAnAutomation",
+    completed: "chat:fhraViewedAnAutomation",
+    failed: "chat:fhraCouldnTViewAnAutomation",
+    cancelled: "common:fhraStoppedViewingAnAutomation",
+  },
+  fhra_update_automation: {
+    running: "chat:fhraIsUpdatingAnAutomation",
+    completed: "chat:fhraUpdatedAnAutomation",
+    failed: "chat:fhraCouldnTUpdateAnAutomation",
+    cancelled: "common:fhraStoppedUpdatingAnAutomation",
+  },
+  fhra_update_automation_memory: {
+    running: "chat:fhraIsUpdatingAutomationMemory",
+    completed: "chat:fhraUpdatedAutomationMemory",
+    failed: "chat:fhraCouldnTUpdateAutomationMemory",
+    cancelled: "common:fhraStoppedUpdatingAutomationMemory",
+  },
+  fhra_report_automation_result: {
+    running: "chat:fhraIsReportingAnAutomationResult",
+    completed: "chat:fhraReportedAnAutomationResult",
+    failed: "chat:fhraCouldnTReportAnAutomationResult",
+    cancelled: "common:fhraStoppedReportingAnAutomationResult",
+  },
+  fhra_cancel_automation: {
+    running: "chat:fhraIsStoppingAnAutomation",
+    completed: "chat:fhraStoppedAnAutomation",
+    failed: "chat:fhraCouldnTStopAnAutomation",
+    cancelled: "common:fhraStoppedStoppingAnAutomation",
+  },
+  fhra_browser_status: {
     running: "common:checkBrowserStatus",
     completed: "common:checkBrowserStatus",
     failed: "common:checkBrowserStatus",
     cancelled: "common:cancelledCheckBrowserStatus",
   },
-  synara_browser_tabs: {
+  fhra_browser_tabs: {
     running: "common:listBrowserTabs",
     completed: "common:listBrowserTabs",
     failed: "common:listBrowserTabs",
     cancelled: "common:cancelledListBrowserTabs",
   },
-  synara_browser_open: {
+  fhra_browser_open: {
     running: "common:openBrowserTab",
     completed: "common:openBrowserTab",
     failed: "common:openBrowserTab",
     cancelled: "common:cancelledOpenBrowserTab",
   },
-  synara_browser_navigate: {
+  fhra_browser_navigate: {
     running: "common:navigateBrowserTab",
     completed: "common:navigateBrowserTab",
     failed: "common:navigateBrowserTab",
     cancelled: "common:cancelledNavigateBrowserTab",
   },
-  synara_browser_back: {
+  fhra_browser_back: {
     running: "common:goBackInBrowserHistory",
     completed: "common:goBackInBrowserHistory",
     failed: "common:goBackInBrowserHistory",
     cancelled: "common:cancelledGoBackInBrowserHistory",
   },
-  synara_browser_forward: {
+  fhra_browser_forward: {
     running: "common:goForwardInBrowserHistory",
     completed: "common:goForwardInBrowserHistory",
     failed: "common:goForwardInBrowserHistory",
     cancelled: "common:cancelledGoForwardInBrowserHistory",
   },
-  synara_browser_reload: {
+  fhra_browser_reload: {
     running: "common:reloadBrowserPage",
     completed: "common:reloadBrowserPage",
     failed: "common:reloadBrowserPage",
     cancelled: "common:cancelledReloadBrowserPage",
   },
-  synara_browser_resize: {
+  fhra_browser_resize: {
     running: "common:resizeBrowserViewport",
     completed: "common:resizeBrowserViewport",
     failed: "common:resizeBrowserViewport",
     cancelled: "common:cancelledResizeBrowserViewport",
   },
-  synara_browser_screenshot: {
+  fhra_browser_screenshot: {
     running: "common:captureBrowserScreenshot",
     completed: "common:captureBrowserScreenshot",
     failed: "common:captureBrowserScreenshot",
     cancelled: "common:cancelledCaptureBrowserScreenshot",
   },
-  synara_browser_logs: {
+  fhra_browser_logs: {
     running: "common:readBrowserDiagnostics",
     completed: "common:readBrowserDiagnostics",
     failed: "common:readBrowserDiagnostics",
     cancelled: "common:cancelledReadBrowserDiagnostics",
   },
-  synara_browser_upload: {
+  fhra_browser_upload: {
     running: "common:uploadWorkspaceFiles",
     completed: "common:uploadWorkspaceFiles",
     failed: "common:uploadWorkspaceFiles",
     cancelled: "common:cancelledUploadWorkspaceFiles",
   },
-  synara_browser_run: {
+  fhra_browser_run: {
     running: "common:runBrowserActions",
     completed: "common:runBrowserActions",
     failed: "common:runBrowserActions",
     cancelled: "common:cancelledRunBrowserActions",
   },
-  synara_browser_close: {
+  fhra_browser_close: {
     running: "common:closeBrowserTab",
     completed: "common:closeBrowserTab",
     failed: "common:closeBrowserTab",
     cancelled: "common:cancelledCloseBrowserTab",
   },
-  synara_browser_snapshot: {
+  fhra_browser_snapshot: {
     running: "chat:snapshotBrowserPage",
     completed: "chat:snapshotBrowserPage",
     failed: "chat:snapshotBrowserPage",
     cancelled: "common:cancelledSnapshotBrowserPage",
   },
-  synara_browser_webmcp_tools: {
+  fhra_browser_webmcp_tools: {
     running: "chat:discoverPageWebMCPTools",
     completed: "chat:discoverPageWebMCPTools",
     failed: "chat:discoverPageWebMCPTools",
     cancelled: "common:cancelledDiscoverPageWebMCPTools",
   },
-  synara_browser_webmcp_call: {
+  fhra_browser_webmcp_call: {
     running: "chat:callPageWebMCPTool",
     completed: "chat:callPageWebMCPTool",
     failed: "chat:callPageWebMCPTool",
     cancelled: "common:cancelledCallPageWebMCPTool",
   },
-  synara_browser_click: {
+  fhra_browser_click: {
     running: "chat:clickBrowserTarget",
     completed: "chat:clickBrowserTarget",
     failed: "chat:clickBrowserTarget",
     cancelled: "common:cancelledClickBrowserTarget",
   },
-  synara_browser_hover: {
+  fhra_browser_hover: {
     running: "chat:hoverBrowserTarget",
     completed: "chat:hoverBrowserTarget",
     failed: "chat:hoverBrowserTarget",
     cancelled: "common:cancelledHoverBrowserTarget",
   },
-  synara_browser_drag: {
+  fhra_browser_drag: {
     running: "chat:dragBetweenBrowserTargets",
     completed: "chat:dragBetweenBrowserTargets",
     failed: "chat:dragBetweenBrowserTargets",
     cancelled: "common:cancelledDragBetweenBrowserTargets",
   },
-  synara_browser_type: {
+  fhra_browser_type: {
     running: "chat:typeIntoBrowserTarget",
     completed: "chat:typeIntoBrowserTarget",
     failed: "chat:typeIntoBrowserTarget",
     cancelled: "common:cancelledTypeIntoBrowserTarget",
   },
-  synara_browser_select: {
+  fhra_browser_select: {
     running: "chat:selectBrowserOptions",
     completed: "chat:selectBrowserOptions",
     failed: "chat:selectBrowserOptions",
     cancelled: "common:cancelledSelectBrowserOptions",
   },
-  synara_browser_press: {
+  fhra_browser_press: {
     running: "chat:pressBrowserKeys",
     completed: "chat:pressBrowserKeys",
     failed: "chat:pressBrowserKeys",
     cancelled: "common:cancelledPressBrowserKeys",
   },
-  synara_browser_scroll: {
+  fhra_browser_scroll: {
     running: "chat:scrollBrowserPage",
     completed: "chat:scrollBrowserPage",
     failed: "chat:scrollBrowserPage",
     cancelled: "common:cancelledScrollBrowserPage",
   },
-  synara_browser_wait: {
+  fhra_browser_wait: {
     running: "chat:waitForBrowserCondition",
     completed: "chat:waitForBrowserCondition",
     failed: "chat:waitForBrowserCondition",
     cancelled: "common:cancelledWaitForBrowserCondition",
   },
-  synara_browser_evaluate: {
+  fhra_browser_evaluate: {
     running: "chat:evaluateBrowserExpression",
     completed: "chat:evaluateBrowserExpression",
     failed: "chat:evaluateBrowserExpression",
     cancelled: "common:cancelledEvaluateBrowserExpression",
   },
 } as const satisfies Record<
-  keyof typeof SYNARA_MCP_TOOL_PRESENTATIONS,
-  Record<SynaraMcpToolStatus, string>
+  keyof typeof FHRA_MCP_TOOL_PRESENTATIONS,
+  Record<FhraMcpToolStatus, string>
 >;
 
-function normalizeSynaraMcpIdentifier(value: string): string {
+function normalizeFhraMcpIdentifier(value: string): string {
   return value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
 }
 
-const SYNARA_BROWSER_TOOL_NAME_BY_PRESENTATION = new Map<string, SynaraBrowserToolName>(
+const FHRA_BROWSER_TOOL_NAME_BY_PRESENTATION = new Map<string, FhraBrowserToolName>(
   BROWSER_HISTORY_TOOL_NAMES.map((toolName) => [
-    normalizeSynaraMcpIdentifier(BROWSER_HISTORY_TITLES[toolName]),
-    `synara_${toolName}`,
+    normalizeFhraMcpIdentifier(BROWSER_HISTORY_TITLES[toolName]),
+    `fhra_${toolName}`,
   ]),
 );
 
-const SYNARA_MCP_TOOL_PRESENTATION_ENTRIES = Object.entries(SYNARA_MCP_TOOL_PRESENTATIONS).map(
+const FHRA_MCP_TOOL_PRESENTATION_ENTRIES = Object.entries(FHRA_MCP_TOOL_PRESENTATIONS).map(
   ([toolName, presentation]) => ({
     toolName,
     presentation,
-    normalizedRunning: normalizeSynaraMcpIdentifier(presentation.running),
-    normalizedCompleted: normalizeSynaraMcpIdentifier(presentation.completed),
-    normalizedFailed: normalizeSynaraMcpIdentifier(presentation.failed),
+    normalizedRunning: normalizeFhraMcpIdentifier(presentation.running),
+    normalizedCompleted: normalizeFhraMcpIdentifier(presentation.completed),
+    normalizedFailed: normalizeFhraMcpIdentifier(presentation.failed),
   }),
 );
 
-function extractSynaraMcpToolName(normalizedCandidate: string): string | null {
+function extractFhraMcpToolName(normalizedCandidate: string): string | null {
   if (BROWSER_TOOL_NAME_SET.has(normalizedCandidate)) {
-    return `synara_${normalizedCandidate}`;
+    return `fhra_${normalizedCandidate}`;
   }
-  if (normalizedCandidate.startsWith("mcp_synara_synara_")) {
-    return normalizedCandidate.slice("mcp_synara_".length);
+  if (normalizedCandidate.startsWith("mcp_fhra_fhra_")) {
+    return normalizedCandidate.slice("mcp_fhra_".length);
   }
-  if (normalizedCandidate.startsWith("mcp_synara_")) {
-    return `synara_${normalizedCandidate.slice("mcp_synara_".length)}`;
+  if (normalizedCandidate.startsWith("mcp_fhra_")) {
+    return `fhra_${normalizedCandidate.slice("mcp_fhra_".length)}`;
   }
-  if (normalizedCandidate.startsWith("synara_synara_")) {
-    return normalizedCandidate.slice("synara_".length);
+  if (normalizedCandidate.startsWith("fhra_fhra_")) {
+    return normalizedCandidate.slice("fhra_".length);
   }
-  if (normalizedCandidate.startsWith("synara_")) {
+  if (normalizedCandidate.startsWith("fhra_")) {
     return normalizedCandidate;
   }
   return null;
 }
 
-function resolveSynaraBrowserToolName(
+function resolveFhraBrowserToolName(
   candidates: ReadonlyArray<string | null | undefined>,
-): SynaraBrowserToolName | null {
+): FhraBrowserToolName | null {
   for (const candidate of candidates) {
     if (!candidate) continue;
-    const normalizedCandidate = normalizeSynaraMcpIdentifier(candidate);
-    const extractedToolName = extractSynaraMcpToolName(normalizedCandidate);
+    const normalizedCandidate = normalizeFhraMcpIdentifier(candidate);
+    const extractedToolName = extractFhraMcpToolName(normalizedCandidate);
     const candidateToolName =
       extractedToolName ??
-      SYNARA_BROWSER_TOOL_NAME_BY_PRESENTATION.get(normalizedCandidate) ??
+      FHRA_BROWSER_TOOL_NAME_BY_PRESENTATION.get(normalizedCandidate) ??
       normalizedCandidate;
-    if (candidateToolName in SYNARA_BROWSER_TOOL_PRESENTATIONS) {
-      return candidateToolName as SynaraBrowserToolName;
+    if (candidateToolName in FHRA_BROWSER_TOOL_PRESENTATIONS) {
+      return candidateToolName as FhraBrowserToolName;
     }
   }
   return null;
 }
 
-function fallbackSynaraMcpToolPresentation(
+function fallbackFhraMcpToolPresentation(
   toolName: string,
   translate: typeof t,
-): SynaraMcpToolPresentation {
+): FhraMcpToolPresentation {
   const action =
     toolName
-      .replace(/^synara_/, "")
+      .replace(/^fhra_/, "")
       .replace(/_+/g, " ")
       .trim() || translate("chat:anAction");
   return {
-    running: translate("chat:synaraIsHandling", { action }),
-    completed: translate("chat:synaraHandled", { action }),
-    failed: translate("chat:synaraCouldnTHandle", { action }),
-    cancelled: translate("chat:synaraStoppedHandling", { action }),
+    running: translate("chat:fhraIsHandling", { action }),
+    completed: translate("chat:fhraHandled", { action }),
+    failed: translate("chat:fhraCouldnTHandle", { action }),
+    cancelled: translate("chat:fhraStoppedHandling", { action }),
   };
 }
 
-function localizeSynaraMcpToolPresentation(
-  toolName: keyof typeof SYNARA_MCP_TOOL_PRESENTATIONS,
+function localizeFhraMcpToolPresentation(
+  toolName: keyof typeof FHRA_MCP_TOOL_PRESENTATIONS,
   translate: typeof t,
-): SynaraMcpToolPresentation {
-  const keys = SYNARA_MCP_TOOL_PRESENTATION_KEYS[toolName];
+): FhraMcpToolPresentation {
+  const keys = FHRA_MCP_TOOL_PRESENTATION_KEYS[toolName];
   return {
     running: translate(keys.running),
     completed: translate(keys.completed),
@@ -1189,92 +1180,92 @@ function localizeSynaraMcpToolPresentation(
   };
 }
 
-function resolveSynaraMcpToolPresentation(
+function resolveFhraMcpToolPresentation(
   candidates: ReadonlyArray<string | null | undefined>,
   translate: typeof t,
-): SynaraMcpToolPresentation | null {
+): FhraMcpToolPresentation | null {
   for (const candidate of candidates) {
     if (!candidate) {
       continue;
     }
-    const normalizedCandidate = normalizeSynaraMcpIdentifier(candidate);
-    for (const entry of SYNARA_MCP_TOOL_PRESENTATION_ENTRIES) {
+    const normalizedCandidate = normalizeFhraMcpIdentifier(candidate);
+    for (const entry of FHRA_MCP_TOOL_PRESENTATION_ENTRIES) {
       if (
         normalizedCandidate === entry.normalizedRunning ||
         normalizedCandidate === entry.normalizedCompleted ||
         normalizedCandidate === entry.normalizedFailed
       ) {
-        return localizeSynaraMcpToolPresentation(
-          entry.toolName as keyof typeof SYNARA_MCP_TOOL_PRESENTATIONS,
+        return localizeFhraMcpToolPresentation(
+          entry.toolName as keyof typeof FHRA_MCP_TOOL_PRESENTATIONS,
           translate,
         );
       }
     }
-    const toolName = extractSynaraMcpToolName(normalizedCandidate);
+    const toolName = extractFhraMcpToolName(normalizedCandidate);
     const knownPresentation = toolName
-      ? (SYNARA_MCP_TOOL_PRESENTATIONS[toolName as keyof typeof SYNARA_MCP_TOOL_PRESENTATIONS] as
-          | SynaraMcpToolSourcePresentation
+      ? (FHRA_MCP_TOOL_PRESENTATIONS[toolName as keyof typeof FHRA_MCP_TOOL_PRESENTATIONS] as
+          | FhraMcpToolSourcePresentation
           | undefined)
       : undefined;
     if (knownPresentation) {
-      return localizeSynaraMcpToolPresentation(
-        toolName as keyof typeof SYNARA_MCP_TOOL_PRESENTATIONS,
+      return localizeFhraMcpToolPresentation(
+        toolName as keyof typeof FHRA_MCP_TOOL_PRESENTATIONS,
         translate,
       );
     }
     // Free-text summaries (e.g. reconciler activity lines) can begin with the
-    // word "Synara" and normalize into a fake tool identifier; only
+    // word "Fhra" and normalize into a fake tool identifier; only
     // identifier-shaped candidates may take an invented fallback presentation.
     if (/\s/.test(candidate.trim())) {
       continue;
     }
-    if (normalizedCandidate.startsWith("synara_is_handling_")) {
-      return fallbackSynaraMcpToolPresentation(
-        `synara_${normalizedCandidate.slice("synara_is_handling_".length)}`,
+    if (normalizedCandidate.startsWith("fhra_is_handling_")) {
+      return fallbackFhraMcpToolPresentation(
+        `fhra_${normalizedCandidate.slice("fhra_is_handling_".length)}`,
         translate,
       );
     }
-    if (normalizedCandidate.startsWith("synara_handled_")) {
-      return fallbackSynaraMcpToolPresentation(
-        `synara_${normalizedCandidate.slice("synara_handled_".length)}`,
+    if (normalizedCandidate.startsWith("fhra_handled_")) {
+      return fallbackFhraMcpToolPresentation(
+        `fhra_${normalizedCandidate.slice("fhra_handled_".length)}`,
         translate,
       );
     }
-    if (normalizedCandidate.startsWith("synara_couldn_t_handle_")) {
-      return fallbackSynaraMcpToolPresentation(
-        `synara_${normalizedCandidate.slice("synara_couldn_t_handle_".length)}`,
+    if (normalizedCandidate.startsWith("fhra_couldn_t_handle_")) {
+      return fallbackFhraMcpToolPresentation(
+        `fhra_${normalizedCandidate.slice("fhra_couldn_t_handle_".length)}`,
         translate,
       );
     }
     if (!toolName) {
       continue;
     }
-    return fallbackSynaraMcpToolPresentation(toolName, translate);
+    return fallbackFhraMcpToolPresentation(toolName, translate);
   }
   return null;
 }
 
-export type SynaraMcpToolStatus = "running" | "completed" | "failed" | "cancelled";
+export type FhraMcpToolStatus = "running" | "completed" | "failed" | "cancelled";
 
-export interface SynaraMcpToolTitleInput {
+export interface FhraMcpToolTitleInput {
   readonly toolName?: string | null | undefined;
   readonly title?: string | null | undefined;
   readonly fallbackLabel?: string | null | undefined;
-  readonly status?: SynaraMcpToolStatus | undefined;
+  readonly status?: FhraMcpToolStatus | undefined;
 }
 
-export function isSynaraBrowserToolCall(input: SynaraMcpToolTitleInput): boolean {
-  return resolveSynaraBrowserToolName([input.toolName, input.title, input.fallbackLabel]) !== null;
+export function isFhraBrowserToolCall(input: FhraMcpToolTitleInput): boolean {
+  return resolveFhraBrowserToolName([input.toolName, input.title, input.fallbackLabel]) !== null;
 }
 
-// Every provider exposes Synara's MCP tools differently: MCP, dynamic, and even
+// Every provider exposes Fhra's MCP tools differently: MCP, dynamic, and even
 // file-change rows can all represent the same gateway action. Normalize by tool
 // identity instead of provider item type so transport details never reach the UI.
-export function deriveSynaraMcpToolTitle(
-  input: SynaraMcpToolTitleInput,
+export function deriveFhraMcpToolTitle(
+  input: FhraMcpToolTitleInput,
   translate: typeof t = t,
 ): string | null {
-  const presentation = resolveSynaraMcpToolPresentation(
+  const presentation = resolveFhraMcpToolPresentation(
     [input.toolName, input.title, input.fallbackLabel],
     translate,
   );
@@ -1284,20 +1275,17 @@ export function deriveSynaraMcpToolTitle(
   return presentation[input.status ?? "completed"];
 }
 
-export function sanitizeSynaraMcpToolPreview(
+export function sanitizeFhraMcpToolPreview(
   input: {
     readonly preview?: string | null | undefined;
     readonly heading: string;
-    readonly status?: SynaraMcpToolStatus | undefined;
+    readonly status?: FhraMcpToolStatus | undefined;
   },
   translate: typeof t = t,
 ): string | null {
   const preview = input.preview?.trim();
   if (!preview) return null;
-  const previewTitle = deriveSynaraMcpToolTitle(
-    { title: preview, status: input.status },
-    translate,
-  );
+  const previewTitle = deriveFhraMcpToolTitle({ title: preview, status: input.status }, translate);
   if (
     previewTitle &&
     normalizeToolTextForComparison(previewTitle) === normalizeToolTextForComparison(input.heading)

@@ -11,7 +11,7 @@ import type {
   ProviderKind,
   ServerProviderStatus,
   ServerSettings,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import type { Query, QueryClient } from "@tanstack/react-query";
 
 import {

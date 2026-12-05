@@ -1,7 +1,7 @@
 // FILE: _chat.pull-requests.index.tsx
 // Purpose: The Inbox route (`/pull-requests`, kept so links and persisted nav state survive):
 //          validates the URL, owns the route shell and header, and hands the page body to
-//          GitHubInbox. The shell is a flex row: the Ask side chat docks beside the inset.
+//          GitHubInbox.
 // Layer: Route
 
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -12,9 +12,7 @@ import {
   CHAT_MAIN_VIEWPORT_SHELL_CLASS_NAME,
 } from "~/components/chat/composerPickerStyles";
 import { GitHubInbox } from "~/components/githubInbox/GitHubInbox";
-import { GitHubInboxSidechatDock } from "~/components/githubInbox/GitHubInboxSidechatDock";
 import {
-  githubInboxSelection,
   mergeGitHubInboxSearch,
   parseGitHubInboxSearch,
   type GitHubInboxSearch,
@@ -23,7 +21,6 @@ import {
 import { RouteInsetSurface } from "~/components/RouteInsetSurface";
 import { RouteSurfaceHeader } from "~/components/RouteSurface";
 import { WorkspaceSurfaceComputerPicker } from "~/components/hosts/ComputerPicker";
-import { useGitHubInboxSidechat } from "~/components/githubInbox/useGitHubInboxSidechat";
 import { cn } from "~/lib/utils";
 
 export const Route = createFileRoute("/_chat/pull-requests/")({
@@ -39,9 +36,6 @@ function GitHubInboxRouteView() {
       search: (previous) => mergeGitHubInboxSearch(previous, patch),
       replace: true,
     });
-  const selection = githubInboxSelection(search);
-  const sidechat = useGitHubInboxSidechat(selection);
-
   return (
     <div className={cn(CHAT_MAIN_VIEWPORT_SHELL_CLASS_NAME, CHAT_MAIN_CONTENT_SURFACE_CLASS_NAME)}>
       <RouteInsetSurface surfaceClassName="bg-transparent">
@@ -59,22 +53,9 @@ function GitHubInboxRouteView() {
           >
             <WorkspaceSurfaceComputerPicker path="/pull-requests" />
           </RouteSurfaceHeader>
-          <GitHubInbox
-            search={search}
-            onSearchChange={updateSearch}
-            sidechat={sidechat}
-            dockOpen={selection !== null && sidechat.dockState.open}
-          />
+          <GitHubInbox search={search} onSearchChange={updateSearch} />
         </div>
       </RouteInsetSurface>
-      {selection ? (
-        <GitHubInboxSidechatDock
-          dockState={sidechat.dockState}
-          selection={selection}
-          onAskSelected={sidechat.askSelected}
-          onNewSidechat={sidechat.newSidechat}
-        />
-      ) : null}
     </div>
   );
 }

@@ -6,16 +6,16 @@
 // Exports: registerBootTranslator, t
 
 const BOOT_FALLBACK_MESSAGES: Readonly<Record<string, string>> = {
-  "common:signedOutSynara": "Signed out · Synara",
+  "common:signedOutFhra": "Signed out · Fhra",
   "common:sessionClosed": "Session closed",
-  "common:thisBrowserNoLongerControlsSynara": "This browser no longer controls Synara.",
+  "common:thisBrowserNoLongerControlsFhra": "This browser no longer controls Fhra.",
   "common:theSessionAndItsLiveConnectionsWereRevokedTo":
     "The session and its live connections were revoked. To reconnect, generate a fresh pairing link from an active owner session and open it in this browser.",
-  "common:pairingFailedSynara": "Pairing failed · Synara",
+  "common:pairingFailedFhra": "Pairing failed · Fhra",
   "common:securePairingInterrupted": "Secure pairing interrupted",
   "common:thisPairingLinkCouldNotBeUsed": "This pairing link could not be used.",
   "common:theLinkMayBeIncompleteExpiredOrAlreadyUsed":
-    "The link may be incomplete, expired, or already used. Generate a new pairing link from the Synara server and try again.",
+    "The link may be incomplete, expired, or already used. Generate a new pairing link from the Fhra server and try again.",
 };
 
 type BootTranslator = (message: string) => string;

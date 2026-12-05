@@ -5,8 +5,8 @@
 // Depends on: BrowserPanel.logic chrome styles/status, contracts BrowserTabState
 
 import { useLayoutEffect, useRef } from "react";
-import type { BrowserTabState } from "@synara/contracts";
-import { isBlankBrowserTabUrl } from "@synara/shared/browserSession";
+import type { BrowserTabState } from "@fhra/contracts";
+import { isBlankBrowserTabUrl } from "@fhra/shared/browserSession";
 
 import { GlobeIcon, PlusIcon, XIcon } from "~/lib/icons";
 import { scrollTabIntoView } from "~/lib/tabStrip";

@@ -1,4 +1,4 @@
-import type { MessageId, ThreadId } from "@synara/contracts";
+import type { MessageId, ThreadId } from "@fhra/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toastManager, reportToastIssue } from "../components/ui/toast";
 import { diagnosticIssueReason } from "../lib/rendererErrorDiagnostics";
@@ -80,8 +80,7 @@ export function useClaudeContextCompaction({
       thread.session.status === "connecting" ||
       thread.session.activeTurnId != null ||
       thread.claudeCacheReview != null ||
-      thread.archivedAt != null ||
-      thread.sidechatExpiredAt != null
+      thread.archivedAt != null
     )
       return false;
     const latestTurnId = thread.latestTurn?.turnId;

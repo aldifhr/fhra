@@ -6,7 +6,7 @@ import {
   type OrchestrationEvent,
   type OrchestrationReadModel,
   type OrchestrationThread,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, PubSub, Stream } from "effect";
 import { TestClock } from "effect/testing";
@@ -42,7 +42,7 @@ function thread(patch: Partial<OrchestrationThread> = {}): OrchestrationThread {
     branch: null,
     worktreePath: null,
     parentThreadId: null,
-    sidechatSourceThreadId: null,
+
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     latestTurn: null,

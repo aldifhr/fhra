@@ -1,4 +1,4 @@
-import type { KeybindingShortcut } from "@synara/contracts";
+import type { KeybindingShortcut } from "@fhra/contracts";
 
 import { shortcutKeyFromEventCode } from "~/keybindings";
 import { getNavigatorPlatform, isMacPlatform } from "~/lib/utils";

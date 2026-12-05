@@ -5,7 +5,7 @@ import { executionStorage } from "./lib/hosts/executionStorage";
 // Layer: UI state store
 // Exports: dock store hook, per-thread selector, and stable default snapshot.
 
-import type { ThreadId } from "@synara/contracts";
+import type { ThreadId } from "@fhra/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -22,12 +22,11 @@ import {
   sanitizeRightDockStateByThreadId,
   setActivePaneInState,
   setDockOpenInState,
-  setSidechatPaneThreadInState,
   toggleSingletonPaneInState,
   updatePaneInState,
 } from "./rightDockStore.logic";
 
-const RIGHT_DOCK_STORAGE_KEY = "synara:right-dock-state:v1";
+const RIGHT_DOCK_STORAGE_KEY = "fhra:right-dock-state:v1";
 
 interface RightDockStore {
   dockStateByThreadId: Record<string, RightDockThreadState | undefined>;
@@ -52,7 +51,6 @@ interface RightDockStore {
         | "diffTurnId"
         | "diffFilePath"
         | "filePath"
-        | "threadId"
         | "pullRequestProjectId"
         | "pullRequestRepository"
         | "pullRequestNumber"
@@ -60,7 +58,6 @@ interface RightDockStore {
       >
     >,
   ) => void;
-  setSidechatPaneThread: (hostId: RightDockHostId, threadId: ThreadId | null) => void;
   clearThreadDockState: (threadId: ThreadId) => void;
 }
 
@@ -112,10 +109,6 @@ export const useRightDockStore = create<RightDockStore>()(
         commit(set, get, threadId, (state) => setDockOpenInState(state, open)),
       updatePane: (threadId, paneId, patch) =>
         commit(set, get, threadId, (state) => updatePaneInState(state, paneId, patch)),
-      setSidechatPaneThread: (hostId, threadId) =>
-        commit(set, get, hostId, (state) =>
-          setSidechatPaneThreadInState(state, { paneId: randomUUID(), threadId }),
-        ),
       clearThreadDockState: (threadId) => {
         if (!Object.hasOwn(get().dockStateByThreadId, threadId)) {
           return;

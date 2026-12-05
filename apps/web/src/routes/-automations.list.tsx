@@ -10,7 +10,7 @@ import {
   type AutomationCreateInput,
   type AutomationDefinition,
   type AutomationRun,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { getProviderStartOptions, useAppSettings } from "~/appSettings";
@@ -50,9 +50,9 @@ import {
 } from "./-automations.shared";
 import { getFormatLocale, useTranslation, t } from "~/i18n";
 
-// Sidebar summaries carry every field these surfaces read (id, projectId, title,
-// sidechatSourceThreadId) and do not rebuild on streamed message/activity deltas
-// the way the fully derived thread list does.
+// Sidebar summaries carry every field these surfaces read (id, projectId, title) and do
+// not rebuild on streamed message/activity deltas the way the fully derived thread list
+// does.
 const selectAllThreads = createSidebarThreadSummariesSelector();
 
 /** Unread successful result the user has not opened yet — surfaced as quiet row meta. */

@@ -3,8 +3,8 @@ import type {
   OrchestrationShellSnapshot,
   ProjectId,
   SpaceId,
-} from "@synara/contracts";
-import { getDefaultModel } from "@synara/shared/model";
+} from "@fhra/contracts";
+import { getDefaultModel } from "@fhra/shared/model";
 import { newCommandId, newProjectId } from "./utils";
 import { waitForRecoverableProjectInReadModel } from "./projectCreateRecovery";
 

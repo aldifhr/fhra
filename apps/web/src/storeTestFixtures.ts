@@ -12,7 +12,7 @@ import {
   type OrchestrationReadModel,
   type OrchestrationShellSnapshot,
   type OrchestrationThreadActivity,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 import { getThreadsFromState } from "./threadDerivation";
 import type { AppState } from "./storeState";
@@ -48,7 +48,6 @@ export function makeThread(overrides: Partial<Thread> = {}): Thread {
     branch: null,
     worktreePath: null,
     forkSourceThreadId: null,
-    sidechatSourceThreadId: null,
     handoff: null,
     ...overrides,
   };
@@ -187,7 +186,6 @@ export function makeReadModelThread(overrides: Partial<OrchestrationReadModel["t
     branch: null,
     worktreePath: null,
     forkSourceThreadId: null,
-    sidechatSourceThreadId: null,
     latestTurn: null,
     createdAt: "2026-02-27T00:00:00.000Z",
     updatedAt: "2026-02-27T00:00:00.000Z",

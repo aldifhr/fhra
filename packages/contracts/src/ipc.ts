@@ -38,7 +38,7 @@ import type {
   SavedInboxRecapIdInput,
 } from "./inboxRecaps";
 import type { RemoteResourceReference } from "./remoteResources";
-import type { DesktopProductAnalyticsBridge } from "./productAnalytics";
+import type { ReliabilityCode } from "./reliability";
 import type {
   EditorDebugStartInput,
   EditorDebugActionInput,
@@ -446,6 +446,12 @@ import type {
 import type { EditorId } from "./editor";
 import type { ThreadId } from "./baseSchemas";
 import type {
+  CustomProviderEndpointInput,
+  CustomProviderFetchModelsResult,
+  CustomProviderTestConnectionInput,
+  CustomProviderTestConnectionResult,
+} from "./customProviders";
+import type {
   ProviderComposerCapabilities,
   ProviderGetComposerCapabilitiesInput,
   ProviderListAgentsInput,
@@ -458,6 +464,11 @@ import type {
   ProviderListPluginsResult,
   ProviderListSkillsInput,
   ProviderListSkillsResult,
+  ProviderSkillInstallPreview,
+  ProviderSkillInstallResult,
+  ProviderSkillSearchInput,
+  ProviderSkillSearchResult,
+  ProviderSkillSourceInput,
   ProviderSkillsCatalogInput,
   ProviderSkillsCatalogResult,
   ProviderReadPluginInput,
@@ -588,7 +599,7 @@ export interface DesktopBetaInstallProgress {
   readonly message?: string;
 }
 
-/** Result of a stable-side probe for a parallel Synara Beta install. */
+/** Result of a stable-side probe for a parallel Fhra Beta install. */
 export interface DesktopBetaChannelState {
   /** False on web builds and unsupported probing environments. */
   readonly supported: boolean;
@@ -607,7 +618,7 @@ export interface DesktopBetaChannelState {
   readonly downloadUrl: string;
   /** Live download/install progress; an `error` phase stays until the next attempt. */
   readonly install: DesktopBetaInstallProgress | null;
-  /** Beta only: a stable Synara app was found to switch back to. */
+  /** Beta only: a stable Fhra app was found to switch back to. */
   readonly stableInstalled: boolean;
   /** Beta only: leaving can also move the beta app to the Trash (macOS). */
   readonly canMoveBetaToTrash: boolean;
@@ -958,7 +969,7 @@ export const DesktopMenuShortcuts = Schema.Struct({
 });
 export type DesktopMenuShortcuts = typeof DesktopMenuShortcuts.Type;
 
-export interface SynaraStorageSnapshot {
+export interface FhraStorageSnapshot {
   readonly version: 1;
   readonly exportedAt: string;
   readonly entries: Readonly<Record<string, string>>;
@@ -1109,11 +1120,22 @@ export const DesktopDiagnosticIssue = Schema.Struct({
   durationMs: Schema.optional(Schema.Finite),
 });
 export type DesktopDiagnosticIssue = typeof DesktopDiagnosticIssue.Type;
-export const DESKTOP_DIAGNOSTIC_ISSUE_PREFIX = "SYNARA_DIAGNOSTIC_ISSUE ";
+export const DESKTOP_DIAGNOSTIC_ISSUE_PREFIX = "FHRA_DIAGNOSTIC_ISSUE ";
 export type DesktopDiagnosticReportStatus = "queued" | "sent" | "unavailable";
 
+export interface DiagnosticsConsentState {
+  readonly enabled: boolean;
+}
+
+/** Remote-only diagnostics choice; Beta diagnostics stay automatic. */
+export interface DesktopDiagnosticsBridge {
+  getState: () => Promise<DiagnosticsConsentState>;
+  setEnabled: (enabled: boolean) => Promise<DiagnosticsConsentState>;
+  trackReliability: (code: ReliabilityCode) => void;
+}
+
 export interface DesktopBridge {
-  productAnalytics?: DesktopProductAnalyticsBridge;
+  diagnostics?: DesktopDiagnosticsBridge;
   /** Present only when the desktop main process enables baked-in Beta diagnostics. */
   betaDiagnostics?: {
     rendererReady: () => void;
@@ -1247,16 +1269,16 @@ export interface DesktopBridge {
   /** Stable→Beta opt-in surface. Absent on builds that do not ship it. */
   beta?: {
     getState: () => Promise<DesktopBetaChannelState>;
-    /** Downloads and installs Synara Beta when missing (macOS), then opens it. */
+    /** Downloads and installs Fhra Beta when missing (macOS), then opens it. */
     install: () => Promise<DesktopBetaActionResult>;
     /**
-     * Installs Synara Beta when missing (macOS), writes the import marker, and
+     * Installs Fhra Beta when missing (macOS), writes the import marker, and
      * launches it to consume the import.
      */
     importAndLaunch: () => Promise<DesktopBetaActionResult>;
     launch: () => Promise<DesktopBetaActionResult>;
     /**
-     * Beta only: opens stable Synara, optionally moves the beta app to the
+     * Beta only: opens stable Fhra, optionally moves the beta app to the
      * Trash (macOS), then quits beta. Beta data stays in the beta home.
      */
     leave: (input: { readonly moveToTrash: boolean }) => Promise<DesktopBetaActionResult>;
@@ -1304,7 +1326,7 @@ export interface DesktopBridge {
     onState: (listener: (state: DesktopAppSnapState) => void) => () => void;
   };
   storageMigration: {
-    readSnapshot: () => SynaraStorageSnapshot | null;
+    readSnapshot: () => FhraStorageSnapshot | null;
     acknowledgeSnapshot: () => Promise<void>;
   };
   server?: {
@@ -1565,13 +1587,23 @@ export interface NativeApi {
     listCommands: (input: ProviderListCommandsInput) => Promise<ProviderListCommandsResult>;
     listSkills: (input: ProviderListSkillsInput) => Promise<ProviderListSkillsResult>;
     listSkillsCatalog: (input: ProviderSkillsCatalogInput) => Promise<ProviderSkillsCatalogResult>;
+    previewSkillInstall: (input: ProviderSkillSourceInput) => Promise<ProviderSkillInstallPreview>;
+    installSkill: (input: ProviderSkillSourceInput) => Promise<ProviderSkillInstallResult>;
+    searchSkills: (input: ProviderSkillSearchInput) => Promise<ProviderSkillSearchResult>;
     listPlugins: (input: ProviderListPluginsInput) => Promise<ProviderListPluginsResult>;
     readPlugin: (input: ProviderReadPluginInput) => Promise<ProviderReadPluginResult>;
     listModels: (input: ProviderListModelsInput) => Promise<ProviderListModelsResult>;
+    /** Reads a custom OpenAI-compatible endpoint's `/models` catalog. */
+    fetchCustomProviderModels: (
+      input: CustomProviderEndpointInput,
+    ) => Promise<CustomProviderFetchModelsResult>;
+    /** Probes a custom endpoint: catalog, then one token of the chosen model. */
+    testCustomProviderConnection: (
+      input: CustomProviderTestConnectionInput,
+    ) => Promise<CustomProviderTestConnectionResult>;
     listAgents: (input: ProviderListAgentsInput) => Promise<ProviderListAgentsResult>;
   };
   orchestration: {
-    supportsSidechatSourceTranscript?: () => boolean;
     getSnapshot: () => Promise<OrchestrationReadModel>;
     getShellSnapshot: () => Promise<OrchestrationShellSnapshot>;
     getThreadDetailSnapshot: (
@@ -1631,7 +1663,7 @@ export interface NativeApi {
     onThreadEvent: (callback: (event: OrchestrationThreadStreamItem) => void) => () => void;
   };
   /**
-   * The Synara account session for this machine. The server owns the stored
+   * The Fhra account session for this machine. The server owns the stored
    * credentials and every WorkOS round trip; the app only ever sees the state.
    */
   account: {

@@ -5,7 +5,7 @@
 // Layer: Settings hook
 // Exports: useSettingsRestoreDefaults
 
-import { sameAppSnapShortcut } from "@synara/shared/appSnapShortcut";
+import { sameAppSnapShortcut } from "@fhra/shared/appSnapShortcut";
 import { useState } from "react";
 
 import { type AppSettings, isGitTextGenerationSettingsDirty } from "~/appSettings";
@@ -162,7 +162,6 @@ export function useSettingsRestoreDefaults({
     ...(settings.followUpBehavior !== defaults.followUpBehavior
       ? ["settings:followUpBehavior"]
       : []),
-    ...(settings.sidechatExpiry !== defaults.sidechatExpiry ? ["settings:sideChatExpiry"] : []),
     ...(settings.threadTitleMaxWords !== defaults.threadTitleMaxWords
       ? ["settings:maxTitleWords"]
       : []),
@@ -192,7 +191,7 @@ export function useSettingsRestoreDefaults({
       ? ["settings:changed_providerUpdateChecks"]
       : []),
     ...(settings.lowerProviderProcessPriority !== defaults.lowerProviderProcessPriority
-      ? ["settings:keepSynaraResponsive"]
+      ? ["settings:keepFhraResponsive"]
       : []),
     ...(defaultDiffRenderMode !== DEFAULT_DIFF_RENDER_MODE ? ["settings:diffLayout"] : []),
     ...(settings.diffWordWrap !== defaults.diffWordWrap
@@ -222,7 +221,7 @@ export function useSettingsRestoreDefaults({
       ? ["settings:sourceControlWritingStyle"]
       : []),
     ...(settings.gitAttributionEnabled !== defaults.gitAttributionEnabled
-      ? ["settings:addSynaraAttribution"]
+      ? ["settings:addFhraAttribution"]
       : []),
     ...(settings.customCodexModels.length > 0 ||
     settings.customClaudeModels.length > 0 ||

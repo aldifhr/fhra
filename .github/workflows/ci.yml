@@ -26,7 +26,7 @@ concurrency:
 env:
   NODE_OPTIONS: --max-old-space-size=4096
   # Runner images can ship different Node patches. Use one compiler cache namespace.
-  SYNARA_CI_NODE_VERSION: "24.22.3"
+  FHRA_CI_NODE_VERSION: "24.22.3"
 
 jobs:
   # Root + scripts dependencies suffice for every static check and release smoke.
@@ -56,7 +56,7 @@ jobs:
       # Independent checks share the installed workspace; parallel waits for all
       # of them and fails the lane if any check fails, with separate step logs.
       - parallel:
-          - name: Verify Synara identity
+          - name: Verify Fhra identity
             run: bun run brand:check
 
           - name: Verify Windows runtime boundary
@@ -135,7 +135,7 @@ jobs:
 
   # Use three independent server runners, each with one Vitest worker per CPU.
   # The measured native 3-way split lowers the slowest shard without changing
-  # collected tests. Tests import @synara/contracts from source (its ESM export),
+  # collected tests. Tests import @fhra/contracts from source (its ESM export),
   # so no package build precedes them; every lane starts at the test files.
   unit:
     name: Unit Tests (${{ matrix.pkg }})
@@ -150,32 +150,32 @@ jobs:
       matrix:
         include:
           - pkg: core
-            filters: "--filter=@synara/contracts --filter=@synara/shared --filter=@synara/scripts --filter=@synara/desktop --filter=@synara/analytics"
+            filters: "--filter=@fhra/contracts --filter=@fhra/shared --filter=@fhra/scripts --filter=@fhra/desktop"
             test-args: ""
             # Replays the hot-path compiler guard's events for unchanged modules
             # (apps/web/src/test/compilerEventCache.ts); edited ones compile.
             web-transform-cache: "unit-core-compiler"
             budget: 240
           - pkg: web
-            filters: "--filter=@synara/web"
+            filters: "--filter=@fhra/web"
             test-args: "--config=vitest.unit.ci.config.ts --project=web --project=web-local-time"
             scope: "web"
             save-modules: "true"
             budget: 240
-          # Server lane tests the CLI package (package name @synara/cli).
+          # Server lane tests the CLI package (package name @fhra/cli).
           - pkg: server 1/3
-            filters: "--filter=@synara/cli"
+            filters: "--filter=@fhra/cli"
             test-args: "--shard=1/3"
             scope: "server"
             save-modules: "true"
             budget: 210
           - pkg: server 2/3
-            filters: "--filter=@synara/cli"
+            filters: "--filter=@fhra/cli"
             test-args: "--shard=2/3"
             scope: "server"
             budget: 210
           - pkg: server 3/3
-            filters: "--filter=@synara/cli"
+            filters: "--filter=@fhra/cli"
             test-args: "--shard=3/3"
             scope: "server"
             budget: 210
@@ -202,7 +202,7 @@ jobs:
           web-transform-cache: ${{ matrix.web-transform-cache || '' }}
 
       - name: Verify Linux terminal PTY native dependency
-        if: steps.changes.outputs.code == 'true' && matrix.filters == '--filter=@synara/cli' && matrix.test-args == '--shard=1/3'
+        if: steps.changes.outputs.code == 'true' && matrix.filters == '--filter=@fhra/cli' && matrix.test-args == '--shard=1/3'
         run: node scripts/node-pty-smoke.mjs
 
       # Core already installs the Web dependencies and can run the long
@@ -392,7 +392,7 @@ jobs:
             if: steps.changes.outputs.code == 'true'
             timeout-minutes: 20
             env:
-              SYNARA_WEB_TRANSFORM_CACHE_SHARED: "true"
+              FHRA_WEB_TRANSFORM_CACHE_SHARED: "true"
               VITEST_BROWSER_API_PORT: "51101"
               VITEST_BROWSER_CACHE_DIR: node_modules/.vite-ci-a
               VITEST_BROWSER_CHAT_SLICE: ${{ matrix.sliceA }}
@@ -402,7 +402,7 @@ jobs:
             if: steps.changes.outputs.code == 'true'
             timeout-minutes: 20
             env:
-              SYNARA_WEB_TRANSFORM_CACHE_SHARED: "true"
+              FHRA_WEB_TRANSFORM_CACHE_SHARED: "true"
               VITEST_BROWSER_API_PORT: "51102"
               VITEST_BROWSER_CACHE_DIR: node_modules/.vite-ci-b
               VITEST_BROWSER_CHAT_SLICE: ${{ matrix.sliceB }}
@@ -453,7 +453,7 @@ jobs:
         if: steps.changes.outputs.code == 'true'
         id: desktop-build
         env:
-          SYNARA_WEB_BUILD_TRANSFORM_CACHE_DIR: ${{ runner.temp }}/web-transform-cache
+          FHRA_WEB_BUILD_TRANSFORM_CACHE_DIR: ${{ runner.temp }}/web-transform-cache
         run: bun run build:desktop
         background: true
 
@@ -468,13 +468,6 @@ jobs:
       - name: Check portable bundle size budgets
         if: steps.changes.outputs.code == 'true'
         run: bun run bundle-size:check
-
-      - name: Build analytics dashboard and bundle Worker
-        if: steps.changes.outputs.code == 'true'
-        run: |
-          bun run --cwd apps/analytics build
-          cd apps/analytics
-          bunx wrangler deploy --dry-run
 
       - name: Verify browser navigation preserves composer focus
         if: steps.changes.outputs.code == 'true'

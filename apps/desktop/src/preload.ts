@@ -7,8 +7,8 @@ import type {
   DesktopComputerPreviewFrame,
   DesktopDiagnosticActivity,
   DesktopWindowTranslucency,
-  ProductAnalyticsInput,
-} from "@synara/contracts";
+  ReliabilityCode,
+} from "@fhra/contracts";
 import { normalizeDesktopWsUrl, resolveDesktopWsUrlFromEnv } from "./desktopWsBridge";
 import { DESKTOP_IPC_CHANNELS } from "./ipcChannels";
 import {
@@ -28,7 +28,7 @@ interface PreloadBootConfig {
 
 function readPreloadBootConfig(): PreloadBootConfig | null {
   try {
-    const prefix = "--synara-boot-config=";
+    const prefix = "--fhra-boot-config=";
     const rawArg = process.argv.find((arg) => arg.startsWith(prefix));
     if (!rawArg) return null;
     const base64 = rawArg.slice(prefix.length).replaceAll("-", "+").replaceAll("_", "/");
@@ -179,10 +179,11 @@ function parseBrowserAnnotationEvent(payload: unknown): BrowserAnnotationEvent |
 }
 
 const betaDiagnosticsBridge = getBetaDiagnosticsBridge();
-const productAnalyticsBridge: DesktopBridge["productAnalytics"] = {
-  getState: () => ipcRenderer.invoke(IPC.productAnalytics.getState),
-  setEnabled: (enabled) => ipcRenderer.invoke(IPC.productAnalytics.setEnabled, enabled),
-  track: (input: ProductAnalyticsInput) => ipcRenderer.send(IPC.productAnalytics.track, input),
+const diagnosticsBridge: DesktopBridge["diagnostics"] = {
+  getState: () => ipcRenderer.invoke(IPC.diagnostics.getState),
+  setEnabled: (enabled) => ipcRenderer.invoke(IPC.diagnostics.setEnabled, enabled),
+  trackReliability: (code: ReliabilityCode) =>
+    ipcRenderer.send(IPC.diagnostics.trackReliability, code),
 };
 let lastBrowserResize = -Infinity;
 function recordBrowserActivity(activity: DesktopDiagnosticActivity): void {
@@ -200,7 +201,7 @@ function recordBrowserActivity(activity: DesktopDiagnosticActivity): void {
 }
 
 contextBridge.exposeInMainWorld("desktopBridge", {
-  productAnalytics: productAnalyticsBridge,
+  diagnostics: diagnosticsBridge,
   ...(betaDiagnosticsBridge ? { betaDiagnostics: betaDiagnosticsBridge } : {}),
   getWsUrl: getDesktopWsUrl,
   whenBackendReady: () => ipcRenderer.invoke(IPC.backendReady),

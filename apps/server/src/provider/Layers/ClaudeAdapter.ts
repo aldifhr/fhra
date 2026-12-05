@@ -27,7 +27,7 @@ import {
  *
  * @module ClaudeAdapterLive
  */
-import { execProcessFile, spawnProcess } from "@synara/shared/processRuntime";
+import { execProcessFile, spawnProcess } from "@fhra/shared/processRuntime";
 import type {
   AgentInfo,
   CanUseTool,
@@ -87,7 +87,7 @@ import {
   type ProviderListAgentsResult,
   type ProviderListModelsResult,
   getAgentMentionAliases,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   applyClaudePromptEffortPrefix,
   getClaudeContextWindowSuffix,
@@ -101,12 +101,12 @@ import {
   resolveApiModelId,
   stripClaudeContextWindowSuffix,
   trimOrNull,
-} from "@synara/shared/model";
-import { buildClaudeSubagentPrompt } from "@synara/shared/agentMentions";
-import { assessClaudeCache } from "@synara/shared/claudeCache";
-import { approvalSessionGrantWidensSessionPolicy } from "@synara/shared/approvalSessionGrant";
-import { approvalRequestKindFromRequestType } from "@synara/shared/threadSummary";
-import { nonEmptyTrimmed } from "@synara/shared/text";
+} from "@fhra/shared/model";
+import { buildClaudeSubagentPrompt } from "@fhra/shared/agentMentions";
+import { assessClaudeCache } from "@fhra/shared/claudeCache";
+import { approvalSessionGrantWidensSessionPolicy } from "@fhra/shared/approvalSessionGrant";
+import { approvalRequestKindFromRequestType } from "@fhra/shared/threadSummary";
+import { nonEmptyTrimmed } from "@fhra/shared/text";
 import {
   claudeCacheContextTokens,
   claudeCacheFromRequest,
@@ -135,12 +135,12 @@ import {
   Stream,
 } from "effect";
 
-import { buildClaudeMcpServers, SYNARA_MCP_SERVER_NAME } from "../../agentGateway/mcpInjection.ts";
-import { SYNARA_UPDATE_PLAN_TOOL_NAME } from "../../agentGateway/turnPlanTools.ts";
-import { renderSynaraHarnessPolicy } from "../../agentGateway/harnessPolicy.ts";
+import { buildClaudeMcpServers, FHRA_MCP_SERVER_NAME } from "../../agentGateway/mcpInjection.ts";
+import { FHRA_UPDATE_PLAN_TOOL_NAME } from "../../agentGateway/turnPlanTools.ts";
+import { renderFhraHarnessPolicy } from "../../agentGateway/harnessPolicy.ts";
 import {
-  isSynaraGatewayToolName,
-  shouldAllowSynaraComputerProviderTool,
+  isFhraGatewayToolName,
+  shouldAllowFhraComputerProviderTool,
 } from "../../agentGateway/computerToolPermission.ts";
 import { AgentGatewayCredentials } from "../../agentGateway/Services/AgentGatewayCredentials.ts";
 import { PROVIDER_ADAPTER_RUNTIME_EVENT_BUFFER_CAPACITY } from "../Services/ProviderAdapter.ts";
@@ -176,7 +176,7 @@ import {
   hasOnlyCompletedClaudeTasks,
   hasUnfinishedClaudeTasks,
   normalizeClaudeTodoTasks,
-  normalizeSynaraPlanTasks,
+  normalizeFhraPlanTasks,
   parseClaudeTrackedTasks,
   type ClaudeTrackedTask,
 } from "../claudeTaskTracker.ts";
@@ -244,8 +244,8 @@ type PromptQueueItem =
     };
 
 /**
- * The native message a completed Synara turn ended at, so "Fork from this
- * turn" can stop the SDK fork there. Synara assistant message ids are not
+ * The native message a completed Fhra turn ended at, so "Fork from this
+ * turn" can stop the SDK fork there. Fhra assistant message ids are not
  * Claude message uuids, so the turn id is the only stable join.
  */
 interface ClaudeTurnBoundary {
@@ -310,8 +310,8 @@ interface ClaudeTurnState {
   readonly assistantTextBlockOrder: Array<AssistantTextBlockState>;
   readonly capturedProposedPlanKeys: Set<string>;
   readonly sawFileChange: boolean;
-  // The last plan the gateway accepted from synara_update_plan this turn.
-  synaraPlanTasks?: ReadonlyArray<RuntimeTaskListItem>;
+  // The last plan the gateway accepted from fhra_update_plan this turn.
+  fhraPlanTasks?: ReadonlyArray<RuntimeTaskListItem>;
   usageLimitWindows?: UsageLimitWindows;
   readonly assistantError?: {
     readonly code: ClaudeTurnErrorCode;
@@ -498,7 +498,7 @@ interface ClaudeSessionContext {
   // inputs) are not retained: nothing live reads them back, and keeping them made
   // memory grow with every turn of a long session. `readThread` reports each turn
   // with an empty `items` list; the durable transcript lives in Claude's own
-  // session files and in Synara's runtime event log.
+  // session files and in Fhra's runtime event log.
   readonly turns: Array<{ readonly id: TurnId }>;
   readonly inFlightTools: Map<number, ToolInFlight>;
   readonly trackedTasks: Map<string, ClaudeTrackedTask>;
@@ -1447,11 +1447,11 @@ function hasActiveClaudeCompactionWork(context: ClaudeSessionContext): boolean {
 }
 
 // Claude Code stopped offering its own task-list tools to current models; the
-// turn plan now arrives through Synara's gateway tool under the SDK's MCP name.
-const CLAUDE_SYNARA_UPDATE_PLAN_TOOL_NAME = `mcp__${SYNARA_MCP_SERVER_NAME}__${SYNARA_UPDATE_PLAN_TOOL_NAME}`;
+// turn plan now arrives through Fhra's gateway tool under the SDK's MCP name.
+const CLAUDE_FHRA_UPDATE_PLAN_TOOL_NAME = `mcp__${FHRA_MCP_SERVER_NAME}__${FHRA_UPDATE_PLAN_TOOL_NAME}`;
 
 function classifyToolItemType(toolName: string): CanonicalItemType {
-  if (toolName === CLAUDE_SYNARA_UPDATE_PLAN_TOOL_NAME) {
+  if (toolName === CLAUDE_FHRA_UPDATE_PLAN_TOOL_NAME) {
     return "plan";
   }
   const normalized = toolName.toLowerCase();
@@ -1628,7 +1628,7 @@ function toolLifecycleEventData(
 
 // Receiver identity for the shared subagent-thread machinery: ingestion spawns a
 // child thread per receiverThreadId on collab_agent_tool_call items and titles it
-// from these hints (see extractSubagentIdentityHints in @synara/shared/subagents).
+// from these hints (see extractSubagentIdentityHints in @fhra/shared/subagents).
 function subagentReceiverData(
   tool: Pick<ToolInFlight, "itemId" | "input">,
 ): Record<string, unknown> {
@@ -1700,14 +1700,14 @@ export const buildEmbeddedClaudeSystemPromptAppend = (
   enableComputerControl = false,
 ) =>
   [
-    "You are running inside Synara, a coding app that embeds the Claude Agent SDK.",
+    "You are running inside Fhra, a coding app that embeds the Claude Agent SDK.",
     "Do not present the host app as Claude Code unless the user is explicitly asking about Claude Code.",
     "Treat the current working directory as the active workspace for the task.",
     "When the user asks about the current project, codebase, or repository, proactively inspect files in the current working directory before asking the user where to look.",
     "Do the work yourself by default. Spawn subagents only when the user asks for them or when independent pieces of work clearly benefit from running in parallel; every subagent draws on the same usage limits as this conversation, whichever model it runs.",
     "When spawning subagents, set the Agent tool's `model` parameter and pick reasoning effort by choosing a worker-<tier> subagent type (worker-low, worker-medium, worker-high, worker-xhigh).",
     "Honor explicit user instructions about a subagent's model or effort verbatim; otherwise match task complexity: mechanical work → haiku or worker-low, standard work → sonnet or worker-medium, hard reasoning → opus or fable with worker-high and above.",
-    renderSynaraHarnessPolicy({
+    renderFhraHarnessPolicy({
       gatewayControlAvailable,
       enableComputerControl,
       automationAuthoring: "tool-descriptions",
@@ -2587,7 +2587,7 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
     const fileSystem = yield* FileSystem.FileSystem;
     const serverConfig = yield* ServerConfig;
     // Optional so adapter tests can run without the gateway layer; when
-    // present, every session gets the synara_* MCP tools.
+    // present, every session gets the fhra_* MCP tools.
     const agentGatewayCredentials = Option.getOrUndefined(
       yield* Effect.serviceOption(AgentGatewayCredentials),
     );
@@ -3455,7 +3455,7 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
         });
       });
 
-    // Emits a whole-list plan (TodoWrite, synara_update_plan) as the shared runtime task-list event.
+    // Emits a whole-list plan (TodoWrite, fhra_update_plan) as the shared runtime task-list event.
     const emitTodoTasksUpdated = (
       context: ClaudeSessionContext,
       input: {
@@ -4024,19 +4024,16 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
         if (settlesForegroundTasks) {
           yield* settleForegroundTasksAtTurnEnd(context, status);
         }
-        // synara_update_plan tells the model to leave its last step in_progress:
+        // fhra_update_plan tells the model to leave its last step in_progress:
         // a turn that ends normally checks the plan off, while an interrupted or
         // failed one keeps the steps it never reached.
-        const synaraPlanTasks = turnState.synaraPlanTasks;
-        if (
-          status === "completed" &&
-          synaraPlanTasks?.some((task) => task.status !== "completed")
-        ) {
+        const fhraPlanTasks = turnState.fhraPlanTasks;
+        if (status === "completed" && fhraPlanTasks?.some((task) => task.status !== "completed")) {
           yield* emitTodoTasksUpdated(context, {
             tasksPayload: {
-              tasks: synaraPlanTasks.map(({ task }) => ({ task, status: "completed" as const })),
+              tasks: fhraPlanTasks.map(({ task }) => ({ task, status: "completed" as const })),
             },
-            rawMethod: "claude/result/synara-plan-finished",
+            rawMethod: "claude/result/fhra-plan-finished",
             rawPayload: result ?? { status },
           });
         }
@@ -4842,15 +4839,15 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
 
           // Shown only once the gateway accepted it, so a refused plan never
           // reaches the user while the model is told to resend it.
-          if (tool.toolName === CLAUDE_SYNARA_UPDATE_PLAN_TOOL_NAME && !toolResult.isError) {
-            const tasksPayload = normalizeSynaraPlanTasks(tool.input);
+          if (tool.toolName === CLAUDE_FHRA_UPDATE_PLAN_TOOL_NAME && !toolResult.isError) {
+            const tasksPayload = normalizeFhraPlanTasks(tool.input);
             if (tasksPayload && context.turnState) {
-              context.turnState.synaraPlanTasks = tasksPayload.tasks;
+              context.turnState.fhraPlanTasks = tasksPayload.tasks;
             }
             yield* emitTodoTasksUpdated(context, {
               tasksPayload,
               toolUseId: tool.itemId,
-              rawMethod: "claude/user/synara-plan-result",
+              rawMethod: "claude/user/fhra-plan-result",
               rawPayload: message,
             });
           }
@@ -7611,7 +7608,7 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
                 context.turnState?.turnId ??
                 (callbackOptions.agentID !== undefined ? context.lastTurnId : undefined);
               if (
-                shouldAllowSynaraComputerProviderTool({
+                shouldAllowFhraComputerProviderTool({
                   computerControlEnabled:
                     input.enableComputerControl === true &&
                     context.gatewaySessionLease !== undefined,
@@ -7628,13 +7625,13 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
               }
               // A group coordinator (and any other gateway-only principal the
               // orchestrator trusts) must not stall its turn on interactive
-              // approval for its own Synara group tools — the gateway already
+              // approval for its own Fhra group tools — the gateway already
               // scopes and authorizes them server-side. File edits, shell, and
-              // every non-Synara tool keep the ordinary permission path.
+              // every non-Fhra tool keep the ordinary permission path.
               if (
-                input.autoApproveSynaraTools === true &&
+                input.autoApproveFhraTools === true &&
                 context.gatewaySessionLease !== undefined &&
-                isSynaraGatewayToolName(toolName)
+                isFhraGatewayToolName(toolName)
               ) {
                 return {
                   behavior: "allow",
@@ -9150,7 +9147,7 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
             provider: PROVIDER,
             operation: "forkThread",
             issue:
-              "The source Claude session has a turn in flight; Synara will rebuild the fork from its retained transcript.",
+              "The source Claude session has a turn in flight; Fhra will rebuild the fork from its retained transcript.",
           });
         }
         // An import that continues with another account copies inside the store
@@ -9188,7 +9185,7 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
             provider: PROVIDER,
             operation: "forkThread",
             issue:
-              "A stopped account-scoped Claude session cannot be forked safely through the default SDK store; Synara will rebuild the fork from its retained transcript.",
+              "A stopped account-scoped Claude session cannot be forked safely through the default SDK store; Fhra will rebuild the fork from its retained transcript.",
           });
         }
         const sourceState = readClaudeResumeState(input.sourceResumeCursor);
@@ -9216,7 +9213,7 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
               provider: PROVIDER,
               operation: "forkThread",
               issue:
-                "The source Claude session has no native boundary for the chosen turn; Synara will rebuild the fork from its retained transcript.",
+                "The source Claude session has no native boundary for the chosen turn; Fhra will rebuild the fork from its retained transcript.",
             });
           }
           upToMessageId = boundary.assistantUuid;
@@ -9278,7 +9275,7 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
               provider: PROVIDER,
               operation: "forkThread",
               issue:
-                "The chosen Claude turn is no longer in the native transcript; Synara will rebuild the fork from its retained transcript.",
+                "The chosen Claude turn is no longer in the native transcript; Fhra will rebuild the fork from its retained transcript.",
             });
           }
           const completedMessages = messages.slice(0, cutoffIndex + 1);

@@ -4,7 +4,7 @@ import {
   type HubWorkItem,
   type ProjectAgentStreamEvent,
   type ProjectAgentSummary,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
@@ -15,20 +15,23 @@ const harness = vi.hoisted(() => ({
   unsubscribe: vi.fn(async () => undefined),
   listeners: new Set<(event: ProjectAgentStreamEvent) => void>(),
 }));
-vi.mock("~/nativeApi", () => ({
-  readNativeApi: () => ({
-    projectAgent: {
-      listSummaries: harness.listSummaries,
-      getOverview: harness.getOverview,
-      subscribe: harness.subscribe,
-      unsubscribe: harness.unsubscribe,
-      onEvent: (listener: (event: ProjectAgentStreamEvent) => void) => {
-        harness.listeners.add(listener);
-        return () => harness.listeners.delete(listener);
-      },
+vi.mock("~/nativeApi", () => {
+  const projectAgent = {
+    listSummaries: harness.listSummaries,
+    getOverview: harness.getOverview,
+    subscribe: harness.subscribe,
+    unsubscribe: harness.unsubscribe,
+    onEvent: (listener: (event: ProjectAgentStreamEvent) => void) => {
+      harness.listeners.add(listener);
+      return () => harness.listeners.delete(listener);
     },
-  }),
-}));
+  };
+  return {
+    readNativeApi: () => ({ projectAgent }),
+    // Task cards may render inline visuals, which resolve their source through this.
+    ensureNativeApi: () => ({ projectAgent }),
+  };
+});
 
 import {
   loadProjectAgentSummaries,

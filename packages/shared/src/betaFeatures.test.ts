@@ -10,14 +10,15 @@ import {
   isBetaFeatureEnabled,
   MCP_CONNECTORS_BETA_FEATURE,
   NATIVE_EDITOR_BETA_FEATURE,
+  RAIL_WORKSPACE_SECTION_BETA_FEATURE,
 } from "./betaFeatures";
 import {
-  SYNARA_BETA_BUNDLE_ID,
-  SYNARA_CANARY_BUNDLE_ID,
-  SYNARA_CUA_BUNDLE_ID,
-  SYNARA_DEVELOPMENT_BUNDLE_ID,
-  SYNARA_PRODUCTION_BUNDLE_ID,
-  SYNARA_REMOTE_BUNDLE_ID,
+  FHRA_BETA_BUNDLE_ID,
+  FHRA_CANARY_BUNDLE_ID,
+  FHRA_CUA_BUNDLE_ID,
+  FHRA_DEVELOPMENT_BUNDLE_ID,
+  FHRA_PRODUCTION_BUNDLE_ID,
+  FHRA_REMOTE_BUNDLE_ID,
 } from "./desktopIdentity";
 
 describe("isBetaFeatureEnabled", () => {
@@ -55,7 +56,7 @@ describe("isBetaFeatureEnabled", () => {
     }
   });
 
-  it("ships Canvas in Stable and every other flavor (Synara Pro gates it, not the flavor)", () => {
+  it("ships Canvas in Stable and every other flavor (Fhra Pro gates it, not the flavor)", () => {
     expect(BETA_ONLY_FEATURES).not.toContain(DESIGN_CANVAS_BETA_FEATURE);
     for (const flavor of [
       "production",
@@ -104,6 +105,13 @@ describe("isBetaFeatureEnabled", () => {
     expect(isBetaFeatureEnabled("audio-trail", "production")).toBe(true);
   });
 
+  it("keeps the Workspace rail section out of Stable", () => {
+    expect(isBetaFeatureEnabled(RAIL_WORKSPACE_SECTION_BETA_FEATURE, "production")).toBe(false);
+    for (const flavor of ["beta", "remote", "development", "canary", "cua", "unknown"] as const) {
+      expect(isBetaFeatureEnabled(RAIL_WORKSPACE_SECTION_BETA_FEATURE, flavor)).toBe(true);
+    }
+  });
+
   it("leaves unlisted features enabled everywhere", () => {
     // The list is the whole gate: a feature not present is enabled everywhere,
     // which is also the steady state once a feature is promoted to Stable.
@@ -122,16 +130,16 @@ describe("isBetaFeatureEnabled", () => {
 
 describe("desktopFlavorFromBundleId", () => {
   it("maps each known bundle id", () => {
-    expect(desktopFlavorFromBundleId(SYNARA_PRODUCTION_BUNDLE_ID)).toBe("production");
-    expect(desktopFlavorFromBundleId(SYNARA_DEVELOPMENT_BUNDLE_ID)).toBe("development");
-    expect(desktopFlavorFromBundleId(SYNARA_CANARY_BUNDLE_ID)).toBe("canary");
-    expect(desktopFlavorFromBundleId(SYNARA_CUA_BUNDLE_ID)).toBe("cua");
-    expect(desktopFlavorFromBundleId(SYNARA_BETA_BUNDLE_ID)).toBe("beta");
-    expect(desktopFlavorFromBundleId(SYNARA_REMOTE_BUNDLE_ID)).toBe("remote");
+    expect(desktopFlavorFromBundleId(FHRA_PRODUCTION_BUNDLE_ID)).toBe("production");
+    expect(desktopFlavorFromBundleId(FHRA_DEVELOPMENT_BUNDLE_ID)).toBe("development");
+    expect(desktopFlavorFromBundleId(FHRA_CANARY_BUNDLE_ID)).toBe("canary");
+    expect(desktopFlavorFromBundleId(FHRA_CUA_BUNDLE_ID)).toBe("cua");
+    expect(desktopFlavorFromBundleId(FHRA_BETA_BUNDLE_ID)).toBe("beta");
+    expect(desktopFlavorFromBundleId(FHRA_REMOTE_BUNDLE_ID)).toBe("remote");
   });
 
   it("trims surrounding whitespace", () => {
-    expect(desktopFlavorFromBundleId(` ${SYNARA_BETA_BUNDLE_ID} `)).toBe("beta");
+    expect(desktopFlavorFromBundleId(` ${FHRA_BETA_BUNDLE_ID} `)).toBe("beta");
   });
 
   it("returns unknown for blank or unrecognized ids", () => {
@@ -144,15 +152,15 @@ describe("desktopFlavorFromBundleId", () => {
 
 describe("desktopFlavorFromProtocol", () => {
   it("maps each desktop scheme", () => {
-    expect(desktopFlavorFromProtocol("synara-beta:", false)).toBe("beta");
-    expect(desktopFlavorFromProtocol("synara-remote:", false)).toBe("remote");
-    expect(desktopFlavorFromProtocol("synara-canary:", false)).toBe("canary");
-    expect(desktopFlavorFromProtocol("synara-cua:", false)).toBe("cua");
-    expect(desktopFlavorFromProtocol("synara:", false)).toBe("production");
+    expect(desktopFlavorFromProtocol("fhra-beta:", false)).toBe("beta");
+    expect(desktopFlavorFromProtocol("fhra-remote:", false)).toBe("remote");
+    expect(desktopFlavorFromProtocol("fhra-canary:", false)).toBe("canary");
+    expect(desktopFlavorFromProtocol("fhra-cua:", false)).toBe("cua");
+    expect(desktopFlavorFromProtocol("fhra:", false)).toBe("production");
   });
 
-  it("treats the synara scheme in a dev build as development", () => {
-    expect(desktopFlavorFromProtocol("synara:", true)).toBe("development");
+  it("treats the fhra scheme in a dev build as development", () => {
+    expect(desktopFlavorFromProtocol("fhra:", true)).toBe("development");
   });
 
   it("returns unknown for non-desktop protocols and missing values", () => {

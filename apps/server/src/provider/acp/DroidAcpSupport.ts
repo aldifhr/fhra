@@ -7,13 +7,13 @@ import { existsSync } from "node:fs";
 import * as nodeOs from "node:os";
 import * as nodePath from "node:path";
 
-import { resolveExecutable } from "@synara/shared/executable";
-import { supportsPosixPermissions } from "@synara/shared/filesystemPlatform";
+import { resolveExecutable } from "@fhra/shared/executable";
+import { supportsPosixPermissions } from "@fhra/shared/filesystemPlatform";
 import {
   type DroidModelOptions,
   type ProviderListModelsResult,
   type ProviderInteractionMode,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Effect, Layer, Scope, ServiceMap } from "effect";
 import * as AcpErrors from "./AcpErrors.ts";
 import type * as Acp from "@agentclientprotocol/sdk";

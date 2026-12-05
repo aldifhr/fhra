@@ -22,16 +22,16 @@ import type {
   PullRequestMergeMethod,
   PullRequestAutoFixState,
   ThreadId,
-} from "@synara/contracts";
-import { githubAvatarUrlForLogin } from "@synara/shared/githubAvatar";
-import { parseGitHubRepositoryNameWithOwnerFromPullRequestUrl } from "@synara/shared/githubRepository";
+} from "@fhra/contracts";
+import { githubAvatarUrlForLogin } from "@fhra/shared/githubAvatar";
+import { parseGitHubRepositoryNameWithOwnerFromPullRequestUrl } from "@fhra/shared/githubRepository";
 import {
   compareLinkedPullRequests,
   isPullRequestDismissed,
   pullRequestLinkKey,
   resolveCurrentPullRequestLink,
   visiblePullRequestLinks,
-} from "@synara/shared/threadPullRequestLinks";
+} from "@fhra/shared/threadPullRequestLinks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 

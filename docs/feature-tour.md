@@ -10,7 +10,7 @@ still reports 0.9.2, so waiting for a version change would hide these highlights
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | Workspace   | Rail and customization (#1353, #1364), open-thread tabs (#1383), window appearance (#1382, #1421), unified tabs and Hugeicons (#1513)                     | Stable and Beta                 |
 | Agents      | Multiple provider accounts (#1165), account picker (#1402), guided sign-in and Stable OMP (#1459), per-account usage (#1474), same-thread handoff (#1494) | Stable and Beta                 |
-| Code review | PRs and issues, list/detail layout and side chats (#1400), sorting (`155c99309`), agent handoff (#1441)                                                   | Stable and Beta                 |
+| Code review | PRs and issues, list/detail layout (#1400), sorting (`155c99309`), agent handoff (#1441)                                                                  | Stable and Beta                 |
 | Teams       | Hubs and Library (#1378, #1390, #1490), Tasks with List/Kanban and delegation (#1368, #1379)                                                              | Hubs and Tasks: Stable and Beta |
 
 Inbox is available in Stable and Beta; its to-do controls use Tasks in both apps.
@@ -32,7 +32,7 @@ the installed runtime and accounts; the illustrations do not initiate requests.
 - Confirming an announcement that opens a follow-on flow defers automatic display
   until another launch. The tour does not acknowledge itself when deferred.
 - Completing, skipping, Escape, or backdrop dismissal records the installation's
-  worktrees directory in `synara:feature-tour:since-0.9.2:v1`.
+  worktrees directory in `fhra:feature-tour:since-0.9.2:v1`.
 - Settings → Advanced → What's new since 0.9.2 offers **Replay feature tour**.
   A deliberate replay is allowed after a startup handoff, but waits for open dialogs.
 - The tour uses `AnnouncementSheet`, the shared buttons, provider icons, Hugeicons,

@@ -1,4 +1,4 @@
-import type { DesktopSafariAccessInfo } from "@synara/contracts";
+import type { DesktopSafariAccessInfo } from "@fhra/contracts";
 import { Schema } from "effect";
 import { SettingsIcon } from "~/lib/icons";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -13,20 +13,20 @@ import { Dialog } from "./ui/dialog";
 import { useTranslation } from "~/i18n";
 import { settleAttempt } from "~/lib/settle";
 
-export const SAFARI_ACCESS_STORAGE_KEY = "synara:safari-access-onboarding:v1";
-const OPEN_EVENT = "synara:safari-access-setup";
+export const SAFARI_ACCESS_STORAGE_KEY = "fhra:safari-access-onboarding:v1";
+const OPEN_EVENT = "fhra:safari-access-setup";
 /** "continued" is a legacy value from the earlier two-button intro; treat it like "later". */
 const Decision = Schema.Literals(["unseen", "later", "continued"]);
 const SAFARI_ICON_SRC = "/app-icons/safari.png";
-const SYNARA_ICON_SRC = "/app-icons/dark.png";
+const FHRA_ICON_SRC = "/app-icons/dark.png";
 
 const STATUS = {
-  settingsOpened: "System Settings is open. Once Synara is switched on, quit and reopen it.",
-  appRevealed: "Synara is selected in Finder. Drag it into the Full Disk Access list.",
+  settingsOpened: "System Settings is open. Once Fhra is switched on, quit and reopen it.",
+  appRevealed: "Fhra is selected in Finder. Drag it into the Full Disk Access list.",
   openFailed: "Couldn't open it automatically. It lives in System Settings › Privacy & Security.",
 } as const;
 
-function useSafariAccessInfo() {
+export function useSafariAccessInfo() {
   const [info, setInfo] = useState<DesktopSafariAccessInfo | null>(null);
   useEffect(() => {
     let disposed = false;
@@ -46,13 +46,18 @@ function useSafariAccessInfo() {
   return info;
 }
 
+/** Opens the setup sheet from anywhere the onboarding host is mounted (the root route). */
+export function openSafariAccessSetup() {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
 export function SafariAccessSetupButton() {
   const { t } = useTranslation();
 
   const info = useSafariAccessInfo();
   if (!info?.supported) return null;
   return (
-    <Button size="sm" variant="outline" onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}>
+    <Button size="sm" variant="outline" onClick={openSafariAccessSetup}>
       <SettingsIcon className="size-4" />
       {t("onboarding:safariImportSetup")}
     </Button>
@@ -147,7 +152,7 @@ export function SafariAccessOnboarding({
         <AnnouncementSheetPopup
           hero={<SafariAccessScene />}
           title={t("onboarding:bringYourSafariLoginsAlong")}
-          description={t("onboarding:synaraSBrowserCanPickUpSitesYouRe")}
+          description={t("onboarding:fhraSBrowserCanPickUpSitesYouRe")}
           details={
             <div className="flex flex-col gap-3 pt-4">
               {info?.supported && info.fullDiskAccess === "granted" ? (
@@ -187,7 +192,7 @@ export function SafariAccessOnboarding({
                       </>
                     ) : null}
                   </Step>
-                  <Step n={3}>{t("onboarding:quitAndReopenSynara")}</Step>
+                  <Step n={3}>{t("onboarding:quitAndReopenFhra")}</Step>
                 </ol>
               ) : null}
 
@@ -232,7 +237,7 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
   );
 }
 
-/** Safari's icon handing a key to Synara's, with the macOS switch that allows it. */
+/** Safari's icon handing a key to Fhra's, with the macOS switch that allows it. */
 function SafariAccessScene() {
   const { t } = useTranslation();
   const appIconClassName = "size-14 select-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.18)]";
@@ -247,7 +252,7 @@ function SafariAccessScene() {
         />
         <DialogHeroLink badge={<Key01Icon className="size-3.5" />} />
         <img
-          src={SYNARA_ICON_SRC}
+          src={FHRA_ICON_SRC}
           alt=""
           draggable={false}
           className={cn(appIconClassName, "scene-float [animation-delay:-3s]")}

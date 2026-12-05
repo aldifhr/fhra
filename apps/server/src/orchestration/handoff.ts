@@ -1,5 +1,5 @@
-import type { OrchestrationMessage, OrchestrationThread } from "@synara/contracts";
-import { unicodeSafeEndOffset } from "@synara/shared/text";
+import type { OrchestrationMessage, OrchestrationThread } from "@fhra/contracts";
+import { unicodeSafeEndOffset } from "@fhra/shared/text";
 
 const RECENT_MESSAGE_COUNT = 6;
 const EARLIER_MESSAGE_CHAR_LIMIT = 320;
@@ -48,17 +48,6 @@ export function listImportedHandoffMessages(
   return thread.messages.filter(
     (message) =>
       message.source === "handoff-import" &&
-      (message.role === "user" || message.role === "assistant") &&
-      message.streaming === false,
-  );
-}
-
-export function listImportedForkMessages(
-  thread: Pick<OrchestrationThread, "messages">,
-): ReadonlyArray<OrchestrationMessage> {
-  return thread.messages.filter(
-    (message) =>
-      message.source === "fork-import" &&
       (message.role === "user" || message.role === "assistant") &&
       message.streaming === false,
   );
@@ -267,26 +256,7 @@ export function buildPriorTranscriptBootstrap(
     thread,
     importedMessages: priorMessages,
     intro:
-      "This provider session may have been restarted without native conversation state. Use this prior Synara transcript as context for the latest user message.",
+      "This provider session may have been restarted without native conversation state. Use this prior Fhra transcript as context for the latest user message.",
     maxChars,
   });
-}
-
-export function buildForkBootstrapText(
-  thread: Pick<OrchestrationThread, "title" | "branch" | "worktreePath" | "messages">,
-  maxChars = BOOTSTRAP_TRANSCRIPT_CHAR_BUDGET,
-): string | null {
-  const importedMessages = listImportedForkMessages(thread);
-  if (importedMessages.length === 0) {
-    return null;
-  }
-
-  return (
-    buildImportedMessagesBootstrap({
-      thread,
-      importedMessages,
-      intro: "This sidechat was cloned from an earlier conversation.",
-      maxChars,
-    })?.text ?? null
-  );
 }

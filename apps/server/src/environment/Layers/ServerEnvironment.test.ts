@@ -1,9 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
-  SYNARA_BETA_BUNDLE_ID,
-  SYNARA_DESKTOP_BUNDLE_ID_ENV,
-  SYNARA_PRODUCTION_BUNDLE_ID,
-} from "@synara/shared/desktopIdentity";
+  FHRA_BETA_BUNDLE_ID,
+  FHRA_DESKTOP_BUNDLE_ID_ENV,
+  FHRA_PRODUCTION_BUNDLE_ID,
+} from "@fhra/shared/desktopIdentity";
 import { Effect, FileSystem, Layer } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -24,7 +24,7 @@ describe("ServerEnvironmentLive", () => {
     await Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const baseDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "synara-server-environment-test-",
+        prefix: "fhra-server-environment-test-",
       });
 
       const first = yield* Effect.gen(function* () {
@@ -43,10 +43,10 @@ describe("ServerEnvironmentLive", () => {
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped, Effect.runPromise);
   });
 
-  it.each([SYNARA_PRODUCTION_BUNDLE_ID, SYNARA_BETA_BUNDLE_ID])(
+  it.each([FHRA_PRODUCTION_BUNDLE_ID, FHRA_BETA_BUNDLE_ID])(
     "advertises composer predictions in the desktop app (%s)",
     async (bundleId) => {
-      vi.stubEnv(SYNARA_DESKTOP_BUNDLE_ID_ENV, bundleId);
+      vi.stubEnv(FHRA_DESKTOP_BUNDLE_ID_ENV, bundleId);
       vi.resetModules();
       const environmentModule = await import("./ServerEnvironment");
       const servicesModule = await import("../Services/ServerEnvironment");
@@ -55,7 +55,7 @@ describe("ServerEnvironmentLive", () => {
       const descriptor = await Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const baseDir = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "synara-server-environment-test-",
+          prefix: "fhra-server-environment-test-",
         });
         return yield* Effect.gen(function* () {
           const serverEnvironment = yield* servicesModule.ServerEnvironment;

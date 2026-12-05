@@ -4,16 +4,13 @@
 
 import type { ReactNode } from "react";
 
-import { isGenericChatThreadTitle } from "@synara/shared/chatThreads";
 import { pluralize } from "~/i18n/pluralize";
 
 import { useThreadHasPendingDraft } from "../composerDraftStore";
-import { resolveThreadHandoffBadgeLabel } from "../lib/threadHandoff";
 import { SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME } from "../sidebarRowStyles";
 import type { SidebarThreadSummary } from "../types";
 import { TerminalIcon } from "../lib/icons";
 import { cn } from "../lib/utils";
-import { ProviderIcon } from "./ProviderIcon";
 import { SidebarGlyph } from "./sidebarGlyphs";
 import { SidebarDraftGlyph } from "./SidebarStatusTrailingGlyph";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
@@ -31,21 +28,20 @@ const TERMINAL_STATUS_LABEL_KEYS: Record<SidebarThreadTerminalStatus["label"], s
   "Terminal process running": "workspace:terminal_processRunning",
 };
 
-function ProviderAvatarWithTerminal({
-  thread,
+/**
+ * A thread's terminal signal, in the row's leading slot: how many terminals are open, or
+ * the one that needs attention. Rows carry no provider branding, so this is the only
+ * leading glyph a thread row shows besides its terminal entry point.
+ */
+function ThreadTerminalGlyph({
   terminalStatus,
   terminalCount,
 }: {
-  thread: SidebarThreadSummary;
   terminalStatus: SidebarThreadTerminalStatus | null;
   terminalCount: number;
 }) {
   const { t } = useTranslation();
 
-  const provider = thread.session?.provider ?? thread.modelSelection.provider;
-  const handoffSourceProvider = thread.handoff?.sourceProvider ?? null;
-  const handoffTooltip = resolveThreadHandoffBadgeLabel(thread);
-  const showBadge = terminalCount > 1 || terminalStatus !== null;
   const badgeTooltip =
     terminalCount > 1
       ? t("workspace:open3", {
@@ -58,66 +54,31 @@ function ProviderAvatarWithTerminal({
   const badgeColorClass =
     terminalStatus?.colorClass ?? "text-[var(--color-text-foreground-tertiary)]";
 
-  const hasHandoff = Boolean(handoffSourceProvider);
-  const containerClass = hasHandoff
-    ? "relative inline-flex h-3 w-4.5 shrink-0 items-center"
-    : "relative inline-flex size-3 shrink-0 items-center justify-center";
-
-  const avatarNode = hasHandoff ? (
-    <span className={containerClass}>
-      <span className="sidebar-icon-chip absolute left-0 top-1/2 inline-flex size-3 -translate-y-1/2 items-center justify-center rounded-full">
-        <ProviderIcon provider={handoffSourceProvider!} className="size-2" />
-      </span>
-      <span className="sidebar-icon-chip absolute right-0 top-1/2 z-10 inline-flex size-3 -translate-y-1/2 items-center justify-center rounded-full">
-        <ProviderIcon provider={provider} className="size-2" />
-      </span>
-    </span>
-  ) : (
-    <span className={containerClass}>
-      <ProviderIcon provider={provider} className="size-3" />
-    </span>
-  );
-
-  const wrappedAvatar =
-    hasHandoff && handoffTooltip ? (
-      <Tooltip>
-        <TooltipTrigger render={avatarNode} />
-        <TooltipPopup side="top">{handoffTooltip}</TooltipPopup>
-      </Tooltip>
-    ) : (
-      avatarNode
-    );
-
   return (
-    <span className="relative inline-flex shrink-0 items-center">
-      {wrappedAvatar}
-      {showBadge ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            aria-label={badgeTooltip}
+            className="inline-flex size-3 shrink-0 items-center justify-center"
+          >
+            {terminalCount > 1 ? (
               <span
-                aria-label={badgeTooltip}
-                className="sidebar-icon-chip absolute -top-1.5 -right-1.5 inline-flex size-3 min-w-3 items-center justify-center rounded-full px-px"
-              >
-                {terminalCount > 1 ? (
-                  <span
-                    className={cn(
-                      "text-[8px] font-semibold leading-none tabular-nums",
-                      badgeColorClass,
-                    )}
-                  >
-                    {terminalCount}
-                  </span>
-                ) : (
-                  <TerminalIcon className={cn("size-2.5", badgeColorClass)} />
+                className={cn(
+                  "text-[9px] font-semibold leading-none tabular-nums",
+                  badgeColorClass,
                 )}
+              >
+                {terminalCount}
               </span>
-            }
-          />
-          <TooltipPopup side="top">{badgeTooltip}</TooltipPopup>
-        </Tooltip>
-      ) : null}
-    </span>
+            ) : (
+              <TerminalIcon className={cn("size-2.5", badgeColorClass)} />
+            )}
+          </span>
+        }
+      />
+      <TooltipPopup side="top">{badgeTooltip}</TooltipPopup>
+    </Tooltip>
   );
 }
 
@@ -141,22 +102,18 @@ export function SidebarThreadRowContent({
   pendingStatusColorClass?: string | null | undefined;
   suffix?: ReactNode;
   /**
-   * Keeps the glyph's space but hides it, for a pinned parent whose child-count chip sits on
-   * top of it. Rows without a glyph still reserve one, so the chip never covers the title.
+   * Keeps the leading slot's space but hides its glyph, for a pinned parent whose
+   * child-count chip sits on top of it. Rows without a glyph still reserve one, so the
+   * chip never covers the title.
    */
   hideLeadingGlyph?: boolean;
 }) {
-  const showThreadProviderAvatar = !isGenericChatThreadTitle(thread.title);
   const hasPendingDraft = useThreadHasPendingDraft(thread.id);
 
   const leadingGlyph = terminalEntryPoint ? (
     <SidebarGlyph icon={TerminalIcon} variant="chrome" />
-  ) : showThreadProviderAvatar ? (
-    <ProviderAvatarWithTerminal
-      thread={thread}
-      terminalStatus={terminalStatus}
-      terminalCount={terminalCount}
-    />
+  ) : terminalCount > 1 || terminalStatus !== null ? (
+    <ThreadTerminalGlyph terminalStatus={terminalStatus} terminalCount={terminalCount} />
   ) : null;
 
   return (
@@ -171,8 +128,9 @@ export function SidebarThreadRowContent({
       <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
         <span
           className={cn(
-            // Pinned rows size the title from its text so the suffix yields width first.
-            "min-w-0 truncate-fade text-ui leading-5",
+            // The title sits centred in the row, between the leading slot and the meta
+            // cluster. Pinned rows size it from its text so the suffix yields width first.
+            "min-w-0 truncate-fade text-center text-ui leading-5",
             variant === "pinned" ? "flex-auto" : "flex-1",
             isActive ? "text-foreground" : SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME,
           )}

@@ -9,7 +9,7 @@ import type { IconType } from "react-icons";
 import paperAppIcon from "~/assets/brands/paper.png";
 import {
   SiAtlassian,
-  SiCanva,
+  SiCanvas,
   SiCloudflare,
   SiFigma,
   SiGithub,
@@ -104,7 +104,7 @@ const PaperAppIcon: IconType = ({ className, style, title }) => (
 /** Keyed by {@link normalizeBrandKey} of the brand or product name. */
 export const KNOWN_BRAND_ARTWORK: Record<string, BrandArtwork> = {
   atlassian: { icon: SiAtlassian, color: "#0052CC" },
-  canva: { icon: SiCanva, color: "#00C4CC" },
+  canva: { icon: SiCanvas, color: "#00C4CC" },
   cloudflare: { icon: SiCloudflare, color: "#F38020" },
   convex: { icon: SiConvex, color: "#EE342F" },
   figma: { icon: SiFigma, color: "#F24E1E" },

@@ -7,7 +7,7 @@ import type {
   ServerListProviderUsageInput,
   ServerProviderStatus,
   ServerProviderUsageSnapshot,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -75,13 +75,13 @@ const READY_CODEX_STATUS = {
 
 function makeServerConfig(providers: readonly ServerProviderStatus[]): ServerConfig {
   return {
-    cwd: "G:\\synara",
+    cwd: "G:\\fhra",
     homeDir: "C:\\Users\\tester",
-    chatWorkspaceRoot: "C:\\Users\\tester\\Documents\\Synara",
-    studioWorkspaceRoot: "C:\\Users\\tester\\Documents\\Synara\\Studio",
-    groupsWorkspaceRoot: "C:\\Users\\tester\\Documents\\Synara\\Groups",
-    worktreesDir: "C:\\SynaraDev\\worktrees",
-    keybindingsConfigPath: "C:\\SynaraDev\\keybindings.json",
+    chatWorkspaceRoot: "C:\\Users\\tester\\Documents\\Fhra",
+    studioWorkspaceRoot: "C:\\Users\\tester\\Documents\\Fhra\\Studio",
+    groupsWorkspaceRoot: "C:\\Users\\tester\\Documents\\Fhra\\Groups",
+    worktreesDir: "C:\\FhraDev\\worktrees",
+    keybindingsConfigPath: "C:\\FhraDev\\keybindings.json",
     keybindings: [],
     issues: [],
     providers,
@@ -669,7 +669,7 @@ describe("sidebarLocalServersQueryOptions", () => {
     expect(options.refetchOnWindowFocus).toBe(true);
   });
 
-  it("uses visible polling while a Synara-owned project run is active", () => {
+  it("uses visible polling while a Fhra-owned project run is active", () => {
     const options = sidebarLocalServersQueryOptions({
       hasActiveProjectRun: true,
       hasProjects: true,

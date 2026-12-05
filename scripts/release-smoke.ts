@@ -10,9 +10,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  SYNARA_DESKTOP_UPDATE_CHANNEL,
-  SYNARA_PRODUCTION_BUNDLE_ID,
-} from "@synara/shared/desktopIdentity";
+  FHRA_DESKTOP_UPDATE_CHANNEL,
+  FHRA_PRODUCTION_BUNDLE_ID,
+} from "@fhra/shared/desktopIdentity";
 
 import {
   readReleaseUpdatePolicyConfig,
@@ -50,10 +50,10 @@ function writeMacManifestFixtures(targetRoot: string): { arm64Path: string; x64P
     arm64Path,
     `version: 9.9.9-smoke.0
 files:
-  - url: Synara-9.9.9-smoke.0-arm64.zip
+  - url: Fhra-9.9.9-smoke.0-arm64.zip
     sha512: arm64zip
     size: 125621344
-path: Synara-9.9.9-smoke.0-arm64.zip
+path: Fhra-9.9.9-smoke.0-arm64.zip
 sha512: arm64zip
 releaseDate: '2026-03-08T10:32:14.587Z'
 `,
@@ -63,10 +63,10 @@ releaseDate: '2026-03-08T10:32:14.587Z'
     x64Path,
     `version: 9.9.9-smoke.0
 files:
-  - url: Synara-9.9.9-smoke.0-x64.zip
+  - url: Fhra-9.9.9-smoke.0-x64.zip
     sha512: x64zip
     size: 132000112
-path: Synara-9.9.9-smoke.0-x64.zip
+path: Fhra-9.9.9-smoke.0-x64.zip
 sha512: x64zip
 releaseDate: '2026-03-08T10:36:07.540Z'
 `,
@@ -91,24 +91,24 @@ function verifyCanonicalIdentity(): void {
   const serverPackage = JSON.parse(
     readFileSync(resolve(repoRoot, "apps/server/package.json"), "utf8"),
   ) as { name?: string; bin?: Record<string, string> };
-  if (serverPackage.name !== "@synara/cli") {
-    throw new Error(`Expected CLI package @synara/cli, got ${serverPackage.name ?? "<missing>"}.`);
+  if (serverPackage.name !== "@fhra/cli") {
+    throw new Error(`Expected CLI package @fhra/cli, got ${serverPackage.name ?? "<missing>"}.`);
   }
   const expectedBinaries = {
-    synara: "dist/index.mjs",
-    "synara-compact-database": "dist/compactDatabase.mjs",
-    "synara-restore-migration-backup": "dist/restoreMigrationBackup.mjs",
+    fhra: "dist/index.mjs",
+    "fhra-compact-database": "dist/compactDatabase.mjs",
+    "fhra-restore-migration-backup": "dist/restoreMigrationBackup.mjs",
   };
   if (JSON.stringify(serverPackage.bin ?? {}) !== JSON.stringify(expectedBinaries)) {
     throw new Error(
-      "Expected the CLI to expose only the Synara entry point and database maintenance binaries.",
+      "Expected the CLI to expose only the Fhra entry point and database maintenance binaries.",
     );
   }
-  if (SYNARA_PRODUCTION_BUNDLE_ID !== "com.emanueledipietro.synara") {
-    throw new Error(`Unexpected production bundle ID: ${SYNARA_PRODUCTION_BUNDLE_ID}.`);
+  if (FHRA_PRODUCTION_BUNDLE_ID !== "com.fhra.app") {
+    throw new Error(`Unexpected production bundle ID: ${FHRA_PRODUCTION_BUNDLE_ID}.`);
   }
-  if (SYNARA_DESKTOP_UPDATE_CHANNEL !== "synara") {
-    throw new Error(`Unexpected desktop update channel: ${SYNARA_DESKTOP_UPDATE_CHANNEL}.`);
+  if (FHRA_DESKTOP_UPDATE_CHANNEL !== "fhra") {
+    throw new Error(`Unexpected desktop update channel: ${FHRA_DESKTOP_UPDATE_CHANNEL}.`);
   }
 
   const releasePolicy = readReleaseUpdatePolicyConfig(repoRoot);
@@ -118,7 +118,7 @@ function verifyCanonicalIdentity(): void {
     !resolvedPolicy.makeLatest ||
     resolvedPolicy.mirrorToStableChannel
   ) {
-    throw new Error("Expected stable clean Synara releases to publish on GitHub Latest.");
+    throw new Error("Expected stable clean Fhra releases to publish on GitHub Latest.");
   }
 }
 
@@ -410,11 +410,10 @@ async function verifyReleaseWorkflowSafety(): Promise<void> {
       );
     }
     // The startup smoke imports the server's supervised process teardown, so a
-    // filtered install must keep the server workspace beside @synara/scripts.
+    // filtered install must keep the server workspace beside @fhra/scripts.
     if (
       args.includes("--filter") &&
-      !args.includes("'!@synara/marketing'") &&
-      !(args.includes("'@synara/scripts'") && args.includes("'@synara/cli'"))
+      !(args.includes("'@fhra/scripts'") && args.includes("'@fhra/cli'"))
     ) {
       throw new Error(
         `${jobName} must install the scripts and server workspaces it verifies with.`,
@@ -708,8 +707,8 @@ async function verifyReleaseWorkflowSafety(): Promise<void> {
   for (const gate of [
     "  quality:\n    name: Quality gates\n    needs: preflight\n    runs-on: ubuntu-24.04\n    timeout-minutes: 15\n    permissions:\n      contents: read",
     "  server_tests:\n    name: Server tests (${{ matrix.shard }})\n    needs: preflight\n    if: needs.preflight.outputs.quality_gates == 'true'\n    runs-on: ubuntu-24.04\n    timeout-minutes: 15\n    permissions:\n      contents: read",
-    "bunx turbo run test --filter='!@synara/cli'",
-    "bunx turbo run test --filter=@synara/cli -- --shard=${{ matrix.shard }}",
+    "bunx turbo run test --filter='!@fhra/cli'",
+    "bunx turbo run test --filter=@fhra/cli -- --shard=${{ matrix.shard }}",
   ]) {
     assertContains(workflow, gate, "Expected read-only, sharded quality gates before publication.");
   }
@@ -729,7 +728,7 @@ async function verifyReleaseWorkflowSafety(): Promise<void> {
     "DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer",
     "runs-on: macos-26",
     "name: mac-icon-catalog",
-    'echo "SYNARA_MAC_ICON_CATALOG=$RUNNER_TEMP/mac-icon/Assets.car" >> "$GITHUB_ENV"',
+    'echo "FHRA_MAC_ICON_CATALOG=$RUNNER_TEMP/mac-icon/Assets.car" >> "$GITHUB_ENV"',
   ]) {
     assertContains(
       workflow + platformWorkflow,
@@ -826,7 +825,7 @@ async function verifyReleaseWorkflowSafety(): Promise<void> {
         Boolean(
           evaluate(
             needs,
-            { SYNARA_PUBLISH_CLI: "1" },
+            { FHRA_PUBLISH_CLI: "1" },
             () => cancelled,
             () => Object.values(needs).some((gate) => gate.result === "failure"),
             () => success,
@@ -906,22 +905,22 @@ async function verifyReleaseWorkflowSafety(): Promise<void> {
   );
   assertContains(
     workflow,
-    "needs.preflight.outputs.publish_release == 'true' && vars.SYNARA_PUBLISH_CLI == '1'",
+    "needs.preflight.outputs.publish_release == 'true' && vars.FHRA_PUBLISH_CLI == '1'",
     "Expected CLI publication to require explicit publication mode.",
   );
   assertContains(
     workflow,
-    "needs.preflight.outputs.publish_release == 'true' && vars.SYNARA_FINALIZE_RELEASE == '1'",
+    "needs.preflight.outputs.publish_release == 'true' && vars.FHRA_FINALIZE_RELEASE == '1'",
     "Expected release finalization to require explicit publication mode.",
   );
   assertContains(
     workflow,
-    "vars.SYNARA_PUBLISH_CLI == '1' && needs.preflight.outputs.is_prerelease == 'false'",
+    "vars.FHRA_PUBLISH_CLI == '1' && needs.preflight.outputs.is_prerelease == 'false'",
     "Expected prereleases to be fenced out of the npm latest publish job.",
   );
   assertContains(
     workflow,
-    "vars.SYNARA_FINALIZE_RELEASE == '1' && needs.preflight.outputs.is_prerelease == 'false'",
+    "vars.FHRA_FINALIZE_RELEASE == '1' && needs.preflight.outputs.is_prerelease == 'false'",
     "Expected prereleases to be fenced out of the version-bump finalize job.",
   );
   assertContains(
@@ -1055,7 +1054,7 @@ async function verifyReleaseWorkflowSafety(): Promise<void> {
   );
   assertContains(
     platformWorkflow,
-    "SYNARA_PUBLISH_RELEASE: ${{ inputs.publish_release }}",
+    "FHRA_PUBLISH_RELEASE: ${{ inputs.publish_release }}",
     "Expected artifact signing admission to know whether artifacts will be published.",
   );
   assertContains(
@@ -1167,7 +1166,7 @@ async function verifyReleaseWorkflowSafety(): Promise<void> {
   );
   assertContains(
     desktopBuildConfig,
-    "__SYNARA_WINDOWS_UPDATER_PUBLISHER__",
+    "__FHRA_WINDOWS_UPDATER_PUBLISHER__",
     "Expected the Windows updater publisher identity to be compiled into the main bundle.",
   );
 
@@ -1184,7 +1183,7 @@ async function verifyReleaseWorkflowSafety(): Promise<void> {
   const nextBetaJob = workflow.slice(workflow.indexOf("  cut_next_beta:\n"));
   assertContains(
     workflow,
-    "if: ${{ needs.preflight.outputs.publish_release == 'true' && vars.SYNARA_AUTO_BETA == '1' && needs.preflight.outputs.is_prerelease == 'false' }}",
+    "if: ${{ needs.preflight.outputs.publish_release == 'true' && vars.FHRA_AUTO_BETA == '1' && needs.preflight.outputs.is_prerelease == 'false' }}",
     "Expected the next-beta cut to require an opted-in stable publication.",
   );
   assertContains(
@@ -1240,7 +1239,7 @@ function verifyDesktopStageLockAuthority(): void {
   );
   assertNotContains(
     buildScript,
-    "--filter @synara/",
+    "--filter @fhra/",
     "Desktop staging must not use Bun workspace filters because filtered hoisted installs can diverge from bun.lock.",
   );
   assertContains(
@@ -1280,17 +1279,17 @@ function verifyDesktopStageLockAuthority(): void {
   );
   assertContains(
     buildScript,
-    "synaraCommitHash: commitHash",
+    "fhraCommitHash: commitHash",
     "Expected the staged package to carry its exact source commit.",
   );
   assertContains(
     buildScript,
-    "synaraLockfileSha256: resolvedLockfileSha256",
+    "fhraLockfileSha256: resolvedLockfileSha256",
     "Expected the staged package to carry its repository lockfile digest.",
   );
   assertContains(
     buildScript,
-    "synaraWindowsPublisherSubject: resolvedBuildConfig.windowsPublisherSubject",
+    "fhraWindowsPublisherSubject: resolvedBuildConfig.windowsPublisherSubject",
     "Expected signed Windows packages to carry the independently configured certificate subject DN.",
   );
 
@@ -1308,7 +1307,7 @@ function verifyDesktopStageLockAuthority(): void {
   }
 }
 
-const tempRoot = mkdtempSync(join(tmpdir(), "synara-release-smoke-"));
+const tempRoot = mkdtempSync(join(tmpdir(), "fhra-release-smoke-"));
 
 try {
   verifyCanonicalIdentity();
@@ -1355,12 +1354,12 @@ try {
   const mergedManifest = readFileSync(arm64Path, "utf8");
   assertContains(
     mergedManifest,
-    "Synara-9.9.9-smoke.0-arm64.zip",
+    "Fhra-9.9.9-smoke.0-arm64.zip",
     "Merged manifest is missing the arm64 asset.",
   );
   assertContains(
     mergedManifest,
-    "Synara-9.9.9-smoke.0-x64.zip",
+    "Fhra-9.9.9-smoke.0-x64.zip",
     "Merged manifest is missing the x64 asset.",
   );
   assertNotContains(

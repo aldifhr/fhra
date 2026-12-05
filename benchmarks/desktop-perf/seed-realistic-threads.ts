@@ -18,7 +18,7 @@ import {
   ProjectId,
   ThreadId,
   TurnId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 type Dispatch = (command: Record<string, unknown>) => Promise<unknown>;
 

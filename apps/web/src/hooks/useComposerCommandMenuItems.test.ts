@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import type { HubRole } from "@fhra/contracts";
+
 import type { ComposerThreadMentionSource, Project } from "../types";
 import {
+  buildHubRoleComposerItems,
   buildThreadMentionComposerItems,
   resolveThreadMentionForThreadId,
 } from "./useComposerCommandMenuItems";
@@ -43,7 +46,7 @@ function thread(input: {
 
 describe("buildThreadMentionComposerItems", () => {
   const projects = [
-    project("project", "project", "Synara"),
+    project("project", "project", "Fhra"),
     project("chats", "chat", "Home"),
     project("studio", "studio", "Studio workspace"),
   ];
@@ -55,7 +58,7 @@ describe("buildThreadMentionComposerItems", () => {
       query: "release",
       threads: [
         thread({ id: "current", projectId: "project", title: "Release current" }),
-        thread({ id: "project-thread", projectId: "project", title: "Release Synara" }),
+        thread({ id: "project-thread", projectId: "project", title: "Release Fhra" }),
         thread({ id: "chat-thread", projectId: "chats", title: "Release notes" }),
         thread({
           id: "studio-thread",
@@ -74,7 +77,7 @@ describe("buildThreadMentionComposerItems", () => {
     ]);
     expect(Object.fromEntries(items.map((item) => [item.id, item.description]))).toEqual({
       "thread:chat-thread": "Chats",
-      "thread:project-thread": "Synara",
+      "thread:project-thread": "Fhra",
       "thread:studio-thread": "Studio workspace",
     });
     expect(items.find((item) => item.id === "thread:studio-thread")).toMatchObject({
@@ -135,7 +138,7 @@ describe("buildThreadMentionComposerItems", () => {
     const mentionNamesById = Object.fromEntries(
       items.map((item) => [item.id, item.type === "thread" ? item.mention.name : null]),
     );
-    expect(mentionNamesById["thread:in-project"]).toBe("Planning (Synara)");
+    expect(mentionNamesById["thread:in-project"]).toBe("Planning (Fhra)");
     expect(mentionNamesById["thread:in-chats"]).toBe("Planning (Chats)");
     expect(mentionNamesById["thread:unique"]).toBe("Planning extras");
     expect(items.find((item) => item.id === "thread:in-chats")?.description).toBe("Chats");
@@ -154,7 +157,7 @@ describe("buildThreadMentionComposerItems", () => {
     });
 
     const names = items.map((item) => (item.type === "thread" ? item.mention.name : "")).toSorted();
-    expect(names).toEqual(["Planning (Synara, aaa111)", "Planning (Synara, bbb222)"]);
+    expect(names).toEqual(["Planning (Fhra, aaa111)", "Planning (Fhra, bbb222)"]);
   });
 
   it("keeps generated names unique when a qualified name matches another real title", () => {
@@ -168,15 +171,15 @@ describe("buildThreadMentionComposerItems", () => {
         thread({
           id: "thread-333333",
           projectId: "project",
-          title: "Planning (Synara)",
+          title: "Planning (Fhra)",
         }),
       ],
     });
 
     const names = items.map((item) => (item.type === "thread" ? item.mention.name : ""));
     expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(names.length);
-    expect(names).toContain("Planning (Synara) (111111)");
-    expect(names).toContain("Planning (Synara) (333333)");
+    expect(names).toContain("Planning (Fhra) (111111)");
+    expect(names).toContain("Planning (Fhra) (333333)");
   });
 
   it("treats casing-only title differences as the same mention token", () => {
@@ -195,8 +198,52 @@ describe("buildThreadMentionComposerItems", () => {
   });
 });
 
+describe("buildHubRoleComposerItems", () => {
+  const roles: HubRole[] = [
+    { id: "cto", label: "CTO", kind: "coordinator", brief: "Routes work." },
+    { id: "frontend", label: "Frontend", kind: "worker", brief: "Builds UI." },
+    { id: "designer", label: "Designer", kind: "worker", brief: "Owns layout options." },
+  ];
+
+  it("offers worker roles as literal @Role mentions and hides the coordinator", () => {
+    const items = buildHubRoleComposerItems(roles, "");
+
+    expect(items).toEqual([
+      expect.objectContaining({
+        id: "hub-role:frontend",
+        type: "hub-role",
+        roleId: "frontend",
+        label: "@Frontend",
+        mention: "@Frontend",
+      }),
+      expect.objectContaining({
+        id: "hub-role:designer",
+        type: "hub-role",
+        roleId: "designer",
+        label: "@Designer",
+        mention: "@Designer",
+      }),
+    ]);
+  });
+
+  it("matches a query against the role label or its stable id", () => {
+    expect(buildHubRoleComposerItems(roles, "design").map((item) => item.id)).toEqual([
+      "hub-role:designer",
+    ]);
+    expect(buildHubRoleComposerItems(roles, "FRONT").map((item) => item.id)).toEqual([
+      "hub-role:frontend",
+    ]);
+    expect(buildHubRoleComposerItems(roles, "cto")).toEqual([]);
+  });
+
+  it("offers nothing when the Hub has no roster", () => {
+    expect(buildHubRoleComposerItems(undefined, "")).toEqual([]);
+    expect(buildHubRoleComposerItems([], "")).toEqual([]);
+  });
+});
+
 describe("resolveThreadMentionForThreadId", () => {
-  const projects = [project("project", "project", "Synara"), project("other", "project", "Other")];
+  const projects = [project("project", "project", "Fhra"), project("other", "project", "Other")];
   const threads = [
     thread({ id: "current", projectId: "project", title: "Current" }),
     thread({ id: "dup-a", projectId: "project", title: "Release" }),

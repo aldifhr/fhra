@@ -1,5 +1,5 @@
-import type { PinnedMessage } from "@synara/contracts";
-import { MessageId } from "@synara/contracts";
+import type { PinnedMessage } from "@fhra/contracts";
+import { MessageId } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
 
 import { addPin, derivePinLabel, displayLabelFor, restorePinAtIndex } from "./pinnedMessages";

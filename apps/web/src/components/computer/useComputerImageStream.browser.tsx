@@ -1,5 +1,5 @@
-import { ComputerId } from "@synara/contracts";
-import type { ComputerFrame } from "@synara/shared/computerFrame";
+import { ComputerId } from "@fhra/contracts";
+import type { ComputerFrame } from "@fhra/shared/computerFrame";
 import { useRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { PullRequestComment, PullRequestCommit } from "@synara/contracts";
+import type { PullRequestComment, PullRequestCommit } from "@fhra/contracts";
 
 import type { RightDockPane } from "~/rightDockStore.logic";
 
@@ -132,7 +132,6 @@ describe("pullRequestDetailInputFromPane", () => {
   const basePane: RightDockPane = {
     id: "pane-1",
     kind: "pullRequest",
-    threadId: null,
     diffTurnId: null,
     diffFilePath: null,
     filePath: null,

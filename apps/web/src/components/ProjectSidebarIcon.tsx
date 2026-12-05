@@ -83,6 +83,45 @@ export function ProjectEmojiGlyph({ emoji, className }: { emoji: string; classNa
   );
 }
 
+/** The two-letter badge shown for a project without an emoji/icon appearance. */
+export function projectInitials(label: string): string {
+  const words = label
+    .trim()
+    .split(/[\s\-_./]+/u)
+    .filter((word) => word.length > 0);
+  const first = words[0];
+  if (first === undefined) return "?";
+  if (words.length === 1) {
+    return Array.from(first).slice(0, 2).join("").toUpperCase();
+  }
+  const second = words[1] ?? "";
+  return `${Array.from(first)[0] ?? ""}${Array.from(second)[0] ?? ""}`.toUpperCase();
+}
+
+/** A circular project avatar with initials, replacing the folder glyph in the rail. */
+export function ProjectInitialsBadge({
+  label,
+  className,
+  style,
+}: {
+  label: string;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,currentColor_14%,transparent)] font-semibold uppercase tracking-tight",
+        className,
+      )}
+      style={{ fontSize: "9px", lineHeight: 1, ...style }}
+    >
+      {projectInitials(label)}
+    </span>
+  );
+}
+
 type ProjectGlyphProps = {
   cwd: string;
   expanded: boolean;

@@ -21,11 +21,12 @@ import { readSidebarUiState } from "./components/Sidebar.uiState";
 import { deactivateHost } from "./lib/hosts/activeHost";
 import { bootstrapSignedOutScreen } from "./authSignedOut";
 import { bootstrapPairingSession } from "./pairingBootstrap";
+import { releaseBootSplash } from "./lib/bootSplash";
 
 // Starts downloading and V8-compiling the post-connect boot chunks + CSS while
 // `bootstrapExecutionContext()` waits for the backend WebSocket handshake.
 function preloadBootAssets(): void {
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="synara-boot-preload"]');
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="fhra-boot-preload"]');
   if (!meta?.content) return;
   let manifest: { js?: unknown; css?: unknown };
   try {
@@ -75,7 +76,11 @@ function readStartupThreadId(): string | null {
   return path === "/" || path === `/${remembered}` ? remembered : null;
 }
 
-if (!bootstrapSignedOutScreen()) {
+// The signed-out and pairing screens replace the app root without mounting React, so no
+// route splash ever retires the wordmark index.html paints: they retire it themselves.
+if (bootstrapSignedOutScreen()) {
+  releaseBootSplash();
+} else {
   void bootstrapPairingSession().then((result) => {
     if (result === "not-pairing") {
       let executionContextReady = false;
@@ -160,6 +165,9 @@ if (!bootstrapSignedOutScreen()) {
           main.append(title, detail, local, retry);
           document.body.replaceChildren(main);
         });
+    } else {
+      // Redirecting to the paired host, or showing the pairing failure screen.
+      releaseBootSplash();
     }
   });
 }

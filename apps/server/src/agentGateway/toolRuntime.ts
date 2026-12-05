@@ -1,4 +1,4 @@
-import type { ProviderKind, RemoteAgentCallerPolicy } from "@synara/contracts";
+import type { ProviderKind, RemoteAgentCallerPolicy } from "@fhra/contracts";
 import type { Effect } from "effect";
 
 import type { AgentGatewayTargetError } from "./targetResolver.ts";
@@ -78,8 +78,8 @@ export interface ToolEntry {
    */
   readonly discoveryOnly?: boolean;
   /**
-   * An entitlement the host can gain or lose while it runs (Synara Pro for the canvas
-   * tools). Read on every `tools/list` and `tools/call`: a non-null error keeps the tool
+   * An entitlement the host can gain or lose while it runs (a plan gate for a tool).
+   * Read on every `tools/list` and `tools/call`: a non-null error keeps the tool
    * out of the list and answers a call by name with that error, before the handler runs.
    */
   readonly unavailable?: () => GatewayToolError | null;

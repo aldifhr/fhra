@@ -53,11 +53,7 @@ vi.mock("~/store", () => ({
 }));
 
 import { useFeatureTourStore } from "~/featureTour/store";
-import {
-  AboutSettingsSection,
-  AdvancedSettingsPanel,
-  AppTourSettingsRow,
-} from "./AdvancedSettingsPanel";
+import { AdvancedSettingsPanel, AppTourSettingsRow } from "./AdvancedSettingsPanel";
 
 describe("AdvancedSettingsPanel", () => {
   afterEach(() => {
@@ -80,17 +76,8 @@ describe("AdvancedSettingsPanel", () => {
       expect(disclosureButton.element().getAttribute("aria-expanded")).toBe("true"),
     );
 
-    // Version, release history, and the app tour now live on About and General.
-    expect(page.getByRole("button", { name: "View release history" }).elements()).toHaveLength(0);
+    // Version lives on About and the app tour on General.
     expect(page.getByRole("button", { name: "Replay tour" }).elements()).toHaveLength(0);
-  });
-
-  it("hands release history off from the About section", async () => {
-    const onOpenReleaseHistory = vi.fn();
-    await render(<AboutSettingsSection onOpenReleaseHistory={onOpenReleaseHistory} />);
-
-    await page.getByRole("button", { name: "View release history" }).click();
-    expect(onOpenReleaseHistory).toHaveBeenCalledOnce();
   });
 
   it("replays the app tour from the workspace, where its controls are on screen", async () => {

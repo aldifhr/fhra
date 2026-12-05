@@ -14,8 +14,8 @@ import {
   isSupportedLocalImagePath,
   isSupportedLocalPreviewFilePath,
   isSupportedLocalVideoPath,
-} from "@synara/shared/localPreviewFiles";
-import { SCRATCH_WORKSPACES_DIRNAME } from "@synara/shared/threadWorkspace";
+} from "@fhra/shared/localPreviewFiles";
+import { SCRATCH_WORKSPACES_DIRNAME } from "@fhra/shared/threadWorkspace";
 
 import {
   type CodexGeneratedImageHomeCandidate,

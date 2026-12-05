@@ -3,7 +3,7 @@ import {
   type ProjectAgentStreamEvent,
   type ProjectAgentSummary,
   type ProjectId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { useEffect } from "react";
 import { create } from "zustand";
 
@@ -51,6 +51,9 @@ function summaryFromOverview(
     // row is a separate signal — either one counts as "has a goal".
     hasGoal: overview.goal !== null || (overview.config?.goal?.trim().length ?? 0) > 0,
     instructionsConfigured: previous?.instructionsConfigured,
+    ...(overview.config?.workerRouting?.roles
+      ? { hubRoles: overview.config.workerRouting.roles }
+      : {}),
   };
 }
 
@@ -154,6 +157,7 @@ export const useProjectAgentSummariesStore = create<ProjectAgentSummariesState>(
           linkedProjectIds: previous?.linkedProjectIds,
           hasGoal: (event.config.goal?.trim().length ?? 0) > 0 || previous?.hasGoal === true,
           instructionsConfigured: previous?.instructionsConfigured,
+          hubRoles: event.config.workerRouting?.roles ?? [],
         });
         return { summariesByProjectId: next, loaded: true };
       });

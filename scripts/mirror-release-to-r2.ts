@@ -4,7 +4,7 @@
 //          writes an atomic releases/latest.json manifest, and prunes older mirrored releases so
 //          account storage stays permanently within the R2 Free Tier.
 // Layer: Release/distribution script
-// Depends on: Node built-ins (crypto, fs, path) and @synara/shared/releaseDownloads.
+// Depends on: Node built-ins (crypto, fs, path) and @fhra/shared/releaseDownloads.
 
 import { createHash, createHmac } from "node:crypto";
 import { openSync, readSync, closeSync, readdirSync, statSync } from "node:fs";
@@ -17,11 +17,11 @@ import {
   RELEASE_DOWNLOADS_MANIFEST_PATH,
   RELEASE_DOWNLOADS_MIRROR_BASE_URL,
   type ReleaseDownloads,
-} from "@synara/shared/releaseDownloads";
+} from "@fhra/shared/releaseDownloads";
 
 const S3_REGION = "auto";
 const S3_SERVICE = "s3";
-const DEFAULT_BUCKET = "synara-releases";
+const DEFAULT_BUCKET = "fhra-releases";
 const DEFAULT_KEEP_RELEASES = 2;
 const DEFAULT_PART_SIZE_BYTES = 16 * 1024 * 1024;
 const DEFAULT_PART_CONCURRENCY = 4;

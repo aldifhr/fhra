@@ -56,6 +56,11 @@ export interface OutboundHttpPolicy {
   /** Permits loopback HTTP; "ipv4-subnet" additionally permits all of 127.0.0.0/8. */
   readonly allowLoopbackHttp?: boolean | "ipv4-subnet";
   /**
+   * Exact origins a user configured to be reached over plain HTTP, such as a
+   * self-hosted endpoint without TLS. Everything else still requires HTTPS.
+   */
+  readonly allowPlainHttpOrigins?: ReadonlyArray<string>;
+  /**
    * Permits the RFC 2544 benchmarking range 198.18.0.0/15, which fake-ip DNS
    * modes (Clash/Mihomo, Surge) hand out for the hosts they proxy.
    */
@@ -116,7 +121,7 @@ export function encodeOutboundMultipart(
   if (!Number.isSafeInteger(options.maxBytes) || options.maxBytes <= 0) {
     throw new OutboundHttpError("request", "Multipart byte limit must be a positive integer.");
   }
-  const boundary = `Synara-${randomUUID()}`;
+  const boundary = `Fhra-${randomUUID()}`;
   const chunks: Uint8Array[] = [];
   const encoder = new TextEncoder();
   let size = 0;
@@ -519,7 +524,10 @@ export class OutboundHttpClient {
   async request(input: OutboundHttpRequest): Promise<OutboundHttpResponse> {
     const policy = input.policy;
     const allowLoopbackHttp = policy.allowLoopbackHttp ?? false;
-    const originOptions = { allowLoopbackHttp };
+    const originOptions = {
+      allowLoopbackHttp,
+      allowPlainHttpOrigins: policy.allowPlainHttpOrigins ?? [],
+    };
     const allowedOrigins = policy.allowedOrigins.map((origin) =>
       normalizeOutboundOrigin(origin, originOptions),
     );

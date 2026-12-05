@@ -6,8 +6,8 @@
 import {
   OrchestrationThreadPullRequestLink,
   type OrchestrationThreadPullRequest,
-} from "@synara/contracts";
-import { legacyPullRequestLinks } from "@synara/shared/threadPullRequestLinks";
+} from "@fhra/contracts";
+import { legacyPullRequestLinks } from "@fhra/shared/threadPullRequestLinks";
 import { Option, Schema } from "effect";
 import * as SchemaGetter from "effect/SchemaGetter";
 

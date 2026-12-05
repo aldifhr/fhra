@@ -6,8 +6,8 @@
 // Exports: extractPromptSkillTokenNames, resolvePromptSkillReferences, leadingSlashTokenName,
 //          leadingPromptSkillTokenName
 
-import type { ProviderSkillDescriptor, ProviderSkillReference } from "@synara/contracts";
-import { isBuiltInComposerSlashCommandName } from "@synara/shared/composerSlashCommands";
+import type { ProviderSkillDescriptor, ProviderSkillReference } from "@fhra/contracts";
+import { isBuiltInComposerSlashCommandName } from "@fhra/shared/composerSlashCommands";
 
 import { skillNameKey } from "./skillsCatalog.ts";
 
@@ -23,7 +23,7 @@ function promptSkillTokenName(match: RegExpMatchArray): string | null {
   return name;
 }
 
-/** Skill names typed as `/name` or `$name`, in order, without Synara's own slash commands. */
+/** Skill names typed as `/name` or `$name`, in order, without Fhra's own slash commands. */
 export function extractPromptSkillTokenNames(text: string): string[] {
   const names: string[] = [];
   const seen = new Set<string>();

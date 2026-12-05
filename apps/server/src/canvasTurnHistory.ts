@@ -9,7 +9,7 @@ import {
   ThreadId,
   type CanvasTurnActivity,
   type CanvasWork,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { writeFileStringAtomically } from "./atomicWrite";
 
 const MAX_ENTRIES = 40;

@@ -19,7 +19,7 @@ import {
   type ServerConfig,
   type WsWelcomePayload,
   WS_METHODS,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { HttpResponse, http, ws } from "msw";
 import { setupWorker } from "msw/browser";
@@ -1107,7 +1107,7 @@ describe("EventRouter scoped orchestration sync", () => {
 
   it("accepts a current empty-shell proof without overwriting hydrated collections", async () => {
     fixture.snapshot = { ...fixture.snapshot, snapshotSequence: 3, threads: [] };
-    const mounted = await mountApp({ initialPath: "/settings", waitForThreadId: null });
+    const mounted = await mountApp({ initialPath: "/plugins", waitForThreadId: null });
     const api = createWsNativeApi();
     const proof = {
       ...createShellSnapshotFromReadModel(fixture.snapshot),
@@ -1393,7 +1393,7 @@ describe("EventRouter scoped orchestration sync", () => {
     fixture = {
       ...fixture,
       snapshot: createSnapshot({
-        creationSource: "synara_mcp",
+        creationSource: "fhra_mcp",
         sourceThreadId: OTHER_THREAD_ID,
         messages: [],
         session: null,
@@ -1441,7 +1441,7 @@ describe("EventRouter scoped orchestration sync", () => {
     fixture = {
       ...fixture,
       snapshot: createSnapshot({
-        creationSource: "synara_mcp",
+        creationSource: "fhra_mcp",
         sourceThreadId: OTHER_THREAD_ID,
         messages: [],
         latestTurn: null,
@@ -1519,7 +1519,7 @@ describe("EventRouter scoped orchestration sync", () => {
 
   it("does not poll a hydrated non-actionable approval", async () => {
     const baseSnapshot = createSnapshot({
-      creationSource: "synara_mcp",
+      creationSource: "fhra_mcp",
       sourceThreadId: OTHER_THREAD_ID,
       messages: [],
       session: null,

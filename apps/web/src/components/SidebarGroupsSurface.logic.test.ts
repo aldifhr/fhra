@@ -1,4 +1,4 @@
-import { ProjectId, ThreadId } from "@synara/contracts";
+import { ProjectId, ThreadId } from "@fhra/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import {

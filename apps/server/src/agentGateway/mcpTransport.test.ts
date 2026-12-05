@@ -4,19 +4,13 @@ import path from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import {
-  DESIGN_CANVAS_PRO_REQUIRED_MESSAGE,
   ProjectId,
   type ProviderKind,
   ThreadId,
   TurnId,
   type OrchestrationThreadShell,
-} from "@synara/contracts";
-import {
-  SYNARA_DESKTOP_BUNDLE_ID_ENV,
-  SYNARA_PRODUCTION_BUNDLE_ID,
-} from "@synara/shared/desktopIdentity";
+} from "@fhra/contracts";
 import { Deferred, Effect, Fiber, Option } from "effect";
-import { vi } from "vitest";
 
 import type { ProjectionSnapshotQueryShape } from "../orchestration/Services/ProjectionSnapshotQuery.ts";
 import { makeAgentGatewayBrowserTools } from "./browserTools.ts";
@@ -24,6 +18,7 @@ import { BrowserHostRpcError } from "../browserAutomation/browserHostRpcClient.t
 import { makeAgentGatewayKanbanTools } from "./kanbanTools.ts";
 import { makeAgentGatewaySessionRegistry } from "./Layers/AgentGatewaySessionRegistry.ts";
 import type { AgentGatewayCredentialsShape } from "./Services/AgentGatewayCredentials.ts";
+import type { AgentGatewayCapability } from "./Services/AgentGatewaySessionRegistry.ts";
 import { makeAgentGatewayInFlightRequestRegistry } from "./inFlightRequestRegistry.ts";
 import { makeAgentGatewayMcpTransport } from "./mcpTransport.ts";
 import {
@@ -42,8 +37,6 @@ import {
 } from "./sessionLease.ts";
 import { GatewayToolError, type ToolEntry } from "./toolRuntime.ts";
 import { makeCanvasLibraryTools } from "./canvasLibraryTools.ts";
-import { DESIGN_CANVAS_OPT_IN_ENV } from "../designCanvasAccess.ts";
-import { registerProEntitlement } from "../proEntitlementRegistry.ts";
 
 const NOW = "2026-07-22T03:00:00.000Z";
 
@@ -109,7 +102,7 @@ function makeThread(threadId: string, provider: ProviderKind = "codex"): Orchest
     subagentNickname: null,
     subagentRole: null,
     forkSourceThreadId: null,
-    sidechatSourceThreadId: null,
+
     lastKnownPr: null,
     latestTurn: {
       turnId: TurnId.makeUnsafe(`turn-${threadId}`),
@@ -145,6 +138,8 @@ function makeTransport(input: {
   readonly computerToolNames?: ReadonlyArray<string>;
   readonly onCapabilityDenied?: (denial: McpTransportTestDenial) => Effect.Effect<void>;
   readonly provider?: ProviderKind;
+  /** Hard ceiling intersected with the issued lease capabilities. */
+  readonly capabilityCeiling?: ReadonlySet<AgentGatewayCapability>;
 }) {
   const threads = new Map(input.threads.map((thread) => [String(thread.id), thread]));
   let nextSession = 0;
@@ -240,6 +235,9 @@ function makeTransport(input: {
           isComputerToolName: (toolName: string) => input.computerToolNames!.includes(toolName),
           computerControlCapability: "computer:control" as const,
         }
+      : {}),
+    ...(input.capabilityCeiling
+      ? { resolveCallerCapabilityCeiling: () => Effect.succeed(input.capabilityCeiling!) }
       : {}),
   });
   return Object.assign(transport, {
@@ -579,7 +577,7 @@ describe("makeAgentGatewayMcpTransport tools/list schema sanitization", () => {
     Effect.gen(function* () {
       const recursiveTool: ToolEntry = {
         definition: {
-          name: "synara_recursive",
+          name: "fhra_recursive",
           description: "tool with a cyclic schema",
           inputSchema: {
             type: "object",
@@ -613,7 +611,7 @@ describe("makeAgentGatewayMcpTransport tools/list schema sanitization", () => {
       if (!Array.isArray(response.body.result.tools)) {
         throw new Error("Expected tools/list to answer with a tools array.");
       }
-      const listed = findToolOrThrow(response.body.result.tools, "synara_recursive");
+      const listed = findToolOrThrow(response.body.result.tools, "fhra_recursive");
       assert.deepEqual(listed.inputSchema, {
         type: "object",
         properties: {
@@ -638,7 +636,7 @@ describe("makeAgentGatewayMcpTransport tools/list", () => {
   const catalog: ReadonlyArray<ToolEntry> = [
     {
       definition: {
-        name: "synara_read_thread",
+        name: "fhra_read_thread",
         description: "Read a thread",
         inputSchema: { type: "object" },
       },
@@ -668,7 +666,7 @@ describe("makeAgentGatewayMcpTransport tools/list", () => {
       assert.equal(response.status, 200);
       assert.deepEqual(
         listedTools(response.body).map((tool) => tool.name),
-        ["synara_read_thread"],
+        ["fhra_read_thread"],
       );
     }),
   );
@@ -685,7 +683,7 @@ describe("makeAgentGatewayMcpTransport tools/list", () => {
       const tools = listedTools(response.body);
       assert.deepEqual(
         tools.map((tool) => tool.name),
-        ["synara_read_thread", "computer_click"],
+        ["fhra_read_thread", "computer_click"],
       );
       assert.deepEqual(tools[1], {
         name: "computer_click",
@@ -727,7 +725,7 @@ describe("makeAgentGatewayMcpTransport tools/list", () => {
       assert.equal(listResponse.status, 200);
       assert.deepEqual(
         listedTools(listResponse.body).map((tool) => tool.name),
-        ["synara_read_thread", "computer_click"],
+        ["fhra_read_thread", "computer_click"],
       );
       const callResponse = yield* post(transport, "token-1", toolCallBody("computer_drag"));
       assert.equal(callResponse.status, 200);
@@ -849,6 +847,49 @@ describe("makeAgentGatewayMcpTransport capability truth", () => {
     }),
   );
 
+  it.effect("intersects a caller capability ceiling with the issued lease capabilities", () =>
+    Effect.gen(function* () {
+      let writeCalls = 0;
+      let readCalls = 0;
+      const transport = makeTransport({
+        threads: [makeThread("thread-ceiling")],
+        capabilityCeiling: new Set<AgentGatewayCapability>(["thread:read"]),
+        tools: [
+          {
+            definition: { name: "read_tool", description: "Read", inputSchema: { type: "object" } },
+            requiredCapability: "thread:read",
+            handler: () => {
+              readCalls += 1;
+              return Effect.succeed({ content: [{ type: "text" as const, text: "read" }] });
+            },
+          },
+          {
+            definition: {
+              name: "write_tool",
+              description: "Write",
+              inputSchema: { type: "object" },
+            },
+            requiredCapability: "thread:write",
+            requiresActiveTurn: true,
+            handler: () => {
+              writeCalls += 1;
+              return Effect.succeed({ content: [{ type: "text" as const, text: "wrote" }] });
+            },
+          },
+        ],
+      });
+      const denied = yield* post(transport, "token-1", toolCallBody("write_tool"));
+      assert.equal((toolResultErrorOf(denied).error as { code: string }).code, "capability_denied");
+      assert.equal(writeCalls, 0);
+      const allowed = yield* post(transport, "token-1", {
+        ...toolCallBody("read_tool"),
+        id: "call-read-allowed",
+      });
+      assert.equal(allowed.status, 200);
+      assert.equal(readCalls, 1);
+    }),
+  );
+
   it.effect("keeps the denial hook silent for an unknown computer tool on an inactive turn", () =>
     Effect.gen(function* () {
       const denials: Array<McpTransportTestDenial> = [];
@@ -942,7 +983,7 @@ describe("makeAgentGatewayMcpTransport runtime availability", () => {
         tools: [
           {
             definition: {
-              name: "synara_paid",
+              name: "fhra_paid",
               description: "paid",
               inputSchema: { type: "object" },
             },
@@ -958,7 +999,7 @@ describe("makeAgentGatewayMcpTransport runtime availability", () => {
       });
       const list = { jsonrpc: "2.0", id: "list", method: "tools/list" };
       assert.deepEqual(listedTools((yield* post(transport, "token-1", list)).body), []);
-      const refused = yield* post(transport, "token-1", toolCallBody("synara_paid"));
+      const refused = yield* post(transport, "token-1", toolCallBody("fhra_paid"));
       assert.deepEqual(toolResultErrorOf(refused), {
         error: { code: "pro_required", message: "Requires a plan." },
       });
@@ -967,24 +1008,20 @@ describe("makeAgentGatewayMcpTransport runtime availability", () => {
       available = true;
       assert.deepEqual(
         listedTools((yield* post(transport, "token-1", list)).body).map((tool) => tool.name),
-        ["synara_paid"],
+        ["fhra_paid"],
       );
-      yield* post(transport, "token-1", toolCallBody("synara_paid"));
+      yield* post(transport, "token-1", toolCallBody("fhra_paid"));
       assert.equal(handlerCalls, 1);
     }),
   );
 
-  it.effect("offers agents the canvas tools only with Synara Pro or the development opt-in", () =>
+  it.effect("offers agents the canvas tools", () =>
     Effect.gen(function* () {
       const stateDir = yield* Effect.promise(() =>
-        mkdtemp(path.join(tmpdir(), "synara-canvas-tools-")),
+        mkdtemp(path.join(tmpdir(), "fhra-canvas-tools-")),
       );
       yield* Effect.addFinalizer(() =>
-        Effect.promise(async () => {
-          vi.unstubAllEnvs();
-          registerProEntitlement(undefined);
-          await rm(stateDir, { recursive: true, force: true });
-        }),
+        Effect.promise(() => rm(stateDir, { recursive: true, force: true })),
       );
       const thread = makeThread("thread-canvas");
       const tools = makeCanvasLibraryTools({
@@ -997,28 +1034,11 @@ describe("makeAgentGatewayMcpTransport runtime availability", () => {
       const transport = makeTransport({ threads: [thread], tools });
       const list = { jsonrpc: "2.0", id: "list", method: "tools/list" };
 
-      vi.stubEnv(DESIGN_CANVAS_OPT_IN_ENV, "");
-      assert.deepEqual(listedTools((yield* post(transport, "token-1", list)).body), []);
-      const refused = yield* post(transport, "token-1", toolCallBody("synara_list_canvases"));
-      assert.deepEqual(toolResultErrorOf(refused), {
-        error: { code: "pro_required", message: DESIGN_CANVAS_PRO_REQUIRED_MESSAGE },
-      });
-
-      // A confirmed subscription offers them on a Stable host, where the opt-in is ignored.
-      vi.stubEnv(SYNARA_DESKTOP_BUNDLE_ID_ENV, SYNARA_PRODUCTION_BUNDLE_ID);
-      vi.stubEnv(DESIGN_CANVAS_OPT_IN_ENV, "1");
-      assert.deepEqual(listedTools((yield* post(transport, "token-1", list)).body), []);
-      registerProEntitlement({
-        current: () => ({ pro: true, reason: "pro", validUntil: null }),
-        refresh: async () => {},
-        signedOut: () => {},
-        observe: () => {},
-      });
       assert.sameMembers(
         listedTools((yield* post(transport, "token-1", list)).body).map((tool) => tool.name),
         canvasNames,
       );
-      const listed = yield* post(transport, "token-1", toolCallBody("synara_list_canvases"));
+      const listed = yield* post(transport, "token-1", toolCallBody("fhra_list_canvases"));
       assert.notProperty(toolResultErrorOf(listed), "error");
     }).pipe(Effect.scoped),
   );
@@ -1030,8 +1050,8 @@ describe("makeAgentGatewayMcpTransport find-and-call fallback", () => {
   const catalog: ReadonlyArray<ToolEntry> = [
     {
       definition: {
-        name: "synara_create_threads",
-        description: "Create an exact batch of Synara threads.",
+        name: "fhra_create_threads",
+        description: "Create an exact batch of Fhra threads.",
         inputSchema: { type: "object", properties: { threads: { type: "array" } } },
       },
       requiredCapability: "thread:read",
@@ -1043,7 +1063,7 @@ describe("makeAgentGatewayMcpTransport find-and-call fallback", () => {
     },
     {
       definition: {
-        name: "synara_wait_for_threads",
+        name: "fhra_wait_for_threads",
         description: "Wait for threads.",
         inputSchema: { type: "object" },
       },
@@ -1074,8 +1094,8 @@ describe("makeAgentGatewayMcpTransport find-and-call fallback", () => {
         (tool) => tool.name,
       );
       assert.deepEqual(agyNames, [
-        "synara_create_threads",
-        "synara_wait_for_threads",
+        "fhra_create_threads",
+        "fhra_wait_for_threads",
         FIND_TOOLS_TOOL_NAME,
         CALL_TOOL_TOOL_NAME,
       ]);
@@ -1098,12 +1118,12 @@ describe("makeAgentGatewayMcpTransport find-and-call fallback", () => {
       const transport = antigravity();
       const all = yield* post(transport, "token-1", toolCallBody(FIND_TOOLS_TOOL_NAME));
       assert.deepEqual(JSON.parse(textOf(all).content[0]!.text), {
-        names: ["synara_create_threads", "synara_wait_for_threads"],
+        names: ["fhra_create_threads", "fhra_wait_for_threads"],
       });
       const exact = yield* post(
         transport,
         "token-1",
-        toolCallBody(FIND_TOOLS_TOOL_NAME, { query: "synara_create_threads" }),
+        toolCallBody(FIND_TOOLS_TOOL_NAME, { query: "fhra_create_threads" }),
       );
       const tools = JSON.parse(textOf(exact).content[0]!.text).tools as Array<{
         name: string;
@@ -1111,7 +1131,7 @@ describe("makeAgentGatewayMcpTransport find-and-call fallback", () => {
       }>;
       assert.deepEqual(
         tools.map((tool) => tool.name),
-        ["synara_create_threads"],
+        ["fhra_create_threads"],
       );
       assert.property(tools[0]!.inputSchema.properties, "threads");
       const words = yield* post(
@@ -1123,7 +1143,7 @@ describe("makeAgentGatewayMcpTransport find-and-call fallback", () => {
         (JSON.parse(textOf(words).content[0]!.text).tools as Array<{ name: string }>).map(
           (tool) => tool.name,
         ),
-        ["synara_wait_for_threads"],
+        ["fhra_wait_for_threads"],
       );
       const hidden = yield* post(
         transport,
@@ -1147,7 +1167,7 @@ describe("makeAgentGatewayMcpTransport find-and-call fallback", () => {
         transport,
         "token-1",
         toolCallBody(CALL_TOOL_TOOL_NAME, {
-          name: "synara_create_threads",
+          name: "fhra_create_threads",
           arguments: { threads: [{ title: "one" }] },
         }),
       );
@@ -1169,7 +1189,7 @@ describe("makeAgentGatewayMcpTransport find-and-call fallback", () => {
       const unknown = yield* post(
         transport,
         "token-1",
-        toolCallBody(CALL_TOOL_TOOL_NAME, { name: "synara_nope" }),
+        toolCallBody(CALL_TOOL_TOOL_NAME, { name: "fhra_nope" }),
       );
       assert.isTrue(textOf(unknown).isError);
       assert.include(textOf(unknown).content[0]!.text, "Unknown tool");
@@ -1199,7 +1219,7 @@ describe("makeAgentGatewayMcpTransport find-and-call fallback", () => {
       const response = yield* post(
         transport,
         "token-1",
-        toolCallBody(CALL_TOOL_TOOL_NAME, { name: "synara_create_threads" }),
+        toolCallBody(CALL_TOOL_TOOL_NAME, { name: "fhra_create_threads" }),
       );
       assert.equal(
         (toolResultErrorOf(response).error as { code: string }).code,

@@ -73,6 +73,38 @@ describe("outbound HTTP URL policy", () => {
   });
 });
 
+it("allows plain HTTP only on an origin the caller opted in for", () => {
+  const optedIn = ["http://43.133.32.206:20128"];
+  expect(
+    normalizeOutboundOrigin("http://43.133.32.206:20128/v1/models", {
+      allowPlainHttpOrigins: optedIn,
+    }),
+  ).toBe("http://43.133.32.206:20128");
+  // A different port, host or scheme stays refused.
+  expect(() =>
+    normalizeOutboundOrigin("http://43.133.32.206:20129/v1", {
+      allowPlainHttpOrigins: optedIn,
+    }),
+  ).toThrowError(OutboundPolicyError);
+  expect(() =>
+    normalizeOutboundOrigin("http://api.example.com/v1", { allowPlainHttpOrigins: optedIn }),
+  ).toThrowError(OutboundPolicyError);
+  // The allowance never covers a URL carrying its own credentials.
+  expect(() =>
+    normalizeOutboundOrigin("http://user:pass@43.133.32.206:20128/v1", {
+      allowPlainHttpOrigins: optedIn,
+    }),
+  ).toThrowError(OutboundPolicyError);
+});
+
+it("refuses a plain-HTTP origin the allowance cannot parse", () => {
+  expect(() =>
+    normalizeOutboundOrigin("http://api.example.com/v1", {
+      allowPlainHttpOrigins: ["not a url"],
+    }),
+  ).toThrowError(OutboundPolicyError);
+});
+
 describe("isPublicIpAddress", () => {
   it("rejects every textual form of an IPv4-mapped IPv6 address", () => {
     expect(isPublicIpAddress("::ffff:8.8.8.8")).toBe(false);

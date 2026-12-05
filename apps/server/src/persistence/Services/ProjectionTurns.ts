@@ -16,7 +16,7 @@ import {
   OrchestrationCheckpointStatus,
   ThreadId,
   TurnId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Option, Schema, ServiceMap } from "effect";
 import type { Effect } from "effect";
 
@@ -228,4 +228,4 @@ export interface ProjectionTurnRepositoryShape {
 export class ProjectionTurnRepository extends ServiceMap.Service<
   ProjectionTurnRepository,
   ProjectionTurnRepositoryShape
->()("synara/persistence/Services/ProjectionTurns/ProjectionTurnRepository") {}
+>()("fhra/persistence/Services/ProjectionTurns/ProjectionTurnRepository") {}

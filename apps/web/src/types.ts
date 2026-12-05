@@ -19,7 +19,6 @@ import type {
   OrchestrationSessionStatus,
   OrchestrationThreadActivity,
   ThreadHandoff,
-  ThreadSidechatContext,
   ProjectScript as ContractProjectScript,
   ThreadId,
   ProjectId,
@@ -37,7 +36,7 @@ import type {
   RuntimeMode,
   ThreadCreationSource,
   ThreadEnvironmentMode,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import type { ProjectAppearance } from "./lib/projectAppearance";
 
 export type SessionPhase = "disconnected" | "connecting" | "ready" | "running";
@@ -83,7 +82,7 @@ export type ChatAttachment =
   | ChatAssistantSelectionAttachment;
 
 export type OrchestrationMessageTextSegment =
-  import("@synara/contracts").OrchestrationMessageTextSegment;
+  import("@fhra/contracts").OrchestrationMessageTextSegment;
 
 export interface ChatMessage {
   id: MessageId;
@@ -91,7 +90,7 @@ export interface ChatMessage {
   text: string;
   /** Slices of streamed assistant text between row-making provider events. */
   textSegments?: OrchestrationMessageTextSegment[];
-  asyncUserInput?: import("@synara/contracts").AsyncUserInput;
+  asyncUserInput?: import("@fhra/contracts").AsyncUserInput;
   attachments?: ChatAttachment[];
   skills?: ProviderSkillReference[];
   mentions?: ProviderMentionReference[];
@@ -256,10 +255,6 @@ export interface Thread extends ThreadWorkspaceState {
   subagentNickname?: string | null;
   subagentRole?: string | null;
   forkSourceThreadId?: ThreadId | null;
-  sidechatSourceThreadId?: ThreadId | null;
-  sidechatContext?: ThreadSidechatContext | null;
-  sidechatLastActivityAt?: string | null;
-  sidechatExpiredAt?: string | null;
   handoff?: ThreadHandoff | null;
   usageLimitRecovery?: OrchestrationThread["usageLimitRecovery"];
   /** Latest authoritative event/snapshot carrying the recovery, including cancellation. */
@@ -319,10 +314,6 @@ export interface ThreadShell extends ThreadWorkspaceState {
   subagentNickname?: string | null;
   subagentRole?: string | null;
   forkSourceThreadId?: ThreadId | null;
-  sidechatSourceThreadId?: ThreadId | null;
-  sidechatContext?: ThreadSidechatContext | null;
-  sidechatLastActivityAt?: string | null;
-  sidechatExpiredAt?: string | null;
   handoff?: ThreadHandoff | null;
   usageLimitRecovery?: OrchestrationThread["usageLimitRecovery"];
   /** Latest authoritative event/snapshot carrying the recovery, including cancellation. */
@@ -390,10 +381,6 @@ export interface SidebarThreadSummary {
   hasLiveTailWork: boolean;
   pendingBackgroundWorkCount: number;
   forkSourceThreadId?: ThreadId | null;
-  sidechatSourceThreadId?: ThreadId | null;
-  sidechatContext?: ThreadSidechatContext | null;
-  sidechatLastActivityAt?: string | null;
-  sidechatExpiredAt?: string | null;
   handoff?: ThreadHandoff | null;
   lastKnownPr?: OrchestrationThreadPullRequest | null;
   pullRequests?: ReadonlyArray<OrchestrationThreadPullRequestLink>;

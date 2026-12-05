@@ -4,9 +4,9 @@ import type {
   GitHubInboxListResult,
   GitHubInboxRepositoryBatch,
   OrchestrationProject,
-} from "@synara/contracts";
-import { pullRequestListProjectContexts } from "@synara/shared/githubRepository";
-import { isGitLabRepositoryReference } from "@synara/shared/gitlabRepository";
+} from "@fhra/contracts";
+import { pullRequestListProjectContexts } from "@fhra/shared/githubRepository";
+import { isGitLabRepositoryReference } from "@fhra/shared/gitlabRepository";
 import { Effect, Layer, Scope, Stream } from "effect";
 
 import type { GitHubCliError } from "../../git/Errors";

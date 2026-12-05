@@ -4,6 +4,7 @@ import {
   ProjectActivity,
   ProjectAgentConfig,
   ProjectAgentRequestId,
+  ProjectAgentWorkerRouting,
   ProjectGoalStatus,
   ProjectDigest,
   ProjectDocumentHead,
@@ -19,7 +20,7 @@ import {
   ProjectTaskId,
   ProjectThreadIndexEntry,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Option, Schema, ServiceMap } from "effect";
 import type { Effect } from "effect";
 
@@ -57,6 +58,7 @@ export interface ProjectAgentConfigSummaryRow {
   readonly linkedProjectIds: ReadonlyArray<ProjectId>;
   /** Head content hash of instructions.md, when the document exists. */
   readonly instructionsHash: string | null;
+  readonly workerRouting: ProjectAgentWorkerRouting | null;
 }
 
 export interface ProjectAgentRepositoryShape {
@@ -313,7 +315,7 @@ export interface ProjectAgentRepositoryShape {
 export class ProjectAgentRepository extends ServiceMap.Service<
   ProjectAgentRepository,
   ProjectAgentRepositoryShape
->()("synara/persistence/Services/ProjectAgentRepository") {}
+>()("fhra/persistence/Services/ProjectAgentRepository") {}
 
 // Digest errors are raw provider/CLI output (ANSI colour codes, multi-KB
 // banners). The contract caps `lastError` at 2,000 characters; an oversize

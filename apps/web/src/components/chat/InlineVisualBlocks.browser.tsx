@@ -1,6 +1,6 @@
 import "../../index.css";
 
-import { type InlineVisualSpec, type NativeApi, ThreadId } from "@synara/contracts";
+import { type InlineVisualSpec, type NativeApi, ThreadId } from "@fhra/contracts";
 import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { userEvent } from "vitest/browser";
@@ -137,6 +137,30 @@ it("sends one follow-up choice and then holds the others", async () => {
   await expect.element(screen.getByRole("button", { name: /Explain more/ })).toBeDisabled();
 });
 
+it("draws three labelled design options and sends the chosen one", async () => {
+  const { screen, onSendChoice } = await mountBlocks({
+    blocks: [
+      {
+        type: "design-options",
+        options: [
+          { label: "A", title: "Centered", layout: "centered", highlight: true },
+          { label: "B", title: "Split", layout: "split" },
+          { label: "C", title: "Editorial", layout: "editorial" },
+        ],
+      },
+    ],
+  });
+
+  await expect.element(screen.getByText("Centered")).toBeVisible();
+  await expect.element(screen.getByText("Split")).toBeVisible();
+  await expect.element(screen.getByText("Editorial")).toBeVisible();
+
+  await screen.getByRole("button", { name: /Split/ }).click();
+
+  expect(onSendChoice).toHaveBeenCalledExactlyOnceWith("B");
+  await expect.element(screen.getByRole("button", { name: /Centered/ })).toBeDisabled();
+});
+
 const firstColumn = () =>
   [...document.querySelectorAll("tbody tr td:first-child")].map((cell) => cell.textContent);
 
@@ -178,7 +202,7 @@ it("switches tabs and sorts a table by a numeric column", async () => {
 
 it("says so when the stored spec is not one this client can draw", async () => {
   const { screen } = await mountBlocks(JSON.stringify({ blocks: [{ type: "hologram" }] }));
-  await expect.element(screen.getByText("This visual needs a newer Synara.")).toBeVisible();
+  await expect.element(screen.getByText("This visual needs a newer Fhra.")).toBeVisible();
 });
 
 it("consumes a choice synchronously even if two clicks arrive before React renders", async () => {

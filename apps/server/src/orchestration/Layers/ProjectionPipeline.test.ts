@@ -14,7 +14,7 @@ import {
   ProjectId,
   ThreadId,
   TurnId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Option, Path, Stream } from "effect";
@@ -223,9 +223,9 @@ const messagePayload = (
   updatedAt: overrides.updatedAt ?? createdAt,
 });
 
-const BaseTestLayer = makeProjectionPipelinePrefixedTestLayer("synara-projection-pipeline-test-");
+const BaseTestLayer = makeProjectionPipelinePrefixedTestLayer("fhra-projection-pipeline-test-");
 
-it.layer(makeProjectionPipelinePrefixedTestLayer("synara-latest-turn-test-"))(
+it.layer(makeProjectionPipelinePrefixedTestLayer("fhra-latest-turn-test-"))(
   "idle session latest turn",
   (it) => {
     it.effect("preserves the latest completed turn across idle session events and replay", () =>
@@ -1073,7 +1073,7 @@ it.layer(BaseTestLayer)("OrchestrationProjectionPipeline", (it) => {
   );
 });
 
-it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-message-identity-scope-")))(
+it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("fhra-message-identity-scope-")))(
   "OrchestrationProjectionPipeline",
   (it) => {
     it.effect("keeps reused provider message ids thread-scoped through replay", () =>
@@ -1218,7 +1218,7 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-message-ide
   },
 );
 
-it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-text-segment-scope-")))(
+it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("fhra-text-segment-scope-")))(
   "OrchestrationProjectionPipeline",
   (it) => {
     it.effect(
@@ -1373,7 +1373,7 @@ it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-text-segmen
   },
 );
 
-it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-approval-identity-scope-")))(
+it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("fhra-approval-identity-scope-")))(
   "OrchestrationProjectionPipeline",
   (it) => {
     it.effect("keeps reused provider request ids thread-scoped through replay", () =>
@@ -1721,7 +1721,7 @@ it.effect("restores a sessionless imported thread's routed model selection after
     Effect.provide(
       Layer.provideMerge(
         ServerConfig.layerTest(process.cwd(), {
-          prefix: "synara-projection-sessionless-import-restart-",
+          prefix: "fhra-projection-sessionless-import-restart-",
         }),
         NodeServices.layer,
       ),
@@ -1841,7 +1841,7 @@ it.effect("fast-forwards lagging hot projector cursors before restart replay", (
     Effect.provide(
       Layer.provideMerge(
         ServerConfig.layerTest(process.cwd(), {
-          prefix: "synara-projection-pipeline-fast-forward-",
+          prefix: "fhra-projection-pipeline-fast-forward-",
         }),
         NodeServices.layer,
       ),
@@ -1966,7 +1966,7 @@ it.effect("rebuilds a deleted hot cursor and advances a stalled projector on boo
     Effect.provide(
       Layer.provideMerge(
         ServerConfig.layerTest(process.cwd(), {
-          prefix: "synara-projection-pipeline-hot-cursor-repair-",
+          prefix: "fhra-projection-pipeline-hot-cursor-repair-",
         }),
         NodeServices.layer,
       ),
@@ -2071,7 +2071,7 @@ it.effect("replays a backlog larger than one commit batch without losing rows or
     Effect.provide(
       Layer.provideMerge(
         ServerConfig.layerTest(process.cwd(), {
-          prefix: "synara-projection-pipeline-batched-replay-",
+          prefix: "fhra-projection-pipeline-batched-replay-",
         }),
         NodeServices.layer,
       ),
@@ -2227,7 +2227,7 @@ it.effect("drains 2,501 file-backed events to a captured high-water fence", () =
     Effect.provide(
       Layer.provideMerge(
         ServerConfig.layerTest(process.cwd(), {
-          prefix: "synara-projection-pipeline-paged-",
+          prefix: "fhra-projection-pipeline-paged-",
         }),
         NodeServices.layer,
       ),
@@ -2236,7 +2236,7 @@ it.effect("drains 2,501 file-backed events to a captured high-water fence", () =
 );
 
 it.layer(
-  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-projection-pipeline-approvals-")),
+  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("fhra-projection-pipeline-approvals-")),
 )("OrchestrationProjectionPipeline", (it) => {
   it.effect("refreshes stored thread approval summary after approval-response-requested", () =>
     Effect.gen(function* () {
@@ -2791,7 +2791,7 @@ it.layer(
 });
 
 it.layer(
-  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-projection-attachments-overwrite-")),
+  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("fhra-projection-attachments-overwrite-")),
 )("OrchestrationProjectionPipeline", (it) => {
   it.effect("overwrites stored attachment references when a message updates attachments", () =>
     Effect.gen(function* () {
@@ -2981,7 +2981,7 @@ it.layer(
 });
 
 it.layer(
-  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-projection-attachments-rollback-")),
+  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("fhra-projection-attachments-rollback-")),
 )("OrchestrationProjectionPipeline", (it) => {
   it.effect("does not persist attachment files when projector transaction rolls back", () =>
     Effect.gen(function* () {
@@ -3315,7 +3315,7 @@ it.layer(
 });
 
 it.layer(
-  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-projection-attachments-overwrite-")),
+  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("fhra-projection-attachments-overwrite-")),
 )("OrchestrationProjectionPipeline", (it) => {
   it.effect("prunes legacy and managed attachments through their existing authorities", () =>
     Effect.gen(function* () {
@@ -3615,7 +3615,7 @@ it.layer(
 });
 
 it.layer(
-  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-projection-attachments-revert-")),
+  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("fhra-projection-attachments-revert-")),
 )("OrchestrationProjectionPipeline", (it) => {
   it.effect("removes thread attachment directory when thread is deleted", () =>
     Effect.gen(function* () {
@@ -3726,7 +3726,7 @@ it.layer(
 });
 
 it.layer(
-  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-projection-attachments-delete-")),
+  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("fhra-projection-attachments-delete-")),
 )("OrchestrationProjectionPipeline", (it) => {
   it.effect("ignores unsafe thread ids for attachment cleanup paths", () =>
     Effect.gen(function* () {
@@ -4357,7 +4357,7 @@ it.effect("restores pending turn-start metadata across projection pipeline resta
     Effect.provide(
       Layer.provideMerge(
         ServerConfig.layerTest(process.cwd(), {
-          prefix: "synara-projection-pipeline-restart-",
+          prefix: "fhra-projection-pipeline-restart-",
         }),
         NodeServices.layer,
       ),
@@ -4374,7 +4374,7 @@ const engineLayer = it.layer(
     Layer.provideMerge(SqlitePersistenceMemory),
     Layer.provideMerge(
       ServerConfig.layerTest(process.cwd(), {
-        prefix: "synara-projection-pipeline-engine-dispatch-",
+        prefix: "fhra-projection-pipeline-engine-dispatch-",
       }),
     ),
     Layer.provideMerge(ServerSettingsService.layerTest()),
@@ -4602,7 +4602,7 @@ engineLayer("OrchestrationProjectionPipeline via engine dispatch", (it) => {
 });
 
 it.layer(
-  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-projection-pipeline-turn-finish-")),
+  Layer.fresh(makeProjectionPipelinePrefixedTestLayer("fhra-projection-pipeline-turn-finish-")),
 )("OrchestrationProjectionPipeline", (it) => {
   it.effect("keeps assistant message completions from settling a running turn early", () =>
     Effect.gen(function* () {
@@ -4877,7 +4877,7 @@ it.layer(
           threadId,
           turnId,
           checkpointTurnCount: 1,
-          checkpointRef: CheckpointRef.makeUnsafe("refs/synara/checkpoints/interrupted/turn/1"),
+          checkpointRef: CheckpointRef.makeUnsafe("refs/fhra/checkpoints/interrupted/turn/1"),
           status: "missing",
           files: [],
           assistantMessageId: null,
@@ -5216,7 +5216,7 @@ it.layer(
   );
 });
 
-it.layer(makeProjectionPipelinePrefixedTestLayer("synara-projection-interleaved-summary-"))(
+it.layer(makeProjectionPipelinePrefixedTestLayer("fhra-projection-interleaved-summary-"))(
   "hot shell summaries and legacy replay",
   (it) => {
     it.effect(
@@ -5317,105 +5317,10 @@ it.layer(makeProjectionPipelinePrefixedTestLayer("synara-projection-interleaved-
           assert.deepStrictEqual(yield* summary(), expected);
         }),
     );
-    it.effect("preserves newer hot timestamps when legacy summary replay resumes", () =>
-      Effect.gen(function* () {
-        const pipeline = yield* OrchestrationProjectionPipeline;
-        const eventStore = yield* OrchestrationEventStore;
-        const sql = yield* SqlClient.SqlClient;
-        const projectId = ProjectId.makeUnsafe("interleaved-summary-project");
-        const threadId = ThreadId.makeUnsafe("interleaved-summary-thread");
-        const at = (minute: number) => `2026-10-01T10:${String(minute).padStart(2, "0")}:00.000Z`;
-        const append = makeScenarioAppender(
-          makeAppendAndProject(eventStore, pipeline),
-          "interleaved-summary-seed",
-        );
-        yield* append({
-          type: "project.created",
-          ...projectCreated(projectId, "Interleaved", "/tmp/interleaved-summary", at(0)),
-        });
-        yield* append({
-          type: "thread.created",
-          aggregateKind: "thread",
-          aggregateId: threadId,
-          occurredAt: at(0),
-          payload: {
-            threadId,
-            projectId,
-            title: "Sidechat",
-            modelSelection: { provider: "codex", model: "gpt-5" },
-            runtimeMode: "full-access",
-            branch: null,
-            worktreePath: null,
-            sidechatSourceThreadId: ThreadId.makeUnsafe("interleaved-summary-source"),
-            createdAt: at(0),
-            updatedAt: at(0),
-          },
-        });
-        const session = yield* eventStore.append({
-          type: "thread.session-set",
-          eventId: EventId.makeUnsafe("interleaved-summary-session"),
-          commandId: CommandId.makeUnsafe("interleaved-summary-session"),
-          correlationId: null,
-          causationEventId: null,
-          metadata: {},
-          aggregateKind: "thread",
-          aggregateId: threadId,
-          occurredAt: at(1),
-          payload: { threadId, session: codexSession(threadId, "ready", null, at(1)) },
-        });
-        const message = yield* eventStore.append({
-          type: "thread.message-sent",
-          eventId: EventId.makeUnsafe("interleaved-summary-message"),
-          commandId: CommandId.makeUnsafe("interleaved-summary-message"),
-          correlationId: null,
-          causationEventId: null,
-          metadata: {},
-          aggregateKind: "thread",
-          aggregateId: threadId,
-          occurredAt: at(2),
-          payload: messagePayload(
-            threadId,
-            MessageId.makeUnsafe("interleaved-summary-message"),
-            "user",
-            "Older user send",
-            at(2),
-          ),
-        });
-        const newer = yield* eventStore.append({
-          type: "thread.sidechat-activity-recorded",
-          eventId: EventId.makeUnsafe("interleaved-summary-newer"),
-          commandId: CommandId.makeUnsafe("interleaved-summary-newer"),
-          correlationId: null,
-          causationEventId: null,
-          metadata: {},
-          aggregateKind: "thread",
-          aggregateId: threadId,
-          occurredAt: at(3),
-          payload: { threadId, lastActivityAt: at(3) },
-        });
-        for (const event of [session, message, newer])
-          yield* sql.withTransaction(pipeline.projectHotEventInCurrentTransaction(event));
-        yield* sql`UPDATE projection_state SET last_applied_sequence = ${session.sequence - 1}
-          WHERE projector = ${ORCHESTRATION_PROJECTOR_NAMES.threadShellSummaries}`;
-        yield* pipeline.bootstrap;
-        const rows = yield* sql<{
-          updatedAt: string;
-          sidechatLastActivityAt: string;
-          latestUserMessageAt: string;
-        }>`
-          SELECT updated_at AS "updatedAt", sidechat_last_activity_at AS "sidechatLastActivityAt",
-            latest_user_message_at AS "latestUserMessageAt"
-          FROM projection_threads WHERE thread_id = ${threadId}
-        `;
-        assert.deepStrictEqual(rows, [
-          { updatedAt: at(3), sidechatLastActivityAt: at(3), latestUserMessageAt: at(2) },
-        ]);
-      }),
-    );
   },
 );
 
-it.layer(makeProjectionPipelinePrefixedTestLayer("synara-projection-pipeline-deferred-"))(
+it.layer(makeProjectionPipelinePrefixedTestLayer("fhra-projection-pipeline-deferred-"))(
   "OrchestrationProjectionPipeline shell cursor",
   (it) => {
     it.effect(
@@ -5496,7 +5401,7 @@ it.layer(makeProjectionPipelinePrefixedTestLayer("synara-projection-pipeline-def
   },
 );
 
-it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("synara-human-recency-test-")))(
+it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("fhra-human-recency-test-")))(
   "human message recency",
   (it) => {
     it.effect(

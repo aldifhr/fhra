@@ -2,7 +2,7 @@
 // Purpose: Characterizes shared active-thread deletion ordering and failure boundaries.
 // Layer: Web orchestration helper tests
 
-import { ProjectId, ThreadId } from "@synara/contracts";
+import { ProjectId, ThreadId } from "@fhra/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({
@@ -182,7 +182,7 @@ describe("deleteActiveThreadFromClient", () => {
     expect(removeWorktree).not.toHaveBeenCalled();
   });
 
-  it("deletes a side chat's descendants first and cleans each accepted thread before its worktree", async () => {
+  it("deletes a thread's descendants first and cleans each accepted thread before its worktree", async () => {
     const child = { ...THREAD, id: ThreadId.makeUnsafe("child"), parentThreadId: THREAD_ID };
     const grandchild = {
       ...THREAD,

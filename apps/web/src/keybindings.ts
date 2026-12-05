@@ -10,10 +10,9 @@ import {
   type ThreadJumpKeybindingCommand,
   THREAD_TAB_JUMP_KEYBINDING_COMMANDS,
   type ThreadTabJumpKeybindingCommand,
-} from "@synara/contracts";
-import { isKeyboardShortcutsHelpChord } from "@synara/shared/browserShortcuts";
-import { isUnassignedKeybindingShortcut } from "@synara/shared/keybindingRules";
-import { trackShortcutCommand } from "./lib/productAnalytics";
+} from "@fhra/contracts";
+import { isKeyboardShortcutsHelpChord } from "@fhra/shared/browserShortcuts";
+import { isUnassignedKeybindingShortcut } from "@fhra/shared/keybindingRules";
 import { isMacPlatform, isWindowsPlatform } from "./lib/utils";
 
 export interface ShortcutEventLike {
@@ -103,11 +102,6 @@ export const DEFAULT_SHORTCUT_FALLBACKS: ResolvedKeybindingsConfig = [
   {
     command: "thread.markUnread",
     shortcut: commandShortcut("u", { altKey: true, shiftKey: true }),
-    whenAst: whenModChordAllowed,
-  },
-  {
-    command: "sidechat.toggle",
-    shortcut: commandShortcut("s", { altKey: true }),
     whenAst: whenModChordAllowed,
   },
   {
@@ -731,11 +725,7 @@ export function resolveShortcutCommand(
   options?: ShortcutMatchOptions,
 ): string | null {
   if (dispatchSuspensions > 0 || isShortcutClaimed(event)) return null;
-  const command = resolveShortcutCommandUntracked(event, keybindings, options);
-  if (command !== null && typeof event === "object" && event !== null) {
-    trackShortcutCommand(event, command);
-  }
-  return command;
+  return resolveShortcutCommandUntracked(event, keybindings, options);
 }
 
 function resolveShortcutCommandUntracked(

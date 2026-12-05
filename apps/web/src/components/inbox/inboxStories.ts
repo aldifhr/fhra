@@ -9,13 +9,13 @@ import {
   PROVIDER_DISPLAY_NAMES,
   type ProviderKind,
   type StatsGetRecapResult,
-} from "@synara/contracts";
-import { formatModelDisplayName } from "@synara/shared/model";
-import { pluralize } from "@synara/shared/text";
+} from "@fhra/contracts";
+import { formatModelDisplayName } from "@fhra/shared/model";
+import { pluralize } from "@fhra/shared/text";
 
 import type { ProviderUsageProgressTrackProps } from "~/lib/providerUsageDisplay";
 import { formatClockDuration } from "../../session-logic";
-import { formatCompact, formatNumber } from "@synara/profile-ui/formatting";
+import { formatCompact, formatNumber } from "@fhra/profile-ui/formatting";
 import {
   compareWithYesterday,
   modelIconProvider,

@@ -7,7 +7,7 @@ import {
   type OrchestrationEvent,
   type OrchestrationReadModel,
   type OrchestrationThread,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,7 +36,7 @@ function makeReadModel(patch: Partial<OrchestrationThread> = {}): OrchestrationR
         branch: null,
         worktreePath: null,
         parentThreadId: null,
-        sidechatSourceThreadId: null,
+
         createdAt: NOW,
         updatedAt: NOW,
         latestTurn: null,

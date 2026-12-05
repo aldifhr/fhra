@@ -4,29 +4,38 @@ import { executionSessionStorage } from "./lib/hosts/executionStorage";
 //          panel column shows (Home or Spaces), and the Spaces drill-in project.
 // Layer: Web UI store (executionSessionStorage, modeled on spacesUiStore)
 
-import type { ProjectId } from "@synara/contracts";
+import type { ProjectId } from "@fhra/contracts";
 import { create } from "zustand";
 
 import {
   RAIL_PANEL_ITEM_IDS,
+  isWorkspaceSurfaceId,
   reconcileActiveRailItem,
+  workspaceSurfaceForPathname,
   type RailItemId,
   type RailPanelItemId,
   type RailRouteItemId,
+  type WorkspaceSurfaceId,
 } from "./appRail.logic";
 
-const STORAGE_KEY = "synara:rail-shell:v1";
+const STORAGE_KEY = "fhra:rail-shell:v1";
 
 interface PersistedRailShellState {
   activeItem: RailItemId;
   panelView: RailPanelItemId;
   spacesProjectId: ProjectId | null;
+  /**
+   * The workspace surface the last navigation opened. Additive to the v1 payload: older
+   * builds ignore the field, and it stays null while the legacy rail owns the surfaces.
+   */
+  activeSurface: WorkspaceSurfaceId | null;
 }
 
 const DEFAULT_RAIL_SHELL_STATE: PersistedRailShellState = {
   activeItem: "home",
   panelView: "home",
   spacesProjectId: null,
+  activeSurface: null,
 };
 
 function isRailPanelItemId(value: unknown): value is RailPanelItemId {
@@ -49,6 +58,10 @@ function readPersisted(): PersistedRailShellState {
       panelView,
       spacesProjectId:
         typeof parsed?.spacesProjectId === "string" ? (parsed.spacesProjectId as ProjectId) : null,
+      activeSurface:
+        typeof parsed?.activeSurface === "string" && isWorkspaceSurfaceId(parsed.activeSurface)
+          ? parsed.activeSurface
+          : null,
     };
   } catch {
     return DEFAULT_RAIL_SHELL_STATE;
@@ -64,6 +77,7 @@ function persist(state: PersistedRailShellState): void {
         activeItem: state.activeItem,
         panelView: state.panelView,
         spacesProjectId: state.spacesProjectId,
+        activeSurface: state.activeSurface,
       }),
     );
   } catch {
@@ -83,6 +97,8 @@ interface RailShellState extends PersistedRailShellState {
     pathname: string;
     onStudioSurface: boolean;
     projectIds: ReadonlySet<ProjectId> | null;
+    /** The workspace rail section owns the surfaces; the rail keeps a panel item active. */
+    workspaceMode: boolean;
   }) => void;
 }
 
@@ -105,11 +121,37 @@ export const useRailShellStore = create<RailShellState>((set, get) => ({
     set({ spacesProjectId: null });
     persist(get());
   },
-  reconcile: ({ pathname, onStudioSurface, projectIds }) => {
+  reconcile: ({ pathname, onStudioSurface, projectIds, workspaceMode }) => {
     const current = get();
+    const routeKey = onStudioSurface ? `studio:${pathname}` : pathname;
+    const spacesProjectId =
+      current.spacesProjectId !== null &&
+      projectIds !== null &&
+      !projectIds.has(current.spacesProjectId)
+        ? null
+        : current.spacesProjectId;
+    if (workspaceMode) {
+      // The rail only ever highlights a panel item; the surface is its own layer, derived
+      // from the route, so a deep link lands on the Workspace row without moving the rail.
+      const activeItem = isRailPanelItemId(current.activeItem)
+        ? current.activeItem
+        : current.panelView;
+      const activeSurface =
+        workspaceSurfaceForPathname(pathname) ?? (onStudioSurface ? "studio" : null);
+      if (
+        activeItem === current.activeItem &&
+        activeSurface === current.activeSurface &&
+        spacesProjectId === current.spacesProjectId &&
+        routeKey === current.reconciledRouteKey
+      ) {
+        return;
+      }
+      set({ activeItem, activeSurface, spacesProjectId, reconciledRouteKey: routeKey });
+      persist(get());
+      return;
+    }
     // A clicked panel item stays active on a route item's route (Spaces while on Pull
     // requests); only a navigation re-syncs it.
-    const routeKey = onStudioSurface ? `studio:${pathname}` : pathname;
     const activeItem =
       routeKey === current.reconciledRouteKey
         ? current.activeItem
@@ -119,12 +161,6 @@ export const useRailShellStore = create<RailShellState>((set, get) => ({
             onStudioSurface,
             panelView: current.panelView,
           });
-    const spacesProjectId =
-      current.spacesProjectId !== null &&
-      projectIds !== null &&
-      !projectIds.has(current.spacesProjectId)
-        ? null
-        : current.spacesProjectId;
     if (
       activeItem === current.activeItem &&
       spacesProjectId === current.spacesProjectId &&
@@ -132,7 +168,12 @@ export const useRailShellStore = create<RailShellState>((set, get) => ({
     ) {
       return;
     }
-    set({ activeItem, spacesProjectId, reconciledRouteKey: routeKey });
+    set({
+      activeItem,
+      spacesProjectId,
+      reconciledRouteKey: routeKey,
+      activeSurface: null,
+    });
     persist(get());
   },
 }));

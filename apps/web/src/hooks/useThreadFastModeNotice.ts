@@ -1,4 +1,4 @@
-import type { ThreadId } from "@synara/contracts";
+import type { ThreadId } from "@fhra/contracts";
 import { useMemo } from "react";
 
 import {

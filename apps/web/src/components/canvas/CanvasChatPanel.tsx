@@ -1,8 +1,4 @@
-import {
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  type CanvasWork,
-  type ThreadId,
-} from "@synara/contracts";
+import { DEFAULT_PROVIDER_INTERACTION_MODE, type CanvasWork, type ThreadId } from "@fhra/contracts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getProviderInstanceOptions, resolveNewChatDefault, useAppSettings } from "~/appSettings";
 import {
@@ -15,13 +11,11 @@ import { ensureHomeChatProject } from "~/lib/chatProjects";
 import { createDraftThread } from "~/lib/draftThreadCreate";
 import { ChevronDownIcon, PlusSignIcon } from "~/lib/icons";
 import { ensureNativeApi } from "~/nativeApi";
-import { selectRightDockState, useRightDockStore } from "~/rightDockStore";
-import { canvasDockHostId } from "~/rightDockStore.logic";
 import { useStore } from "~/store";
 import { createSidebarThreadSummariesSelector } from "~/storeSelectors";
 import { useWorkspacePathsStore } from "~/workspacePathsStore";
+import ChatView from "../ChatView";
 import { ComposerPickerMenuPopup } from "../chat/ComposerPickerMenuPopup";
-import { SidechatDockPane } from "../chat/SidechatDockPane";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { Menu, MenuItem, MenuTrigger } from "../ui/menu";
@@ -62,8 +56,6 @@ export function CanvasChatPanel({
 }) {
   const { t } = useTranslation();
   const { settings } = useAppSettings();
-  const hostId = canvasDockHostId(work.id);
-  const dock = useRightDockStore(useMemo(() => selectRightDockState(hostId), [hostId]));
   const summaries = useStore(useMemo(() => createSidebarThreadSummariesSelector(), []));
   const hydrated = useStore((state) => state.threadsHydrated);
   const drafts = useComposerDraftStore((state) => state.draftThreadsByThreadId);
@@ -82,17 +74,14 @@ export function CanvasChatPanel({
   const [busy, setBusy] = useState(false);
   const creating = useRef(false);
   const initialized = useRef(false);
-  const pane = dock.panes.find((item) => item.kind === "sidechat") ?? null;
-  const activeThread = pane?.threadId ?? null;
+  const [activeThread, setActiveThread] = useState<ThreadId | null>(null);
   const activeExists = activeThread !== null && existing.has(activeThread);
   useEffect(
     () => onActiveThreadChange(activeExists ? activeThread : null),
     [activeExists, activeThread, onActiveThreadChange],
   );
   const selectChat = (threadId: ThreadId) => {
-    const state = useRightDockStore.getState();
-    state.setSidechatPaneThread(hostId, threadId);
-    state.setDockOpen(hostId, true);
+    setActiveThread(threadId);
   };
   const create = async () => {
     if (creating.current || readOnly) return;
@@ -214,13 +203,8 @@ export function CanvasChatPanel({
             {t("workspace:designRetry")}
           </Button>
         </div>
-      ) : pane && ready === `${pane.threadId}:${pageId}` ? (
-        <SidechatDockPane
-          pane={pane}
-          runtimeMode="live"
-          isFocusedPane
-          threadExists={pane.threadId !== null && existing.has(pane.threadId)}
-        />
+      ) : activeThread && ready === `${activeThread}:${pageId}` ? (
+        <ChatView threadId={activeThread} hideHeader />
       ) : (
         <p className="p-4 text-ui-sm text-muted-foreground" role="status">
           {t("workspace:designLoading")}

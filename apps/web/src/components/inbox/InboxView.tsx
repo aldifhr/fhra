@@ -7,22 +7,22 @@
 // Exports: InboxView (default)
 
 import type {
-  SavedInboxRecap,
+  ProjectId,
   ServerProviderUsageSnapshot,
   StatsGetRecapResult,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   providerUsageDisplayName,
   selectVisibleProviderUsageSnapshots,
-} from "@synara/shared/providerUsage";
+} from "@fhra/shared/providerUsage";
 import { pluralize } from "~/i18n/pluralize";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 
 import { useAppSettings } from "~/appSettings";
-import { ACCOUNT_INBOX_ON, INBOX_ON } from "~/betaFeatures";
+import { INBOX_ON } from "~/betaFeatures";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { resolveProviderUsageSummary } from "~/hooks/useProviderUsageSummary";
@@ -47,7 +47,7 @@ import { useStore } from "~/store";
 import { createAccountRateLimitThreadsSelector } from "~/storeSelectors";
 import { useTasksSurfaceEnabled } from "~/tasksSurface";
 import type { Project } from "~/types";
-import { formatNumber } from "@synara/profile-ui/formatting";
+import { formatNumber } from "@fhra/profile-ui/formatting";
 import { ProjectSidebarIcon } from "../ProjectSidebarIcon";
 import { ProviderIcon } from "../ProviderIcon";
 import { RouteInsetSurface } from "../RouteInsetSurface";
@@ -63,6 +63,7 @@ import { toLocalDueDate } from "../tasks/tasks.logic";
 import { useTaskRows, useTodoList, useTodoMutations } from "../tasks/useTodos";
 import { UsageProgressTrack } from "../UsageProgressTrack";
 import {
+  filterInboxByProject,
   groupInboxThreads,
   recapBucketsByStart,
   recapInputForRange,
@@ -89,7 +90,6 @@ import {
   type InboxTone,
 } from "./inboxStories";
 import { InboxTaskList } from "./InboxTaskList";
-import { InboxRecapHistory } from "./InboxRecapHistory";
 import { InboxTasks } from "./InboxTasks";
 import { useTranslation } from "~/i18n";
 
@@ -506,68 +506,6 @@ function RecapDigest({
   );
 }
 
-function SavedRecapDigest({ saved }: { saved: SavedInboxRecap }) {
-  // A saved project's raw ID belongs to its source host, not the current workspace.
-  const projectById: ReadonlyMap<string, Project> = new Map();
-  const hourFormat = new Intl.DateTimeFormat("en", {
-    timeZone: saved.timezone,
-    hour: "numeric",
-    hourCycle: "h23",
-  });
-  const asOfMs = Date.parse(saved.recap.generatedAt);
-  const slots: InboxSlotSummary[] = [];
-  for (const id of ["morning", "afternoon", "evening"] as const) {
-    const buckets = saved.recap.slots.filter((bucket) => {
-      const from = Date.parse(bucket.from);
-      const hour = Number(hourFormat.format(from));
-      const bucketId = hour >= 18 || hour < 4 ? "evening" : hour >= 12 ? "afternoon" : "morning";
-      return bucketId === id && from <= asOfMs;
-    });
-    if (buckets.length === 0) continue;
-    slots.push({
-      id,
-      label: id.charAt(0).toUpperCase() + id.slice(1),
-      status: "done",
-      prompts: buckets.reduce((total, bucket) => total + bucket.prompts, 0),
-      turns: buckets.reduce((total, bucket) => total + bucket.turns, 0),
-      tokens: buckets.reduce((total, bucket) => total + recapTokens(bucket), 0),
-      agentWorkMs: buckets.reduce((total, bucket) => total + bucket.agentWorkMs, 0),
-      hours: buckets.map((bucket) => ({
-        fromMs: Date.parse(bucket.from),
-        tokens: recapTokens(bucket),
-        future: false,
-      })),
-    });
-  }
-  const input = { recap: saved.recap, previousRecap: undefined, yesterdaySoFar: null, slots };
-  const tiles = buildInboxTiles({ ...input, quota: [] });
-  return (
-    <div className="flex flex-col gap-3">
-      <DigestCard
-        title="Saved recap"
-        sentences={buildInboxDigest(input)}
-        slots={slots}
-        updatedAt={new Intl.DateTimeFormat(undefined, {
-          timeZone: saved.timezone,
-          hour: "2-digit",
-          minute: "2-digit",
-        }).format(asOfMs)}
-        projectById={projectById}
-      />
-      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-6">
-        {tiles.map((tile, index) => (
-          <CompactTile
-            key={tile.id}
-            tile={tile}
-            projectById={projectById}
-            className={tileSpanClassName(index, tiles.length)}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default function InboxView() {
   const { t, formatLocale } = useTranslation();
 
@@ -589,12 +527,20 @@ export default function InboxView() {
     [projects],
   );
   const dismissedStatusKeys = useDismissedThreadStatusKeys();
+  // A project's panel opens this page with its id: keep only that project's threads.
+  const search = useSearch({ strict: false }) as { projectId?: ProjectId };
+  const scopedProjectId = search.projectId ?? null;
+  const scopedToProject = scopedProjectId !== null;
   const { visibleNonGroupThreads } = useActivityThreads({
     hideAutomationRunThreads: !settings.showAutomationRunThreads,
   });
+  const visibleThreads = useMemo(
+    () => filterInboxByProject(visibleNonGroupThreads, scopedProjectId),
+    [scopedProjectId, visibleNonGroupThreads],
+  );
   const groups = useMemo(
-    () => groupInboxThreads(visibleNonGroupThreads, dismissedStatusKeys),
-    [dismissedStatusKeys, visibleNonGroupThreads],
+    () => groupInboxThreads(visibleThreads, dismissedStatusKeys),
+    [dismissedStatusKeys, visibleThreads],
   );
 
   // The recap windows only move when the working day does (keyed by its start).
@@ -606,23 +552,26 @@ export default function InboxView() {
       previousDayInput: recapInputForRange(workingDay.previousDay),
     };
   }, [dayStartMs]);
-  const recapQuery = useQuery(serverRecapQueryOptions(todayInput, { enabled: inboxAvailable }));
+  const recapQuery = useQuery(
+    serverRecapQueryOptions(todayInput, { enabled: inboxAvailable && !scopedToProject }),
+  );
   // Refresh the recap when a turn finishes while the Inbox is open, instead of waiting for
   // the next poll: the newest completion across the visible threads changes exactly then.
   // Completions that land close together share one refresh.
   const latestCompletionAt = useMemo(() => {
     let latest = "";
-    for (const thread of visibleNonGroupThreads) {
+    for (const thread of visibleThreads) {
       const completedAt = thread.latestTurn?.completedAt ?? "";
       if (completedAt > latest) latest = completedAt;
     }
     return latest;
-  }, [visibleNonGroupThreads]);
+  }, [visibleThreads]);
   const refetchRecap = recapQuery.refetch;
   const seenCompletionAtRef = useRef(latestCompletionAt);
   const lastCompletionRefetchAtRef = useRef(0);
   useEffect(() => {
-    if (!inboxAvailable || seenCompletionAtRef.current === latestCompletionAt) return;
+    if (!inboxAvailable || scopedToProject || seenCompletionAtRef.current === latestCompletionAt)
+      return;
     const waitMs = Math.max(
       0,
       lastCompletionRefetchAtRef.current + RECAP_REFETCH_MIN_INTERVAL_MS - Date.now(),
@@ -633,26 +582,30 @@ export default function InboxView() {
       void refetchRecap();
     }, waitMs);
     return () => window.clearTimeout(timer);
-  }, [inboxAvailable, latestCompletionAt, refetchRecap]);
+  }, [inboxAvailable, latestCompletionAt, refetchRecap, scopedToProject]);
   // Yesterday waits for today so the page never holds two expensive reads at once.
   const previousRecapQuery = useQuery(
     serverRecapQueryOptions(previousDayInput, {
-      enabled: inboxAvailable && recapQuery.isSuccess,
+      enabled: inboxAvailable && !scopedToProject && recapQuery.isSuccess,
       live: false,
     }),
   );
-  // Only asked when there is a GitHub-backed project to ask about.
+  // Only asked when there is a GitHub-backed project to ask about; a project's Inbox
+  // leaves out app-wide review requests and automation runs.
   const reviewRequestQuery = useQuery({
     ...githubInboxReviewBadgeQueryOptions(settings.githubInboxSort),
-    enabled: inboxAvailable && projects.some((project) => project.kind === "project"),
+    enabled:
+      inboxAvailable && !scopedToProject && projects.some((project) => project.kind === "project"),
   });
   // Shares the ["automations"] cache the sidebar keeps live.
   const automationsQuery = useQuery({
     queryKey: automationQueryKey,
     queryFn: () => ensureNativeApi().automation.list({}),
-    enabled: inboxAvailable,
+    enabled: inboxAvailable && !scopedToProject,
   });
-  const usageQuery = useQuery(serverAllProviderUsageQueryOptions(inboxAvailable));
+  const usageQuery = useQuery(
+    serverAllProviderUsageQueryOptions(inboxAvailable && !scopedToProject),
+  );
   const quotaSnapshots = useMemo(
     () =>
       selectVisibleProviderUsageSnapshots(usageQuery.data ?? []).filter(
@@ -664,13 +617,14 @@ export default function InboxView() {
 
   const reviewRequestBadge = resolvePullRequestReviewBadge(reviewRequestQuery.data);
   const reviewRequests =
-    reviewRequestBadge && reviewRequestQuery.data
+    !scopedToProject && reviewRequestBadge && reviewRequestQuery.data
       ? { count: reviewRequestQuery.data.count, badge: reviewRequestBadge }
       : null;
   const reviewRequestCount = reviewRequests?.count ?? 0;
-  const automationAttention = automationsQuery.data
-    ? automationAttentionCount(automationsQuery.data.runs)
-    : 0;
+  const automationAttention =
+    !scopedToProject && automationsQuery.data
+      ? automationAttentionCount(automationsQuery.data.runs)
+      : 0;
   const hasTasks =
     groups.needsYou.length +
       groups.working.length +
@@ -686,8 +640,8 @@ export default function InboxView() {
   };
   // Same set as the Activity view's "Mark all as read": finished and failed alike.
   const unreadThreads = useMemo(
-    () => collectUnreadActivityThreads(visibleNonGroupThreads),
-    [visibleNonGroupThreads],
+    () => collectUnreadActivityThreads(visibleThreads),
+    [visibleThreads],
   );
   const markAllRead = () => {
     for (const thread of unreadThreads) {
@@ -703,7 +657,11 @@ export default function InboxView() {
   // Ticks faster than the page: a just-linked chat settles from Starting to missing.
   const taskNowMs = useNowMs(tasksAvailable, 15_000);
   const now = useMemo(() => new Date(taskNowMs), [taskNowMs]);
-  const taskRows = useTaskRows(todos, now);
+  const scopedTodos = useMemo(
+    () => filterInboxByProject(todos, scopedProjectId),
+    [scopedProjectId, todos],
+  );
+  const taskRows = useTaskRows(scopedTodos, now);
   const dayEndMs = day.toMs;
   const inboxTasks = useMemo(
     () => selectInboxTasks(taskRows, { fromMs: dayStartMs, toMs: dayEndMs }, taskNowMs),
@@ -780,9 +738,19 @@ export default function InboxView() {
               ) : null}
             </div>
 
-            <div className={cn("grid gap-3 @2xl:gap-4", showsTaskColumn && "@5xl:grid-cols-12")}>
+            <div
+              className={cn(
+                "grid gap-3 @2xl:gap-4",
+                showsTaskColumn && !scopedToProject && "@5xl:grid-cols-12",
+              )}
+            >
               {showsTaskColumn ? (
-                <div className="flex min-w-0 flex-col gap-3 self-start @2xl:gap-4 @5xl:col-span-4">
+                <div
+                  className={cn(
+                    "flex min-w-0 flex-col gap-3 self-start @2xl:gap-4",
+                    scopedToProject ? "w-full max-w-[56rem]" : "w-full @5xl:col-span-4",
+                  )}
+                >
                   {hasTasks ? (
                     <Tile className="px-2 py-3">
                       <InboxTaskList
@@ -809,65 +777,67 @@ export default function InboxView() {
                     <Tile className="px-2 py-3">
                       <InboxTasks
                         tasks={inboxTasks}
+                        projectId={scopedProjectId}
                         today={toLocalDueDate(now)}
                         now={now}
                         selection={taskSelection}
                         onUpdate={todoMutations.updateTodo}
-                        onOpenTasks={() => void navigate({ to: "/tasks" })}
+                        onOpenTasks={() =>
+                          void navigate({
+                            to: "/tasks",
+                            search: scopedProjectId === null ? {} : { projectId: scopedProjectId },
+                          })
+                        }
                       />
                     </Tile>
                   ) : null}
                 </div>
               ) : null}
-              <div className={cn("@container min-w-0", showsTaskColumn && "@5xl:col-span-8")}>
-                {/* A failed refresh keeps the last good recap on screen. */}
-                {recapQuery.data ? (
-                  <RecapDigest
-                    day={day}
-                    nowMs={nowMs}
-                    recap={recapQuery.data}
-                    previousRecap={previousRecapQuery.data}
-                    quota={quota}
-                    tasks={taskCounts}
-                    projectById={projectById}
-                  />
-                ) : recapQuery.isError ? (
-                  <div className="flex flex-col gap-3">
-                    {taskDigest ? (
-                      <DigestCard sentences={[taskDigest]} slots={[]} projectById={projectById} />
-                    ) : null}
-                    {isRecapUnavailableError(recapQuery.error) ? (
-                      <Tile className="p-5 @lg:px-7 @lg:py-6">
-                        <span className="text-ui text-muted-foreground">
-                          {t("common:theDayRecapNeedsANewerSynaraServer")}
-                        </span>
-                      </Tile>
-                    ) : (
-                      <Tile className="flex items-center justify-between gap-3 p-5 @lg:px-7 @lg:py-6">
-                        <span className="text-ui text-muted-foreground">
-                          {t("common:theRecapDidnTLoad")}
-                        </span>
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() => void recapQuery.refetch()}
-                        >
-                          {t("chat:profile_tryAgain")}
-                        </Button>
-                      </Tile>
-                    )}
-                  </div>
-                ) : (
-                  <RecapSkeleton />
-                )}
-              </div>
+              {!scopedToProject ? (
+                <div className={cn("@container min-w-0", showsTaskColumn && "@5xl:col-span-8")}>
+                  {/* A failed refresh keeps the last good recap on screen. */}
+                  {recapQuery.data ? (
+                    <RecapDigest
+                      day={day}
+                      nowMs={nowMs}
+                      recap={recapQuery.data}
+                      previousRecap={previousRecapQuery.data}
+                      quota={quota}
+                      tasks={taskCounts}
+                      projectById={projectById}
+                    />
+                  ) : recapQuery.isError ? (
+                    <div className="flex flex-col gap-3">
+                      {taskDigest ? (
+                        <DigestCard sentences={[taskDigest]} slots={[]} projectById={projectById} />
+                      ) : null}
+                      {isRecapUnavailableError(recapQuery.error) ? (
+                        <Tile className="p-5 @lg:px-7 @lg:py-6">
+                          <span className="text-ui text-muted-foreground">
+                            {t("common:theDayRecapNeedsANewerFhraServer")}
+                          </span>
+                        </Tile>
+                      ) : (
+                        <Tile className="flex items-center justify-between gap-3 p-5 @lg:px-7 @lg:py-6">
+                          <span className="text-ui text-muted-foreground">
+                            {t("common:theRecapDidnTLoad")}
+                          </span>
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            onClick={() => void recapQuery.refetch()}
+                          >
+                            {t("chat:profile_tryAgain")}
+                          </Button>
+                        </Tile>
+                      )}
+                    </div>
+                  ) : (
+                    <RecapSkeleton />
+                  )}
+                </div>
+              ) : null}
             </div>
-            {ACCOUNT_INBOX_ON ? (
-              <InboxRecapHistory
-                recap={recapQuery.data}
-                renderRecap={(saved) => <SavedRecapDigest saved={saved} />}
-              />
-            ) : null}
           </div>
         </TaskCardSurface>
       </div>

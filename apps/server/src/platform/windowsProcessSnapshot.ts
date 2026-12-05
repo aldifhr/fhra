@@ -5,8 +5,8 @@
 import { type ChildProcessWithoutNullStreams } from "node:child_process";
 import path from "node:path";
 
-import { spawnProcess } from "@synara/shared/processRuntime";
-import { resolveWindowsSystemRoot } from "@synara/shared/platformEnvironment";
+import { spawnProcess } from "@fhra/shared/processRuntime";
+import { resolveWindowsSystemRoot } from "@fhra/shared/platformEnvironment";
 
 import type { ProcessChildrenMap } from "./processTreeController";
 

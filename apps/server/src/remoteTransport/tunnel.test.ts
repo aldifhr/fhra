@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 async function dial(admit: () => Promise<boolean>) {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "synara-tunnel-admission-"));
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "fhra-tunnel-admission-"));
   cleanups.push(() => fs.rm(directory, { recursive: true, force: true }));
   const identity = await initializeRemoteTlsIdentity(
     path.join(directory, "identity.json"),

@@ -167,7 +167,7 @@ describe("isSummarizableToolCallEntry", () => {
       isSummarizableToolCallEntry(
         workEntry({
           id: "threads",
-          synaraThreadCreation: {
+          fhraThreadCreation: {
             operationId: "op",
             requestedCount: 1,
             createdCount: 1,

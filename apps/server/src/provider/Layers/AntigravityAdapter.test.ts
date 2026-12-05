@@ -6,7 +6,7 @@ import {
   MessageId,
   ThreadId,
   type ProviderRuntimeEvent,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   Deferred,
   Effect,
@@ -812,7 +812,7 @@ describe("Antigravity ACP adapter", () => {
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const profileHome = yield* fs.makeTempDirectoryScoped({
-            prefix: "synara-antigravity-child-",
+            prefix: "fhra-antigravity-child-",
           });
           const childId = "acc10000-0000-0000-0000-000000000001";
           const unrelatedChild = "acc10000-0000-0000-0000-000000000002";
@@ -1110,7 +1110,7 @@ describe("Antigravity ACP adapter", () => {
     ]);
   });
 
-  it("attaches the Synara gateway and every granted connector as session MCP servers", async () => {
+  it("attaches the Fhra gateway and every granted connector as session MCP servers", async () => {
     const fake = makeControllableRuntime({ sessionSetupMethod: "resume" });
     await runWithAdapter(
       { makeRuntime: fake.makeRuntime },
@@ -1128,13 +1128,13 @@ describe("Antigravity ACP adapter", () => {
     const input = fake.runtimeInputs[0]!;
     expect(input.resumeSessionId).toBe("conversation-from-print-mode");
     const servers = input.buildMcpServers?.({ protocolVersion: 1 } as Acp.InitializeResponse);
-    expect(servers?.map((server) => server.name)).toEqual(["synara", "notion"]);
+    expect(servers?.map((server) => server.name)).toEqual(["fhra", "notion"]);
     expect(servers?.[1]).toMatchObject({
       command: "/usr/local/bin/node",
       args: ["proxy.mjs"],
       env: expect.arrayContaining([
         {
-          name: "SYNARA_AGENT_GATEWAY_URL",
+          name: "FHRA_AGENT_GATEWAY_URL",
           value: "http://127.0.0.1:3773/mcp/connectors/notion-1",
         },
       ]),

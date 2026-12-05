@@ -2,28 +2,28 @@ import { assert, describe, it } from "@effect/vitest";
 import { AUTOMATION_AUTHORING_GUIDANCE } from "./automationAuthoringGuidance.ts";
 
 import {
-  renderSynaraHarnessPolicy,
-  SYNARA_HARNESS_POLICY_MARKER,
-  takeSynaraHarnessPolicyForProviderSession,
-  takeSynaraHarnessPolicyTextPartForProviderSession,
-  takeSynaraHarnessPolicyForSession,
+  renderFhraHarnessPolicy,
+  FHRA_HARNESS_POLICY_MARKER,
+  takeFhraHarnessPolicyForProviderSession,
+  takeFhraHarnessPolicyTextPartForProviderSession,
+  takeFhraHarnessPolicyForSession,
 } from "./harnessPolicy.ts";
 
-describe("Synara harness policy", () => {
+describe("Fhra harness policy", () => {
   it("defers duplicate automation authoring text while preserving tool routing and run rules", () => {
-    const inline = renderSynaraHarnessPolicy({ gatewayControlAvailable: true });
-    const deferred = renderSynaraHarnessPolicy({
+    const inline = renderFhraHarnessPolicy({ gatewayControlAvailable: true });
+    const deferred = renderFhraHarnessPolicy({
       gatewayControlAvailable: true,
       automationAuthoring: "tool-descriptions",
     });
     assert.equal(deferred, inline.replace(`${AUTOMATION_AUTHORING_GUIDANCE}\n`, ""));
-    assert.include(deferred, "synara_create_automation");
-    assert.include(deferred, "synara_view_automation");
-    assert.include(deferred, "synara_report_automation_result");
+    assert.include(deferred, "fhra_create_automation");
+    assert.include(deferred, "fhra_view_automation");
+    assert.include(deferred, "fhra_report_automation_result");
   });
 
   it("includes honest completion evidence and opt-in delegated E2E testing", () => {
-    const policy = renderSynaraHarnessPolicy({ gatewayControlAvailable: true });
+    const policy = renderFhraHarnessPolicy({ gatewayControlAvailable: true });
     for (const text of [
       "completion report",
       // Reporting checks must not read as a request to run every check there is.
@@ -32,26 +32,26 @@ describe("Synara harness policy", () => {
       "artifactPath",
       "![Result description]",
       "explicitly asked",
-      "synara_e2e_review",
+      "fhra_e2e_review",
       "Do not load it for unrelated work",
     ]) {
       assert.include(policy, text);
     }
     assert.notInclude(
-      renderSynaraHarnessPolicy({ gatewayControlAvailable: false }),
+      renderFhraHarnessPolicy({ gatewayControlAvailable: false }),
       "browser_screenshot({kind:'proof'})",
     );
   });
 
-  it("identifies Synara and explains exact batch coordination when MCP is available", () => {
-    const policy = renderSynaraHarnessPolicy({ gatewayControlAvailable: true });
-    assert.include(policy, SYNARA_HARNESS_POLICY_MARKER);
-    assert.include(policy, "Synara is the host and harness");
-    assert.include(policy, "Use synara_create_threads for each exact batch");
+  it("identifies Fhra and explains exact batch coordination when MCP is available", () => {
+    const policy = renderFhraHarnessPolicy({ gatewayControlAvailable: true });
+    assert.include(policy, FHRA_HARNESS_POLICY_MARKER);
+    assert.include(policy, "Fhra is the host and harness");
+    assert.include(policy, "Use fhra_create_threads for each exact batch");
     assert.include(policy, "new requestId per phase");
     assert.include(policy, "After a timeout, retry the exact request");
-    assert.include(policy, "synara_wait_for_threads");
-    assert.include(policy, "synara_set_thread_pull_request");
+    assert.include(policy, "fhra_wait_for_threads");
+    assert.include(policy, "fhra_set_thread_pull_request");
     assert.include(policy, "for this thread's work");
     assert.include(policy, "links add up");
     assert.include(policy, "only read, review, or mention");
@@ -62,7 +62,7 @@ describe("Synara harness policy", () => {
     assert.include(policy, "Detailed rules live in each tool description");
     assert.notInclude(policy, "BrowserInterruptedByHuman");
     assert.notInclude(policy, "start with browser_open");
-    assert.include(policy, "do not create Synara threads");
+    assert.include(policy, "do not create Fhra threads");
     assert.include(policy, "specific 3–8 word outcome label");
     assert.include(policy, "Assume no chat context");
     assert.include(policy, "notify-versus-silent criteria");
@@ -71,8 +71,8 @@ describe("Synara harness policy", () => {
   });
 
   it("asks agents to emit known absolute file URLs instead of invented relative links", () => {
-    const gateway = renderSynaraHarnessPolicy({ gatewayControlAvailable: true });
-    const identityOnly = renderSynaraHarnessPolicy({ gatewayControlAvailable: false });
+    const gateway = renderFhraHarnessPolicy({ gatewayControlAvailable: true });
+    const identityOnly = renderFhraHarnessPolicy({ gatewayControlAvailable: false });
 
     for (const policy of [gateway, identityOnly]) {
       assert.include(policy, "[config.ts](file:///absolute/path/config.ts)");
@@ -82,8 +82,8 @@ describe("Synara harness policy", () => {
   });
 
   it("keeps final answers self-contained when intermediate progress is collapsed", () => {
-    const gateway = renderSynaraHarnessPolicy({ gatewayControlAvailable: true });
-    const identityOnly = renderSynaraHarnessPolicy({ gatewayControlAvailable: false });
+    const gateway = renderFhraHarnessPolicy({ gatewayControlAvailable: true });
+    const identityOnly = renderFhraHarnessPolicy({ gatewayControlAvailable: false });
 
     for (const policy of [gateway, identityOnly]) {
       assert.include(policy, 'under "Worked for..."');
@@ -95,44 +95,44 @@ describe("Synara harness policy", () => {
   });
 
   it("never advertises gateway mutation to providers without scoped MCP", () => {
-    const policy = renderSynaraHarnessPolicy({ gatewayControlAvailable: false });
-    assert.include(policy, "Synara MCP control is unavailable");
-    assert.notInclude(policy, "Use synara_create_threads for each exact batch");
+    const policy = renderFhraHarnessPolicy({ gatewayControlAvailable: false });
+    assert.include(policy, "Fhra MCP control is unavailable");
+    assert.notInclude(policy, "Use fhra_create_threads for each exact batch");
   });
 
   it("delivers a private host-context block once per provider session", () => {
     const state: { harnessPolicyDelivered?: boolean } = {};
     assert.include(
-      takeSynaraHarnessPolicyForSession(state, { gatewayControlAvailable: true }) ?? "",
-      "<synara_host_context>",
+      takeFhraHarnessPolicyForSession(state, { gatewayControlAvailable: true }) ?? "",
+      "<fhra_host_context>",
     );
-    assert.isNull(takeSynaraHarnessPolicyForSession(state, { gatewayControlAvailable: true }));
+    assert.isNull(takeFhraHarnessPolicyForSession(state, { gatewayControlAvailable: true }));
 
     // The text-part form ACP adapters inject obeys the same once-per-session latch.
     const partState: { harnessPolicyDelivered?: boolean } = {};
     const input = { provider: "cursor", scopedGatewayConnectionAvailable: true } as const;
     assert.include(
-      takeSynaraHarnessPolicyTextPartForProviderSession(partState, input)?.text ?? "",
-      SYNARA_HARNESS_POLICY_MARKER,
+      takeFhraHarnessPolicyTextPartForProviderSession(partState, input)?.text ?? "",
+      FHRA_HARNESS_POLICY_MARKER,
     );
-    assert.isNull(takeSynaraHarnessPolicyTextPartForProviderSession(partState, input));
+    assert.isNull(takeFhraHarnessPolicyTextPartForProviderSession(partState, input));
   });
 
   it("keeps OpenCode and Pi identity-only until scoped setup succeeds", () => {
     for (const provider of ["opencode", "pi"] as const) {
       const text =
-        takeSynaraHarnessPolicyForProviderSession(
+        takeFhraHarnessPolicyForProviderSession(
           {},
           { provider, scopedGatewayConnectionAvailable: false },
         ) ?? "";
-      assert.include(text, SYNARA_HARNESS_POLICY_MARKER, provider);
-      assert.include(text, "Synara MCP control is unavailable", provider);
-      assert.notInclude(text, "Use synara_create_threads for each exact batch", provider);
+      assert.include(text, FHRA_HARNESS_POLICY_MARKER, provider);
+      assert.include(text, "Fhra MCP control is unavailable", provider);
+      assert.notInclude(text, "Use fhra_create_threads for each exact batch", provider);
     }
   });
 
   it("routes iOS work to device tools without embedding per-tool instructions", () => {
-    const policy = renderSynaraHarnessPolicy({ gatewayControlAvailable: true });
+    const policy = renderFhraHarnessPolicy({ gatewayControlAvailable: true });
     assert.include(policy, "any-language iOS app or simulator request");
     assert.include(policy, "call device_* directly and autonomously");
     assert.include(policy, "never use xcrun simctl");
@@ -145,7 +145,7 @@ describe("Synara harness policy", () => {
   it("keeps hub roles out of reach of a worker without loosening normal conversations", () => {
     // Sessions with gateway control get the hub role line; sessions without it
     // are told nothing about hub routing they cannot perform anyway.
-    const policy = renderSynaraHarnessPolicy({ gatewayControlAvailable: true });
+    const policy = renderFhraHarnessPolicy({ gatewayControlAvailable: true });
     assert.include(policy, "Hub roles come from the server");
     assert.include(policy, "the coordinator routes assigned hub work and owns hub automations");
     assert.include(
@@ -154,35 +154,35 @@ describe("Synara harness policy", () => {
     );
     assert.include(policy, "Other conversations retain ordinary thread tools.");
     assert.notInclude(
-      renderSynaraHarnessPolicy({ gatewayControlAvailable: false }),
+      renderFhraHarnessPolicy({ gatewayControlAvailable: false }),
       "Hub roles come from the server",
     );
   });
 
   it("keeps the gateway policy below its prompt budget", () => {
     // Role guidance adds one line; keep the optional visual guidance in its own budget.
-    assert.isAtMost(renderSynaraHarnessPolicy({ gatewayControlAvailable: true }).length, 6_250);
+    assert.isAtMost(renderFhraHarnessPolicy({ gatewayControlAvailable: true }).length, 6_250);
     assert.isAtMost(
-      renderSynaraHarnessPolicy({ gatewayControlAvailable: true, inlineVisuals: true }).length,
+      renderFhraHarnessPolicy({ gatewayControlAvailable: true, inlineVisuals: true }).length,
       6_380,
     );
   });
 
-  it("points to synara_show_visual only when the session can call it", () => {
-    const visualLine = "call synara_show_visual and place its block in your reply";
+  it("points to fhra_show_visual only when the session can call it", () => {
+    const visualLine = "call fhra_show_visual and place its block in your reply";
     assert.include(
-      renderSynaraHarnessPolicy({ gatewayControlAvailable: true, inlineVisuals: true }),
+      renderFhraHarnessPolicy({ gatewayControlAvailable: true, inlineVisuals: true }),
       visualLine,
     );
-    assert.notInclude(renderSynaraHarnessPolicy({ gatewayControlAvailable: true }), visualLine);
+    assert.notInclude(renderFhraHarnessPolicy({ gatewayControlAvailable: true }), visualLine);
     assert.notInclude(
-      renderSynaraHarnessPolicy({ gatewayControlAvailable: false, inlineVisuals: true }),
+      renderFhraHarnessPolicy({ gatewayControlAvailable: false, inlineVisuals: true }),
       visualLine,
     );
   });
 
   it("withholds device guidance from sessions with no gateway control", () => {
-    const policy = renderSynaraHarnessPolicy({ gatewayControlAvailable: false });
+    const policy = renderFhraHarnessPolicy({ gatewayControlAvailable: false });
 
     // Promising tools this session cannot reach would be a lie.
     assert.notInclude(policy, "device_list");
@@ -192,16 +192,16 @@ describe("Synara harness policy", () => {
   it("includes Computer tool guidance only when the session can use Computer", () => {
     for (const gatewayControlAvailable of [true, false] as const) {
       for (const enableComputerControl of [true, false, undefined] as const) {
-        const policy = renderSynaraHarnessPolicy({
+        const policy = renderFhraHarnessPolicy({
           gatewayControlAvailable,
           ...(enableComputerControl === undefined ? {} : { enableComputerControl }),
         });
         const scope = `${gatewayControlAvailable}/${enableComputerControl}`;
         if (gatewayControlAvailable && enableComputerControl === true) {
-          assert.include(policy, "## Synara computer use", scope);
+          assert.include(policy, "## Fhra computer use", scope);
           assert.include(policy, "The computer_* tools are live on this session", scope);
         } else {
-          assert.notInclude(policy, "## Synara computer use", scope);
+          assert.notInclude(policy, "## Fhra computer use", scope);
           assert.notInclude(policy, "computer_", scope);
           assert.notInclude(policy, "turn Computer control on in Settings", scope);
         }
@@ -223,37 +223,37 @@ it("adds Computer guidance only for an explicitly enabled scoped session across 
     "antigravity",
   ] as const;
   for (const provider of providers) {
-    const off = takeSynaraHarnessPolicyForProviderSession(
+    const off = takeFhraHarnessPolicyForProviderSession(
       {},
       { provider, scopedGatewayConnectionAvailable: true },
     );
-    const explicitOff = takeSynaraHarnessPolicyForProviderSession(
+    const explicitOff = takeFhraHarnessPolicyForProviderSession(
       { enableComputerControl: false },
       { provider, scopedGatewayConnectionAvailable: true },
     );
     assert.strictEqual(off, explicitOff);
-    assert.notInclude(off ?? "", "## Synara computer use");
+    assert.notInclude(off ?? "", "## Fhra computer use");
     assert.notInclude(off ?? "", "computer_", provider);
     const state = { enableComputerControl: true };
     const on =
-      takeSynaraHarnessPolicyForProviderSession(state, {
+      takeFhraHarnessPolicyForProviderSession(state, {
         provider,
         scopedGatewayConnectionAvailable: true,
       }) ?? "";
-    assert.equal(on.split("## Synara computer use").length - 1, 1, provider);
+    assert.equal(on.split("## Fhra computer use").length - 1, 1, provider);
     assert.include(on, "never replay it");
     assert.isNull(
-      takeSynaraHarnessPolicyForProviderSession(state, {
+      takeFhraHarnessPolicyForProviderSession(state, {
         provider,
         scopedGatewayConnectionAvailable: true,
       }),
     );
     assert.notInclude(
-      takeSynaraHarnessPolicyForProviderSession(
+      takeFhraHarnessPolicyForProviderSession(
         { enableComputerControl: true },
         { provider, scopedGatewayConnectionAvailable: false },
       ) ?? "",
-      "## Synara computer use",
+      "## Fhra computer use",
     );
   }
 });

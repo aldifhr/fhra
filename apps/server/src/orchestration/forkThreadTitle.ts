@@ -2,9 +2,7 @@
 // Purpose: Assign stable, lineage-wide sequence titles to forked threads.
 // Layer: Orchestration domain helper
 
-import { isSidechatThread, type SidechatIdentityFields } from "@synara/shared/sidechatThread";
-
-interface ForkLineageThread extends SidechatIdentityFields {
+interface ForkLineageThread {
   readonly id: string;
   readonly projectId: string;
   readonly title: string;
@@ -66,7 +64,7 @@ export function buildForkThreadTitle(
     ? parseForkVersion(sourceRoot.thread.title)
     : fallbackTitle;
   const family = projectThreads.filter((thread) => {
-    if (thread.projectId !== source.projectId || isSidechatThread(thread)) {
+    if (thread.projectId !== source.projectId) {
       return false;
     }
     const root = findLineageRoot(thread, threadsById);

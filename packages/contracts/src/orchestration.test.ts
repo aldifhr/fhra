@@ -154,7 +154,6 @@ it.effect("preserves thread activity payloads through the RPC JSON codec", () =>
           subagentNickname: null,
           subagentRole: null,
           forkSourceThreadId: null,
-          sidechatSourceThreadId: null,
           lastKnownPr: null,
           handoff: null,
           latestTurn: null,
@@ -609,7 +608,7 @@ it.effect("strips client-sent dispatchOrigin from thread.turn.start commands", (
 
 it.effect("strips client-sent agent dispatchOrigin from thread.turn.start commands", () =>
   Effect.gen(function* () {
-    // The "agent" origin is reserved for turns dispatched through the Synara
+    // The "agent" origin is reserved for turns dispatched through the Fhra
     // agent gateway; WS clients must not be able to spoof it either.
     const command = yield* decodeClientOrchestrationCommand({
       type: "thread.turn.start",

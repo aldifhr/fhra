@@ -1,6 +1,6 @@
-import { ProjectId } from "@synara/contracts";
+import { ProjectId } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
-import { AutomationId } from "@synara/contracts";
+import { AutomationId } from "@fhra/contracts";
 
 import {
   computeAutomationScheduleSpacingSeconds,

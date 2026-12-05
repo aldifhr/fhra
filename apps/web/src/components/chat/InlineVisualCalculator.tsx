@@ -4,8 +4,8 @@
 // Layer: Chat transcript row content
 // Exports: InlineVisualCalculator
 
-import type { InlineVisualBlock } from "@synara/contracts";
-import { compileInlineVisualFormula } from "@synara/shared/inlineVisualFormula";
+import type { InlineVisualBlock } from "@fhra/contracts";
+import { compileInlineVisualFormula } from "@fhra/shared/inlineVisualFormula";
 import { useMemo } from "react";
 
 import { cn } from "~/lib/utils";

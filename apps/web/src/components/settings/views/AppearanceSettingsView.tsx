@@ -3,7 +3,7 @@
 // Layer: Settings view
 // Exports: AppearanceSettingsView
 
-import { type DesktopAudioInputDevice } from "@synara/contracts";
+import { type DesktopAudioInputDevice } from "@fhra/contracts";
 import { useEffect, useMemo, useState } from "react";
 import {
   type AppSettingsBinding,
@@ -61,9 +61,9 @@ import { useTheme } from "~/hooks/useTheme";
 
 const EMPTY_CHAT_BACKGROUND_OPTIONS = [
   {
-    value: "temple",
-    label: "settings:emptyChatBackground_temple",
-    description: "settings:emptyChatBackground_templeDescription",
+    value: "rings",
+    label: "settings:emptyChatBackground_rings",
+    description: "settings:emptyChatBackground_ringsDescription",
   },
   {
     value: "gradient",
@@ -280,7 +280,7 @@ export function AppearanceSettingsView(binding: AppSettingsBinding) {
           <SettingsRow
             id="setting-app-icon"
             title="settings:appIcon"
-            description="settings:chooseTheIconSynaraUsesInTheDockOr"
+            description="settings:chooseTheIconFhraUsesInTheDockOr"
             resetAction={
               settings.desktopAppIcon !== defaultDesktopAppIcon ? (
                 <SettingResetButton
@@ -308,8 +308,8 @@ export function AppearanceSettingsView(binding: AppSettingsBinding) {
               title="settings:useCustomTitleBar"
               description={
                 customTitleBar.restartRequired
-                  ? "settings:restartSynaraToApplySomeLinuxWindowManagersWork"
-                  : "settings:replaceTheSystemTitleBarWithSynaraSFrameless"
+                  ? "settings:restartFhraToApplySomeLinuxWindowManagersWork"
+                  : "settings:replaceTheSystemTitleBarWithFhraSFrameless"
               }
               status={customTitleBar.restartRequired ? t("settings:restartRequired") : undefined}
               resetAction={
@@ -420,7 +420,7 @@ export function AppearanceSettingsView(binding: AppSettingsBinding) {
               onValueChange={(value) => {
                 if (value === "off") {
                   updateSettings({ showAsciiBackground: false });
-                } else if (value === "temple" || value === "gradient") {
+                } else if (value === "rings" || value === "gradient") {
                   updateSettings({ showAsciiBackground: true, emptyChatBackdropStyle: value });
                 }
               }}

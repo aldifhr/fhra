@@ -24,7 +24,6 @@ import {
   KeepAwakeMode,
   TrimmedNonEmptyString,
   ProviderKind,
-  SidechatExpiry,
   DEFAULT_THREAD_TITLE_MAX_WORDS,
   ThreadTitleMaxWords,
   SourceControlWritingStyle,
@@ -33,20 +32,20 @@ import {
   type ServerSettingsView,
   type ServerSettingsPatch,
   type ServerUpdateSettingsInput,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   getDefaultModel,
   getModelOptions,
   normalizeModelSlug,
   resolveSelectableModel,
-} from "@synara/shared/model";
+} from "@fhra/shared/model";
 import {
   APP_SNAP_SHORTCUT_KEYS,
   APP_SNAP_SHORTCUT_MODIFIERS,
   DEFAULT_APP_SNAP_SHORTCUT,
-} from "@synara/shared/appSnapShortcut";
-import type { SynaraDesktopFlavor } from "@synara/shared/desktopIdentity";
-import { codexAccountInstanceId } from "@synara/shared/providerInstances";
+} from "@fhra/shared/appSnapShortcut";
+import type { FhraDesktopFlavor } from "@fhra/shared/desktopIdentity";
+import { codexAccountInstanceId } from "@fhra/shared/providerInstances";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import { APP_SETTINGS_STORAGE_KEY } from "./appSettingsStorage";
 import { EnvMode } from "./components/BranchToolbar.logic";
@@ -59,9 +58,13 @@ import {
 } from "./providerOrdering";
 import {
   DEFAULT_HIDDEN_RAIL_ITEMS,
+  DEFAULT_HIDDEN_WORKSPACE_SURFACES,
   normalizeHiddenRailItems,
+  normalizeHiddenWorkspaceSurfaces,
   normalizeRailItemOrder,
+  normalizeWorkspaceSectionOrder,
   RAIL_ORDERABLE_ITEM_IDS,
+  WORKSPACE_SURFACE_IDS,
 } from "./appRail.logic";
 import { ensureNativeApi } from "./nativeApi";
 import { githubInboxQueryKeys } from "./lib/githubInboxQueryOptions";
@@ -83,16 +86,16 @@ import {
   normalizeChatWidthMode as normalizeChatWidthModeValue,
 } from "./lib/chatWidth";
 
-const SERVER_SETTINGS_MIGRATION_STORAGE_KEY = "synara:server-settings-migrated:v1";
+const SERVER_SETTINGS_MIGRATION_STORAGE_KEY = "fhra:server-settings-migrated:v1";
 
 function hasCompletedServerSettingsMigration(): boolean {
   return globalThis.localStorage?.getItem(SERVER_SETTINGS_MIGRATION_STORAGE_KEY) === "1";
 }
 
 // Hubs ("studio") used to start hidden in the rail, and saved settings still carry that
-// default. The first launch after it became a default item shows it once; hiding it again
-// from Customize afterwards sticks.
-const HUBS_RAIL_DEFAULT_MIGRATION_STORAGE_KEY = "synara:hubs-rail-default:v1";
+// default. The first launch after it became a default item shows it once; a layout saved
+// afterwards stays authoritative.
+const HUBS_RAIL_DEFAULT_MIGRATION_STORAGE_KEY = "fhra:hubs-rail-default:v1";
 
 /**
  * Rewrites the stored settings once, before the app renders: every `useAppSettings` mount
@@ -157,8 +160,19 @@ export type SidebarProjectSortOrder = typeof SidebarProjectSortOrder.Type;
 export const DEFAULT_SIDEBAR_PROJECT_SORT_ORDER: SidebarProjectSortOrder = "manual";
 export const SidebarThreadSortOrder = Schema.Literals(["updated_at", "created_at"]);
 export const ComputerPreviewSize = Schema.Literals(["compact", "large"]);
-export const EmptyChatBackdropStyle = Schema.Literals(["temple", "gradient"]);
+export const EmptyChatBackdropStyle = Schema.Literals(["rings", "gradient"]);
 export type EmptyChatBackdropStyle = typeof EmptyChatBackdropStyle.Type;
+// The Synara-era temple scene is retired: a stored value for it reads as the rings, so an
+// upgrade never lands on a style this build cannot draw.
+const PersistedEmptyChatBackdropStyle = Schema.Literals(["rings", "gradient", "temple"]).pipe(
+  Schema.decodeTo(
+    EmptyChatBackdropStyle,
+    SchemaTransformation.transform({
+      decode: (style) => (style === "temple" ? "rings" : style),
+      encode: (style) => style,
+    }),
+  ),
+);
 export type ComputerPreviewSize = typeof ComputerPreviewSize.Type;
 export const DEFAULT_COMPUTER_PREVIEW_SIZE: ComputerPreviewSize = "compact";
 export const AgentCursorColorMode = Schema.Literals(["stock", "custom"]);
@@ -196,6 +210,7 @@ function persistedKnownIdList<const Ids extends ReadonlyArray<string>>(ids: Ids)
 }
 
 const RailOrderableItemIdList = persistedKnownIdList(RAIL_ORDERABLE_ITEM_IDS);
+const WorkspaceSurfaceIdList = persistedKnownIdList(WORKSPACE_SURFACE_IDS);
 /** Where the Tasks entry opens: the to-do list or the Kanban board of chats. */
 export const TasksViewMode = Schema.Literals(["list", "kanban"]);
 export type TasksViewMode = typeof TasksViewMode.Type;
@@ -424,8 +439,8 @@ export const AppSettingsSchema = Schema.Struct({
   showOpenThreadTabs: Schema.Boolean.pipe(withDefaults(() => true)),
   showAsciiBackground: Schema.Boolean.pipe(withDefaults(() => true)),
   // Which empty-chat backdrop shows while `showAsciiBackground` is on.
-  emptyChatBackdropStyle: EmptyChatBackdropStyle.pipe(
-    withDefaults(() => "temple" as const satisfies EmptyChatBackdropStyle),
+  emptyChatBackdropStyle: PersistedEmptyChatBackdropStyle.pipe(
+    withDefaults(() => "rings" as const satisfies EmptyChatBackdropStyle),
   ),
   emptyChatBackdropIntensity: Schema.Number.pipe(
     withDefaults(() => DEFAULT_EMPTY_CHAT_BACKDROP_INTENSITY),
@@ -463,8 +478,6 @@ export const AppSettingsSchema = Schema.Struct({
   ).pipe(withDefaults(() => ["authored", "reviewRequested"] as const)),
   // Server-backed: the inbox also reads each project's other GitHub remotes (fork upstreams).
   githubInboxIncludeUpstreams: Schema.Boolean.pipe(withDefaults(() => false)),
-  // Server-backed: how long an idle side chat stays usable before it expires.
-  sidechatExpiry: SidechatExpiry.pipe(withDefaults(() => "1h" as const satisfies SidechatExpiry)),
   // Server-backed: the word cap for auto-generated thread titles.
   threadTitleMaxWords: ThreadTitleMaxWords.pipe(withDefaults(() => DEFAULT_THREAD_TITLE_MAX_WORDS)),
   // Local-only UI preferences for hiding sidebar surfaces a user doesn't want.
@@ -484,15 +497,24 @@ export const AppSettingsSchema = Schema.Struct({
   railShortcuts: Schema.Array(Schema.String.check(Schema.isMaxLength(512))).pipe(
     withDefaults(() => []),
   ),
-  // The rail's Customize state: the order of the rail's top items and the ones the user hid. Home never hides, and an
-  // active hidden item stays visible (see appRail.logic).
+  // The rail's saved layout: the order of the rail's top items and the ones the user hid.
+  // Home never hides, and an active hidden item stays visible (see appRail.logic).
   railItemOrder: RailOrderableItemIdList.pipe(withDefaults(() => [...RAIL_ORDERABLE_ITEM_IDS])),
   hiddenRailItems: RailOrderableItemIdList.pipe(withDefaults(() => [...DEFAULT_HIDDEN_RAIL_ITEMS])),
+  // The Workspace section's saved layout (see RAIL_WORKSPACE_SECTION_BETA_FEATURE). The
+  // legacy rail keys above stay authoritative while the feature is off, so a rollback to an
+  // earlier build still reads the layout it wrote.
+  workspaceSectionOrder: WorkspaceSurfaceIdList.pipe(
+    withDefaults(() => [...WORKSPACE_SURFACE_IDS]),
+  ),
+  hiddenWorkspaceSurfaces: WorkspaceSurfaceIdList.pipe(
+    withDefaults(() => [...DEFAULT_HIDDEN_WORKSPACE_SURFACES]),
+  ),
   // Whether the per-run threads standalone automations create appear in the sidebar
   // (and the surfaces derived from it: Kanban, Activity, project picker). Runs stay
   // listed on the automation's page and findable via search either way.
   showAutomationRunThreads: Schema.Boolean.pipe(withDefaults(() => true)),
-  // Nest threads an agent created from another thread (synara_create_thread) under that
+  // Nest threads an agent created from another thread (fhra_create_thread) under that
   // creator thread in the project sidebar tree.
   nestAgentCreatedThreads: Schema.Boolean.pipe(withDefaults(() => false)),
   // Local-only UI preferences: which optional sections of the chat Environment panel are
@@ -506,7 +528,7 @@ export const AppSettingsSchema = Schema.Struct({
   railUsageProviders: PersistedProviderKindList.pipe(
     withDefaults((): ReadonlyArray<ProviderKind> => ["codex", "claudeAgent"]),
   ),
-  // Accounts whose usage rings sit at the bottom of the app rail. Null migrates the
+  // Accounts whose usage rings sit at the bottom of the sidebar panel. Null migrates the
   // legacy provider ids to their default accounts; an empty list explicitly hides all rings.
   railUsageInstanceIds: Schema.NullOr(PersistedProviderInstanceIdList).pipe(
     withDefaults(() => null),
@@ -638,8 +660,8 @@ export const AppSettingsSchema = Schema.Struct({
     withDefaults(() => "repository" as const),
   ),
   sourceControlCustomInstructions: SourceControlCustomInstructions.pipe(withDefaults(() => "")),
-  // Server-backed: end the description of a pull request Synara creates with a
-  // "Created with Synara" link.
+  // Server-backed: end the description of a pull request Fhra creates with a
+  // "Created with Fhra" link.
   gitAttributionEnabled: Schema.Boolean.pipe(withDefaults(() => true)),
   uiFontFamily: Schema.String.check(Schema.isMaxLength(256)).pipe(withDefaults(() => "")),
   defaultProvider: PersistedProviderKind.pipe(withDefaults(() => "codex" as const)),
@@ -667,7 +689,7 @@ export type AppSettings = typeof AppSettingsSchema.Type;
  * defaulting via getAppIcon, and the Appearance reset uses this for its target.
  */
 export function defaultDesktopAppIconForFlavor(
-  flavor: SynaraDesktopFlavor | "unknown",
+  flavor: FhraDesktopFlavor | "unknown",
 ): DesktopAppIcon {
   return flavor === "beta" ? "beta" : "default";
 }
@@ -1668,6 +1690,8 @@ function normalizeAppSettings(settings: AppSettings): AppSettings {
     providerOrder: normalizeProviderOrder(settings.providerOrder),
     railItemOrder: normalizeRailItemOrder(settings.railItemOrder),
     hiddenRailItems: normalizeHiddenRailItems(settings.hiddenRailItems),
+    workspaceSectionOrder: normalizeWorkspaceSectionOrder(settings.workspaceSectionOrder),
+    hiddenWorkspaceSurfaces: normalizeHiddenWorkspaceSurfaces(settings.hiddenWorkspaceSurfaces),
     hiddenModels: [],
   };
 }
@@ -1716,7 +1740,6 @@ export function serverSettingsToAppSettings(settings: ServerSettingsView): Parti
     devinBinaryPath: settings.providers.devin.binaryPath,
     defaultThreadEnvMode: settings.defaultThreadEnvMode,
     githubInboxIncludeUpstreams: settings.githubInboxIncludeUpstreams,
-    sidechatExpiry: settings.sidechatExpiry,
     threadTitleMaxWords: settings.threadTitleMaxWords,
     enableAssistantStreaming: settings.enableAssistantStreaming,
     enableProviderUpdateChecks: settings.enableProviderUpdateChecks,
@@ -1873,13 +1896,6 @@ export function appSettingsPatchToServerSettingsPatch(
   }
   if (hasOwn(patch, "githubInboxIncludeUpstreams")) {
     serverPatch.githubInboxIncludeUpstreams = Boolean(patch.githubInboxIncludeUpstreams);
-  }
-  if (
-    patch.sidechatExpiry === "1h" ||
-    patch.sidechatExpiry === "24h" ||
-    patch.sidechatExpiry === "never"
-  ) {
-    serverPatch.sidechatExpiry = patch.sidechatExpiry;
   }
   if (patch.threadTitleMaxWords !== undefined) {
     serverPatch.threadTitleMaxWords = patch.threadTitleMaxWords;

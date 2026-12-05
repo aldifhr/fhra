@@ -1,11 +1,11 @@
-import { WsRpcError, type GitCreateDetachedWorktreeResult } from "@synara/contracts";
+import { WsRpcError, type GitCreateDetachedWorktreeResult } from "@fhra/contracts";
 import { Cause, Deferred, Effect, Exit, Fiber, Stream } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { makeDetachedWorktreeSetupStream } from "./worktreeSetupStream";
 
 const result: GitCreateDetachedWorktreeResult = {
-  worktree: { path: "/repo-worktrees/a", branch: "synara/a", ref: "main" },
+  worktree: { path: "/repo-worktrees/a", branch: "fhra/a", ref: "main" },
 };
 
 const toError = (cause: Cause.Cause<unknown>) =>

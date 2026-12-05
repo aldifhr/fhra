@@ -5,7 +5,6 @@ node_modules
 *.log
 *.tsbuildinfo
 apps/*/dist
-apps/api/ui/dist
 .astro
 packages/*/dist
 .env
@@ -13,12 +12,16 @@ packages/*/dist
 build/
 .logs/
 release/
-.synara
-/.synara/electron-dev
-/.synara/backups
-/.synara-*/
-/apps/server/.synara-*/
-/.synara/
+.fhra
+/.fhra/electron-dev
+/.fhra/backups
+/.fhra-*/
+/apps/server/.fhra-*/
+/.fhra/
+# Legacy runtime homes (pre-rename); keep untracked without restoring the old name.
+/.s?nara/
+/.s?nara-*/
+/apps/server/.s?nara-*/
 .idea/
 apps/web/.playwright
 apps/web/playwright-report

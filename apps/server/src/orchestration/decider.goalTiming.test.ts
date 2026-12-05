@@ -12,7 +12,7 @@ import {
   TurnId,
   type OrchestrationEvent,
   type OrchestrationReadModel,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -75,7 +75,7 @@ async function createThreadReadModel(now: string) {
         subagentNickname: null,
         subagentRole: null,
         forkSourceThreadId: null,
-        sidechatSourceThreadId: null,
+
         handoff: null,
         createdAt: now,
         updatedAt: now,

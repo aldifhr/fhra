@@ -5,7 +5,7 @@
 // Exports: rail item ids/types, rail item order and visibility, railItemForPathname,
 //          reconcileActiveRailItem, buildRailSpacesSections
 
-import type { ProjectId, SpaceId } from "@synara/contracts";
+import type { ProjectId, SpaceId } from "@fhra/contracts";
 
 import {
   groupItemsBySpace,
@@ -27,11 +27,16 @@ export type RailPanelItemId = (typeof RAIL_PANEL_ITEM_IDS)[number];
  * Rail items that navigate to a route. "New thread" stays in the panel, never the rail;
  * Inbox is available in Stable and Beta (see INBOX_ON).
  */
-export type RailRouteItemId = Exclude<SidebarNavItemId, "newThread"> | "studio" | "settings";
+export type RailRouteItemId =
+  | Exclude<SidebarNavItemId, "newThread">
+  | "skills"
+  | "plugins"
+  | "studio"
+  | "settings";
 export type RailItemId = RailPanelItemId | RailRouteItemId;
 
 /**
- * Rail items the user orders and hides from Customize. Settings stays pinned at the bottom.
+ * Rail items in the saved rail order, with the ones the user hid. Settings stays pinned at the bottom.
  * Hubs ("studio") is shown by default like the rest; see HUBS_RAIL_DEFAULT_MIGRATION_STORAGE_KEY
  * for settings saved while it started hidden.
  */
@@ -44,6 +49,8 @@ export const RAIL_ORDERABLE_ITEM_IDS = [
   "tasks",
   "pullRequests",
   "automations",
+  "skills",
+  "plugins",
   "studio",
 ] as const;
 export type RailOrderableItemId = (typeof RAIL_ORDERABLE_ITEM_IDS)[number];
@@ -55,6 +62,103 @@ export function isRailOrderableItemId(value: string): value is RailOrderableItem
   return RAIL_ORDERABLE_ITEM_ID_SET.has(value);
 }
 
+/** Whether an id is one of the rail's own panel items (Home or Spaces). */
+export function isRailPanelItemId(value: string): value is RailPanelItemId {
+  return (RAIL_PANEL_ITEM_IDS as ReadonlyArray<string>).includes(value);
+}
+
+/**
+ * Destinations that move out of the rail into the panel's Workspace section (see
+ * `RAIL_WORKSPACE_SECTION_BETA_FEATURE`). Settings stays pinned at the rail's bottom and is
+ * not a workspace surface.
+ */
+export const WORKSPACE_SURFACE_IDS = [
+  "inbox",
+  "canvas",
+  "kanban",
+  "tasks",
+  "pullRequests",
+  "automations",
+  "skills",
+  "plugins",
+  "studio",
+] as const;
+export type WorkspaceSurfaceId = (typeof WORKSPACE_SURFACE_IDS)[number];
+
+const WORKSPACE_SURFACE_ID_SET: ReadonlySet<string> = new Set(WORKSPACE_SURFACE_IDS);
+
+export function isWorkspaceSurfaceId(value: string): value is WorkspaceSurfaceId {
+  return WORKSPACE_SURFACE_ID_SET.has(value);
+}
+
+export const DEFAULT_HIDDEN_WORKSPACE_SURFACES: readonly WorkspaceSurfaceId[] = [];
+
+/** The Workspace section's saved order, dropping unknown and duplicate entries. */
+export function normalizeWorkspaceSectionOrder(order: readonly string[]): WorkspaceSurfaceId[] {
+  return normalizeIdOrder(order, WORKSPACE_SURFACE_IDS, isWorkspaceSurfaceId);
+}
+
+export function normalizeHiddenWorkspaceSurfaces(hidden: readonly string[]): WorkspaceSurfaceId[] {
+  return normalizeKnownIds(hidden, isWorkspaceSurfaceId);
+}
+
+/** Whether a workspace surface exists on this host at all. */
+export function isWorkspaceSurfaceAvailable(
+  id: WorkspaceSurfaceId,
+  availability: RailAvailability,
+): boolean {
+  if (id === "studio") return availability.studioAvailable;
+  if (id === "inbox") return availability.inboxAvailable;
+  return true;
+}
+
+/**
+ * The Workspace rows in the user's order. A hidden surface stays listed while it is the
+ * open surface, so hiding a row never strands the user in it.
+ */
+export function buildWorkspaceSectionOrder(
+  input: {
+    order: readonly WorkspaceSurfaceId[];
+    hidden: ReadonlySet<WorkspaceSurfaceId>;
+    activeSurface: WorkspaceSurfaceId | null;
+  } & RailAvailability,
+): WorkspaceSurfaceId[] {
+  return input.order.filter(
+    (id) =>
+      isWorkspaceSurfaceAvailable(id, input) &&
+      (!input.hidden.has(id) || id === input.activeSurface),
+  );
+}
+
+/**
+ * Surfaces that read the focused project's own content and take its `projectId` when the
+ * panel is in project context. Kanban stands in for Tasks when that surface is unavailable.
+ */
+export const PROJECT_SCOPED_WORKSPACE_SURFACE_IDS = ["inbox", "kanban", "tasks"] as const;
+
+/** Whether a Workspace row is scoped to the focused project rather than the whole app. */
+export function isProjectScopedWorkspaceSurface(id: WorkspaceSurfaceId): boolean {
+  return (PROJECT_SCOPED_WORKSPACE_SURFACE_IDS as ReadonlyArray<WorkspaceSurfaceId>).includes(id);
+}
+
+/**
+ * The Workspace rows for the panel's current context. Home shows every surface (project
+ * rows list everything); a focused project keeps only the rows that read that project.
+ */
+export function workspaceSectionForProject(
+  ids: readonly WorkspaceSurfaceId[],
+  projectId: ProjectId | null,
+): WorkspaceSurfaceId[] {
+  if (projectId === null) return [...ids];
+  return ids.filter(isProjectScopedWorkspaceSurface);
+}
+
+/** The workspace surface a pathname belongs to, or null for chat, thread, and Settings routes. */
+export function workspaceSurfaceForPathname(pathname: string): WorkspaceSurfaceId | null {
+  const item = railItemForPathname(pathname);
+  return item === null || item === "settings" ? null : item;
+}
+
 /** Home is the rail's anchor for the panel: it can move but never be hidden. */
 export function railItemCanHide(id: RailOrderableItemId): boolean {
   return id !== "home";
@@ -63,7 +167,11 @@ export function railItemCanHide(id: RailOrderableItemId): boolean {
 export function normalizeRailItemOrder(order: readonly string[]): RailOrderableItemId[] {
   const normalized = normalizeIdOrder(order, RAIL_ORDERABLE_ITEM_IDS, isRailOrderableItemId);
   // Inbox shipped after users saved an order: it joins next to Home, as by default.
-  return placeNewIdAfter(normalized, order, "inbox", "home");
+  const withInbox = placeNewIdAfter(normalized, order, "inbox", "home");
+  // Skills shipped later too: it joins next to Automations instead of the end.
+  const withSkills = placeNewIdAfter(withInbox, order, "skills", "automations");
+  // Plugins follows Skills for the same reason.
+  return placeNewIdAfter(withSkills, order, "plugins", "skills");
 }
 
 export function normalizeHiddenRailItems(hidden: readonly string[]): RailOrderableItemId[] {
@@ -77,10 +185,10 @@ export interface RailAvailability {
   readonly inboxAvailable: boolean;
 }
 
-/** Whether an item exists on this host at all: the rail and its Customize list agree. */
+/** Whether an item exists on this host at all: the rail skips the ones it lacks. */
 export function isRailItemAvailable(id: RailOrderableItemId, availability: RailAvailability) {
   if (id === "studio") return availability.studioAvailable;
-  // Canvas ships in Stable and Beta; without Synara Pro it stays listed, marked "Pro".
+  // Canvas ships in Stable and Beta; without Fhra Pro it stays listed, marked "Pro".
   if (id === "inbox") return availability.inboxAvailable;
   return true;
 }
@@ -188,7 +296,13 @@ export function resolveActiveRailShortcutKey(input: {
  */
 export function railItemShowsPanel(id: RailItemId): boolean {
   return (
-    id !== "canvas" && id !== "kanban" && id !== "tasks" && id !== "pullRequests" && id !== "inbox"
+    id !== "canvas" &&
+    id !== "kanban" &&
+    id !== "tasks" &&
+    id !== "pullRequests" &&
+    id !== "inbox" &&
+    id !== "skills" &&
+    id !== "plugins"
   );
 }
 
@@ -199,6 +313,8 @@ function matchesRoute(pathname: string, route: string): boolean {
 /** The route rail item that owns a pathname, or null for thread and chat-index routes. */
 export function railItemForPathname(pathname: string): RailRouteItemId | null {
   if (matchesRoute(pathname, "/canvas")) return "canvas";
+  if (matchesRoute(pathname, "/skills")) return "skills";
+  if (matchesRoute(pathname, "/plugins")) return "plugins";
   if (matchesRoute(pathname, "/inbox")) return "inbox";
   if (matchesRoute(pathname, "/kanban")) return "kanban";
   if (matchesRoute(pathname, "/tasks")) return "tasks";

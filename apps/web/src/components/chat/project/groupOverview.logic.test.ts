@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AutomationDefinition, ProjectId, type ProjectTask, ThreadId } from "@synara/contracts";
+import { AutomationDefinition, ProjectId, type ProjectTask, ThreadId } from "@fhra/contracts";
 
 import { useStore } from "../../../store";
 import type { SidebarThreadSummary } from "../../../types";
@@ -273,6 +273,23 @@ describe("buildGroupThreadRows", () => {
       groupProjectName: "My hub",
     });
     expect(row?.projectName).toBeNull();
+  });
+
+  it("carries a frozen role label when the work item maps the thread", () => {
+    const thread = makeThread();
+    const rows = (roleLabelByThreadId?: ReadonlyMap<ThreadId, string>) =>
+      buildGroupThreadRows({
+        threads: [thread],
+        taskByThreadId: new Map(),
+        indexArchivedThreadIds: new Set(),
+        pullRequests: new Map(),
+        projectNameById: new Map(),
+        groupProjectId: GROUP_ID,
+        groupProjectName: "My hub",
+        ...(roleLabelByThreadId ? { roleLabelByThreadId } : {}),
+      });
+    expect(rows()[0]?.roleLabel).toBeNull();
+    expect(rows(new Map([[thread.id, "Frontend"]]))[0]?.roleLabel).toBe("Frontend");
   });
 });
 

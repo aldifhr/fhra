@@ -1,4 +1,4 @@
-import { type ProjectId, type ProviderKind, type ThreadId, type TurnId } from "@synara/contracts";
+import { type ProjectId, type ProviderKind, type ThreadId, type TurnId } from "@fhra/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import {
   type CSSProperties,
@@ -78,7 +78,6 @@ import {
 } from "./composerPickerStyles";
 import { routeSplitBrowserPanelOpenRequest } from "./browserPanelOpenRequest";
 import { cn } from "~/lib/utils";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
 import { useTranslation } from "~/i18n";
 
 const SPLIT_PANE_PANEL_DEFAULT_WIDTH_PX = 22 * 16;
@@ -519,7 +518,7 @@ function SplitPaneSurface(props: {
 }
 
 // Module-level and shell-only: this surface only reads shell fields (title, projectId,
-// modelSelection, timestamps, sidechatSourceThreadId), so subscribing to full threads would
+// modelSelection, timestamps), so subscribing to full threads would
 // rebuild every thread's message/activity lists on each streaming flush for no benefit.
 const selectThreadShells = createThreadShellsSelector();
 
@@ -748,38 +747,6 @@ export function SplitChatSurface(props: { splitViewId: SplitViewId; routeThreadI
       ? threads.find((thread) => thread.id === closingLeaf.threadId)
       : null;
 
-    // Returning to a source discards the entire split. Keep its tree intact until
-    // navigation commits, so publishing leftover leaves cannot race the exit.
-    if (
-      closingThread?.sidechatSourceThreadId ||
-      (closingThread &&
-        isSidechatThread(closingThread) &&
-        closingThread.id !== activeSplitView.sourceThreadId)
-    ) {
-      const decision = resolveSplitPaneCloseDecision({
-        splitViewId: activeSplitView.id,
-        sourceThreadId: activeSplitView.sourceThreadId,
-        closingThreadId: closingLeaf?.threadId ?? null,
-        closingSidechatSourceThreadId: closingThread?.sidechatSourceThreadId ?? null,
-        closingSidechatContext: closingThread?.sidechatContext ?? null,
-        nextFocusedThreadId: null,
-        nextLeafCount: 0,
-      });
-      if (decision.kind !== "single-thread") return;
-      void navigate({
-        to: "/$threadId",
-        params: { threadId: decision.threadId },
-        replace: true,
-        search: (previous) => ({
-          ...stripDiffSearchParams(previous),
-          splitViewId: undefined,
-        }),
-      }).then(() => {
-        removeSplitView(decision.splitViewIdToRemove);
-      });
-      return;
-    }
-
     // Closing one of two panes collapses to the survivor and discards the split. Keep the
     // tree until navigation commits, because the store drops a split at once when its
     // survivor already anchors another split, which would leave no chat to land on.
@@ -812,7 +779,6 @@ export function SplitChatSurface(props: { splitViewId: SplitViewId; routeThreadI
       splitViewId: activeSplitView.id,
       sourceThreadId: activeSplitView.sourceThreadId,
       closingThreadId: closingLeaf?.threadId ?? null,
-      closingSidechatSourceThreadId: null,
       nextFocusedThreadId: nextThreadId,
       nextLeafCount: nextSplitView ? collectLeaves(nextSplitView.root).length : 0,
     });
@@ -880,13 +846,11 @@ export function SplitChatSurface(props: { splitViewId: SplitViewId; routeThreadI
 
   const selectableThreads = useMemo(
     () =>
-      threads
-        .filter((thread) => !isSidechatThread(thread))
-        .toSorted(
-          (left, right) =>
-            Date.parse(right.updatedAt ?? right.createdAt) -
-            Date.parse(left.updatedAt ?? left.createdAt),
-        ),
+      threads.toSorted(
+        (left, right) =>
+          Date.parse(right.updatedAt ?? right.createdAt) -
+          Date.parse(left.updatedAt ?? left.createdAt),
+      ),
     [threads],
   );
   const splitThreadIds = new Set(activeSplitView ? resolveSplitViewThreadIds(activeSplitView) : []);

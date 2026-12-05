@@ -1,4 +1,4 @@
-import type { ResolvedKeybindingsConfig } from "@synara/contracts";
+import type { ResolvedKeybindingsConfig } from "@fhra/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, type RefObject } from "react";
 

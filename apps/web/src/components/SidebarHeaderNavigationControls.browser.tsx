@@ -1,6 +1,6 @@
 import "../index.css";
 
-import type { DesktopCustomTitleBarState } from "@synara/contracts";
+import type { DesktopCustomTitleBarState } from "@fhra/contracts";
 import { useState, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
@@ -8,7 +8,6 @@ import { render } from "vitest-browser-react";
 
 import { useSyncDesktopTopBarTrafficLightGutterZoom } from "~/hooks/useDesktopTopBarGutter";
 import { deferred } from "~/lib/pullRequestReactQuery.testUtils";
-import { AppShellTopStrip } from "./AppShellTopStrip";
 import {
   SidebarHeaderNavigationControls,
   SidebarLeadingControlsDock,
@@ -269,17 +268,19 @@ describe("sidebar leading controls dock", () => {
           })
           .toEqual({ after: "drag", below: "drag" });
         for (const name of ["Toggle thread sidebar", "Back", "Forward"]) {
-          const rect = page
-            .getByRole("button", { name, exact: true })
-            .element()
-            .getBoundingClientRect();
-          expect(
-            nativeDragRegionAt(
-              screen.container,
-              rect.left + rect.width / 2,
-              rect.top + rect.height / 2,
-            ),
-          ).toBe("no-drag");
+          await expect
+            .poll(() => {
+              const rect = page
+                .getByRole("button", { name, exact: true })
+                .element()
+                .getBoundingClientRect();
+              return nativeDragRegionAt(
+                screen.container,
+                rect.left + rect.width / 2,
+                rect.top + rect.height / 2,
+              );
+            })
+            .toBe("no-drag");
         }
         await toggle.click();
         await expect
@@ -418,14 +419,18 @@ describe("sidebar leading controls dock", () => {
   });
 });
 
-// Drive the real root gutter writer and strip while the desktop bridge reply is pending.
+// Drive the real root gutter writer and a header right of the rail while the desktop
+// bridge reply is pending.
 function AsyncGnomeGutterShell() {
   useSyncDesktopTopBarTrafficLightGutterZoom();
   return (
     <SidebarProvider defaultOpen data-sidebar-layout="rail">
       <SidebarLeadingControlsDock routeColumn={null} railSlot={null}>
-        <div style={{ width: 350 }}>
-          <AppShellTopStrip />
+        <div
+          className="app-top-bar drag-region desktop-top-bar-traffic-light-gutter"
+          style={{ width: 350, paddingLeft: 16, transition: "none" }}
+        >
+          <SidebarLeadingControlsSlot />
         </div>
       </SidebarLeadingControlsDock>
     </SidebarProvider>
@@ -449,7 +454,7 @@ it("moves the docked toggle when the GNOME caption gutter arrives", async () => 
   });
   const view = await render(<AsyncGnomeGutterShell />);
   try {
-    const strip = view.container.querySelector<HTMLElement>(".app-shell-top-strip")!;
+    const strip = view.container.querySelector<HTMLElement>(".app-top-bar")!;
     const anchor = strip.querySelector<HTMLElement>("[aria-hidden='true']")!;
     const toggle = page.getByRole("button", { name: "Toggle thread sidebar" });
     await expect.element(toggle).toBeVisible();
@@ -465,7 +470,7 @@ it("moves the docked toggle when the GNOME caption gutter arrives", async () => 
       restartRequired: false,
       windowButtonLayout: { left: ["close", "minimize", "maximize"], right: [] },
     });
-    await expect.poll(() => getComputedStyle(strip).paddingLeft).toBe("138px");
+    await expect.poll(() => getComputedStyle(strip).paddingLeft).toBe("87px");
     const gutterX = anchor.getBoundingClientRect().left;
     expect(gutterX).toBeGreaterThan(initialX);
     await expect.poll(() => toggle.element().getBoundingClientRect().left).toBeCloseTo(gutterX);

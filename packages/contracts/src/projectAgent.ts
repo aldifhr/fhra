@@ -19,6 +19,7 @@ import {
   TurnId,
 } from "./baseSchemas";
 import { ModelSelection, ProviderStartOptions } from "./orchestration";
+import { HubRoleRoster } from "./hubRoles";
 import { HubWorkItem } from "./hubWork";
 
 export const PROJECT_AGENT_DOCUMENT_MAX_BYTES = 256 * 1024;
@@ -55,6 +56,8 @@ export const ProjectAgentWorkerRouting = Schema.Struct({
   providerOptions: Schema.optional(ProviderStartOptions),
   environment: Schema.optional(Schema.Literals(["local", "worktree"])),
   runtimeMode: Schema.optional(Schema.Literals(["approval-required", "full-access"])),
+  /** Fixed roles the coordinator may route work to. Absent or empty disables role routing. */
+  roles: Schema.optional(HubRoleRoster),
 });
 export type ProjectAgentWorkerRouting = typeof ProjectAgentWorkerRouting.Type;
 
@@ -401,7 +404,7 @@ export const ProjectManagedWorker = Schema.Struct({
   /** Command id that requested the current turn — provenance for
    * `activeTurnOrigin`. */
   activeTurnCommandId: Schema.NullOr(Schema.String),
-  /** Latest structured `synara_project_report_result` summary; the settle row
+  /** Latest structured `fhra_project_report_result` summary; the settle row
    * and batch roll-up prefer it over the generic outcome phrase. */
   resultSummary: Schema.NullOr(Schema.String),
   resultAt: Schema.NullOr(IsoDateTime),
@@ -489,6 +492,8 @@ export const ProjectAgentSummary = Schema.Struct({
   hasGoal: Schema.optional(Schema.Boolean),
   /** instructions.md differs from the seeded default. */
   instructionsConfigured: Schema.optional(Schema.Boolean),
+  /** Hub worker roles, so the coordinator composer can autocomplete `@Role`. */
+  hubRoles: Schema.optional(HubRoleRoster),
 });
 export type ProjectAgentSummary = typeof ProjectAgentSummary.Type;
 

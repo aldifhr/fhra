@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 function temporaryDirectory(): string {
-  const directory = FS.mkdtempSync(Path.join(OS.tmpdir(), "synara-linux-icon-"));
+  const directory = FS.mkdtempSync(Path.join(OS.tmpdir(), "fhra-linux-icon-"));
   temporaryDirectories.push(directory);
   return directory;
 }
@@ -35,7 +35,7 @@ function temporaryDirectory(): string {
 function desktopEntry(iconLine: string): string {
   // Mirrors the installed Beta entry: the icon belongs to the desktop entry group, while the
   // trailing Uninstall action carries the trash icon.
-  return `[Desktop Entry]\nType=Application\nName=Synara Beta\n${iconLine}\n[Desktop Action Uninstall]\nName=Move to Trash\nIcon=user-trash\n`;
+  return `[Desktop Entry]\nType=Application\nName=Fhra Beta\n${iconLine}\n[Desktop Action Uninstall]\nName=Move to Trash\nIcon=user-trash\n`;
 }
 
 function writeDesktopEntry(directory: string, fileName: string, contents: string): void {
@@ -46,19 +46,19 @@ function writeDesktopEntry(directory: string, fileName: string, contents: string
 
 describe("desktopEntryIconName", () => {
   it("reads the icon name of the desktop entry group only", () => {
-    expect(desktopEntryIconName(desktopEntry("Icon=synara-beta"))).toBe("synara-beta");
-    expect(desktopEntryIconName(desktopEntry("Icon= synara-beta "))).toBe("synara-beta");
-    expect(desktopEntryIconName(desktopEntry("Icon=synara-beta").replace(/\n/g, "\r\n"))).toBe(
-      "synara-beta",
+    expect(desktopEntryIconName(desktopEntry("Icon=fhra-beta"))).toBe("fhra-beta");
+    expect(desktopEntryIconName(desktopEntry("Icon= fhra-beta "))).toBe("fhra-beta");
+    expect(desktopEntryIconName(desktopEntry("Icon=fhra-beta").replace(/\n/g, "\r\n"))).toBe(
+      "fhra-beta",
     );
   });
 
   it("gives up when the entry has no theme name to cover", () => {
     // An absolute path is a private file, and a relative one is not a theme lookup name.
-    expect(desktopEntryIconName(desktopEntry("Icon=/home/gabriel/.icons/synara.png"))).toBeNull();
-    expect(desktopEntryIconName(desktopEntry("Icon=./synara.png"))).toBeNull();
-    expect(desktopEntryIconName(desktopEntry("Icon=icons/synara"))).toBeNull();
-    expect(desktopEntryIconName(desktopEntry("Name=Synara Beta"))).toBeNull();
+    expect(desktopEntryIconName(desktopEntry("Icon=/home/gabriel/.icons/fhra.png"))).toBeNull();
+    expect(desktopEntryIconName(desktopEntry("Icon=./fhra.png"))).toBeNull();
+    expect(desktopEntryIconName(desktopEntry("Icon=icons/fhra"))).toBeNull();
+    expect(desktopEntryIconName(desktopEntry("Name=Fhra Beta"))).toBeNull();
   });
 });
 
@@ -66,8 +66,8 @@ describe("resolveLinuxDesktopIconName", () => {
   it("prefers the data home over the data dirs", () => {
     const dataHome = temporaryDirectory();
     const dataDir = temporaryDirectory();
-    const betaFile = "synara-beta.desktop";
-    writeDesktopEntry(dataDir, betaFile, desktopEntry("Icon=synara-beta"));
+    const betaFile = "fhra-beta.desktop";
+    writeDesktopEntry(dataDir, betaFile, desktopEntry("Icon=fhra-beta"));
     const env = { XDG_DATA_HOME: dataHome, XDG_DATA_DIRS: `/nonexistent:${dataDir}` };
     const homeDir = temporaryDirectory();
 
@@ -77,9 +77,9 @@ describe("resolveLinuxDesktopIconName", () => {
         homeDir,
         flavor: "beta",
       }),
-    ).toBe("synara-beta");
+    ).toBe("fhra-beta");
 
-    writeDesktopEntry(dataHome, betaFile, desktopEntry("Icon=synara-beta-custom"));
+    writeDesktopEntry(dataHome, betaFile, desktopEntry("Icon=fhra-beta-custom"));
     expect(
       resolveLinuxDesktopIconName({
         env,
@@ -92,9 +92,9 @@ describe("resolveLinuxDesktopIconName", () => {
   it("keeps the entry it finds first authoritative", () => {
     const dataHome = temporaryDirectory();
     const dataDir = temporaryDirectory();
-    const stableFile = "synara.desktop";
+    const stableFile = "fhra.desktop";
     writeDesktopEntry(dataHome, stableFile, desktopEntry("Icon=/tmp/custom.png"));
-    writeDesktopEntry(dataDir, stableFile, desktopEntry("Icon=synara"));
+    writeDesktopEntry(dataDir, stableFile, desktopEntry("Icon=fhra"));
 
     expect(
       resolveLinuxDesktopIconName({
@@ -111,10 +111,10 @@ describe("resolveLinuxDesktopIconName", () => {
     const env = { XDG_DATA_HOME: dataHome, XDG_DATA_DIRS: dataDir };
     const homeDir = temporaryDirectory();
     const flavors = [
-      ["production", "synara"],
-      ["beta", "synara-beta"],
-      ["canary", "synara-canary"],
-      ["cua", "synara-cua"],
+      ["production", "fhra"],
+      ["beta", "fhra-beta"],
+      ["canary", "fhra-canary"],
+      ["cua", "fhra-cua"],
     ] as const;
     for (const [, iconName] of flavors) {
       writeDesktopEntry(dataHome, `${iconName}.desktop`, desktopEntry(`Icon=${iconName}`));
@@ -138,8 +138,8 @@ describe("resolveLinuxDesktopIconName", () => {
         ),
       ).toBe(flavor);
     }
-    for (const sharedIcon of ["synara", "synara-beta", "firefox"]) {
-      writeDesktopEntry(dataHome, "synara-canary.desktop", desktopEntry(`Icon=${sharedIcon}`));
+    for (const sharedIcon of ["fhra", "fhra-beta", "firefox"]) {
+      writeDesktopEntry(dataHome, "fhra-canary.desktop", desktopEntry(`Icon=${sharedIcon}`));
       expect(resolveLinuxDesktopIconName({ env, homeDir, flavor: "canary" })).toBeNull();
     }
   });
@@ -177,14 +177,14 @@ describe("linuxDataHome", () => {
 });
 
 describe("persistLinuxAppIcon", () => {
-  const iconPathFor = (dataHome: string, size: number, iconName = "synara-beta") =>
+  const iconPathFor = (dataHome: string, size: number, iconName = "fhra-beta") =>
     Path.join(dataHome, "icons", "hicolor", `${size}x${size}`, "apps", `${iconName}.png`);
 
   it("writes every declared size under the entry's own icon name", () => {
     const dataHome = temporaryDirectory();
     const changed = persistLinuxAppIcon({
       dataHome,
-      iconName: "synara-beta",
+      iconName: "fhra-beta",
       renderPng: (size) => Buffer.from(`png-${size}`),
     });
 
@@ -192,20 +192,20 @@ describe("persistLinuxAppIcon", () => {
     for (const size of LINUX_APP_ICON_SIZES) {
       expect(FS.readFileSync(iconPathFor(dataHome, size), "utf8")).toBe(`png-${size}`);
     }
-    expect(FS.readdirSync(Path.dirname(iconPathFor(dataHome, 256)))).toEqual(["synara-beta.png"]);
+    expect(FS.readdirSync(Path.dirname(iconPathFor(dataHome, 256)))).toEqual(["fhra-beta.png"]);
   });
 
   it("leaves unchanged artwork alone so icon caches are not invalidated", () => {
     const dataHome = temporaryDirectory();
     const renderPng = (size: number) => Buffer.from(`png-${size}`);
 
-    expect(persistLinuxAppIcon({ dataHome, iconName: "synara-beta", renderPng })).toBe(true);
-    expect(persistLinuxAppIcon({ dataHome, iconName: "synara-beta", renderPng })).toBe(false);
+    expect(persistLinuxAppIcon({ dataHome, iconName: "fhra-beta", renderPng })).toBe(true);
+    expect(persistLinuxAppIcon({ dataHome, iconName: "fhra-beta", renderPng })).toBe(false);
 
     expect(
       persistLinuxAppIcon({
         dataHome,
-        iconName: "synara-beta",
+        iconName: "fhra-beta",
         renderPng: (size) => Buffer.from(`next-${size}`),
       }),
     ).toBe(true);
@@ -226,7 +226,7 @@ describe("persistLinuxAppIcon", () => {
 });
 
 describe("syncLinuxAppImageDesktopEntry", () => {
-  function launchedAppImage(fileName = "Synara-1.7.0-x86_64.AppImage") {
+  function launchedAppImage(fileName = "Fhra-1.7.0-x86_64.AppImage") {
     const downloads = temporaryDirectory();
     const appImage = Path.join(downloads, fileName);
     FS.writeFileSync(appImage, "");
@@ -238,7 +238,7 @@ describe("syncLinuxAppImageDesktopEntry", () => {
       dataHome,
       dataDir,
       homeDir: temporaryDirectory(),
-      execPath: Path.join(appDir, "synara"),
+      execPath: Path.join(appDir, "fhra"),
       env: { APPIMAGE: appImage, APPDIR: appDir, XDG_DATA_HOME: dataHome, XDG_DATA_DIRS: dataDir },
     };
   }
@@ -250,11 +250,11 @@ describe("syncLinuxAppImageDesktopEntry", () => {
     const launch = launchedAppImage();
     const result = syncLinuxAppImageDesktopEntry({ ...launch, flavor: "production" });
 
-    expect(result).toEqual({ status: "written", path: entryPath(launch.dataHome, "synara") });
-    const contents = FS.readFileSync(entryPath(launch.dataHome, "synara"), "utf8");
-    expect(contents).toContain("[Desktop Entry]\nType=Application\nName=Synara\n");
+    expect(result).toEqual({ status: "written", path: entryPath(launch.dataHome, "fhra") });
+    const contents = FS.readFileSync(entryPath(launch.dataHome, "fhra"), "utf8");
+    expect(contents).toContain("[Desktop Entry]\nType=Application\nName=Fhra\n");
     expect(contents).toContain(`Exec="${launch.appImage}" %U\n`);
-    expect(contents).toContain("Icon=synara\nStartupWMClass=synara\n");
+    expect(contents).toContain("Icon=fhra\nStartupWMClass=fhra\n");
     expect(contents).toContain("NoDisplay=true\n");
     expect(
       resolveLinuxDesktopIconName({
@@ -262,7 +262,7 @@ describe("syncLinuxAppImageDesktopEntry", () => {
         homeDir: launch.homeDir,
         flavor: "production",
       }),
-    ).toBe("synara");
+    ).toBe("fhra");
 
     expect(syncLinuxAppImageDesktopEntry({ ...launch, flavor: "production" }).status).toBe(
       "unchanged",
@@ -272,7 +272,7 @@ describe("syncLinuxAppImageDesktopEntry", () => {
   it("follows the AppImage when it moves, as after an update", () => {
     const launch = launchedAppImage();
     syncLinuxAppImageDesktopEntry({ ...launch, flavor: "production" });
-    const moved = Path.join(Path.dirname(launch.appImage), "Synara-1.7.1-x86_64.AppImage");
+    const moved = Path.join(Path.dirname(launch.appImage), "Fhra-1.7.1-x86_64.AppImage");
     FS.renameSync(launch.appImage, moved);
 
     const result = syncLinuxAppImageDesktopEntry({
@@ -282,7 +282,7 @@ describe("syncLinuxAppImageDesktopEntry", () => {
     });
 
     expect(result.status).toBe("written");
-    expect(FS.readFileSync(entryPath(launch.dataHome, "synara"), "utf8")).toContain(
+    expect(FS.readFileSync(entryPath(launch.dataHome, "fhra"), "utf8")).toContain(
       `Exec="${moved}" %U\n`,
     );
   });
@@ -290,17 +290,17 @@ describe("syncLinuxAppImageDesktopEntry", () => {
   it("keeps each flavor in its own entry", () => {
     const launch = launchedAppImage();
     const flavors = [
-      ["production", "synara", "Synara"],
-      ["beta", "synara-beta", "Synara Beta"],
-      ["remote", "synara-remote", "Synara Remote"],
+      ["production", "fhra", "Fhra"],
+      ["beta", "fhra-beta", "Fhra Beta"],
+      ["remote", "fhra-remote", "Fhra Remote"],
     ] as const;
     for (const [flavor] of flavors) {
       expect(syncLinuxAppImageDesktopEntry({ ...launch, flavor }).status).toBe("written");
     }
     expect(FS.readdirSync(Path.join(launch.dataHome, "applications")).toSorted()).toEqual([
-      "synara-beta.desktop",
-      "synara-remote.desktop",
-      "synara.desktop",
+      "fhra-beta.desktop",
+      "fhra-remote.desktop",
+      "fhra.desktop",
     ]);
     for (const [, name, displayName] of flavors) {
       const contents = FS.readFileSync(entryPath(launch.dataHome, name), "utf8");
@@ -314,9 +314,9 @@ describe("syncLinuxAppImageDesktopEntry", () => {
     const cases = [
       { ...launch, env: { ...launch.env, APPIMAGE: undefined } },
       { ...launch, env: { ...launch.env, APPDIR: undefined } },
-      { ...launch, env: { ...launch.env, APPIMAGE: "relative/Synara.AppImage" } },
-      // An APPIMAGE inherited from another AppImage while Synara runs from elsewhere.
-      { ...launch, execPath: "/opt/Synara/synara" },
+      { ...launch, env: { ...launch.env, APPIMAGE: "relative/Fhra.AppImage" } },
+      // An APPIMAGE inherited from another AppImage while Fhra runs from elsewhere.
+      { ...launch, execPath: "/opt/Fhra/fhra" },
       { ...launch, env: { ...launch.env, APPIMAGE: `${launch.appImage}.missing` } },
     ];
     for (const input of cases) {
@@ -330,35 +330,35 @@ describe("syncLinuxAppImageDesktopEntry", () => {
 
   it("never replaces an entry it did not write", () => {
     const launch = launchedAppImage();
-    const userEntry = desktopEntry("Icon=synara");
-    writeDesktopEntry(launch.dataHome, "synara.desktop", userEntry);
+    const userEntry = desktopEntry("Icon=fhra");
+    writeDesktopEntry(launch.dataHome, "fhra.desktop", userEntry);
 
     expect(syncLinuxAppImageDesktopEntry({ ...launch, flavor: "production" })).toEqual({
       status: "skipped",
       reason: "foreign-entry",
     });
-    expect(FS.readFileSync(entryPath(launch.dataHome, "synara"), "utf8")).toBe(userEntry);
+    expect(FS.readFileSync(entryPath(launch.dataHome, "fhra"), "utf8")).toBe(userEntry);
   });
 
   it("steps aside, removing only its own entry, for an integrated or system entry", () => {
     const integrated = launchedAppImage();
     syncLinuxAppImageDesktopEntry({ ...integrated, flavor: "production" });
     // AppImage integrators rename the entry but keep the packaged StartupWMClass.
-    const integratorEntry = `[Desktop Entry]\nType=Application\nName=Synara\nIcon=/home/u/.local/share/icons/synara.png\nStartupWMClass=synara\n`;
-    writeDesktopEntry(integrated.dataHome, "gearlever_synara_8f3a1c.desktop", integratorEntry);
+    const integratorEntry = `[Desktop Entry]\nType=Application\nName=Fhra\nIcon=/home/u/.local/share/icons/fhra.png\nStartupWMClass=fhra\n`;
+    writeDesktopEntry(integrated.dataHome, "gearlever_fhra_8f3a1c.desktop", integratorEntry);
     writeDesktopEntry(
       integrated.dataHome,
       "beta.desktop",
-      desktopEntry("StartupWMClass=synara-beta"),
+      desktopEntry("StartupWMClass=fhra-beta"),
     );
 
     expect(syncLinuxAppImageDesktopEntry({ ...integrated, flavor: "production" })).toEqual({
       status: "removed",
-      path: entryPath(integrated.dataHome, "synara"),
+      path: entryPath(integrated.dataHome, "fhra"),
     });
     expect(FS.readdirSync(Path.join(integrated.dataHome, "applications")).toSorted()).toEqual([
       "beta.desktop",
-      "gearlever_synara_8f3a1c.desktop",
+      "gearlever_fhra_8f3a1c.desktop",
     ]);
     expect(syncLinuxAppImageDesktopEntry({ ...integrated, flavor: "production" })).toEqual({
       status: "skipped",
@@ -366,7 +366,7 @@ describe("syncLinuxAppImageDesktopEntry", () => {
     });
 
     const system = launchedAppImage();
-    writeDesktopEntry(system.dataDir, "synara-beta.desktop", desktopEntry("Icon=synara-beta"));
+    writeDesktopEntry(system.dataDir, "fhra-beta.desktop", desktopEntry("Icon=fhra-beta"));
     expect(syncLinuxAppImageDesktopEntry({ ...system, flavor: "beta" })).toEqual({
       status: "skipped",
       reason: "foreign-entry",
@@ -385,7 +385,7 @@ describe("syncLinuxAppImageDesktopEntry", () => {
 
     expect(syncLinuxAppImageDesktopEntry({ ...launch, flavor: "beta" })).toEqual({
       status: "removed",
-      path: entryPath(launch.dataHome, "synara-beta"),
+      path: entryPath(launch.dataHome, "fhra-beta"),
     });
     expect(syncLinuxAppImageDesktopEntry({ ...launch, flavor: "beta" })).toEqual({
       status: "skipped",
@@ -394,7 +394,7 @@ describe("syncLinuxAppImageDesktopEntry", () => {
   });
 
   it("refuses an AppImage path that would break the entry onto a new line", () => {
-    const launch = launchedAppImage("Synara\nExec=evil.AppImage");
+    const launch = launchedAppImage("Fhra\nExec=evil.AppImage");
     expect(syncLinuxAppImageDesktopEntry({ ...launch, flavor: "production" })).toEqual({
       status: "skipped",
       reason: "unsafe-path",
@@ -404,11 +404,11 @@ describe("syncLinuxAppImageDesktopEntry", () => {
 
 describe("desktopExecArgument", () => {
   it("quotes reserved characters and escapes percent signs", () => {
-    expect(desktopExecArgument("/home/u/My Apps/Synara.AppImage")).toBe(
-      '"/home/u/My Apps/Synara.AppImage"',
+    expect(desktopExecArgument("/home/u/My Apps/Fhra.AppImage")).toBe(
+      '"/home/u/My Apps/Fhra.AppImage"',
     );
     // Exec quoting escapes `"`, backquote, `$` and `\`; the value escape then doubles each `\`.
     expect(desktopExecArgument('/a"b`c$d\\e')).toBe('"/a\\\\"b\\\\`c\\\\$d\\\\\\\\e"');
-    expect(desktopExecArgument("/apps/100%/Synara.AppImage")).toBe('"/apps/100%%/Synara.AppImage"');
+    expect(desktopExecArgument("/apps/100%/Fhra.AppImage")).toBe('"/apps/100%%/Fhra.AppImage"');
   });
 });

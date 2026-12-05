@@ -1,6 +1,6 @@
 // FILE: EmptyChatBackdrop.tsx
-// Purpose: Dithered backdrop behind the empty chat landing, in fine accent dots: the
-//          onboarding's temple scene (still), or soft drifting gradient waves. Clicks on
+// Purpose: Dithered backdrop behind the empty chat landing, in fine accent dots: wide rings
+//          sweeping up from below the composer, or soft drifting gradient waves. Clicks on
 //          empty space send a ripple.
 // Layer: Web UI decoration (aria-hidden, pointer-events none, hidden for forced colors and
 //        high contrast, ripples off under reduced motion)
@@ -12,79 +12,20 @@ import { type CSSProperties, useEffect, useRef } from "react";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useTheme } from "~/hooks/useTheme";
 
-// One canvas pixel per dot cell; the GPU scales it up and a dot mask cuts it into dots
-// (radius per theme in SCENE_LEVELS).
+// One canvas pixel per dot cell; the GPU scales it up and a dot mask cuts it into dots.
 const CELL_PX = 2;
-// The temple scene the onboarding landscape is drawn from, dithered by its brightness.
-const SCENE_SRC = "/chat/empty-chat-scene.jpg";
-const SCENE_MIN_WIDTH_PX = 1600;
-const SCENE_ASPECT = 9 / 16;
-// Softens the source's own dot pattern so it does not beat against the dither grid.
-const SCENE_BLUR_CELLS = 0.6;
-// Levels, per theme. Dots follow the scene's tone: below LOW leaves no dots, above
-// HIGH is full, and MAX caps coverage so the brightest areas keep some air. The scene fades
-// in between FADEFROM and FADE (shares of its height); below THINFROM (share of the pane
-// height) density eases down to THINTO at the bottom. DOT is the dot radius in px. INVERT
-// inks darkness instead of brightness; BLUR softens the source (cells); SHARPEN is the
-// unsharp-mask amount against a wide blur, which outlines shapes.
-const SHARPEN_RADIUS_CELLS = 4;
-// Light-mode temple: fade the top in by dot opacity, not dot count, so the sky blends into
-// the page with no band (thinning would leave stray dots that the cleanup removes).
-// Light temple: how far the dot colour moves toward white, and the paper wash strength
-// (percent of the accent) behind the dots.
-const LIGHT_INK_SOFTEN = 0.28;
-const LIGHT_PAPER_PERCENT = 9;
-const LIGHT_SKY_MASK = "linear-gradient(to bottom, transparent 0%, #000 42%)";
-// The sunlit ground just below the temple outshines the rest; ease it down slightly.
-// [x, y] in pane fractions, [rx, ry] radii in pane fractions, and how much to remove.
-const GROUND_DIM = { x: 0.55, y: 0.6, rx: 0.16, ry: 0.07, amount: 0.18 } as const;
-const SCENE_LEVELS = {
-  dark: {
-    low: 0.14,
-    high: 0.9,
-    max: 0.85,
-    fadeFrom: 0,
-    fade: 0.12,
-    thinFrom: 1,
-    thinTo: 1,
-    dot: 0.8,
-    invert: false,
-    blur: SCENE_BLUR_CELLS,
-    sharpen: 0,
-    sharpenFrom: 0,
-    sharpenTo: 0,
-    thinRight: 0,
-    quietFloor: 0.6,
-  },
-  // Light inks the shadows, like print. An unsharp mask outlines the columns, roof and
-  // hills, and a steep curve keeps the ink crisp.
-  light: {
-    low: 0.6,
-    high: 0.8,
-    max: 1,
-    // The inverted sky inks heavily; the canvas mask fades it in (see LIGHT_SKY_MASK).
-    fadeFrom: 0,
-    fade: 0.12,
-    thinFrom: 0.7,
-    thinTo: 0.7,
-    dot: 1,
-    invert: true,
-    blur: 0.3,
-    sharpen: 1.6,
-    // The sky keeps no sharpening (its texture turns to noise); it ramps in above the roof.
-    sharpenFrom: 0.24,
-    sharpenTo: 0.36,
-    // Extra thinning toward the bottom-right corner, where the hills are darkest.
-    thinRight: 0.45,
-    quietFloor: 0.6,
-  },
-} as const;
-// Dimmed zones behind marked landing elements: padding and soft edge width (how much of the
-// scene stays inside is per theme, `quietFloor`; dimmed rather than erased).
-// The landing controls (project and environment chips) sit over the foreground too.
+// Dot radius per theme (px), where the dot mask cuts each cell.
+const DOT_RADIUS = { dark: 0.8, light: 1 } as const;
+// How much of the field's dots survive behind the landing text and controls (dimmed rather
+// than erased, so the backdrop stays one continuous field).
+const QUIET_FLOOR = 0.6;
+// Dimmed zones behind marked landing elements: padding and soft edge width. The landing
+// controls (project and environment chips) sit over the field too.
 const QUIET_SELECTOR = "[data-empty-chat-backdrop-quiet], [data-empty-landing-controls]";
 const QUIET_PADDING_PX = 12;
 const QUIET_FEATHER_PX = 72;
+// Faintest dot opacity at a field's fringe, where its density fades out.
+const DOT_MIN_OPACITY = 0.2;
 const RIPPLE_SPEED_PX_PER_MS = 0.5;
 const RIPPLE_BAND_PX = 26;
 const RIPPLE_LIFETIME_MS = 2400;
@@ -99,10 +40,8 @@ const RIPPLE_TROUGH_LAG_PX = 30;
 // Cells farther than this from a ring's radius are untouched by it.
 const RIPPLE_REACH_PX = RIPPLE_BAND_PX * 2.5 + RIPPLE_WOBBLE_PX + RIPPLE_TROUGH_LAG_PX;
 const MAX_RIPPLES = 4;
-// Below this ripple contribution a cell shows the still picture's dot.
+// Below this ripple contribution a cell shows the field's own dither.
 const RIPPLE_SETTLED = 0.04;
-// A dot with no other dot within this many cells counts as stray and is dropped.
-const STRAY_RADIUS_CELLS = 2;
 const RIPPLE_FRAME_INTERVAL_MS = 1000 / 40;
 // Decoration must never compete with opening a thread: build the field in an idle slot.
 const START_DELAY_MS = 400;
@@ -140,12 +79,14 @@ interface CellRect {
   y1: number;
 }
 
-interface GradientField {
-  // Static part per cell: the top glow, its falloff and the quiet zones, 0..1.
+// A moving field: what the animated styles hold while their dots diffuse.
+interface MotionField {
+  // Static part per cell: a glow or a falloff, times the quiet zones, 0..1.
   base: Float32Array;
-  // Rows below this hold no glow, so frames skip them.
+  // Rows below this hold nothing, so frames skip them.
   activeRows: number;
-  // Motion sampled on a coarse lattice each frame and interpolated per cell.
+  // Motion sampled every `step` cells each frame and interpolated per cell.
+  step: number;
   lattice: Float32Array;
   latticeCols: number;
   latticeRows: number;
@@ -154,13 +95,11 @@ interface GradientField {
 interface Field {
   cols: number;
   rows: number;
-  // Dot density per cell, 0..255 (rewritten every frame for the moving gradient).
+  // Dot density per cell, 0..255 (rewritten every frame for a moving field).
   density: Uint8Array;
-  // The still picture's dots (1 = on); null draws the ordered dither from `density` live.
-  dots: Uint8Array | null;
-  // Dots fade in opacity with their density (the gradient's soft edge).
-  fadeOpacity: boolean;
-  gradient: GradientField | null;
+  // Density (0..255) at the field's full strength, which sets the dot opacity.
+  peak: number;
+  motion: MotionField;
   image: ImageData;
 }
 
@@ -172,16 +111,6 @@ function scheduleIdle(callback: () => void): () => void {
   }
   const id = setTimeout(callback, 0);
   return () => clearTimeout(id);
-}
-
-function loadImage(src: string): Promise<HTMLImageElement | null> {
-  const image = new Image();
-  image.decoding = "async";
-  image.src = src;
-  return image.decode().then(
-    () => image,
-    () => null,
-  );
 }
 
 function smoothstep(edge0: number, edge1: number, value: number): number {
@@ -240,85 +169,6 @@ function quietFactor(x: number, y: number, zones: readonly DOMRect[], floor: num
   return floor + (1 - floor) * factor;
 }
 
-// Dot density per cell (0..255), from the scene's brightness (darkness when inverted).
-function buildDensity(
-  scene: HTMLImageElement,
-  cols: number,
-  rows: number,
-  isDark: boolean,
-  zones: readonly DOMRect[],
-): Uint8Array | null {
-  const canvas = document.createElement("canvas");
-  canvas.width = cols;
-  canvas.height = rows;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return null;
-  const width = cols * CELL_PX;
-  const height = rows * CELL_PX;
-  // Cover the pane: tall panes scale the scene up so it never ends below the top edge.
-  const sceneWidth = Math.max(width, SCENE_MIN_WIDTH_PX, height / SCENE_ASPECT);
-  const sceneHeight = sceneWidth * SCENE_ASPECT;
-  const left = (width - sceneWidth) / 2;
-  const top = height - sceneHeight;
-  const levels = isDark ? SCENE_LEVELS.dark : SCENE_LEVELS.light;
-  const draw = (blurCells: number) => {
-    ctx.clearRect(0, 0, cols, rows);
-    ctx.filter = `blur(${blurCells}px)`;
-    ctx.drawImage(
-      scene,
-      left / CELL_PX,
-      top / CELL_PX,
-      sceneWidth / CELL_PX,
-      sceneHeight / CELL_PX,
-    );
-    return ctx.getImageData(0, 0, cols, rows).data;
-  };
-  ctx.imageSmoothingQuality = "high";
-  const pixels = draw(levels.blur);
-  const wide = levels.sharpen > 0 ? draw(SHARPEN_RADIUS_CELLS) : null;
-  // Release the scratch backing store right away.
-  canvas.width = 0;
-  canvas.height = 0;
-  const density = new Uint8Array(cols * rows);
-  const fadeStart = top + sceneHeight * levels.fadeFrom;
-  const fadeEnd = top + sceneHeight * levels.fade;
-  for (let row = 0; row < rows; row += 1) {
-    const y = row * CELL_PX + CELL_PX / 2;
-    const thin = 1 - (1 - levels.thinTo) * smoothstep(height * levels.thinFrom, height, y);
-    // The darkest hills sit in the lower half; thin them from the middle down.
-    const rowBottom = smoothstep(height * 0.45, height * 0.8, y);
-    const sharpen =
-      levels.sharpen *
-      smoothstep(top + sceneHeight * levels.sharpenFrom, top + sceneHeight * levels.sharpenTo, y);
-    const fade = smoothstep(fadeStart, fadeEnd, y) * thin;
-    if (fade === 0) continue;
-    for (let col = 0; col < cols; col += 1) {
-      const index = row * cols + col;
-      const base = index * 4;
-      if (pixels[base + 3] === 0) continue;
-      let luminance =
-        (0.2126 * pixels[base]! + 0.7152 * pixels[base + 1]! + 0.0722 * pixels[base + 2]!) / 255;
-      if (wide) {
-        const around =
-          (0.2126 * wide[base]! + 0.7152 * wide[base + 1]! + 0.0722 * wide[base + 2]!) / 255;
-        luminance += sharpen * (luminance - around);
-      }
-      const tone = smoothstep(levels.low, levels.high, levels.invert ? 1 - luminance : luminance);
-      if (tone === 0) continue;
-      const right =
-        levels.thinRight > 0
-          ? 1 - levels.thinRight * rowBottom * smoothstep(width * 0.35, width * 0.85, col * CELL_PX)
-          : 1;
-      const gx = (col * CELL_PX - width * GROUND_DIM.x) / (width * GROUND_DIM.rx);
-      const gy = (y - height * GROUND_DIM.y) / (height * GROUND_DIM.ry);
-      const ground = 1 - GROUND_DIM.amount * Math.exp(-(gx * gx + gy * gy));
-      const quiet = zones.length > 0 ? quietFactor(col * CELL_PX, y, zones, levels.quietFloor) : 1;
-      density[index] = Math.round(255 * levels.max * tone * fade * quiet * right * ground);
-    }
-  }
-  return density;
-}
-
 // Gradient style: a soft accent glow along the top that fades into the background, broken
 // into gentle patches by smooth value noise, with soft wave bands rolling through it. No
 // shape. It moves like the old ASCII field: patches drift and the bands travel.
@@ -334,9 +184,7 @@ const GRADIENT_PATCHINESS = 0.85;
 // Below this share of the pane height there is nothing.
 const GRADIENT_FLOOR_Y = 0.6;
 const GRADIENT_MAX_DENSITY = 0.62;
-// Faintest dot opacity at the fringe of the glow.
-const GRADIENT_MIN_OPACITY = 0.2;
-// Peak strength of the haze behind the dots, in percent of the accent.
+// Peak strength of the haze behind the gradient's dots, in percent of the accent.
 const GRADIENT_HAZE_PERCENT = 18;
 // Fixed seed: the pattern stays the same across resizes and reloads.
 const GRADIENT_SEED = 17;
@@ -352,9 +200,9 @@ const GRADIENT_WAVE_SPEED = 0.55;
 const GRADIENT_WAVE_DEPTH = 0.38;
 // The motion is sampled every N cells and interpolated between; patches are far larger.
 const GRADIENT_LATTICE_CELLS = 6;
-// Redraw cadence: slower once input stops, like the old ASCII field.
-const GRADIENT_FRAME_INTERVAL_MS = 1000 / 15;
-const GRADIENT_IDLE_FRAME_INTERVAL_MS = 1000 / 6;
+// Redraw cadence for the moving styles: slower once input stops, like the old ASCII field.
+const MOTION_FRAME_INTERVAL_MS = 1000 / 15;
+const MOTION_IDLE_FRAME_INTERVAL_MS = 1000 / 6;
 const INPUT_IDLE_AFTER_MS = 5000;
 
 function hash2(x: number, y: number): number {
@@ -380,7 +228,7 @@ function buildGradientField(
   rows: number,
   zones: readonly DOMRect[],
   quietFloor: number,
-): GradientField {
+): MotionField {
   const width = cols * CELL_PX;
   const height = rows * CELL_PX;
   // The glow uses squared distance, so scale the falloff once per blob.
@@ -415,6 +263,7 @@ function buildGradientField(
   return {
     base,
     activeRows,
+    step: GRADIENT_LATTICE_CELLS,
     lattice: new Float32Array(latticeCols * latticeRows),
     latticeCols,
     latticeRows,
@@ -422,10 +271,8 @@ function buildGradientField(
 }
 
 // Writes the gradient's density for time `seconds`: drifting patches times rolling bands.
-function writeGradientDensity(field: Field, gradient: GradientField, seconds: number) {
-  const { cols, density } = field;
-  const { base, activeRows, lattice, latticeCols, latticeRows } = gradient;
-  const step = GRADIENT_LATTICE_CELLS;
+function writeGradientDensity(field: Field, motion: MotionField, seconds: number) {
+  const { lattice, latticeCols, latticeRows, step } = motion;
   const patchDx = seconds * GRADIENT_PATCH_DRIFT.x;
   const patchDy = seconds * GRADIENT_PATCH_DRIFT.y;
   const detailDx = seconds * GRADIENT_DETAIL_DRIFT.x;
@@ -447,6 +294,14 @@ function writeGradientDensity(field: Field, gradient: GradientField, seconds: nu
         patch * (1 - GRADIENT_WAVE_DEPTH + GRADIENT_WAVE_DEPTH * band);
     }
   }
+  writeLatticeDensity(field, motion);
+}
+
+// Spreads a moving style's lattice (sampled every few cells) over its static base field, so
+// every cell gets the density its base and its motion call for.
+function writeLatticeDensity(field: Field, motion: MotionField) {
+  const { cols, density, peak } = field;
+  const { base, activeRows, lattice, latticeCols, latticeRows, step } = motion;
   for (let row = 0; row < activeRows; row += 1) {
     const ly = Math.floor(row / step);
     const fy = (row - ly * step) / step;
@@ -464,16 +319,105 @@ function writeGradientDensity(field: Field, gradient: GradientField, seconds: nu
       const lx1 = Math.min(lx + 1, latticeCols - 1);
       const upper = lattice[top + lx]! + (lattice[top + lx1]! - lattice[top + lx]!) * fx;
       const lower = lattice[bottom + lx]! + (lattice[bottom + lx1]! - lattice[bottom + lx]!) * fx;
-      const motion = upper + (lower - upper) * fy;
-      density[index] = Math.round(255 * GRADIENT_MAX_DENSITY * level * motion);
+      const value = upper + (lower - upper) * fy;
+      density[index] = Math.round(255 * peak * level * value);
     }
   }
 }
 
-// Dot opacity for a density: faint where few dots remain, full where the glow is strongest.
-function fadeOpacityFor(density: number): number {
-  const level = Math.min(1, density / (255 * GRADIENT_MAX_DENSITY));
-  return Math.round(255 * (GRADIENT_MIN_OPACITY + (1 - GRADIENT_MIN_OPACITY) * level));
+// Rings style: wide, shallow swells of accent dots rolling up from below the composer, so an
+// empty chat reads as a still pond the composer sits at the edge of. No picture: the distance
+// from a point under the pane becomes bands, the bands travel outward slowly, and a slow
+// angular wobble keeps each swell from reading as a circle.
+const TAU = Math.PI * 2;
+// Below the pane, so only the flat crests of the swells cross it.
+const RING_CENTER = { x: 0.5, y: 1.15 } as const;
+const RING_SPACING_PX = 70;
+// Outward travel (px per second) and the wobble that bends each swell.
+const RING_TRAVEL_PX_PER_S = 4;
+const RING_WOBBLE_PX = 10;
+const RING_WOBBLE_SPEED = 0.1;
+const RING_WOBBLE_PHASE_A = 1.7;
+const RING_WOBBLE_PHASE_B = 4.2;
+// The swells fade out between these shares of the pane's diagonal.
+const RING_FADE_FROM = 0.05;
+const RING_FADE_TO = 0.42;
+// The motion is sampled every N cells and interpolated between; a swell spans many cells.
+const RING_LATTICE_CELLS = 5;
+// Dot coverage at the crest of a swell, per theme (light ink needs more dots to read).
+const RING_MAX_DENSITY = { dark: 0.22, light: 0.32 } as const;
+
+// The rings' static part: the radial falloff and the quiet zones.
+function buildRingField(
+  cols: number,
+  rows: number,
+  zones: readonly DOMRect[],
+  quietFloor: number,
+): MotionField {
+  const width = cols * CELL_PX;
+  const height = rows * CELL_PX;
+  const centerX = width * RING_CENTER.x;
+  const centerY = height * RING_CENTER.y;
+  const diagonal = Math.hypot(width, height);
+  const base = new Float32Array(cols * rows);
+  let activeRows = 0;
+  for (let row = 0; row < rows; row += 1) {
+    const y = row * CELL_PX + CELL_PX / 2;
+    for (let col = 0; col < cols; col += 1) {
+      const x = col * CELL_PX + CELL_PX / 2;
+      const falloff =
+        1 -
+        smoothstep(RING_FADE_FROM, RING_FADE_TO, Math.hypot(x - centerX, y - centerY) / diagonal);
+      if (falloff === 0) continue;
+      const quiet = zones.length > 0 ? quietFactor(x, y, zones, quietFloor) : 1;
+      const level = falloff * quiet;
+      if (level === 0) continue;
+      base[row * cols + col] = level;
+      activeRows = row + 1;
+    }
+  }
+  const latticeCols = Math.ceil(cols / RING_LATTICE_CELLS) + 1;
+  const latticeRows = Math.ceil(activeRows / RING_LATTICE_CELLS) + 1;
+  return {
+    base,
+    activeRows,
+    step: RING_LATTICE_CELLS,
+    lattice: new Float32Array(latticeCols * latticeRows),
+    latticeCols,
+    latticeRows,
+  };
+}
+
+// Writes the rings' density for time `seconds`: bands travelling outward, bent by a wobble.
+function writeRingDensity(field: Field, motion: MotionField, seconds: number) {
+  const { cols, rows } = field;
+  const { lattice, latticeCols, latticeRows, step } = motion;
+  const centerX = cols * CELL_PX * RING_CENTER.x;
+  const centerY = rows * CELL_PX * RING_CENTER.y;
+  const travel = seconds * RING_TRAVEL_PX_PER_S;
+  const wobblePhase = seconds * RING_WOBBLE_SPEED;
+  for (let ly = 0; ly < latticeRows; ly += 1) {
+    const y = ly * step * CELL_PX;
+    for (let lx = 0; lx < latticeCols; lx += 1) {
+      const dx = lx * step * CELL_PX - centerX;
+      const dy = y - centerY;
+      const angle = Math.atan2(dy, dx);
+      const wobble =
+        RING_WOBBLE_PX *
+        (0.6 * Math.sin(angle * 2 + RING_WOBBLE_PHASE_A + wobblePhase) +
+          0.4 * Math.sin(angle * 3 + RING_WOBBLE_PHASE_B));
+      const band =
+        0.5 + 0.5 * Math.cos(((Math.hypot(dx, dy) + wobble - travel) / RING_SPACING_PX) * TAU);
+      lattice[ly * latticeCols + lx] = band * band * band;
+    }
+  }
+  writeLatticeDensity(field, motion);
+}
+
+// Dot opacity for a density: faint where few dots remain, full at the field's peak.
+function fadeOpacityFor(density: number, peak: number): number {
+  const level = Math.min(1, density / (255 * peak));
+  return Math.round(255 * (DOT_MIN_OPACITY + (1 - DOT_MIN_OPACITY) * level));
 }
 
 // The soft accent haze behind the gradient dots, from the same blobs as the glow.
@@ -484,40 +428,7 @@ function gradientHaze(accent: string): string {
   ).join(", ");
 }
 
-// The still picture's dots: the ordered dither, minus stray dots with no other dot within
-// two cells, so faint haze no longer peppers the scene and shapes keep clean edges.
-function ditherDots(density: Uint8Array, cols: number, rows: number): Uint8Array {
-  const dots = new Uint8Array(cols * rows);
-  for (let row = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1) {
-      const index = row * cols + col;
-      dots[index] = density[index]! > BAYER_8[(row & 7) * 8 + (col & 7)]! ? 1 : 0;
-    }
-  }
-  const clean = dots.slice();
-  for (let row = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1) {
-      const index = row * cols + col;
-      if (!dots[index]) continue;
-      let lonely = true;
-      for (let dy = -STRAY_RADIUS_CELLS; dy <= STRAY_RADIUS_CELLS && lonely; dy += 1) {
-        const y = row + dy;
-        if (y < 0 || y >= rows) continue;
-        for (let dx = -STRAY_RADIUS_CELLS; dx <= STRAY_RADIUS_CELLS; dx += 1) {
-          const x = col + dx;
-          if ((dx !== 0 || dy !== 0) && x >= 0 && x < cols && dots[y * cols + x]) {
-            lonely = false;
-            break;
-          }
-        }
-      }
-      if (lonely) clean[index] = 0;
-    }
-  }
-  return clean;
-}
-
-export type EmptyChatBackdropStyle = "temple" | "gradient";
+export type EmptyChatBackdropStyle = "rings" | "gradient";
 
 export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intensity: number }) {
   const { style } = props;
@@ -527,8 +438,7 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const { accent } = activeTheme.theme;
   const isDark = resolvedTheme === "dark";
-  const dotRadius = (isDark ? SCENE_LEVELS.dark : SCENE_LEVELS.light).dot;
-  const skyMask = !isDark && style === "temple" ? LIGHT_SKY_MASK : null;
+  const dotRadius = isDark ? DOT_RADIUS.dark : DOT_RADIUS.light;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -536,13 +446,9 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
     const ctx = canvas?.getContext("2d");
     if (!container || !canvas || !ctx) return;
 
-    const rawAccent = parseHexColor(accent);
-    // Light temple prints on tinted paper: softer ink so the dots read warm, not stark.
-    const accentRgb = (
-      !isDark && style === "temple"
-        ? rawAccent.map((channel) => Math.round(channel + (255 - channel) * LIGHT_INK_SOFTEN))
-        : rawAccent
-    ) as [number, number, number];
+    // Listen on the landing itself: its heading and composer sit above the canvas.
+    const host = container.parentElement ?? container;
+    const accentRgb = parseHexColor(accent);
     const highlightTarget = 255;
     const crestSign = isDark ? 1 : -1;
     const highlightRgb = accentRgb.map((channel) =>
@@ -558,10 +464,15 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
     let lastFrameMs = 0;
     const startMs = performance.now();
     let lastInputMs = startMs;
-    // The gradient moves unless reduced motion asks for a still frame.
-    const animate = style === "gradient" && !reduceMotion;
-    // The scene is only fetched once the field is first built in an idle slot.
-    let scenePromise: Promise<HTMLImageElement | null> | null = null;
+    // Reduced motion asks for a still frame of an otherwise moving field.
+    const animate = !reduceMotion;
+    const writeMotion = style === "rings" ? writeRingDensity : writeGradientDensity;
+    const peak =
+      style === "rings"
+        ? isDark
+          ? RING_MAX_DENSITY.dark
+          : RING_MAX_DENSITY.light
+        : GRADIENT_MAX_DENSITY;
 
     // Writes one cell from its base density plus the ripple contribution.
     const paintCell = (target: Field, col: number, row: number, nowMs: number) => {
@@ -603,13 +514,10 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
       bytes[base] = accentRgb[0] + (highlightRgb[0] - accentRgb[0]) * lit;
       bytes[base + 1] = accentRgb[1] + (highlightRgb[1] - accentRgb[1]) * lit;
       bytes[base + 2] = accentRgb[2] + (highlightRgb[2] - accentRgb[2]) * lit;
-      // Outside a ring, the still picture; inside, an ordered dither the ring can move.
+      // Outside a ring, the field's own dither; inside, one the ring can move.
       const settled = disturbance < RIPPLE_SETTLED;
-      const on =
-        settled && target.dots
-          ? target.dots[index] === 1
-          : value * 255 > BAYER_8[(row & 7) * 8 + (col & 7)]!;
-      const opacity = target.fadeOpacity && settled ? fadeOpacityFor(target.density[index]!) : 255;
+      const on = value * 255 > BAYER_8[(row & 7) * 8 + (col & 7)]!;
+      const opacity = settled ? fadeOpacityFor(target.density[index]!, target.peak) : 255;
       bytes[base + 3] = on ? opacity : 0;
     };
 
@@ -642,10 +550,10 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
       const live = rippleRect(field, nowMs);
       // Repaint where rings are now and where they were, which restores the base there.
       let rect = live && dirty ? unionRect(live, dirty) : (live ?? dirty);
-      if (animate && field.gradient) {
-        writeGradientDensity(field, field.gradient, (nowMs - startMs) / 1000);
-        const glow = { x0: 0, y0: 0, x1: field.cols, y1: field.gradient.activeRows };
-        rect = rect ? unionRect(rect, glow) : glow;
+      if (animate && field.motion) {
+        writeMotion(field, field.motion, (nowMs - startMs) / 1000);
+        const motion = { x0: 0, y0: 0, x1: field.cols, y1: field.motion.activeRows };
+        rect = rect ? unionRect(rect, motion) : motion;
       }
       if (rect && rect.x1 > rect.x0 && rect.y1 > rect.y0) paintRect(field, rect, nowMs);
       dirty = live;
@@ -654,8 +562,8 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
     const frameInterval = (nowMs: number) => {
       if (ripples.length > 0 || dirty) return RIPPLE_FRAME_INTERVAL_MS;
       return nowMs - lastInputMs >= INPUT_IDLE_AFTER_MS
-        ? GRADIENT_IDLE_FRAME_INTERVAL_MS
-        : GRADIENT_FRAME_INTERVAL_MS;
+        ? MOTION_IDLE_FRAME_INTERVAL_MS
+        : MOTION_FRAME_INTERVAL_MS;
     };
 
     const scheduleNext = (delayMs: number) => {
@@ -698,28 +606,18 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
       frameId = requestAnimationFrame(tick);
     };
 
-    const rebuild = async () => {
+    const rebuild = () => {
       const rect = container.getBoundingClientRect();
       const cols = Math.ceil(rect.width / CELL_PX);
       const rows = Math.ceil(rect.height / CELL_PX);
       // Hidden (forced colors, high contrast) or collapsed: keep nothing allocated.
       if (cols === 0 || rows === 0) return;
-      const host = container.parentElement ?? container;
-      let density: Uint8Array | null;
-      let gradient: GradientField | null = null;
-      if (style === "gradient") {
-        const zones = measureQuietZones(host, container.getBoundingClientRect());
-        const levels = isDark ? SCENE_LEVELS.dark : SCENE_LEVELS.light;
-        gradient = buildGradientField(cols, rows, zones, levels.quietFloor);
-        density = new Uint8Array(cols * rows);
-      } else {
-        if (scenePromise == null) scenePromise = loadImage(SCENE_SRC);
-        const scene = await scenePromise;
-        if (disposed || !scene) return;
-        const zones = measureQuietZones(host, container.getBoundingClientRect());
-        density = buildDensity(scene, cols, rows, isDark, zones);
-      }
-      if (!density || disposed) return;
+      const zones = measureQuietZones(host, container.getBoundingClientRect());
+      const motion =
+        style === "rings"
+          ? buildRingField(cols, rows, zones, QUIET_FLOOR)
+          : buildGradientField(cols, rows, zones, QUIET_FLOOR);
+      if (disposed) return;
       canvas.width = cols;
       canvas.height = rows;
       canvas.style.width = `${cols * CELL_PX}px`;
@@ -727,15 +625,13 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
       field = {
         cols,
         rows,
-        density,
-        // The gradient dithers live from its density (its sparse fringe is the fade itself).
-        dots: gradient ? null : ditherDots(density, cols, rows),
-        fadeOpacity: gradient !== null,
-        gradient,
+        density: new Uint8Array(cols * rows),
+        peak,
+        motion,
         image: ctx.createImageData(cols, rows),
       };
       const nowMs = performance.now();
-      if (gradient) writeGradientDensity(field, gradient, animate ? (nowMs - startMs) / 1000 : 0);
+      writeMotion(field, motion, animate ? (nowMs - startMs) / 1000 : 0);
       dirty = null;
       paintRect(field, { x0: 0, y0: 0, x1: cols, y1: rows }, nowMs);
       lastFrameMs = nowMs;
@@ -745,8 +641,6 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
       if (animate || ripples.length > 0) wake();
     };
 
-    // Listen on the landing itself: its heading and composer sit above the canvas.
-    const host = container.parentElement ?? container;
     // Ripple on a plain click only, after the press ends: drags, text selections and
     // controls are left alone, and nothing here ever prevents the default action.
     let press: { id: number; x: number; y: number } | null = null;
@@ -774,7 +668,7 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
       if (ripples.length > MAX_RIPPLES) ripples.shift();
       wake();
     };
-    // Reduced motion keeps the still picture: no ripples and no drifting gradient.
+    // Reduced motion keeps the field still: no ripples and no drifting dots.
     if (!reduceMotion) {
       host.addEventListener("pointerdown", onPointerDown, { passive: true });
       host.addEventListener("pointerup", onPointerUp, { passive: true });
@@ -788,7 +682,7 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
       cancelIdle?.();
       cancelIdle = scheduleIdle(() => {
         cancelIdle = null;
-        void rebuild();
+        rebuild();
       });
     };
     const startTimer = setTimeout(() => {
@@ -838,14 +732,6 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
       style={{ "--empty-chat-backdrop-opacity": props.intensity / 100 } as CSSProperties}
       className="pointer-events-none absolute inset-0 overflow-hidden opacity-0 transition-opacity duration-700 ease-out select-none contrast-more:hidden data-[ready=true]:opacity-(--empty-chat-backdrop-opacity) motion-reduce:transition-none forced-colors:hidden"
     >
-      {skyMask ? (
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage: `linear-gradient(to bottom, color-mix(in oklab, ${accent} ${LIGHT_PAPER_PERCENT / 3}%, transparent), color-mix(in oklab, ${accent} ${LIGHT_PAPER_PERCENT}%, transparent) 55%)`,
-          }}
-        />
-      ) : null}
       {style === "gradient" ? (
         <div
           className="absolute inset-0 [mask-image:linear-gradient(to_bottom,#000,transparent_70%)]"
@@ -856,13 +742,9 @@ export function EmptyChatBackdrop(props: { style: EmptyChatBackdropStyle; intens
         ref={canvasRef}
         className="absolute top-0 left-0 [image-rendering:pixelated]"
         style={{
-          maskImage: [
-            `radial-gradient(circle at center, #000 ${dotRadius}px, transparent ${dotRadius + 0.4}px)`,
-            ...(skyMask ? [skyMask] : []),
-          ].join(", "),
-          maskSize: skyMask ? `${CELL_PX}px ${CELL_PX}px, 100% 100%` : `${CELL_PX}px ${CELL_PX}px`,
-          maskRepeat: skyMask ? "repeat, no-repeat" : "repeat",
-          maskComposite: skyMask ? "intersect" : undefined,
+          maskImage: `radial-gradient(circle at center, #000 ${dotRadius}px, transparent ${dotRadius + 0.4}px)`,
+          maskSize: `${CELL_PX}px ${CELL_PX}px`,
+          maskRepeat: "repeat",
         }}
       />
     </div>

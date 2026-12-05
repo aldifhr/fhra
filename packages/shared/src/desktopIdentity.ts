@@ -1,48 +1,42 @@
 // FILE: desktopIdentity.ts
 // Purpose: Defines the canonical desktop application identity across packaging and runtime.
 
-export const SYNARA_DESKTOP_SCHEME = "synara";
-export const SYNARA_DESKTOP_ORIGIN = `${SYNARA_DESKTOP_SCHEME}://app`;
-export const SYNARA_DESKTOP_ENTRY_URL = `${SYNARA_DESKTOP_ORIGIN}/index.html`;
-export const SYNARA_DESKTOP_UPDATE_CHANNEL = "synara";
-export const SYNARA_PRODUCTION_BUNDLE_ID = "com.emanueledipietro.synara";
-export const SYNARA_DEVELOPMENT_BUNDLE_ID = `${SYNARA_PRODUCTION_BUNDLE_ID}.dev`;
-export const SYNARA_CANARY_BUNDLE_ID = `${SYNARA_PRODUCTION_BUNDLE_ID}.canary`;
+export const FHRA_DESKTOP_SCHEME = "fhra";
+export const FHRA_DESKTOP_ORIGIN = `${FHRA_DESKTOP_SCHEME}://app`;
+export const FHRA_DESKTOP_ENTRY_URL = `${FHRA_DESKTOP_ORIGIN}/index.html`;
+export const FHRA_DESKTOP_UPDATE_CHANNEL = "fhra";
+export const FHRA_PRODUCTION_BUNDLE_ID = "com.fhra.app";
+export const FHRA_DEVELOPMENT_BUNDLE_ID = `${FHRA_PRODUCTION_BUNDLE_ID}.dev`;
+export const FHRA_CANARY_BUNDLE_ID = `${FHRA_PRODUCTION_BUNDLE_ID}.canary`;
 /** Display/setup identity of the GUI host; this value does not confer native authority. */
-export const SYNARA_DESKTOP_BUNDLE_ID_ENV = "SYNARA_DESKTOP_BUNDLE_ID";
-export const SYNARA_CANARY_DESKTOP_SCHEME = "synara-canary";
-export const SYNARA_CANARY_DESKTOP_ORIGIN = `${SYNARA_CANARY_DESKTOP_SCHEME}://app`;
-export const SYNARA_CANARY_DESKTOP_ENTRY_URL = `${SYNARA_CANARY_DESKTOP_ORIGIN}/index.html`;
-export const SYNARA_CUA_BUNDLE_ID = `${SYNARA_PRODUCTION_BUNDLE_ID}.cua`;
-export const SYNARA_CUA_DESKTOP_SCHEME = "synara-cua";
-export const SYNARA_CUA_DESKTOP_ORIGIN = `${SYNARA_CUA_DESKTOP_SCHEME}://app`;
-export const SYNARA_CUA_DESKTOP_ENTRY_URL = `${SYNARA_CUA_DESKTOP_ORIGIN}/index.html`;
-export const SYNARA_BETA_BUNDLE_ID = `${SYNARA_PRODUCTION_BUNDLE_ID}.beta`;
-export const SYNARA_BETA_DESKTOP_SCHEME = "synara-beta";
-export const SYNARA_BETA_DESKTOP_ORIGIN = `${SYNARA_BETA_DESKTOP_SCHEME}://app`;
-export const SYNARA_BETA_DESKTOP_ENTRY_URL = `${SYNARA_BETA_DESKTOP_ORIGIN}/index.html`;
-export const SYNARA_REMOTE_BUNDLE_ID = `${SYNARA_PRODUCTION_BUNDLE_ID}.remote`;
-export const SYNARA_REMOTE_DESKTOP_SCHEME = "synara-remote";
-export const SYNARA_REMOTE_DESKTOP_ORIGIN = `${SYNARA_REMOTE_DESKTOP_SCHEME}://app`;
-export const SYNARA_REMOTE_DESKTOP_ENTRY_URL = `${SYNARA_REMOTE_DESKTOP_ORIGIN}/index.html`;
-export const SYNARA_SOURCE_DESKTOP_BUILD_MARKER = "synara-source-desktop-build-v2";
-export const SYNARA_DESKTOP_SMOKE_USER_DATA_ENV = "SYNARA_DESKTOP_SMOKE_USER_DATA";
+export const FHRA_DESKTOP_BUNDLE_ID_ENV = "FHRA_DESKTOP_BUNDLE_ID";
+export const FHRA_CANARY_DESKTOP_SCHEME = "fhra-canary";
+export const FHRA_CANARY_DESKTOP_ORIGIN = `${FHRA_CANARY_DESKTOP_SCHEME}://app`;
+export const FHRA_CANARY_DESKTOP_ENTRY_URL = `${FHRA_CANARY_DESKTOP_ORIGIN}/index.html`;
+export const FHRA_CUA_BUNDLE_ID = `${FHRA_PRODUCTION_BUNDLE_ID}.cua`;
+export const FHRA_CUA_DESKTOP_SCHEME = "fhra-cua";
+export const FHRA_CUA_DESKTOP_ORIGIN = `${FHRA_CUA_DESKTOP_SCHEME}://app`;
+export const FHRA_CUA_DESKTOP_ENTRY_URL = `${FHRA_CUA_DESKTOP_ORIGIN}/index.html`;
+export const FHRA_BETA_BUNDLE_ID = `${FHRA_PRODUCTION_BUNDLE_ID}.beta`;
+export const FHRA_BETA_DESKTOP_SCHEME = "fhra-beta";
+export const FHRA_BETA_DESKTOP_ORIGIN = `${FHRA_BETA_DESKTOP_SCHEME}://app`;
+export const FHRA_BETA_DESKTOP_ENTRY_URL = `${FHRA_BETA_DESKTOP_ORIGIN}/index.html`;
+export const FHRA_REMOTE_BUNDLE_ID = `${FHRA_PRODUCTION_BUNDLE_ID}.remote`;
+export const FHRA_REMOTE_DESKTOP_SCHEME = "fhra-remote";
+export const FHRA_REMOTE_DESKTOP_ORIGIN = `${FHRA_REMOTE_DESKTOP_SCHEME}://app`;
+export const FHRA_REMOTE_DESKTOP_ENTRY_URL = `${FHRA_REMOTE_DESKTOP_ORIGIN}/index.html`;
+export const FHRA_SOURCE_DESKTOP_BUILD_MARKER = "fhra-source-desktop-build-v2";
+export const FHRA_DESKTOP_SMOKE_USER_DATA_ENV = "FHRA_DESKTOP_SMOKE_USER_DATA";
 
-export type SynaraDesktopFlavor =
-  | "production"
-  | "development"
-  | "canary"
-  | "cua"
-  | "beta"
-  | "remote";
-export const SYNARA_PACKAGED_DESKTOP_FLAVORS = [
+export type FhraDesktopFlavor = "production" | "development" | "canary" | "cua" | "beta" | "remote";
+export const FHRA_PACKAGED_DESKTOP_FLAVORS = [
   "production",
   "canary",
   "cua",
   "beta",
   "remote",
 ] as const;
-export type SynaraPackagedDesktopFlavor = (typeof SYNARA_PACKAGED_DESKTOP_FLAVORS)[number];
+export type FhraPackagedDesktopFlavor = (typeof FHRA_PACKAGED_DESKTOP_FLAVORS)[number];
 
 /**
  * electron-updater matches the update channel against the release tag's
@@ -50,16 +44,16 @@ export type SynaraPackagedDesktopFlavor = (typeof SYNARA_PACKAGED_DESKTOP_FLAVOR
  * neither may fall through to the Stable payload.
  *
  * The channel stays architecture-independent: electron-updater derives
- * `<channel>-linux[-arch]` (`synara-linux.yml` for x64, `synara-linux-arm64.yml`
+ * `<channel>-linux[-arch]` (`fhra-linux.yml` for x64, `fhra-linux-arm64.yml`
  * for arm64), and the release pipeline publishes those names beside
  * electron-builder's `latest-linux[-arm64].yml`.
  */
-export function desktopUpdateChannel(flavor: SynaraDesktopFlavor): string {
-  return flavor === "beta" || flavor === "remote" ? flavor : SYNARA_DESKTOP_UPDATE_CHANNEL;
+export function desktopUpdateChannel(flavor: FhraDesktopFlavor): string {
+  return flavor === "beta" || flavor === "remote" ? flavor : FHRA_DESKTOP_UPDATE_CHANNEL;
 }
 
-export interface SynaraDesktopIdentity {
-  readonly flavor: SynaraDesktopFlavor;
+export interface FhraDesktopIdentity {
+  readonly flavor: FhraDesktopFlavor;
   readonly displayName: string;
   readonly bundleId: string;
   readonly scheme: string;
@@ -72,11 +66,11 @@ export interface SynaraDesktopIdentity {
   readonly usesScriptedUpdates: boolean;
 }
 
-export function resolveSynaraDesktopFlavor(input: {
+export function resolveFhraDesktopFlavor(input: {
   readonly isDevelopment: boolean;
   readonly requestedFlavor?: string | undefined;
   readonly allowDevelopmentOverride?: boolean | undefined;
-}): SynaraDesktopFlavor {
+}): FhraDesktopFlavor {
   const requestedFlavor = input.requestedFlavor?.trim().toLowerCase();
   if (requestedFlavor === "cua") {
     return "cua";
@@ -97,13 +91,13 @@ export function resolveSynaraDesktopFlavor(input: {
 }
 
 /** Packaged identity is fixed when the artifact is staged, before it is signed. */
-export function resolveSynaraDesktopRuntimeFlavor(input: {
+export function resolveFhraDesktopRuntimeFlavor(input: {
   readonly isPackaged: boolean;
   readonly isDevelopment: boolean;
   readonly packagedFlavor?: unknown;
   readonly requestedFlavor?: string | undefined;
   readonly allowDevelopmentOverride?: boolean | undefined;
-}): SynaraDesktopFlavor {
+}): FhraDesktopFlavor {
   if (input.isPackaged && input.packagedFlavor !== undefined) {
     const flavor = input.packagedFlavor;
     if (
@@ -115,7 +109,7 @@ export function resolveSynaraDesktopRuntimeFlavor(input: {
     ) {
       return flavor;
     }
-    throw new Error("The packaged Synara desktop flavor is invalid. Rebuild the application.");
+    throw new Error("The packaged Fhra desktop flavor is invalid. Rebuild the application.");
   }
   // Source launchers also use an app bundle on macOS. Their build marker keeps
   // the existing environment-based routing, while legacy packaged apps remain
@@ -123,7 +117,7 @@ export function resolveSynaraDesktopRuntimeFlavor(input: {
   if (input.isPackaged && input.allowDevelopmentOverride !== true) {
     return "production";
   }
-  return resolveSynaraDesktopFlavor(input);
+  return resolveFhraDesktopFlavor(input);
 }
 
 export function canOverrideDesktopSmokeUserData(input: {
@@ -135,86 +129,86 @@ export function canOverrideDesktopSmokeUserData(input: {
     input.packagedFlavor === "beta" ||
     input.packagedFlavor === "remote" ||
     (input.packagedFlavor === undefined &&
-      input.sourceBuildMarker === SYNARA_SOURCE_DESKTOP_BUILD_MARKER)
+      input.sourceBuildMarker === FHRA_SOURCE_DESKTOP_BUILD_MARKER)
   );
 }
 
-export function synaraDesktopIdentity(flavor: SynaraDesktopFlavor): SynaraDesktopIdentity {
+export function fhraDesktopIdentity(flavor: FhraDesktopFlavor): FhraDesktopIdentity {
   if (flavor === "cua") {
     return {
       flavor,
-      displayName: "Synara Cua",
-      bundleId: SYNARA_CUA_BUNDLE_ID,
-      scheme: SYNARA_CUA_DESKTOP_SCHEME,
-      origin: SYNARA_CUA_DESKTOP_ORIGIN,
-      entryUrl: SYNARA_CUA_DESKTOP_ENTRY_URL,
-      userDataDirectoryName: "synara-cua",
-      defaultHomeDirectoryName: ".synara-cua",
+      displayName: "Fhra Cua",
+      bundleId: FHRA_CUA_BUNDLE_ID,
+      scheme: FHRA_CUA_DESKTOP_SCHEME,
+      origin: FHRA_CUA_DESKTOP_ORIGIN,
+      entryUrl: FHRA_CUA_DESKTOP_ENTRY_URL,
+      userDataDirectoryName: "fhra-cua",
+      defaultHomeDirectoryName: ".fhra-cua",
       usesScriptedUpdates: true,
     };
   }
   if (flavor === "canary") {
     return {
       flavor,
-      displayName: "Synara Canary",
-      bundleId: SYNARA_CANARY_BUNDLE_ID,
-      scheme: SYNARA_CANARY_DESKTOP_SCHEME,
-      origin: SYNARA_CANARY_DESKTOP_ORIGIN,
-      entryUrl: SYNARA_CANARY_DESKTOP_ENTRY_URL,
-      userDataDirectoryName: "synara-canary",
-      defaultHomeDirectoryName: ".synara-canary",
+      displayName: "Fhra Canary",
+      bundleId: FHRA_CANARY_BUNDLE_ID,
+      scheme: FHRA_CANARY_DESKTOP_SCHEME,
+      origin: FHRA_CANARY_DESKTOP_ORIGIN,
+      entryUrl: FHRA_CANARY_DESKTOP_ENTRY_URL,
+      userDataDirectoryName: "fhra-canary",
+      defaultHomeDirectoryName: ".fhra-canary",
       usesScriptedUpdates: true,
     };
   }
   if (flavor === "beta") {
     return {
       flavor,
-      displayName: "Synara Beta",
-      bundleId: SYNARA_BETA_BUNDLE_ID,
-      scheme: SYNARA_BETA_DESKTOP_SCHEME,
-      origin: SYNARA_BETA_DESKTOP_ORIGIN,
-      entryUrl: SYNARA_BETA_DESKTOP_ENTRY_URL,
-      userDataDirectoryName: "synara-beta",
-      defaultHomeDirectoryName: ".synara-beta",
+      displayName: "Fhra Beta",
+      bundleId: FHRA_BETA_BUNDLE_ID,
+      scheme: FHRA_BETA_DESKTOP_SCHEME,
+      origin: FHRA_BETA_DESKTOP_ORIGIN,
+      entryUrl: FHRA_BETA_DESKTOP_ENTRY_URL,
+      userDataDirectoryName: "fhra-beta",
+      defaultHomeDirectoryName: ".fhra-beta",
       usesScriptedUpdates: false,
     };
   }
   if (flavor === "remote") {
     return {
       flavor,
-      displayName: "Synara Remote",
-      bundleId: SYNARA_REMOTE_BUNDLE_ID,
-      scheme: SYNARA_REMOTE_DESKTOP_SCHEME,
-      origin: SYNARA_REMOTE_DESKTOP_ORIGIN,
-      entryUrl: SYNARA_REMOTE_DESKTOP_ENTRY_URL,
-      userDataDirectoryName: "synara-remote",
-      defaultHomeDirectoryName: ".synara-remote",
-      defaultAccountUrl: "https://synara-account-api-trial.synara-orgs.workers.dev",
+      displayName: "Fhra Remote",
+      bundleId: FHRA_REMOTE_BUNDLE_ID,
+      scheme: FHRA_REMOTE_DESKTOP_SCHEME,
+      origin: FHRA_REMOTE_DESKTOP_ORIGIN,
+      entryUrl: FHRA_REMOTE_DESKTOP_ENTRY_URL,
+      userDataDirectoryName: "fhra-remote",
+      defaultHomeDirectoryName: ".fhra-remote",
+      defaultAccountUrl: "https://fhra-account-api-trial.fhra-orgs.workers.dev",
       usesScriptedUpdates: false,
     };
   }
   if (flavor === "development") {
     return {
       flavor,
-      displayName: "Synara (Dev)",
-      bundleId: SYNARA_DEVELOPMENT_BUNDLE_ID,
-      scheme: SYNARA_DESKTOP_SCHEME,
-      origin: SYNARA_DESKTOP_ORIGIN,
-      entryUrl: SYNARA_DESKTOP_ENTRY_URL,
-      userDataDirectoryName: "synara-dev",
-      defaultHomeDirectoryName: ".synara-dev",
+      displayName: "Fhra (Dev)",
+      bundleId: FHRA_DEVELOPMENT_BUNDLE_ID,
+      scheme: FHRA_DESKTOP_SCHEME,
+      origin: FHRA_DESKTOP_ORIGIN,
+      entryUrl: FHRA_DESKTOP_ENTRY_URL,
+      userDataDirectoryName: "fhra-dev",
+      defaultHomeDirectoryName: ".fhra-dev",
       usesScriptedUpdates: false,
     };
   }
   return {
     flavor,
-    displayName: "Synara",
-    bundleId: SYNARA_PRODUCTION_BUNDLE_ID,
-    scheme: SYNARA_DESKTOP_SCHEME,
-    origin: SYNARA_DESKTOP_ORIGIN,
-    entryUrl: SYNARA_DESKTOP_ENTRY_URL,
-    userDataDirectoryName: "synara",
-    defaultHomeDirectoryName: ".synara",
+    displayName: "Fhra",
+    bundleId: FHRA_PRODUCTION_BUNDLE_ID,
+    scheme: FHRA_DESKTOP_SCHEME,
+    origin: FHRA_DESKTOP_ORIGIN,
+    entryUrl: FHRA_DESKTOP_ENTRY_URL,
+    userDataDirectoryName: "fhra",
+    defaultHomeDirectoryName: ".fhra",
     usesScriptedUpdates: false,
   };
 }
@@ -225,9 +219,7 @@ export function synaraDesktopIdentity(flavor: SynaraDesktopFlavor): SynaraDeskto
  * the wrong signature, and the launcher's re-sign reset clears them, so source
  * copies of the separately installed Beta and Remote apps get their own.
  */
-export function synaraSourceDesktopIdentity(
-  identity: SynaraDesktopIdentity,
-): SynaraDesktopIdentity {
+export function fhraSourceDesktopIdentity(identity: FhraDesktopIdentity): FhraDesktopIdentity {
   if (identity.flavor !== "beta" && identity.flavor !== "remote") return identity;
   return {
     ...identity,

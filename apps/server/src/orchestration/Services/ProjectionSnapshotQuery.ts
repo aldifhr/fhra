@@ -26,7 +26,7 @@ import type {
   ThreadEnvironmentMode,
   TurnId,
   UsageLimitRecovery,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { ServiceMap } from "effect";
 import type { Effect, Option } from "effect";
 
@@ -457,4 +457,4 @@ export interface ProjectionSnapshotQueryShape {
 export class ProjectionSnapshotQuery extends ServiceMap.Service<
   ProjectionSnapshotQuery,
   ProjectionSnapshotQueryShape
->()("synara/orchestration/Services/ProjectionSnapshotQuery") {}
+>()("fhra/orchestration/Services/ProjectionSnapshotQuery") {}

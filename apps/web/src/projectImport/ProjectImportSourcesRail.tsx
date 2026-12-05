@@ -9,7 +9,7 @@ import {
   PROJECT_IMPORT_SOURCE_SESSION_LIMIT,
   type ProjectImportSourceSummary,
   type ProviderInstanceId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 import { ProviderIcon } from "~/components/ProviderIcon";
 import { Button } from "~/components/ui/button";

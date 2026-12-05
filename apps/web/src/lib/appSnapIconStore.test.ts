@@ -9,14 +9,11 @@ import {
 describe("AppSnap icon cache guards", () => {
   it("evicts the oldest icons once the cache exceeds its cap", () => {
     const entries = Array.from({ length: 102 }, (_, index) => ({
-      bundleIdentifier: `dev.synara.test-${index}`,
+      bundleIdentifier: `dev.fhra.test-${index}`,
       updatedAt: index,
     }));
 
-    expect(selectAppSnapIconEvictionKeys(entries)).toEqual([
-      "dev.synara.test-0",
-      "dev.synara.test-1",
-    ]);
+    expect(selectAppSnapIconEvictionKeys(entries)).toEqual(["dev.fhra.test-0", "dev.fhra.test-1"]);
   });
 
   it("ignores invalid cache inputs before opening IndexedDB", async () => {

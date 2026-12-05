@@ -43,7 +43,7 @@ import type {
   OrchestrationProject,
   OrchestrationReadModel,
   OrchestrationThread,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   CommandId,
   IsoDateTime,
@@ -52,8 +52,8 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
   TurnId,
-} from "@synara/contracts";
-import { TURN_RESUME_MESSAGE_ID_PREFIX } from "@synara/shared/turnResume";
+} from "@fhra/contracts";
+import { TURN_RESUME_MESSAGE_ID_PREFIX } from "@fhra/shared/turnResume";
 import { Duration, Effect, FileSystem, Option, Schema } from "effect";
 import { randomUUID } from "node:crypto";
 
@@ -283,7 +283,7 @@ function buildCrashResumeRecord(input: {
       !managedProjects.has(thread.projectId) &&
       thread.creationSource !== "automation_run" &&
       thread.creationSource !== "provider_native" &&
-      thread.creationSource !== "synara_mcp" &&
+      thread.creationSource !== "fhra_mcp" &&
       thread.creationSource !== "external_mcp" &&
       !thread.hasPendingApprovals &&
       !thread.hasPendingUserInput &&
@@ -297,7 +297,7 @@ function buildCrashResumeRecord(input: {
     request: {
       threadIds: threads.slice(0, QUIT_RESUME_MAX_THREADS).map((thread) => thread.id),
       continuationPrompt:
-        "Synara stopped unexpectedly while this task was running. Check the conversation and current workspace state, verify whether pending operations already completed before repeating them, and continue the remaining work. Preserve pending approval and user decisions; ask again when needed.",
+        "Fhra stopped unexpectedly while this task was running. Check the conversation and current workspace state, verify whether pending operations already completed before repeating them, and continue the remaining work. Preserve pending approval and user decisions; ask again when needed.",
     },
     threads,
     recordId: `crash:${randomUUID()}`,

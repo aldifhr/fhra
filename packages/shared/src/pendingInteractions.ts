@@ -19,10 +19,7 @@
 //   claimable          + uncertain, + stale responding  a response may (re)claim the row
 //   unsettled          everything except confirmed      must be settled when its runtime dies
 
-import type {
-  OrchestrationPendingInteraction,
-  OrchestrationThreadActivity,
-} from "@synara/contracts";
+import type { OrchestrationPendingInteraction, OrchestrationThreadActivity } from "@fhra/contracts";
 import { isStalePendingRequestFailureDetail, pendingRequestInstanceKey } from "./threadSummary";
 
 /** Index explicit callback invalidations without mixing runtime and orchestration sequences. */

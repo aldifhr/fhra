@@ -9,12 +9,10 @@ import { AppTourSettingsRow } from "~/components/settings/AdvancedSettingsPanel"
 import { DefaultNewChatAccountRow } from "~/components/settings/accounts/DefaultNewChatAccountRow";
 import { SettingResetButton, SettingsSelectControl } from "~/components/settings/SettingControls";
 import { SettingsRow, SettingsSection } from "~/components/settings/SettingsPanelPrimitives";
-import { Button } from "~/components/ui/button";
 import { SelectItem } from "~/components/ui/select";
 import { useDesktopKeepAwake } from "~/hooks/useDesktopKeepAwake";
 import { useKeepAwakeState } from "~/hooks/useKeepAwakeState";
 import { useTranslation } from "~/i18n";
-import { useOnboardingDialogStore } from "~/onboarding/onboardingDialogStore";
 
 const TIMESTAMP_FORMAT_LABELS = {
   locale: "common:theme_systemDefault",
@@ -137,19 +135,6 @@ export function GeneralSettingsView(binding: AppSettingsBinding) {
       </SettingsSection>
 
       <SettingsSection title="settings:general_gettingStarted">
-        <SettingsRow
-          id="setting-welcome-tour"
-          title="settings:welcomeTour"
-          description="settings:replayTheFirstRunSetupFeatureTourProviderSelection"
-          control={
-            <Button
-              variant="outline"
-              onClick={() => useOnboardingDialogStore.getState().openDialog()}
-            >
-              {t("settings:openWelcomeTour")}
-            </Button>
-          }
-        />
         <AppTourSettingsRow />
       </SettingsSection>
     </div>

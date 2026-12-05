@@ -17,15 +17,15 @@ describe("remote access policy", () => {
         ...remoteBase,
         host: "127.0.0.1",
         authToken: undefined,
-        publicUrl: new URL("https://synara.example.test/"),
+        publicUrl: new URL("https://fhra.example.test/"),
       }),
-    ).toContain("without SYNARA_AUTH_TOKEN");
+    ).toContain("without FHRA_AUTH_TOKEN");
   });
 
   it("rejects invalid public URLs in the shared embedded-server policy", () => {
     for (const publicUrl of [
-      new URL("http://synara.example.test/"),
-      new URL("https://synara.example.test/app"),
+      new URL("http://fhra.example.test/"),
+      new URL("https://fhra.example.test/app"),
     ]) {
       expect(
         remoteAccessPolicyError({
@@ -38,15 +38,15 @@ describe("remote access policy", () => {
   });
 
   it("accepts only credential-free HTTPS root origins", () => {
-    expect(normalizeHttpsPublicOrigin(new URL("https://synara.example.test/"))?.origin).toBe(
-      "https://synara.example.test",
+    expect(normalizeHttpsPublicOrigin(new URL("https://fhra.example.test/"))?.origin).toBe(
+      "https://fhra.example.test",
     );
     for (const value of [
-      "http://synara.example.test/",
-      "https://user:pass@synara.example.test/",
-      "https://synara.example.test/app",
-      "https://synara.example.test/?query=1",
-      "https://synara.example.test/#fragment",
+      "http://fhra.example.test/",
+      "https://user:pass@fhra.example.test/",
+      "https://fhra.example.test/app",
+      "https://fhra.example.test/?query=1",
+      "https://fhra.example.test/#fragment",
     ]) {
       expect(normalizeHttpsPublicOrigin(new URL(value))).toBeNull();
     }

@@ -15,15 +15,15 @@ import type {
   GitHubInboxState,
   GitHubIssueDetail,
   OrchestrationProject,
-} from "@synara/contracts";
-import { coalescePullRequestListEntries } from "@synara/shared/githubRepository";
+} from "@fhra/contracts";
+import { coalescePullRequestListEntries } from "@fhra/shared/githubRepository";
 import {
   gitlabRepositoryReference,
   isLikelyGitLabHost,
   parseGitLabRemoteUrl,
   parseGitLabRepositoryReference,
   type GitLabProjectRef,
-} from "@synara/shared/gitlabRepository";
+} from "@fhra/shared/gitlabRepository";
 import { Effect, Result } from "effect";
 
 import type { GitLabCliError } from "../git/Errors";

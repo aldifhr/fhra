@@ -20,7 +20,6 @@ import {
   GitPullRequestIcon,
   GlobeIcon,
   InfoIcon,
-  SidechatIcon,
   TerminalIcon,
 } from "~/lib/icons";
 import { type RightDockPane, type RightDockPaneKind } from "~/rightDockStore.logic";
@@ -47,11 +46,10 @@ export const RIGHT_DOCK_PANE_META: Record<RightDockPaneKind, RightDockPaneMeta> 
   explorer: { label: "Explorer", Icon: FoldersIcon },
   file: { label: "File", Icon: FileIcon },
   terminal: { label: "Terminal", Icon: TerminalIcon },
-  sidechat: { label: "Side chats", Icon: SidechatIcon },
   git: { label: "Git", Icon: GitCommitIcon },
   pullRequest: { label: "Pull request", Icon: GitPullRequestIcon },
   subagents: { label: "Subagents", Icon: BotIcon },
-  canvas: { label: "Synara Design", Icon: CanvasIcon },
+  canvas: { label: "Canvas", Icon: CanvasIcon },
   backgroundTasks: { label: "Background tasks", Icon: BackgroundTrayIcon },
 };
 
@@ -62,7 +60,6 @@ const RIGHT_DOCK_PANE_LABEL_KEYS: Record<RightDockPaneKind, string> = {
   explorer: "chat:explorer",
   file: "chat:file",
   terminal: "workspace:viewportPane_terminal",
-  sidechat: "chat:sideChats",
   git: "chat:git",
   pullRequest: "git:general_environmentPullRequest",
   subagents: "chat:subagents",
@@ -97,7 +94,6 @@ const RIGHT_DOCK_LAUNCHER_ORDER: readonly RightDockPaneKind[] = [
   "terminal",
   "browser",
   "explorer",
-  "sidechat",
   "device",
   "git",
 ];
@@ -105,7 +101,6 @@ const RIGHT_DOCK_LAUNCHER_ORDER: readonly RightDockPaneKind[] = [
 const RIGHT_DOCK_LAUNCHER_LABEL_KEYS: Partial<Record<RightDockPaneKind, string>> = {
   diff: "chat:review",
   explorer: "workspace:toolCallDetails_filesSection",
-  sidechat: "chat:sideChats",
   git: "git:gitPanel_title",
 };
 
@@ -148,8 +143,8 @@ export function resolveRightDockLauncherItems(
   });
 }
 
-// Resolves a tab label, preferring caller-provided per-pane overrides (e.g. the
-// embedded sidechat thread title) before falling back to the kind label.
+// Resolves a tab label, preferring caller-provided per-pane overrides before
+// falling back to the kind label.
 export function resolveRightDockPaneLabel(
   pane: RightDockPane,
   overrides?: Record<string, string | undefined>,
@@ -162,9 +157,6 @@ export function buildRightDockPaneLabelOverrides(
   panes: readonly RightDockPane[],
   threadSummaries: readonly { id: string; title: string }[],
 ): Record<string, string | undefined> | undefined {
-  const sidechatTitleByThreadId = new Map(
-    threadSummaries.map((thread) => [thread.id, thread.title] as const),
-  );
   const overrides: Record<string, string | undefined> = {};
 
   for (const pane of panes) {
@@ -172,11 +164,6 @@ export function buildRightDockPaneLabelOverrides(
       overrides[pane.id] = basenameOfPath(pane.filePath);
     } else if (pane.kind === "pullRequest" && pane.pullRequestNumber !== null) {
       overrides[pane.id] = pullRequestPaneTabLabel(pane.pullRequestNumber);
-    } else if (pane.kind === "sidechat" && pane.threadId) {
-      const title = sidechatTitleByThreadId.get(pane.threadId)?.trim();
-      if (title) {
-        overrides[pane.id] = title;
-      }
     }
   }
 

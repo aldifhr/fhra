@@ -4,8 +4,8 @@ import {
   type ProviderInstanceId,
   type ProviderKind,
   type ServerProviderStatus,
-} from "@synara/contracts";
-import { normalizeModelSlug } from "@synara/shared/model";
+} from "@fhra/contracts";
+import { normalizeModelSlug } from "@fhra/shared/model";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useProviderStatusesForLocalConfig } from "~/hooks/useProviderStatusesForLocalConfig";
@@ -87,8 +87,8 @@ export function useChatProviderModels({
       activeThread.messages.length > 0 ||
       activeThread.session !== null),
   );
-  // Side chats import source history as fork-import rows. Those imports must not lock the
-  // provider picker before the Side produces its first native turn (#810).
+  // Fork imports must not lock the provider picker before the thread produces its first
+  // native turn (#810).
   const hasProviderLockingActivity = Boolean(
     activeThread && threadHasProviderLockingActivity(activeThread),
   );

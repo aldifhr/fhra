@@ -256,8 +256,6 @@ export const Minimize2 = adaptIcon(IconMinimize);
 export const MessageCircleIcon = adaptIcon(IconMessageCircle);
 export const MinusIcon = adaptIcon(IconMinus);
 export const ChatBubbleIcon: LucideIcon = centralIconWrapper("bubble-text");
-// Canonical side-chat glyph — every sidechat surface (right dock pane, environment
-// panel rows, tabs) must use this one so the feature reads consistently.
 export const MicIcon: LucideIcon = centralIconWrapper("microphone");
 export const PanelLeftIcon = centralIconWrapper("sidebar-simple-left-wide");
 export const PanelRightCloseIcon = centralIconWrapper("sidebar-simple-right-wide");
@@ -384,7 +382,6 @@ export {
   ToolsIcon as ToolCallIcon,
   GiftIcon,
   MessageEdit01Icon as FeedbackIcon,
-  SlidersHorizontalIcon as CustomizeIcon,
   FolderLibraryIcon as FoldersIcon,
   GitMergeConflictIcon,
   GitPullRequestArrowIcon as GitPullRequestIcon,
@@ -394,7 +391,7 @@ export {
   // Forking a thread reuses the branch glyph, so fork and branch share one visual.
   WorkflowCircle05Icon as GitBranchIcon,
   WorkflowCircle05Icon as GitForkIcon,
-  SidechatIcon,
+  ComposeChatIcon,
   SourceCodeSquareIcon as EditorViewIcon,
   GitCompareArrowsIcon as CodeReviewIcon,
   Home07Icon as HomeIcon,

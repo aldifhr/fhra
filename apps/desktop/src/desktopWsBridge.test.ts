@@ -14,13 +14,13 @@ describe("desktopWsBridge", () => {
     expect(normalizeDesktopWsUrl(null)).toBeNull();
   });
 
-  it("reads only the canonical Synara desktop URL environment value", () => {
+  it("reads only the canonical Fhra desktop URL environment value", () => {
     expect(
       resolveDesktopWsUrlFromEnv({
-        SYNARA_DESKTOP_WS_URL: "ws://127.0.0.1:6000/?token=synara",
+        FHRA_DESKTOP_WS_URL: "ws://127.0.0.1:6000/?token=fhra",
         UNRELATED_DESKTOP_WS_URL: "ws://127.0.0.1:5000/?token=ignored",
       }),
-    ).toBe("ws://127.0.0.1:6000/?token=synara");
+    ).toBe("ws://127.0.0.1:6000/?token=fhra");
     expect(
       resolveDesktopWsUrlFromEnv({
         UNRELATED_DESKTOP_WS_URL: "ws://127.0.0.1:5000/?token=ignored",

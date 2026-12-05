@@ -22,6 +22,7 @@ import { ensureNativeApi, readNativeApi } from "~/nativeApi";
 import { serverAuthSessionQueryOptions, serverConfigQueryOptions } from "~/lib/serverReactQuery";
 import { cn } from "~/lib/utils";
 import { SETTINGS_INSET_LIST_CLASS_NAME } from "~/settingsPanelStyles";
+import { useSettingsDialogStore } from "~/settingsDialogStore";
 import { useStore } from "~/store";
 import { createAllThreadsMessagelessSelector, createThreadShellsSelector } from "~/storeSelectors";
 import { useSettingsRestoreSignal } from "./SettingControls";
@@ -114,7 +115,9 @@ export function AppTourSettingsRow() {
           variant="outline"
           onClick={() => {
             // The tour points at the workspace's sidebar and rail, so leave Settings
-            // first; the chat sidebar is not mounted here.
+            // first; the chat sidebar is not mounted here, and the modal would keep
+            // the tour's other-dialog guard closed.
+            useSettingsDialogStore.getState().closeSettings();
             void navigate({ to: "/" }).then(() => useFeatureTourStore.getState().open());
           }}
         >
@@ -125,9 +128,8 @@ export function AppTourSettingsRow() {
   );
 }
 
-/** Version and release history. Shown on the About page. */
-export function AboutSettingsSection(props: { onOpenReleaseHistory: () => void }) {
-  const { t } = useTranslation();
+/** Version, shown on the About page. */
+export function AboutSettingsSection() {
   return (
     <SettingsSection title="settings:advanced_about">
       <SettingsRow
@@ -138,16 +140,6 @@ export function AboutSettingsSection(props: { onOpenReleaseHistory: () => void }
           <code className="text-ui leading-snug font-medium text-muted-foreground">
             {APP_VERSION}
           </code>
-        }
-      />
-      <SettingsRow
-        id="setting-release-history"
-        title="common:advanced_releaseHistory"
-        description="settings:advanced_releaseHistoryDescription"
-        control={
-          <Button size="sm" variant="outline" onClick={props.onOpenReleaseHistory}>
-            {t("settings:advanced_viewReleaseHistory")}
-          </Button>
         }
       />
     </SettingsSection>
@@ -242,7 +234,7 @@ export function AdvancedSettingsPanel(props: { active: boolean; resetEpoch: numb
           <SettingsRow
             id="setting-this-browser"
             title="settings:thisBrowser"
-            description="settings:revokeThisBrowserSessionAndCloseEveryLiveSynara"
+            description="settings:revokeThisBrowserSessionAndCloseEveryLiveFhra"
             status={`Authenticated as ${authSessionQuery.data.role ?? "client"}.`}
             control={
               <Button

@@ -1,7 +1,7 @@
 import "../index.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { isBetaFeatureEnabled } from "@synara/shared/betaFeatures";
+import { isBetaFeatureEnabled } from "@fhra/shared/betaFeatures";
 import { act, useState } from "react";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -37,8 +37,8 @@ vi.mock("@tanstack/react-router", () => ({
   useSearch: () => ({}),
 }));
 
-const tourKey = "synara:app-tour:v1";
-const importKey = "synara:project-import-announcement:v1";
+const tourKey = "fhra:app-tour:v1";
+const importKey = "fhra:project-import-announcement:v1";
 const clients: QueryClient[] = [];
 const screens: Awaited<ReturnType<typeof render>>[] = [];
 const originalBridge = window.desktopBridge;
@@ -49,7 +49,7 @@ beforeEach(async () => {
   flavor = "production";
   localStorage.removeItem(tourKey);
   localStorage.setItem(importKey, JSON.stringify([installation]));
-  localStorage.removeItem("synara:appsnap-welcome:v1");
+  localStorage.removeItem("fhra:appsnap-welcome:v1");
   useOnboardingDialogStore.setState({
     isOpen: false,
     startupGateSettled: true,
@@ -66,7 +66,7 @@ afterEach(async () => {
   else delete window.desktopBridge;
   localStorage.removeItem(tourKey);
   localStorage.removeItem(importKey);
-  localStorage.removeItem("synara:appsnap-welcome:v1");
+  localStorage.removeItem("fhra:appsnap-welcome:v1");
 });
 async function show(children = <FeatureTourDialog />) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -294,9 +294,7 @@ it("does not jump ahead of a slow AppSnap probe and then waits for its dismissal
   await new Promise((resolve) => setTimeout(resolve, 500));
   expect(document.querySelectorAll('[role="dialog"]').length).toBe(0);
   resolveProbe({ supported: true });
-  await expect
-    .element(page.getByRole("dialog", { name: "Synara AppSnaps are live!" }))
-    .toBeVisible();
+  await expect.element(page.getByRole("dialog", { name: "Fhra AppSnaps are live!" })).toBeVisible();
   await page.getByRole("button", { name: "Not now" }).click();
   await expect
     .element(page.getByRole("dialog", { name: "Start a chat with any agent" }))

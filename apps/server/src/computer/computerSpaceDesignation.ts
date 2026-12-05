@@ -1,4 +1,4 @@
-import type { OrchestrationMessage } from "@synara/contracts";
+import type { OrchestrationMessage } from "@fhra/contracts";
 
 import { latestUserAuthoredMessage } from "./computerVisibleUse.ts";
 

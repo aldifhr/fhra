@@ -4,7 +4,7 @@
 // switching the full-width workspace between Terminal and Chat.
 
 import { describe, expect, it, vi } from "vitest";
-import type { ResolvedKeybindingsConfig } from "@synara/contracts";
+import type { ResolvedKeybindingsConfig } from "@fhra/contracts";
 
 // --- Minimal React hook harness (mirrors useChatTerminalController.test.ts) ---
 function depsEqual(left: readonly unknown[] | undefined, right: readonly unknown[]) {
@@ -332,7 +332,6 @@ describe("mod+w chord ownership", () => {
             {
               id: "pane-files",
               kind: "file",
-              threadId: null,
               diffTurnId: null,
               diffFilePath: null,
               filePath: "README.md",
@@ -370,7 +369,6 @@ describe("mod+w chord ownership", () => {
             {
               id: "pane-1",
               kind: "terminal",
-              threadId: null,
               diffTurnId: null,
               diffFilePath: null,
               filePath: null,

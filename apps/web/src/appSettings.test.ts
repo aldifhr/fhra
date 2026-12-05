@@ -8,8 +8,8 @@ import {
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_SERVER_SETTINGS_VIEW,
   ProviderInstanceId,
-} from "@synara/contracts";
-import { codexAccountInstanceId } from "@synara/shared/providerInstances";
+} from "@fhra/contracts";
+import { codexAccountInstanceId } from "@fhra/shared/providerInstances";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -66,6 +66,20 @@ describe("retired interface language preference", () => {
       expect(settings).not.toHaveProperty("language");
       expect(settings.chatFontSizePx).toBe(15);
     }
+  });
+});
+
+describe("empty chat background settings", () => {
+  it("defaults to the rings and reads the retired temple scene as the rings", () => {
+    expect(Schema.decodeSync(AppSettingsSchema)({}).emptyChatBackdropStyle).toBe("rings");
+    expect(
+      Schema.decodeSync(AppSettingsSchema)({ emptyChatBackdropStyle: "temple" })
+        .emptyChatBackdropStyle,
+    ).toBe("rings");
+    expect(
+      Schema.decodeSync(AppSettingsSchema)({ emptyChatBackdropStyle: "gradient" })
+        .emptyChatBackdropStyle,
+    ).toBe("gradient");
   });
 });
 
@@ -1747,19 +1761,19 @@ function memoryStorage(entries: Record<string, string>): Storage {
   };
 }
 const readHidden = (storage: Storage) =>
-  JSON.parse(storage.getItem("synara:app-settings:v1") ?? "{}").hiddenRailItems;
+  JSON.parse(storage.getItem("fhra:app-settings:v1") ?? "{}").hiddenRailItems;
 
 describe("revealHubsRailItemOnce", () => {
   it("shows Hubs saved under the old hidden default once, then keeps a later hide", () => {
     const storage = memoryStorage({
-      "synara:app-settings:v1": JSON.stringify({ hiddenRailItems: ["studio", "kanban"] }),
+      "fhra:app-settings:v1": JSON.stringify({ hiddenRailItems: ["studio", "kanban"] }),
     });
 
     revealHubsRailItemOnce(storage);
     expect(readHidden(storage)).toEqual(["kanban"]);
 
     storage.setItem(
-      "synara:app-settings:v1",
+      "fhra:app-settings:v1",
       JSON.stringify({ hiddenRailItems: ["kanban", "studio"] }),
     );
     revealHubsRailItemOnce(storage);
@@ -1923,6 +1937,24 @@ describe("AppSettingsSchema", () => {
     expect(decoded).not.toHaveProperty("sidebarLayout");
     expect(decoded).not.toHaveProperty("sidebarNavOrder");
     expect(decoded).not.toHaveProperty("hiddenSidebarNavItems");
+  });
+
+  it("drops Workspace ids this build does not know and defaults the section for older settings", () => {
+    const decode = Schema.decodeSync(Schema.fromJsonString(AppSettingsSchema));
+    const decoded = decode(
+      JSON.stringify({
+        workspaceSectionOrder: ["some-future-item", "skills", "inbox"],
+        hiddenWorkspaceSurfaces: ["some-future-item", "kanban"],
+      }),
+    );
+    expect(decoded).toMatchObject({
+      workspaceSectionOrder: ["skills", "inbox"],
+      hiddenWorkspaceSurfaces: ["kanban"],
+    });
+    const defaults = decode("{}");
+    expect(defaults.workspaceSectionOrder).toContain("inbox");
+    expect(defaults.workspaceSectionOrder).toContain("studio");
+    expect(defaults.hiddenWorkspaceSurfaces).toEqual([]);
   });
 
   it("preserves a disabled simulator auto-open preference across settings persistence", () => {

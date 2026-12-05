@@ -6,26 +6,25 @@ import {
   type OrchestrationEvent,
   type OrchestrationPendingInteraction,
   type ThreadId,
-} from "@synara/contracts";
-import { pullRequestLinksFromEventPayload } from "@synara/shared/threadPullRequestLinks";
-import { resolveThreadBranchRegressionGuard } from "@synara/shared/git";
-import { deriveTurnStopActivity } from "@synara/shared/turnStopActivity";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
+} from "@fhra/contracts";
+import { pullRequestLinksFromEventPayload } from "@fhra/shared/threadPullRequestLinks";
+import { resolveThreadBranchRegressionGuard } from "@fhra/shared/git";
+import { deriveTurnStopActivity } from "@fhra/shared/turnStopActivity";
 import {
   clearRemovedAsyncUserInputResponses,
   mergeAsyncUserInput,
-} from "@synara/shared/asyncUserInput";
+} from "@fhra/shared/asyncUserInput";
 import {
   addPinnedMessage,
   removePinnedMessage,
   setPinnedMessageDone,
   setPinnedMessageLabel,
-} from "@synara/shared/pinnedMessages";
-import { deriveThreadSummaryMetadata, resolveHumanMessageAt } from "@synara/shared/threadSummary";
+} from "@fhra/shared/pinnedMessages";
+import { deriveThreadSummaryMetadata, resolveHumanMessageAt } from "@fhra/shared/threadSummary";
 import {
   createStalePendingInteractionMatcher,
   isPendingInteractionResponseClaimable,
-} from "@synara/shared/pendingInteractions";
+} from "@fhra/shared/pendingInteractions";
 
 import { advanceMessageTextSegments } from "./messageTextSegments";
 import { isBackgroundWorkActivity, isSessionRunningTurn } from "./session-logic";
@@ -76,7 +75,7 @@ export type ApplyOrchestrationEventOptions = {
   updateSidebarSummary?: boolean;
 };
 
-type ReadModelThread = import("@synara/contracts").OrchestrationReadModel["threads"][number];
+type ReadModelThread = import("@fhra/contracts").OrchestrationReadModel["threads"][number];
 
 const THREAD_SUMMARY_ACTIVITY_KINDS = new Set([
   "approval.requested",
@@ -1403,10 +1402,7 @@ function applyOrchestrationEvent(
             boundThread === null &&
             session === thread.session &&
             error === thread.error &&
-            latestTurn === thread.latestTurn &&
-            (!isSidechatThread(thread) ||
-              thread.sidechatExpiredAt ||
-              thread.sidechatLastActivityAt === event.payload.session.updatedAt)
+            latestTurn === thread.latestTurn
           ) {
             return thread;
           }
@@ -1415,9 +1411,6 @@ function applyOrchestrationEvent(
             session,
             error,
             latestTurn,
-            ...(isSidechatThread(thread) && !thread.sidechatExpiredAt
-              ? { sidechatLastActivityAt: event.payload.session.updatedAt }
-              : {}),
             updatedAt:
               (thread.updatedAt ?? thread.createdAt) > event.occurredAt
                 ? thread.updatedAt
@@ -1428,48 +1421,6 @@ function applyOrchestrationEvent(
           ...options,
           updateSidebarSummary: true,
         },
-      );
-
-    case "thread.sidechat-activity-recorded":
-      return applyThreadUpdate(
-        state,
-        event.payload.threadId,
-        (thread) => {
-          const updatedAt = resolveEventUpdatedAt(thread, event.payload.lastActivityAt);
-          if (
-            thread.sidechatLastActivityAt === event.payload.lastActivityAt &&
-            thread.updatedAt === updatedAt
-          ) {
-            return thread;
-          }
-          return {
-            ...thread,
-            sidechatLastActivityAt: event.payload.lastActivityAt,
-            updatedAt,
-          };
-        },
-        { ...options, updateSidebarSummary: true },
-      );
-
-    case "thread.sidechat-expired":
-      return applyThreadUpdate(
-        state,
-        event.payload.threadId,
-        (thread) => {
-          const updatedAt = resolveEventUpdatedAt(thread, event.payload.expiredAt);
-          if (
-            thread.sidechatExpiredAt === event.payload.expiredAt &&
-            thread.updatedAt === updatedAt
-          ) {
-            return thread;
-          }
-          return {
-            ...thread,
-            sidechatExpiredAt: event.payload.expiredAt,
-            updatedAt,
-          };
-        },
-        { ...options, updateSidebarSummary: true },
       );
 
     case "thread.turn-interrupt-requested": {
@@ -1560,8 +1511,6 @@ function applyOrchestrationEvent(
             thread.interactionMode === interactionMode &&
             thread.pendingSourceProposedPlan === event.payload.sourceProposedPlan &&
             thread.pendingTurnStartMessageId === event.payload.messageId &&
-            (!isSidechatThread(thread) ||
-              thread.sidechatLastActivityAt === event.payload.createdAt) &&
             (thread.updatedAt ?? thread.createdAt) >= event.payload.createdAt
           ) {
             return thread;
@@ -1573,9 +1522,6 @@ function applyOrchestrationEvent(
             interactionMode,
             pendingSourceProposedPlan: event.payload.sourceProposedPlan,
             pendingTurnStartMessageId: event.payload.messageId,
-            ...(isSidechatThread(thread)
-              ? { sidechatLastActivityAt: event.payload.createdAt }
-              : {}),
             updatedAt:
               (thread.updatedAt ?? thread.createdAt) > event.payload.createdAt
                 ? thread.updatedAt

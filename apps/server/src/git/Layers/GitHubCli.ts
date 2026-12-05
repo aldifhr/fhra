@@ -16,12 +16,12 @@ import {
   type PullRequestLabel,
   type PullRequestMergeCapabilities,
   type PullRequestStack,
-} from "@synara/contracts";
-import { githubAvatarUrlForLogin } from "@synara/shared/githubAvatar";
+} from "@fhra/contracts";
+import { githubAvatarUrlForLogin } from "@fhra/shared/githubAvatar";
 import {
   isValidGitHubRepositoryNameWithOwner,
   parseGitHubRepositoryNameWithOwnerFromRemoteUrl,
-} from "@synara/shared/githubRepository";
+} from "@fhra/shared/githubRepository";
 
 import { runProcess } from "../../processRunner";
 import { makeKeyedSingleFlightCache } from "../../pullRequests/KeyedSingleFlightCache";
@@ -102,7 +102,7 @@ function normalizeGitHubCliError(operation: "execute" | "stdout", error: unknown
     if (isGitHubRateLimitMessage(error.message)) {
       return new GitHubCliError({
         operation,
-        detail: "GitHub rate limit reached. Synara will retry after the limit resets.",
+        detail: "GitHub rate limit reached. Fhra will retry after the limit resets.",
         reason: "rate-limited",
         cause: error,
       });
@@ -1363,7 +1363,7 @@ function graphQlErrorFailure(
   return new GitHubCliError({
     operation,
     detail: rateLimited
-      ? "GitHub rate limit reached. Synara will retry after the limit resets."
+      ? "GitHub rate limit reached. Fhra will retry after the limit resets."
       : detail,
     reason: rateLimited ? "rate-limited" : "other",
   });

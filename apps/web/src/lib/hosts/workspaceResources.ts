@@ -1,5 +1,5 @@
-import { RemoteResource, type RemoteResourceReference } from "@synara/contracts";
-import { remoteResourceRoute } from "@synara/shared/remoteResources";
+import { RemoteResource, type RemoteResourceReference } from "@fhra/contracts";
+import { remoteResourceRoute } from "@fhra/shared/remoteResources";
 import { Schema } from "effect";
 
 export interface WorkspaceResourceRequest {

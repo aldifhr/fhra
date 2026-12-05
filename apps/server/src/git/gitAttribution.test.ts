@@ -16,10 +16,10 @@ describe("appendPullRequestAttribution", () => {
 
   it.each([
     PULL_REQUEST_ATTRIBUTION_FOOTER,
-    "created with [synara](https://www.trysynara.com/)",
-    "Created with Synara",
-    "CREATED WITH SYNARA",
-    "  Created with [Synara](https://trysynara.com)  ",
+    "created with [fhra](https://www.fhra.com/)",
+    "Created with Fhra",
+    "CREATED WITH FHRA",
+    "  Created with [Fhra](https://fhra.com)  ",
   ])("does not duplicate an existing footer: %s", (footer) => {
     const body = `Body text\n\n${footer}\n\nMore notes`;
     expect(appendPullRequestAttribution(body)).toBe(body);
@@ -30,9 +30,9 @@ describe("appendPullRequestAttribution", () => {
     expect(appendPullRequestAttribution(once)).toBe(once);
   });
 
-  it("does not treat a sentence that mentions Synara as the footer", () => {
-    expect(appendPullRequestAttribution("This was created with Synara today.")).toBe(
-      `This was created with Synara today.\n\n${PULL_REQUEST_ATTRIBUTION_FOOTER}`,
+  it("does not treat a sentence that mentions Fhra as the footer", () => {
+    expect(appendPullRequestAttribution("This was created with Fhra today.")).toBe(
+      `This was created with Fhra today.\n\n${PULL_REQUEST_ATTRIBUTION_FOOTER}`,
     );
   });
 });

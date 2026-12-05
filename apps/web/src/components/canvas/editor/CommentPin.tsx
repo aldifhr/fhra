@@ -1,4 +1,4 @@
-import type { CanvasCommentAuthor, CanvasCommentThread } from "@synara/contracts";
+import type { CanvasCommentAuthor, CanvasCommentThread } from "@fhra/contracts";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "~/i18n";
 import { accountInitial } from "~/lib/accountLogic";

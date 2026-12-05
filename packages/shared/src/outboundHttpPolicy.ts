@@ -116,9 +116,38 @@ function isExactLoopbackHostname(hostname: string, allowIpv4Subnet = false): boo
   );
 }
 
+function plainHttpOrigins(options: {
+  readonly allowPlainHttpOrigins?: ReadonlyArray<string>;
+}): ReadonlySet<string> {
+  const origins = new Set<string>();
+  for (const value of options.allowPlainHttpOrigins ?? []) {
+    try {
+      const url = new URL(value);
+      if (
+        !url.username &&
+        !url.password &&
+        (url.protocol === "http:" || url.protocol === "https:")
+      ) {
+        origins.add(url.origin);
+      }
+    } catch {
+      // An unparseable entry cannot allow anything; the caller's own origin stays refused.
+    }
+  }
+  return origins;
+}
+
 export function normalizeOutboundOrigin(
   value: string | URL,
-  options: { readonly allowLoopbackHttp?: boolean | "ipv4-subnet" } = {},
+  options: {
+    readonly allowLoopbackHttp?: boolean | "ipv4-subnet";
+    /**
+     * Exact origins that may be reached over plain HTTP. A caller passes only the
+     * origin a user typed themselves (a self-hosted endpoint without TLS); every
+     * other plain-HTTP destination stays refused, and no redirect may leave it.
+     */
+    readonly allowPlainHttpOrigins?: ReadonlyArray<string>;
+  } = {},
 ): string {
   let url: URL;
   try {
@@ -128,9 +157,10 @@ export function normalizeOutboundOrigin(
   }
   const allowedProtocol =
     url.protocol === "https:" ||
-    (Boolean(options.allowLoopbackHttp) &&
-      url.protocol === "http:" &&
-      isExactLoopbackHostname(url.hostname, options.allowLoopbackHttp === "ipv4-subnet"));
+    (url.protocol === "http:" &&
+      ((Boolean(options.allowLoopbackHttp) &&
+        isExactLoopbackHostname(url.hostname, options.allowLoopbackHttp === "ipv4-subnet")) ||
+        plainHttpOrigins(options).has(url.origin)));
   if (!allowedProtocol || url.username || url.password) {
     throw new OutboundPolicyError(
       "invalid-url",
@@ -144,6 +174,7 @@ export function assertOutboundUrlAllowed(input: {
   readonly url: string | URL;
   readonly allowedOrigins: ReadonlySet<string> | ReadonlyArray<string>;
   readonly allowLoopbackHttp?: boolean | "ipv4-subnet";
+  readonly allowPlainHttpOrigins?: ReadonlyArray<string>;
 }): URL {
   let url: URL;
   try {
@@ -151,7 +182,10 @@ export function assertOutboundUrlAllowed(input: {
   } catch {
     throw new OutboundPolicyError("invalid-url", "Outbound destination is not a valid URL.");
   }
-  const options = { allowLoopbackHttp: input.allowLoopbackHttp ?? false };
+  const options = {
+    allowLoopbackHttp: input.allowLoopbackHttp ?? false,
+    allowPlainHttpOrigins: input.allowPlainHttpOrigins ?? [],
+  };
   const origin = normalizeOutboundOrigin(url, options);
   const allowedOrigins = new Set(
     Array.from(input.allowedOrigins, (allowedOrigin) =>

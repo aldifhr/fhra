@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   WORKTREE_BRANCH_PREFIX,
-  buildSynaraBranchName,
+  buildFhraBranchName,
   buildTemporaryWorktreeBranchName,
   isTemporaryWorktreeBranch,
-  resolveUniqueSynaraBranchName,
+  resolveUniqueFhraBranchName,
   resolveAutoFeatureBranchName,
   resolveThreadBranchRegressionGuard,
 } from "./git";
@@ -71,38 +71,38 @@ describe("resolveThreadBranchRegressionGuard", () => {
   });
 });
 
-describe("buildSynaraBranchName", () => {
-  it("uses synara as the branch namespace", () => {
-    expect(buildSynaraBranchName("fix toast copy")).toBe("synara/fix-toast-copy");
+describe("buildFhraBranchName", () => {
+  it("uses fhra as the branch namespace", () => {
+    expect(buildFhraBranchName("fix toast copy")).toBe("fhra/fix-toast-copy");
   });
 
-  it("keeps non-Synara namespaces inside the Synara branch", () => {
-    expect(buildSynaraBranchName("feature/refine-toolbar-actions")).toBe(
-      "synara/feature/refine-toolbar-actions",
+  it("keeps non-Fhra namespaces inside the Fhra branch", () => {
+    expect(buildFhraBranchName("feature/refine-toolbar-actions")).toBe(
+      "fhra/feature/refine-toolbar-actions",
     );
   });
 
   it("normalizes legacy prefixes before rebuilding the branch", () => {
     for (const namespace of PRE_CUTOVER_NAMESPACE_FIXTURES) {
-      expect(buildSynaraBranchName(`${namespace}/refine toolbar actions`)).toBe(
-        "synara/refine-toolbar-actions",
+      expect(buildFhraBranchName(`${namespace}/refine toolbar actions`)).toBe(
+        "fhra/refine-toolbar-actions",
       );
     }
   });
 
-  it("falls back to synara/update when no preferred name is provided", () => {
-    expect(buildSynaraBranchName()).toBe("synara/update");
+  it("falls back to fhra/update when no preferred name is provided", () => {
+    expect(buildFhraBranchName()).toBe("fhra/update");
   });
 });
 
-describe("resolveUniqueSynaraBranchName", () => {
-  it("increments suffix when the Synara branch already exists", () => {
+describe("resolveUniqueFhraBranchName", () => {
+  it("increments suffix when the Fhra branch already exists", () => {
     expect(
-      resolveUniqueSynaraBranchName(
-        ["main", "synara/fix-toast-copy", "synara/fix-toast-copy-2"],
+      resolveUniqueFhraBranchName(
+        ["main", "fhra/fix-toast-copy", "fhra/fix-toast-copy-2"],
         "fix toast copy",
       ),
-    ).toBe("synara/fix-toast-copy-3");
+    ).toBe("fhra/fix-toast-copy-3");
   });
 });
 

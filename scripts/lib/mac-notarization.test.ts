@@ -94,21 +94,21 @@ describe.skipIf(process.platform === "win32")("Apple submission retention", () =
   it("archives the whole app for Apple with fast compression", () => {
     // Same flags as before plus the compression level; the bundle and its
     // resource forks are archived unchanged.
-    expect(appNotaryArchiveArgs("/stage/Synara.app", "/stage/app.zip")).toEqual([
+    expect(appNotaryArchiveArgs("/stage/Fhra.app", "/stage/app.zip")).toEqual([
       "-c",
       "-k",
       "--sequesterRsrc",
       "--keepParent",
       "--zlibCompressionLevel",
       "1",
-      "/stage/Synara.app",
+      "/stage/Fhra.app",
       "/stage/app.zip",
     ]);
   });
 
   it("keeps retained submission directories out of packaged app discovery", () => {
-    const entries = [basename(appNotaryStateDirectory("/stage/Synara.app")), "Synara.app"];
-    expect(entries.filter((entry) => entry.endsWith(".app"))).toEqual(["Synara.app"]);
+    const entries = [basename(appNotaryStateDirectory("/stage/Fhra.app")), "Fhra.app"];
+    expect(entries.filter((entry) => entry.endsWith(".app"))).toEqual(["Fhra.app"]);
   });
   it("resumes an unchanged submitted payload after wait failure without uploading again", async () => {
     const f = fixture();

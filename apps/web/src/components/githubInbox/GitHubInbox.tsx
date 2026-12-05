@@ -3,14 +3,13 @@
 //          involvement sections of pull request and issue rows, notes) beside an inline detail pane. On a narrow
 //          window it shows the list or the detail, with a back control. Filters persist in the
 //          local app settings; URL parameters override them for one visit, and the selection
-//          lives in the URL so an open item stays linkable. The detail's floating composer feeds
-//          the route's side chat dock; Send to agent picks among the projects the item's
-//          repository belongs to.
+//          lives in the URL so an open item stays linkable. Send to agent picks among the
+//          projects the item's repository belongs to.
 // Layer: GitHub inbox presentation
 // Exports: GitHubInbox
 
-import type { GitHubInboxItem, GitHubInboxListError, ProjectId, ThreadId } from "@synara/contracts";
-import { isGitLabRepositoryReference } from "@synara/shared/gitlabRepository";
+import type { GitHubInboxItem, GitHubInboxListError, ProjectId } from "@fhra/contracts";
+import { isGitLabRepositoryReference } from "@fhra/shared/gitlabRepository";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -31,9 +30,7 @@ import {
 } from "~/appSettings";
 import { ProjectSidebarIcon } from "~/components/ProjectSidebarIcon";
 import type { GitHubItemSendTarget } from "~/components/pullRequest/GitHubItemAgentActions";
-import type { GitHubItemInfoThread } from "~/components/pullRequest/GitHubItemInfo";
 import type { GitHubItemPageHost } from "~/components/pullRequest/GitHubItemPageLayout";
-import type { GitHubItemAgentTarget } from "~/components/pullRequest/githubItemAgentContext";
 import type { PullRequestListGroupKey } from "~/components/pullRequest/pullRequestList.logic";
 import { PullRequestDetailPanel } from "~/components/pullRequest/PullRequestDetailPanel";
 import { pullRequestDetailInputKey } from "~/components/pullRequest/pullRequestDetail.logic";
@@ -98,19 +95,15 @@ import {
 } from "./githubInbox.logic";
 import { useTranslation, t, getFormatLocale } from "~/i18n";
 
-// Without the route's Ask dock the list is a slim column and the detail takes the rest; with it
-// open the page is three even columns (list, detail, chat). When the window is too small for
-// that, the list gives way first (down to where its compact filter bar still works), then the dock (to its own floor),
-// and the detail, which is the content, last.
+// The list is a slim column and the detail takes the rest. When the window is too small for
+// that, the list gives way first (down to where its compact filter bar still works), and the
+// detail, which is the content, last.
 const LIST_MIN_WIDTH = 16 * 16;
 /** Below this the detail header and tab row get cramped; the list gives way before it does. */
 const DETAIL_PREFERRED_MIN_WIDTH = 22 * 16;
 /** The hard floor a drag of the list handle can leave the detail. */
 const DETAIL_MIN_WIDTH = 18 * 16;
-// With the dock open the page is three even columns (list at half of what the dock leaves);
-// without it the list stays a slim column and the detail gets the room for its info column.
-const LIST_DEFAULT_WIDTH_DOCK_OPEN = `clamp(${LIST_MIN_WIDTH}px, 50%, calc(100% - ${DETAIL_PREFERRED_MIN_WIDTH}px))`;
-const LIST_DEFAULT_WIDTH_DOCK_CLOSED = `clamp(${LIST_MIN_WIDTH}px, 32%, 26rem)`;
+const LIST_DEFAULT_WIDTH = `clamp(${LIST_MIN_WIDTH}px, 32%, 26rem)`;
 const LIST_KEYBOARD_RESIZE_STEP = 16;
 
 function clampListWidth(width: number, containerWidth: number): number {
@@ -118,9 +111,8 @@ function clampListWidth(width: number, containerWidth: number): number {
   return Math.round(Math.min(max, Math.max(LIST_MIN_WIDTH, width)));
 }
 
-/** A list width set by dragging, for the current dock state only. */
+/** A list width set by dragging. */
 interface DraggedListWidth {
-  dockOpen: boolean;
   width: number;
   /** Share of the list + detail width, for the separator's value. */
   percent: number;
@@ -285,36 +277,16 @@ function GitHubInboxDetail({
   );
 }
 
-/** The route's side chat, as the page uses it. */
-export interface GitHubInboxSidechatHost {
-  /** Opens the item's side chat dock (reusing its live chat) without sending anything. */
-  ask: (target: GitHubItemAgentTarget) => void;
-  /** Sends a question into the item's side chat, starting one when there is none. */
-  askQuestion: (target: GitHubItemAgentTarget, question: string) => void;
-  askPending: boolean;
-  /** The selected item's side chats, newest first. */
-  sidechats: ReadonlyArray<GitHubItemInfoThread>;
-  /** Shows one of them in the dock, opening the dock when it is closed. */
-  openSidechat: (threadId: ThreadId) => void;
-}
-
 export function GitHubInbox({
   search,
   onSearchChange,
-  sidechat,
-  dockOpen: dockOpenProp,
 }: {
   search: GitHubInboxSearch;
   onSearchChange: (patch: GitHubInboxSearchPatch) => void;
-  /** The route's side chat. Absent hides the floating composer and the Threads row. */
-  sidechat?: GitHubInboxSidechatHost;
-  /** Whether the route's Ask dock is open; the column fractions reset when it changes. */
-  dockOpen?: boolean;
 }) {
   const { t } = useTranslation();
 
   const { settings, updateSettings } = useAppSettings();
-  const dockOpen = dockOpenProp ?? false;
   const isMobile = useIsMobile();
   const projects = useStore((store) => store.projects);
   const queryClient = useQueryClient();
@@ -486,9 +458,7 @@ export function GitHubInbox({
   // ── Layout ──
   const columnRef = useRef<HTMLElement>(null);
   const [draggedList, setDraggedList] = useState<DraggedListWidth | null>(null);
-  // A drag holds only for the dock state it happened in: opening or closing the chat returns the
-  // columns to their fractions, as the dock itself re-pins to its share on open.
-  const draggedListWidth = draggedList?.dockOpen === dockOpen ? draggedList : null;
+  const draggedListWidth = draggedList;
   const showList = !isMobile || selection === null;
   const showDetail = !isMobile || selection !== null;
   // Narrow windows swap the list for the detail; going back returns focus to the row it opened.
@@ -517,12 +487,6 @@ export function GitHubInbox({
           onToggle: () => togglePinned(selectedListItem),
         }
       : undefined,
-    threads: sidechat?.sidechats ?? [],
-    onOpenThread: sidechat?.openSidechat,
-    onAsk: sidechat?.ask,
-    onAskQuestion: sidechat?.askQuestion,
-    askPending: sidechat?.askPending === true,
-    composerVisible: !dockOpen,
   };
 
   const reviewRequestsOnlyOpen =
@@ -542,9 +506,7 @@ export function GitHubInbox({
             isMobile
               ? undefined
               : {
-                  width:
-                    draggedListWidth?.width ??
-                    (dockOpen ? LIST_DEFAULT_WIDTH_DOCK_OPEN : LIST_DEFAULT_WIDTH_DOCK_CLOSED),
+                  width: draggedListWidth?.width ?? LIST_DEFAULT_WIDTH,
                 }
           }
         >
@@ -673,9 +635,9 @@ export function GitHubInbox({
           </div>
           {isMobile ? null : (
             <ListColumnResizeHandle
-              percent={draggedListWidth?.percent ?? (dockOpen ? 50 : 32)}
+              percent={draggedListWidth?.percent ?? 32}
               columnRef={columnRef}
-              onResize={(width, percent) => setDraggedList({ dockOpen, width, percent })}
+              onResize={(width, percent) => setDraggedList({ width, percent })}
             />
           )}
         </section>

@@ -5,7 +5,7 @@ import {
   type KeybindingShortcut,
   type KeybindingWhenNode,
   type ResolvedKeybindingsConfig,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   formatKeybindingWhenExpression,
   formatShortcutLabel,
@@ -1232,31 +1232,6 @@ describe("resolveShortcutCommand", () => {
         platform: "Linux",
       }),
       "script.setup.run",
-    );
-  });
-
-  it("resolves the sidechat default by physical key and respects customization and terminal focus", () => {
-    const optionS = event({ key: "ß", code: "KeyS", metaKey: true, altKey: true });
-    assert.strictEqual(
-      resolveShortcutCommand(optionS, [], {
-        platform: "MacIntel",
-        context: { terminalFocus: true },
-      }),
-      "sidechat.toggle",
-    );
-    assert.isNull(
-      resolveShortcutCommand(event({ key: "s", ctrlKey: true, altKey: true }), [], {
-        platform: "Linux",
-        context: { terminalFocus: true },
-      }),
-    );
-    const custom = compile([{ shortcut: modShortcut("y"), command: "sidechat.toggle" }]);
-    assert.isNull(resolveShortcutCommand(optionS, custom, { platform: "MacIntel" }));
-    assert.strictEqual(
-      resolveShortcutCommand(event({ key: "y", metaKey: true }), custom, {
-        platform: "MacIntel",
-      }),
-      "sidechat.toggle",
     );
   });
 

@@ -1,5 +1,5 @@
 /**
- * Public contracts for the Synara agent-control gateway.
+ * Public contracts for the Fhra agent-control gateway.
  *
  * New gateway tools decode these schemas before doing any work. Keeping the
  * limits here ensures the MCP surface, server implementation, and tests share
@@ -8,17 +8,18 @@
 import { Schema } from "effect";
 
 import { EnvironmentId, ProjectId, ThreadId, TurnId } from "./baseSchemas";
+import { HubRoleId } from "./hubRoles";
 import { ModelSelection, ProviderKind, RuntimeMode } from "./orchestration";
 import { ProviderModelDescriptor } from "./providerDiscovery";
 import { ProviderInstanceId } from "./providerInstance";
 import { ServerProviderAuthStatus } from "./server";
 
-export const SYNARA_GATEWAY_MAX_THREADS_PER_OPERATION = 20;
-export const SYNARA_GATEWAY_MAX_THREADS_PER_TURN = 20;
-export const SYNARA_GATEWAY_MAX_REQUEST_ID_LENGTH = 256;
-export const SYNARA_GATEWAY_MAX_WAIT_MS = 60_000;
+export const FHRA_GATEWAY_MAX_THREADS_PER_OPERATION = 20;
+export const FHRA_GATEWAY_MAX_THREADS_PER_TURN = 20;
+export const FHRA_GATEWAY_MAX_REQUEST_ID_LENGTH = 256;
+export const FHRA_GATEWAY_MAX_WAIT_MS = 60_000;
 
-export const SynaraGatewayErrorCode = Schema.Literals([
+export const FhraGatewayErrorCode = Schema.Literals([
   "caller_session_inactive",
   "caller_turn_inactive",
   "capability_denied",
@@ -34,24 +35,24 @@ export const SynaraGatewayErrorCode = Schema.Literals([
   "operation_failed",
   "remote_unavailable",
 ]);
-export type SynaraGatewayErrorCode = typeof SynaraGatewayErrorCode.Type;
+export type FhraGatewayErrorCode = typeof FhraGatewayErrorCode.Type;
 
-export const SynaraGatewayError = Schema.Struct({
-  code: SynaraGatewayErrorCode,
+export const FhraGatewayError = Schema.Struct({
+  code: FhraGatewayErrorCode,
   message: Schema.String,
   details: Schema.optional(Schema.Unknown),
 });
-export type SynaraGatewayError = typeof SynaraGatewayError.Type;
+export type FhraGatewayError = typeof FhraGatewayError.Type;
 
-export const SynaraGatewayErrorResult = Schema.Struct({
-  error: SynaraGatewayError,
+export const FhraGatewayErrorResult = Schema.Struct({
+  error: FhraGatewayError,
 });
-export type SynaraGatewayErrorResult = typeof SynaraGatewayErrorResult.Type;
+export type FhraGatewayErrorResult = typeof FhraGatewayErrorResult.Type;
 
-export const SynaraContextResult = Schema.Struct({
+export const FhraContextResult = Schema.Struct({
   environmentId: Schema.optional(EnvironmentId),
   harness: Schema.Struct({
-    name: Schema.Literal("Synara"),
+    name: Schema.Literal("Fhra"),
     policyVersion: Schema.String,
   }),
   caller: Schema.Struct({
@@ -68,9 +69,9 @@ export const SynaraContextResult = Schema.Struct({
     automations: Schema.Boolean,
   }),
 });
-export type SynaraContextResult = typeof SynaraContextResult.Type;
+export type FhraContextResult = typeof FhraContextResult.Type;
 
-export const SynaraCreateThreadSpec = Schema.Struct({
+export const FhraCreateThreadSpec = Schema.Struct({
   prompt: Schema.String.check(Schema.isNonEmpty()),
   contextMessageIds: Schema.optional(
     Schema.Array(Schema.String.check(Schema.isNonEmpty())).check(Schema.isMaxLength(16)),
@@ -94,26 +95,30 @@ export const SynaraCreateThreadSpec = Schema.Struct({
   // persisted decision, so a retry reuses the same worker instead of creating a
   // second one. Ignored outside Hubs.
   taskKey: Schema.optional(Schema.String.check(Schema.isNonEmpty()).check(Schema.isMaxLength(128))),
+  // Stable identity of the role this task runs as. The coordinator proposes it;
+  // the Hub validates it against the configured roster and freezes it with the
+  // task decision. Ignored outside Hubs.
+  roleId: Schema.optional(HubRoleId),
   // Short reason recorded with the routing decision and shown on the task card.
   // It authorizes nothing and is not part of task identity.
   routingReason: Schema.optional(Schema.String.check(Schema.isMaxLength(500))),
 });
-export type SynaraCreateThreadSpec = typeof SynaraCreateThreadSpec.Type;
+export type FhraCreateThreadSpec = typeof FhraCreateThreadSpec.Type;
 
-const SynaraGatewayRequestId = Schema.String.check(Schema.isNonEmpty()).check(
-  Schema.isMaxLength(SYNARA_GATEWAY_MAX_REQUEST_ID_LENGTH),
+const FhraGatewayRequestId = Schema.String.check(Schema.isNonEmpty()).check(
+  Schema.isMaxLength(FHRA_GATEWAY_MAX_REQUEST_ID_LENGTH),
 );
 
-export const SynaraCreateThreadsInput = Schema.Struct({
-  requestId: SynaraGatewayRequestId,
+export const FhraCreateThreadsInput = Schema.Struct({
+  requestId: FhraGatewayRequestId,
   resumeCreatorOnComplete: Schema.optional(Schema.Boolean),
-  threads: Schema.Array(SynaraCreateThreadSpec)
+  threads: Schema.Array(FhraCreateThreadSpec)
     .check(Schema.isMinLength(1))
-    .check(Schema.isMaxLength(SYNARA_GATEWAY_MAX_THREADS_PER_OPERATION)),
+    .check(Schema.isMaxLength(FHRA_GATEWAY_MAX_THREADS_PER_OPERATION)),
 }).annotate({ parseOptions: { onExcessProperty: "error" } });
-export type SynaraCreateThreadsInput = typeof SynaraCreateThreadsInput.Type;
+export type FhraCreateThreadsInput = typeof FhraCreateThreadsInput.Type;
 
-export const SynaraProviderInstanceCatalog = Schema.Struct({
+export const FhraProviderInstanceCatalog = Schema.Struct({
   instanceId: ProviderInstanceId,
   displayName: Schema.String.check(Schema.isNonEmpty()),
   isDefault: Schema.Boolean,
@@ -121,9 +126,9 @@ export const SynaraProviderInstanceCatalog = Schema.Struct({
   available: Schema.optional(Schema.Boolean),
   authStatus: Schema.optional(ServerProviderAuthStatus),
 });
-export type SynaraProviderInstanceCatalog = typeof SynaraProviderInstanceCatalog.Type;
+export type FhraProviderInstanceCatalog = typeof FhraProviderInstanceCatalog.Type;
 
-export const SynaraProviderCatalog = Schema.Struct({
+export const FhraProviderCatalog = Schema.Struct({
   provider: ProviderKind,
   instanceId: Schema.optional(ProviderInstanceId),
   defaultModel: Schema.NullOr(Schema.String),
@@ -131,7 +136,7 @@ export const SynaraProviderCatalog = Schema.Struct({
   // Optional for older MCP clients that decode a capability response from a
   // server predating provider-instance discovery. Current servers always emit
   // the field, including an empty array when no extra instances are configured.
-  instances: Schema.optional(Schema.Array(SynaraProviderInstanceCatalog)),
+  instances: Schema.optional(Schema.Array(FhraProviderInstanceCatalog)),
   enabled: Schema.Boolean,
   available: Schema.Boolean,
   runtimeModes: Schema.optional(Schema.Array(RuntimeMode)),
@@ -140,38 +145,38 @@ export const SynaraProviderCatalog = Schema.Struct({
   source: Schema.optional(Schema.String),
   error: Schema.optional(Schema.String),
 });
-export type SynaraProviderCatalog = typeof SynaraProviderCatalog.Type;
+export type FhraProviderCatalog = typeof FhraProviderCatalog.Type;
 
-export const SynaraGatewayTargetOptionValue = Schema.Union([
+export const FhraGatewayTargetOptionValue = Schema.Union([
   Schema.String,
   Schema.Number,
   Schema.Boolean,
 ]);
-export type SynaraGatewayTargetOptionValue = typeof SynaraGatewayTargetOptionValue.Type;
+export type FhraGatewayTargetOptionValue = typeof FhraGatewayTargetOptionValue.Type;
 
-export const SynaraGatewayTargetOptionRule = Schema.Struct({
+export const FhraGatewayTargetOptionRule = Schema.Struct({
   key: Schema.String,
   valueType: Schema.Literals(["string", "number", "boolean"]),
-  allowedValues: Schema.Array(SynaraGatewayTargetOptionValue),
+  allowedValues: Schema.Array(FhraGatewayTargetOptionValue),
   allowedValuesSource: Schema.Literals(["provider-contract", "model-discovery"]),
 });
-export type SynaraGatewayTargetOptionRule = typeof SynaraGatewayTargetOptionRule.Type;
+export type FhraGatewayTargetOptionRule = typeof FhraGatewayTargetOptionRule.Type;
 
-export const SynaraGatewayTargetConstruction = Schema.Struct({
+export const FhraGatewayTargetConstruction = Schema.Struct({
   modelValueSource: Schema.Literal("providers[].models[].slug"),
   primaryOptionKey: Schema.String,
   alternativeOptionKeys: Schema.Array(Schema.String),
   optionSelectionRule: Schema.String,
-  providerOptions: Schema.Array(SynaraGatewayTargetOptionRule),
-  optionsByModel: Schema.Record(Schema.String, Schema.Array(SynaraGatewayTargetOptionRule)),
+  providerOptions: Schema.Array(FhraGatewayTargetOptionRule),
+  optionsByModel: Schema.Record(Schema.String, Schema.Array(FhraGatewayTargetOptionRule)),
   exampleTarget: Schema.NullOr(ModelSelection),
 });
-export type SynaraGatewayTargetConstruction = typeof SynaraGatewayTargetConstruction.Type;
+export type FhraGatewayTargetConstruction = typeof FhraGatewayTargetConstruction.Type;
 
-export const SynaraCapabilitiesResult = Schema.Struct({
+export const FhraCapabilitiesResult = Schema.Struct({
   environmentId: Schema.optional(EnvironmentId),
-  targetConstruction: Schema.Record(Schema.String, SynaraGatewayTargetConstruction),
-  providers: Schema.Array(SynaraProviderCatalog),
+  targetConstruction: Schema.Record(Schema.String, FhraGatewayTargetConstruction),
+  providers: Schema.Array(FhraProviderCatalog),
   limits: Schema.Struct({
     maxThreadsPerOperation: Schema.Int,
     maxWaitMs: Schema.Int,
@@ -179,9 +184,9 @@ export const SynaraCapabilitiesResult = Schema.Struct({
     maxThreadsPerActiveTurn: Schema.optional(Schema.Int),
   }),
 });
-export type SynaraCapabilitiesResult = typeof SynaraCapabilitiesResult.Type;
+export type FhraCapabilitiesResult = typeof FhraCapabilitiesResult.Type;
 
-export const SynaraCreatedThreadResult = Schema.Struct({
+export const FhraCreatedThreadResult = Schema.Struct({
   environmentId: Schema.optional(EnvironmentId),
   index: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   threadId: ThreadId,
@@ -199,42 +204,42 @@ export const SynaraCreatedThreadResult = Schema.Struct({
   link: Schema.optional(Schema.String),
   status: Schema.Literal("task_dispatched"),
 });
-export type SynaraCreatedThreadResult = typeof SynaraCreatedThreadResult.Type;
+export type FhraCreatedThreadResult = typeof FhraCreatedThreadResult.Type;
 
-export const SynaraCreateThreadsResult = Schema.Struct({
+export const FhraCreateThreadsResult = Schema.Struct({
   environmentId: Schema.optional(EnvironmentId),
   operationId: Schema.String,
-  requestId: SynaraGatewayRequestId,
+  requestId: FhraGatewayRequestId,
   requestedCount: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
   createdCount: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   threadIds: Schema.Array(ThreadId),
-  threads: Schema.Array(SynaraCreatedThreadResult),
+  threads: Schema.Array(FhraCreatedThreadResult),
   // How the creating thread gets the results. Absent for Hub work, external
   // integrations, and servers that predate default resume.
   completion: Schema.optional(
     Schema.Struct({ resumesCreator: Schema.Boolean, next: Schema.String }),
   ),
 });
-export type SynaraCreateThreadsResult = typeof SynaraCreateThreadsResult.Type;
+export type FhraCreateThreadsResult = typeof FhraCreateThreadsResult.Type;
 
-export const SynaraWaitForThreadsInput = Schema.Struct({
+export const FhraWaitForThreadsInput = Schema.Struct({
   threadIds: Schema.Array(ThreadId)
     .check(Schema.isMinLength(1))
-    .check(Schema.isMaxLength(SYNARA_GATEWAY_MAX_THREADS_PER_OPERATION)),
+    .check(Schema.isMaxLength(FHRA_GATEWAY_MAX_THREADS_PER_OPERATION)),
   runIds: Schema.optional(
     Schema.Array(Schema.NullOr(TurnId)).check(
-      Schema.isMaxLength(SYNARA_GATEWAY_MAX_THREADS_PER_OPERATION),
+      Schema.isMaxLength(FHRA_GATEWAY_MAX_THREADS_PER_OPERATION),
     ),
   ),
   timeoutMs: Schema.optional(
     Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).check(
-      Schema.isLessThanOrEqualTo(SYNARA_GATEWAY_MAX_WAIT_MS),
+      Schema.isLessThanOrEqualTo(FHRA_GATEWAY_MAX_WAIT_MS),
     ),
   ),
 }).annotate({ parseOptions: { onExcessProperty: "error" } });
-export type SynaraWaitForThreadsInput = typeof SynaraWaitForThreadsInput.Type;
+export type FhraWaitForThreadsInput = typeof FhraWaitForThreadsInput.Type;
 
-export const SynaraWaitedThreadResult = Schema.Struct({
+export const FhraWaitedThreadResult = Schema.Struct({
   environmentId: Schema.optional(EnvironmentId),
   threadId: ThreadId,
   runId: Schema.NullOr(TurnId),
@@ -245,18 +250,18 @@ export const SynaraWaitedThreadResult = Schema.Struct({
   summaryTruncated: Schema.Boolean,
   error: Schema.NullOr(Schema.String),
   readThread: Schema.Struct({
-    tool: Schema.Literal("synara_read_thread"),
+    tool: Schema.Literal("fhra_read_thread"),
     arguments: Schema.Struct({ threadId: ThreadId, environmentId: Schema.optional(EnvironmentId) }),
   }),
 });
-export type SynaraWaitedThreadResult = typeof SynaraWaitedThreadResult.Type;
+export type FhraWaitedThreadResult = typeof FhraWaitedThreadResult.Type;
 
-export const SynaraWaitForThreadsResult = Schema.Struct({
+export const FhraWaitForThreadsResult = Schema.Struct({
   environmentId: Schema.optional(EnvironmentId),
   callerThreadId: ThreadId,
   runIds: Schema.Array(Schema.NullOr(TurnId)),
   allTerminal: Schema.Boolean,
   timedOut: Schema.Boolean,
-  threads: Schema.Array(SynaraWaitedThreadResult),
+  threads: Schema.Array(FhraWaitedThreadResult),
 });
-export type SynaraWaitForThreadsResult = typeof SynaraWaitForThreadsResult.Type;
+export type FhraWaitForThreadsResult = typeof FhraWaitForThreadsResult.Type;

@@ -14,7 +14,7 @@ import {
   TurnId,
   type OrchestrationEvent,
   type PendingClaudeCacheReview,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import { applyOrchestrationEvents, applyOrchestrationEventsHotPath } from "./storeEventReducer";
@@ -1225,11 +1225,11 @@ describe("store event reducer", () => {
       makeThread({
         title: "Old title",
         envMode: "worktree",
-        branch: "synara/tmp-working",
+        branch: "fhra/tmp-working",
         worktreePath: "/tmp/project/.worktrees/tmp-working",
         associatedWorktreePath: "/tmp/project/.worktrees/tmp-working",
-        associatedWorktreeBranch: "synara/tmp-working",
-        associatedWorktreeRef: "synara/tmp-working",
+        associatedWorktreeBranch: "fhra/tmp-working",
+        associatedWorktreeRef: "fhra/tmp-working",
         session: {
           provider: "codex",
           status: "ready",
@@ -1244,22 +1244,22 @@ describe("store event reducer", () => {
       makeDomainEvent("thread.meta-updated", {
         threadId: ThreadId.makeUnsafe("thread-1"),
         title: "New title",
-        branch: "synara/app-startup-crash",
+        branch: "fhra/app-startup-crash",
         worktreePath: "/tmp/project/.worktrees/app-startup-crash",
         associatedWorktreePath: "/tmp/project/.worktrees/app-startup-crash",
-        associatedWorktreeBranch: "synara/app-startup-crash",
-        associatedWorktreeRef: "synara/app-startup-crash",
+        associatedWorktreeBranch: "fhra/app-startup-crash",
+        associatedWorktreeRef: "fhra/app-startup-crash",
         updatedAt: "2026-02-27T00:01:00.000Z",
       }),
     ]);
 
     expect(threadsOf(next)[0]).toMatchObject({
       title: "New title",
-      branch: "synara/app-startup-crash",
+      branch: "fhra/app-startup-crash",
       worktreePath: "/tmp/project/.worktrees/app-startup-crash",
       associatedWorktreePath: "/tmp/project/.worktrees/app-startup-crash",
-      associatedWorktreeBranch: "synara/app-startup-crash",
-      associatedWorktreeRef: "synara/app-startup-crash",
+      associatedWorktreeBranch: "fhra/app-startup-crash",
+      associatedWorktreeRef: "fhra/app-startup-crash",
       session: null,
       updatedAt: "2026-02-27T00:01:00.000Z",
     });
@@ -1550,7 +1550,7 @@ describe("store event reducer", () => {
           completedAt: "2026-02-27T00:01:31.000Z",
           status: "missing",
           files: [],
-          checkpointRef: CheckpointRef.makeUnsafe("refs/synara/checkpoints/thread-1/turn/4"),
+          checkpointRef: CheckpointRef.makeUnsafe("refs/fhra/checkpoints/thread-1/turn/4"),
           assistantMessageId: MessageId.makeUnsafe("assistant-woken"),
           checkpointTurnCount: 4,
         }),
@@ -2553,7 +2553,6 @@ describe("store event reducer", () => {
         branch: null,
         worktreePath: null,
         forkSourceThreadId: null,
-        sidechatSourceThreadId: null,
         latestTurn: null,
         createdAt: "2026-02-27T00:00:00.000Z",
         updatedAt: "2026-02-27T00:00:30.000Z",
@@ -2630,73 +2629,6 @@ describe("store event reducer", () => {
       turnId,
       state: "running",
       completedAt: null,
-    });
-  });
-
-  it("projects side chat activity and expiry into the live pane and its parent list row", () => {
-    const threadId = ThreadId.makeUnsafe("thread-sidechat");
-    const sourceThreadId = ThreadId.makeUnsafe("thread-source");
-    const initialActivityAt = "2026-02-27T00:00:00.000Z";
-    const latestActivityAt = "2026-02-27T00:30:00.000Z";
-    const expiredAt = "2026-02-27T01:30:00.000Z";
-    const initialState = syncServerReadModel(
-      makeState(
-        makeThread({
-          id: threadId,
-          sidechatSourceThreadId: sourceThreadId,
-          sidechatLastActivityAt: initialActivityAt,
-          sidechatExpiredAt: null,
-        }),
-      ),
-      makeReadModel(
-        makeReadModelThread({
-          id: threadId,
-          sidechatSourceThreadId: sourceThreadId,
-          sidechatLastActivityAt: initialActivityAt,
-          sidechatExpiredAt: null,
-        }),
-      ),
-    );
-
-    const next = applyOrchestrationEventsHotPath(
-      initialState,
-      [
-        makeDomainEvent("thread.sidechat-activity-recorded", {
-          threadId,
-          lastActivityAt: latestActivityAt,
-        }),
-        makeDomainEvent("thread.sidechat-expired", {
-          threadId,
-          expectedLastActivityAt: latestActivityAt,
-          expiredAt,
-        }),
-        makeDomainEvent(
-          "thread.session-set",
-          {
-            threadId,
-            session: {
-              threadId,
-              status: "stopped",
-              providerName: "codex",
-              runtimeMode: "full-access",
-              activeTurnId: null,
-              lastError: null,
-              updatedAt: "2026-02-27T01:30:01.000Z",
-            },
-          },
-          { occurredAt: "2026-02-27T01:30:01.000Z" },
-        ),
-      ],
-      { updateSidebarSummary: true },
-    );
-
-    expect(threadsOf(next).find((thread) => thread.id === threadId)).toMatchObject({
-      sidechatLastActivityAt: latestActivityAt,
-      sidechatExpiredAt: expiredAt,
-    });
-    expect(next.sidebarThreadSummaryById[threadId]).toMatchObject({
-      sidechatLastActivityAt: latestActivityAt,
-      sidechatExpiredAt: expiredAt,
     });
   });
 

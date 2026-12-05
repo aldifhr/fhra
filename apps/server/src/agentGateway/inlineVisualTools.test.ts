@@ -54,7 +54,7 @@ const withTools = <A>(
   }) => Effect.Effect<A>,
 ) =>
   Effect.acquireUseRelease(
-    Effect.promise(() => mkdtemp(path.join(tmpdir(), "synara-inline-visuals-"))),
+    Effect.promise(() => mkdtemp(path.join(tmpdir(), "fhra-inline-visuals-"))),
     (attachmentsDir) => {
       const appended: AppendInlineVisualActivityInput[] = [];
       const failAppend = { current: false };
@@ -82,7 +82,7 @@ const withTools = <A>(
 const html = (label: string) =>
   `<!doctype html><svg width="200" height="80"><text x="4" y="40">${label}</text></svg>`;
 
-describe("synara_show_visual", () => {
+describe("fhra_show_visual", () => {
   it.effect("stores the page and records it on the caller's running turn", () =>
     withTools(({ attachmentsDir, appended, call }) =>
       Effect.gen(function* () {
@@ -267,6 +267,63 @@ describe("synara_show_visual", () => {
         }
         assert.lengthOf(appended, 0);
         assert.deepEqual(yield* Effect.promise(storedFiles), []);
+      }),
+    ),
+  );
+
+  it.effect("accepts labelled design options and refuses ambiguous ones", () =>
+    withTools(({ attachmentsDir, appended, call }) =>
+      Effect.gen(function* () {
+        const result = yield* call({
+          title: "Landing layouts",
+          blocks: [
+            {
+              type: "design-options",
+              prompt: "Pick a direction",
+              options: [
+                { label: "A", title: "Centered", layout: "centered", highlight: true },
+                { label: "B", title: "Split", layout: "split", description: "Copy left" },
+                { label: "C", title: "Editorial", layout: "editorial" },
+              ],
+            },
+          ],
+        });
+        assert.isNotTrue(result.isError, text(result));
+        const { visualId } = JSON.parse(text(result)) as { visualId: string };
+        const stored = yield* Effect.promise(() =>
+          readInlineVisual({ attachmentsDir, threadId: THREAD_ID, visualId }),
+        );
+        assert.include(stored ?? "", '"design-options"');
+        assert.equal(appended[0]?.payload.format, "components");
+        // Prompt row plus the reserved preview height.
+        assert.equal(appended[0]?.payload.height, 28 + 150);
+
+        for (const [block, message] of [
+          [
+            {
+              type: "design-options",
+              options: [
+                { label: "A", title: "One", layout: "split" },
+                { label: "a", title: "Two", layout: "bento" },
+              ],
+            },
+            'label "a" is used twice',
+          ],
+          [
+            {
+              type: "design-options",
+              options: [
+                { label: "A", title: "One", layout: "split", highlight: true },
+                { label: "B", title: "Two", layout: "bento", highlight: true },
+              ],
+            },
+            "more than one option is highlighted",
+          ],
+        ] as const) {
+          const refused = yield* call({ title: "Bad", blocks: [block] });
+          assert.isTrue(refused.isError, text(refused));
+          assert.include(text(refused), message);
+        }
       }),
     ),
   );

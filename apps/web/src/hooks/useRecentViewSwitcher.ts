@@ -3,8 +3,8 @@
 // Layer: UI hook
 // Exports: useRecentViewSwitcher
 
-import { ThreadId } from "@synara/contracts";
-import type { ResolvedTerminalVisualIdentity } from "@synara/shared/terminalThreads";
+import { ThreadId } from "@fhra/contracts";
+import type { ResolvedTerminalVisualIdentity } from "@fhra/shared/terminalThreads";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -33,8 +33,9 @@ import {
   selectRepresentativeTerminalVisualIdentity,
 } from "../terminalVisualIdentity";
 import { useCommittedPathname } from "./useCommittedPathname";
+import { useSettingsDialogStore } from "../settingsDialogStore";
+import { normalizeSettingsSection } from "../settingsNavigation";
 import type { useHandleNewThread } from "./useHandleNewThread";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
 
 type NewThreadContext = ReturnType<typeof useHandleNewThread>;
 
@@ -173,7 +174,7 @@ export function useRecentViewSwitcher(input: UseRecentViewSwitcherInput) {
 
     const availableThreadIds = new Set<ThreadId>();
     for (const [threadId, thread] of Object.entries(sidebarThreadSummaryById)) {
-      if (!thread || !isSidechatThread(thread)) {
+      if (thread) {
         availableThreadIds.add(ThreadId.makeUnsafe(threadId));
       }
     }
@@ -258,10 +259,9 @@ export function useRecentViewSwitcher(input: UseRecentViewSwitcherInput) {
         return;
       }
       case "settings":
-        void navigate({
-          to: "/settings",
-          search: () => (view.section ? { section: view.section } : {}),
-        });
+        useSettingsDialogStore
+          .getState()
+          .openSettings(view.section ? { section: normalizeSettingsSection(view.section) } : {});
         return;
       case "plugins":
         void navigate({ to: "/plugins" });

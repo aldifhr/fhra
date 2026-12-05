@@ -1,6 +1,6 @@
-import type { AccountDevicePlatform } from "@synara/contracts";
-import { AccountApiError, type AccountClient } from "@synara/shared/account";
-import { signDeviceRegistration } from "@synara/shared/deviceKey";
+import type { AccountDevicePlatform } from "@fhra/contracts";
+import { AccountApiError, type AccountClient } from "@fhra/shared/account";
+import { signDeviceRegistration } from "@fhra/shared/deviceKey";
 import { Effect, Path as EffectPath } from "effect";
 
 import {

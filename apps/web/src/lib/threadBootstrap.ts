@@ -14,8 +14,8 @@ import {
   type RuntimeMode,
   type ThreadEnvironmentMode,
   type ThreadId,
-} from "@synara/contracts";
-import { resolveThreadEnvironmentMode } from "@synara/shared/threadEnvironment";
+} from "@fhra/contracts";
+import { resolveThreadEnvironmentMode } from "@fhra/shared/threadEnvironment";
 import type { NewChatDefault } from "../appSettings";
 import {
   type ComposerThreadDraftState,

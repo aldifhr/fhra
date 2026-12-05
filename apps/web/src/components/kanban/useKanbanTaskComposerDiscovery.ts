@@ -14,7 +14,7 @@ import type {
   ProviderSkillDescriptor,
   ProviderStartOptions,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 
@@ -240,7 +240,6 @@ export function useKanbanTaskComposerDiscovery(input: UseKanbanTaskComposerDisco
     canOfferCompactCommand: false,
     canOfferReviewCommand: false,
     canOfferForkCommand: false,
-    canOfferSideCommand: false,
     canOfferExportCommand: false,
     surfaceAppSlashCommands: KANBAN_SUPPORTED_APP_SLASH_COMMANDS,
     providerArtifacts: providerCommandsQuery.data?.artifacts,

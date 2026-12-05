@@ -21,13 +21,13 @@ import {
   type ServerProviderAuthStatus,
   type ThreadId as ThreadIdType,
   type OrchestrationLatestTurn,
-} from "@synara/contracts";
-import { resolveTurnResumeTarget, type TurnResumeMessage } from "@synara/shared/turnResume";
-import { normalizeModelSlug } from "@synara/shared/model";
-import { approvalSessionGrantWidensSessionPolicy } from "@synara/shared/approvalSessionGrant";
-import { buildSynaraBranchName } from "@synara/shared/git";
-import { isGenericChatThreadTitle } from "@synara/shared/chatThreads";
-import { isGenericTerminalThreadTitle } from "@synara/shared/terminalThreads";
+} from "@fhra/contracts";
+import { resolveTurnResumeTarget, type TurnResumeMessage } from "@fhra/shared/turnResume";
+import { normalizeModelSlug } from "@fhra/shared/model";
+import { approvalSessionGrantWidensSessionPolicy } from "@fhra/shared/approvalSessionGrant";
+import { buildFhraBranchName } from "@fhra/shared/git";
+import { isGenericChatThreadTitle } from "@fhra/shared/chatThreads";
+import { isGenericTerminalThreadTitle } from "@fhra/shared/terminalThreads";
 import {
   type ChatMessage,
   type SessionPhase,
@@ -71,10 +71,10 @@ import { localSubagentThreadId } from "./ChatView.selectors";
 import type { ComposerCommandKey } from "../composer-logic";
 import { type ProviderModelOption } from "../providerModelOptions";
 import { resolvePromptEffortFromModelSelection } from "../lib/composerSend";
-import { autoRuntimeModeSelectionIssue } from "@synara/shared/runtimeMode";
+import { autoRuntimeModeSelectionIssue } from "@fhra/shared/runtimeMode";
 
-export const LAST_INVOKED_SCRIPT_BY_PROJECT_KEY = "synara:last-invoked-script-by-project";
-export const DISMISSED_PROVIDER_HEALTH_BANNERS_KEY = "synara:dismissed-provider-health-banners";
+export const LAST_INVOKED_SCRIPT_BY_PROJECT_KEY = "fhra:last-invoked-script-by-project";
+export const DISMISSED_PROVIDER_HEALTH_BANNERS_KEY = "fhra:dismissed-provider-health-banners";
 export const PROMPT_HISTORY_MAX_ENTRIES = 100;
 
 export const LastInvokedScriptByProjectSchema = Schema.Record(ProjectId, Schema.String);
@@ -892,29 +892,12 @@ export function resolveActiveThreadTitle(input: {
   return input.title;
 }
 
-// Sidechats carry imported fork history for provider context, but their transcript should start
-// visually clean so only new sidechat turns appear in the pane.
-export function filterSidechatTranscriptMessages(
-  messages: readonly ChatMessage[],
-  isSidechat: boolean,
-): ChatMessage[] {
-  return isSidechat
-    ? messages.filter((message) => message.source !== "fork-import")
-    : [...messages];
-}
-
-// Imported fork history should not lock a Side chat's provider before its first native turn.
-export function threadHasProviderLockingMessages(
-  thread: Pick<Thread, "messages" | "sidechatSourceThreadId">,
-): boolean {
-  if (!thread.sidechatSourceThreadId) {
-    return thread.messages.length > 0;
-  }
-  return thread.messages.some((message) => (message.source ?? "native") !== "fork-import");
+export function threadHasProviderLockingMessages(thread: Pick<Thread, "messages">): boolean {
+  return thread.messages.length > 0;
 }
 
 export function threadHasProviderLockingActivity(
-  thread: Pick<Thread, "messages" | "sidechatSourceThreadId" | "latestTurn" | "session">,
+  thread: Pick<Thread, "messages" | "latestTurn" | "session">,
 ): boolean {
   return (
     thread.latestTurn !== null ||
@@ -923,10 +906,7 @@ export function threadHasProviderLockingActivity(
   );
 }
 
-type ProviderLockingThread = Pick<
-  Thread,
-  "messages" | "sidechatSourceThreadId" | "latestTurn" | "session" | "modelSelection"
->;
+type ProviderLockingThread = Pick<Thread, "messages" | "latestTurn" | "session" | "modelSelection">;
 
 /**
  * A send whose provider or account differs from the one an already-running
@@ -1109,7 +1089,7 @@ export function describeVoiceRecordingStartError(error: unknown): string {
   const errorName = typeof error.name === "string" ? error.name : "";
 
   if (errorName === "NotAllowedError" || errorName === "PermissionDeniedError") {
-    return "Microphone access was denied. Enable it in macOS Privacy & Security > Microphone for Synara, then try again.";
+    return "Microphone access was denied. Enable it in macOS Privacy & Security > Microphone for Fhra, then try again.";
   }
   if (errorName === "NotFoundError" || errorName === "DevicesNotFoundError") {
     return "No microphone was found. Connect one and try again.";
@@ -1841,7 +1821,7 @@ export function buildSuggestedWorktreeName(input: {
   associatedWorktreeBranch?: string | null;
   title?: string | null;
 }): string {
-  return buildSynaraBranchName(input.associatedWorktreeBranch ?? input.title);
+  return buildFhraBranchName(input.associatedWorktreeBranch ?? input.title);
 }
 
 export function deriveComposerSendState(options: {
@@ -2078,7 +2058,7 @@ export function buildExpiredTerminalContextToastCopy(
 export type BlockedComposerSendReason = "send-in-flight" | "session-starting" | "no-project";
 
 // A user send refused by a guard must say why; a silent no-op makes people send again.
-// Expected no-ops (empty prompt, held cache review, expired sidechat, voice note still
+// Expected no-ops (empty prompt, held cache review, voice note still
 // transcribing) keep their own UI and are not reported here.
 export function resolveBlockedComposerSendReason(input: {
   readonly sendInFlight: boolean;

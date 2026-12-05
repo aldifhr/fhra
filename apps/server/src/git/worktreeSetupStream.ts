@@ -4,7 +4,7 @@ import type {
   GitWorktreeSetupPhase,
   GitWorktreeSetupProgressEvent,
   WsRpcError,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { type Cause, Effect, Queue, Stream } from "effect";
 
 import { bufferLiveUiStream } from "../wsStreamBackpressure";

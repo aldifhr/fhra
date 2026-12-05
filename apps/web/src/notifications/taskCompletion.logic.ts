@@ -7,9 +7,9 @@ import {
   defaultTerminalTitleForCliKind,
   type TerminalCliKind,
   type TerminalVisualState,
-} from "@synara/shared/terminalThreads";
-import { markdownToPlainText, truncatePlainText } from "@synara/shared/markdownPlainText";
-import { pendingRequestInstanceKey } from "@synara/shared/threadSummary";
+} from "@fhra/shared/terminalThreads";
+import { markdownToPlainText, truncatePlainText } from "@fhra/shared/markdownPlainText";
+import { pendingRequestInstanceKey } from "@fhra/shared/threadSummary";
 import { t } from "~/i18n";
 import type { Thread, ThreadSession } from "../types";
 import {

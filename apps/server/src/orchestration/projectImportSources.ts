@@ -12,13 +12,13 @@ import type {
   ProviderInstanceId,
   ProviderStartOptions,
   ServerSettings,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   deriveProviderInstances,
   providerStartOptionsFromInstance,
   type ResolvedProviderInstance,
-} from "@synara/shared/providerInstances";
-import { isWorkspaceRootWithin } from "@synara/shared/threadWorkspace";
+} from "@fhra/shared/providerInstances";
+import { isWorkspaceRootWithin } from "@fhra/shared/threadWorkspace";
 
 import { withoutInheritedCodexImportHome } from "../codexHomePaths";
 import {

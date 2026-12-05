@@ -103,19 +103,19 @@ it.effect(
 
 layer("reconcileMigrationLineage", (it) => {
   // An imported database whose tracker high-water
-  // mark is at or beyond Synara's latest migration ID. The migrator's max-ID
-  // gate then skips every Synara migration — including the #032 self-heal —
+  // mark is at or beyond Fhra's latest migration ID. The migrator's max-ID
+  // gate then skips every Fhra migration — including the #032 self-heal —
   // and startup crashes on the missing env_mode column.
-  it.effect("re-runs skipped migrations when an imported tracker outruns Synara's latest ID", () =>
+  it.effect("re-runs skipped migrations when an imported tracker outruns Fhra's latest ID", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
 
       // Bring the schema to the last shared migration.
       yield* runMigrations({ toMigrationInclusive: 16 });
 
-      // Record a foreign lineage from 17 through past Synara's latest ID.
-      const latestSynaraId = Math.max(...migrationEntries.map(([id]) => id));
-      for (let id = 17; id <= latestSynaraId + 3; id++) {
+      // Record a foreign lineage from 17 through past Fhra's latest ID.
+      const latestFhraId = Math.max(...migrationEntries.map(([id]) => id));
+      for (let id = 17; id <= latestFhraId + 3; id++) {
         yield* sql`
           INSERT INTO effect_sql_migrations (migration_id, name)
           VALUES (${id}, ${`ForeignMigration${id}`})
@@ -139,7 +139,7 @@ layer("reconcileMigrationLineage", (it) => {
       assert.include(afterColumns, "env_mode");
       assert.include(afterColumns, "archived_at");
 
-      // The tracker now mirrors the Synara lineage exactly; foreign rows are gone.
+      // The tracker now mirrors the Fhra lineage exactly; foreign rows are gone.
       const rows = yield* trackerRows(sql);
       assert.deepStrictEqual(
         rows.map((row) => [row.migration_id, row.name]),
@@ -214,7 +214,7 @@ layer("reconcileMigrationLineage", (it) => {
       const executed = yield* runMigrations();
       assert.deepStrictEqual(
         executed.map(([id]) => id),
-        [136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146],
+        [136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147],
       );
       assert.deepStrictEqual(yield* read(), before);
       assert.deepStrictEqual(
@@ -266,7 +266,7 @@ layer("reconcileMigrationLineage", (it) => {
     }),
   );
 
-  it.effect("refuses writable migration startup for a newer Synara schema", () =>
+  it.effect("refuses writable migration startup for a newer Fhra schema", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
 
@@ -274,7 +274,7 @@ layer("reconcileMigrationLineage", (it) => {
       const futureId = Math.max(...migrationEntries.map(([id]) => id)) + 1;
       yield* sql`
         INSERT INTO effect_sql_migrations (migration_id, name)
-        VALUES (${futureId}, 'FutureSynaraMigration')
+        VALUES (${futureId}, 'FutureFhraMigration')
       `;
 
       const rowsBefore = yield* trackerRows(sql);
@@ -794,6 +794,7 @@ managedAttachmentsLegacyLayer("managed attachment migration after private migrat
         [144, "ProjectionThreadsPullRequestLinks"],
         [145, "ProjectionThreadSessionSteering"],
         [146, "AgentGatewayOperationWaves"],
+        [147, "DropSidechatState"],
       ]);
 
       const tracker = yield* trackerRows(sql);
@@ -892,6 +893,7 @@ managedAttachmentsLegacyLayer("managed attachment migration after private migrat
           { migration_id: 144, name: "ProjectionThreadsPullRequestLinks" },
           { migration_id: 145, name: "ProjectionThreadSessionSteering" },
           { migration_id: 146, name: "AgentGatewayOperationWaves" },
+          { migration_id: 147, name: "DropSidechatState" },
         ],
       );
       const groupConfigColumns = yield* sql<{ readonly name: string }>`
@@ -1070,6 +1072,7 @@ agentGatewayRetentionLegacyLayer(
           [144, "ProjectionThreadsPullRequestLinks"],
           [145, "ProjectionThreadSessionSteering"],
           [146, "AgentGatewayOperationWaves"],
+          [147, "DropSidechatState"],
         ]);
 
         const columns = yield* sql<{ readonly name: string }>`
@@ -1211,6 +1214,7 @@ spacesMigrationCollisionLayer("Spaces migration after the private migration 70 c
         [144, "ProjectionThreadsPullRequestLinks"],
         [145, "ProjectionThreadSessionSteering"],
         [146, "AgentGatewayOperationWaves"],
+        [147, "DropSidechatState"],
       ]);
 
       const tracker = yield* trackerRows(sql);
@@ -1293,6 +1297,7 @@ spacesMigrationCollisionLayer("Spaces migration after the private migration 70 c
           [144, "ProjectionThreadsPullRequestLinks"],
           [145, "ProjectionThreadSessionSteering"],
           [146, "AgentGatewayOperationWaves"],
+          [147, "DropSidechatState"],
         ],
       );
 
@@ -1330,17 +1335,23 @@ spacesMigrationCollisionLayer("Spaces migration after the private migration 70 c
       );
     }),
   );
+});
 
-  it.effect("upgrades the previous Spaces-at-74 lineage without losing data", () =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 74 });
+const spacesMigrationPrevious74Layer = it.layer(Layer.mergeAll(NodeSqliteClient.layerMemory()));
 
-      // PR #365 previously published Spaces as migration 74. Main now owns 74–78 for
-      // External MCP, so lineage reconciliation must replay that canonical range and
-      // apply Spaces at 79 without dropping the already-created table or rows.
-      yield* SpacesMigration;
-      yield* sql`
+spacesMigrationPrevious74Layer(
+  "Spaces migration after the private migration 70 collision",
+  (it) => {
+    it.effect("upgrades the previous Spaces-at-74 lineage without losing data", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* runMigrations({ toMigrationInclusive: 74 });
+
+        // PR #365 previously published Spaces as migration 74. Main now owns 74–78 for
+        // External MCP, so lineage reconciliation must replay that canonical range and
+        // apply Spaces at 79 without dropping the already-created table or rows.
+        yield* SpacesMigration;
+        yield* sql`
         INSERT INTO projection_spaces (
           space_id, name, icon, sort_order, created_at, updated_at, deleted_at
         ) VALUES (
@@ -1348,93 +1359,15 @@ spacesMigrationCollisionLayer("Spaces migration after the private migration 70 c
           '2026-07-21T00:00:00.000Z', '2026-07-21T00:00:00.000Z', NULL
         )
       `;
-      yield* sql`
+        yield* sql`
         UPDATE effect_sql_migrations
         SET name = 'Spaces'
         WHERE migration_id = 74
       `;
 
-      const executed = yield* runMigrations();
-      assert.deepStrictEqual(executed, [
-        [74, "ExternalMcpIntegrations"],
-        [75, "ExternalMcpActiveCapacity"],
-        [76, "ExternalMcpHardening"],
-        [77, "ExternalMcpCompensatingCapacity"],
-        [78, "ExternalMcpLiveTurnCapacity"],
-        [79, "Spaces"],
-        [80, "ExternalMcpProjectScope"],
-        [81, "AutomationProposals"],
-        [82, "AutomationMemory"],
-        [83, "AutomationHeartbeatEligibility"],
-        [84, "AutomationNotificationPolicy"],
-        [85, "AutomationSettings"],
-        [86, "NormalizeStudioThreadWorkspaces"],
-        [87, "DropUnusedOrchestrationEventIndexes"],
-        [88, "ProjectionThreadsSettledAt"],
-        [89, "RecoverRetentionHiddenThreads"],
-        [90, "ProjectionThreadMessageTextSegments"],
-        [91, "AutomationFailureTolerance"],
-        [92, "BackfillAutomationRunThreadSource"],
-        [93, "BackfillMaxIterationsDisabledReason"],
-        [94, "ProjectionThreadsGoal"],
-        [95, "ProjectionThreadsGoalTiming"],
-        [96, "ProjectionThreadsGoalAchievements"],
-        [97, "ProjectionThreadsSidechatLifecycle"],
-        [98, "MigrateKiloToOpenCode"],
-        [99, "InvalidateProjectionThreadsCursor"],
-        [100, "MessageTextChunks"],
-        [101, "RemoveTranscriptMarkers"],
-        [102, "ProjectionThreadMessagesTurnBoundary"],
-        [103, "ClaudeTokenAccounting"],
-        [104, "ProjectionThreadsClaudeCacheReview"],
-        [105, "AsyncUserInput"],
-        [106, "ProjectImportOrigins"],
-        [107, "ProjectionThreadsHumanMessage"],
-        [108, "GatewayCompletions"],
-        [109, "ProjectAgent"],
-        [110, "Groups"],
-        [111, "GroupLibraryHosting"],
-        [112, "CoordinatorAppearance"],
-        [113, "ProjectAgentWakeCursor"],
-        [114, "ProjectAgentLifecycle"],
-        [115, "ProjectAgentManagedWorkers"],
-        [116, "ProjectAgentWorkerRecovery"],
-        [117, "WorkerMonitoringLiveness"],
-        [118, "ProjectionThreadSessionProviderInstance"],
-        [119, "ProviderSessionRuntimeInstanceId"],
-        [120, "ProfileStatsDeletedProviderInstances"],
-        [121, "ClearAutomationDefinitionProviderOptions"],
-        [122, "ClearAutomationRunProviderOptions"],
-        [123, "ScrubOrchestrationEventProviderOptions"],
-        [124, "ProjectionTurnsPendingMessageIndex"],
-        [125, "Todos"],
-        [126, "ProjectionThreadsSidechatContext"],
-        [127, "ProjectImportHistory"],
-        [128, "HubWork"],
-        [129, "ProjectionThreadsSnooze"],
-        [130, "PullRequestAutoFix"],
-        [131, "ProjectSourceFolders"],
-        [132, "ExternalMcpTurnCapacityRecovery"],
-        [133, "ProjectionTurnsWorkspaceInitialization"],
-        [134, "ProjectionThreadsForkSourceMessage"],
-        [135, "ProjectionMessageTurnActivityIndex"],
-        [136, "AccountUsageSync"],
-        [137, "AccountUsageSyncIdentity"],
-        [138, "RemoteDeviceTrust"],
-        [139, "RemoteConnectionPreferences"],
-        [140, "RemoteAccessControls"],
-        [141, "ProjectionThreadsUsageLimitRecovery"],
-        [142, "AuthAccessOrigin"],
-        [143, "UsageAnalyticsDeletedTokens"],
-        [144, "ProjectionThreadsPullRequestLinks"],
-        [145, "ProjectionThreadSessionSteering"],
-        [146, "AgentGatewayOperationWaves"],
-      ]);
-
-      const tracker = yield* trackerRows(sql);
-      assert.deepStrictEqual(
-        tracker.filter((row) => row.migration_id >= 75).map((row) => [row.migration_id, row.name]),
-        [
+        const executed = yield* runMigrations();
+        assert.deepStrictEqual(executed, [
+          [74, "ExternalMcpIntegrations"],
           [75, "ExternalMcpActiveCapacity"],
           [76, "ExternalMcpHardening"],
           [77, "ExternalMcpCompensatingCapacity"],
@@ -1507,17 +1440,100 @@ spacesMigrationCollisionLayer("Spaces migration after the private migration 70 c
           [144, "ProjectionThreadsPullRequestLinks"],
           [145, "ProjectionThreadSessionSteering"],
           [146, "AgentGatewayOperationWaves"],
-        ],
-      );
-      const preservedSpaces = yield* sql<{ readonly spaceId: string }>`
+          [147, "DropSidechatState"],
+        ]);
+
+        const tracker = yield* trackerRows(sql);
+        assert.deepStrictEqual(
+          tracker
+            .filter((row) => row.migration_id >= 75)
+            .map((row) => [row.migration_id, row.name]),
+          [
+            [75, "ExternalMcpActiveCapacity"],
+            [76, "ExternalMcpHardening"],
+            [77, "ExternalMcpCompensatingCapacity"],
+            [78, "ExternalMcpLiveTurnCapacity"],
+            [79, "Spaces"],
+            [80, "ExternalMcpProjectScope"],
+            [81, "AutomationProposals"],
+            [82, "AutomationMemory"],
+            [83, "AutomationHeartbeatEligibility"],
+            [84, "AutomationNotificationPolicy"],
+            [85, "AutomationSettings"],
+            [86, "NormalizeStudioThreadWorkspaces"],
+            [87, "DropUnusedOrchestrationEventIndexes"],
+            [88, "ProjectionThreadsSettledAt"],
+            [89, "RecoverRetentionHiddenThreads"],
+            [90, "ProjectionThreadMessageTextSegments"],
+            [91, "AutomationFailureTolerance"],
+            [92, "BackfillAutomationRunThreadSource"],
+            [93, "BackfillMaxIterationsDisabledReason"],
+            [94, "ProjectionThreadsGoal"],
+            [95, "ProjectionThreadsGoalTiming"],
+            [96, "ProjectionThreadsGoalAchievements"],
+            [97, "ProjectionThreadsSidechatLifecycle"],
+            [98, "MigrateKiloToOpenCode"],
+            [99, "InvalidateProjectionThreadsCursor"],
+            [100, "MessageTextChunks"],
+            [101, "RemoveTranscriptMarkers"],
+            [102, "ProjectionThreadMessagesTurnBoundary"],
+            [103, "ClaudeTokenAccounting"],
+            [104, "ProjectionThreadsClaudeCacheReview"],
+            [105, "AsyncUserInput"],
+            [106, "ProjectImportOrigins"],
+            [107, "ProjectionThreadsHumanMessage"],
+            [108, "GatewayCompletions"],
+            [109, "ProjectAgent"],
+            [110, "Groups"],
+            [111, "GroupLibraryHosting"],
+            [112, "CoordinatorAppearance"],
+            [113, "ProjectAgentWakeCursor"],
+            [114, "ProjectAgentLifecycle"],
+            [115, "ProjectAgentManagedWorkers"],
+            [116, "ProjectAgentWorkerRecovery"],
+            [117, "WorkerMonitoringLiveness"],
+            [118, "ProjectionThreadSessionProviderInstance"],
+            [119, "ProviderSessionRuntimeInstanceId"],
+            [120, "ProfileStatsDeletedProviderInstances"],
+            [121, "ClearAutomationDefinitionProviderOptions"],
+            [122, "ClearAutomationRunProviderOptions"],
+            [123, "ScrubOrchestrationEventProviderOptions"],
+            [124, "ProjectionTurnsPendingMessageIndex"],
+            [125, "Todos"],
+            [126, "ProjectionThreadsSidechatContext"],
+            [127, "ProjectImportHistory"],
+            [128, "HubWork"],
+            [129, "ProjectionThreadsSnooze"],
+            [130, "PullRequestAutoFix"],
+            [131, "ProjectSourceFolders"],
+            [132, "ExternalMcpTurnCapacityRecovery"],
+            [133, "ProjectionTurnsWorkspaceInitialization"],
+            [134, "ProjectionThreadsForkSourceMessage"],
+            [135, "ProjectionMessageTurnActivityIndex"],
+            [136, "AccountUsageSync"],
+            [137, "AccountUsageSyncIdentity"],
+            [138, "RemoteDeviceTrust"],
+            [139, "RemoteConnectionPreferences"],
+            [140, "RemoteAccessControls"],
+            [141, "ProjectionThreadsUsageLimitRecovery"],
+            [142, "AuthAccessOrigin"],
+            [143, "UsageAnalyticsDeletedTokens"],
+            [144, "ProjectionThreadsPullRequestLinks"],
+            [145, "ProjectionThreadSessionSteering"],
+            [146, "AgentGatewayOperationWaves"],
+            [147, "DropSidechatState"],
+          ],
+        );
+        const preservedSpaces = yield* sql<{ readonly spaceId: string }>`
         SELECT space_id AS "spaceId"
         FROM projection_spaces
         WHERE space_id = 'space-previous-74'
       `;
-      assert.deepStrictEqual(preservedSpaces, [{ spaceId: "space-previous-74" }]);
-    }),
-  );
-});
+        assert.deepStrictEqual(preservedSpaces, [{ spaceId: "space-previous-74" }]);
+      }),
+    );
+  },
+);
 
 const managedAttachmentsConstraintsLayer = it.layer(Layer.mergeAll(NodeSqliteClient.layerMemory()));
 
@@ -1855,7 +1871,7 @@ layer("historical account upgrades", (it) => {
             yield* sql`SELECT * FROM effect_sql_migrations WHERE migration_id <= ${lineage.canonicalPrefix} ORDER BY migration_id`,
             prefix,
           );
-          assert.include(yield* projectionThreadsColumnNames(sql), "sidechat_context_json");
+          assert.notInclude(yield* projectionThreadsColumnNames(sql), "sidechat_context_json");
           assert.include(yield* projectionThreadsColumnNames(sql), "snoozed_until");
           const tables = yield* sql<{
             name: string;

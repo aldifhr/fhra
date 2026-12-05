@@ -1,4 +1,4 @@
-import type { TerminalEvent } from "@synara/contracts";
+import type { TerminalEvent } from "@fhra/contracts";
 
 import { readNativeApi } from "~/nativeApi";
 

@@ -18,7 +18,7 @@ import type {
   ProviderStartReviewInput,
   ProviderSteerTurnInput,
   ProviderTurnStartResult,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   ApprovalRequestId,
   EventId,
@@ -31,7 +31,7 @@ import {
   RuntimeRequestId,
   ThreadId,
   TurnId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { it, assert, vi } from "@effect/vitest";
 import { afterAll, beforeAll } from "vitest";
 import { assertFailure } from "@effect/vitest/utils";
@@ -120,24 +120,24 @@ import {
 // continuation metadata without reading or writing the developer's Codex home.
 let defaultCodexFixtureRoot: string | undefined;
 const previousCodexHome = process.env.CODEX_HOME;
-const previousSynaraHome = process.env.SYNARA_HOME;
+const previousFhraHome = process.env.FHRA_HOME;
 beforeAll(async () => {
-  defaultCodexFixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "synara-provider-default-"));
+  defaultCodexFixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-default-"));
   const codexHome = path.join(defaultCodexFixtureRoot, "codex");
-  const synaraHome = path.join(defaultCodexFixtureRoot, "synara");
+  const fhraHome = path.join(defaultCodexFixtureRoot, "fhra");
   fs.mkdirSync(codexHome);
   fs.writeFileSync(path.join(codexHome, "config.toml"), "", "utf8");
   await buildCodexProcessEnv({
-    env: { ...process.env, CODEX_HOME: codexHome, SYNARA_HOME: synaraHome },
+    env: { ...process.env, CODEX_HOME: codexHome, FHRA_HOME: fhraHome },
   });
   process.env.CODEX_HOME = codexHome;
-  process.env.SYNARA_HOME = synaraHome;
+  process.env.FHRA_HOME = fhraHome;
 });
 afterAll(() => {
   if (previousCodexHome === undefined) delete process.env.CODEX_HOME;
   else process.env.CODEX_HOME = previousCodexHome;
-  if (previousSynaraHome === undefined) delete process.env.SYNARA_HOME;
-  else process.env.SYNARA_HOME = previousSynaraHome;
+  if (previousFhraHome === undefined) delete process.env.FHRA_HOME;
+  else process.env.FHRA_HOME = previousFhraHome;
   if (defaultCodexFixtureRoot) fs.rmSync(defaultCodexFixtureRoot, { recursive: true, force: true });
 });
 
@@ -151,11 +151,11 @@ async function makeSharedCodexContinuationFixture(
   accountIds: readonly string[],
   preparedAccountIds: readonly string[] = accountIds,
 ) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "synara-provider-continuation-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-continuation-"));
   const homePath = path.join(root, "codex-home");
-  const runtimeHomePath = path.join(root, "synara-runtime");
-  const environment = { SYNARA_HOME: runtimeHomePath };
-  const instanceEnvironment = [{ name: "SYNARA_HOME", value: runtimeHomePath, sensitive: false }];
+  const runtimeHomePath = path.join(root, "fhra-runtime");
+  const environment = { FHRA_HOME: runtimeHomePath };
+  const instanceEnvironment = [{ name: "FHRA_HOME", value: runtimeHomePath, sensitive: false }];
   fs.mkdirSync(homePath, { recursive: true });
   fs.writeFileSync(path.join(homePath, "config.toml"), "", "utf8");
   const shadowHomePaths = new Map<string, string>();
@@ -767,9 +767,7 @@ function makeProviderServiceLayer(
   };
 }
 
-const routingImportRoot = fs.mkdtempSync(
-  path.join(os.tmpdir(), "synara-provider-private-imports-"),
-);
+const routingImportRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-private-imports-"));
 const routingCodexImportHome = path.join(routingImportRoot, "codex-imports");
 const routing = makeProviderServiceLayer({ codexImportHome: routingCodexImportHome });
 afterAll(() => fs.rmSync(routingImportRoot, { recursive: true, force: true }));
@@ -1319,7 +1317,7 @@ it.effect.each([
 
 it.effect("ProviderServiceLive keeps persisted resumable sessions on startup", () =>
   Effect.gen(function* () {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "synara-provider-service-"));
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-service-"));
     const dbPath = path.join(tempDir, "orchestration.sqlite");
 
     const codex = makeFakeCodexAdapter();
@@ -1385,7 +1383,7 @@ it.effect(
   "ProviderServiceLive persists active sessions as stopped when adapter cleanup fails",
   () =>
     Effect.gen(function* () {
-      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "synara-provider-service-stopall-"));
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-service-stopall-"));
       const dbPath = path.join(tempDir, "orchestration.sqlite");
       const persistenceLayer = makeSqlitePersistenceLive(dbPath);
       const runtimeRepositoryLayer = ProviderSessionRuntimeRepositoryLive.pipe(
@@ -1468,7 +1466,7 @@ type ShutdownCursorOrderingScenario =
 
 function verifyShutdownCursorOrdering(scenario: ShutdownCursorOrderingScenario) {
   return Effect.gen(function* () {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "synara-provider-stopall-race-"));
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-stopall-race-"));
     const dbPath = path.join(tempDir, "orchestration.sqlite");
     const persistenceLayer = makeSqlitePersistenceLive(dbPath);
     const runtimeRepositoryLayer = ProviderSessionRuntimeRepositoryLive.pipe(
@@ -1731,7 +1729,7 @@ it.effect(
   "ProviderServiceLive restores rollback routing after restart using persisted thread mapping",
   () =>
     Effect.gen(function* () {
-      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "synara-provider-service-restart-"));
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-service-restart-"));
       const dbPath = path.join(tempDir, "orchestration.sqlite");
       const fixture = yield* Effect.promise(() => makeSharedCodexContinuationFixture(["default"]));
       const providerInstanceId = asProviderInstanceId("codex_restart");
@@ -3506,7 +3504,7 @@ routing.layer("ProviderServiceLive routing", (it) => {
     }),
   );
 
-  it.effect("carries autoApproveSynaraTools and extra folders through session recovery", () =>
+  it.effect("carries autoApproveFhraTools and extra folders through session recovery", () =>
     Effect.gen(function* () {
       const provider = yield* ProviderService;
       const directory = yield* ProviderSessionDirectory;
@@ -3517,13 +3515,13 @@ routing.layer("ProviderServiceLive routing", (it) => {
         provider: "codex",
         threadId,
         runtimeMode: "full-access",
-        autoApproveSynaraTools: true,
+        autoApproveFhraTools: true,
         additionalDirectories,
       });
       const persistedPayload = asRuntimePayloadRecord(
         Option.getOrUndefined(yield* directory.getBinding(threadId))?.runtimePayload,
       );
-      assert.strictEqual(persistedPayload.autoApproveSynaraTools, true);
+      assert.strictEqual(persistedPayload.autoApproveFhraTools, true);
       assert.deepStrictEqual(persistedPayload.additionalDirectories, additionalDirectories);
 
       // Kill the runtime out from under the binding: the next turn must
@@ -3538,11 +3536,11 @@ routing.layer("ProviderServiceLive routing", (it) => {
 
       const recoveredStart = routing.codex.startSession.mock.calls.at(-1)?.[0];
       assert.strictEqual(recoveredStart?.threadId, threadId);
-      assert.strictEqual(recoveredStart?.autoApproveSynaraTools, true);
+      assert.strictEqual(recoveredStart?.autoApproveFhraTools, true);
       assert.deepStrictEqual(recoveredStart?.additionalDirectories, additionalDirectories);
       const recovered = Option.getOrUndefined(yield* directory.getBinding(threadId));
       assert.strictEqual(
-        asRuntimePayloadRecord(recovered?.runtimePayload).autoApproveSynaraTools,
+        asRuntimePayloadRecord(recovered?.runtimePayload).autoApproveFhraTools,
         true,
       );
       // The reactor reads these grants to notice a folder edit on a recovered runtime.
@@ -3564,13 +3562,13 @@ routing.layer("ProviderServiceLive routing", (it) => {
       const threadId = asThreadId("external-import-copy");
       const forkCallCount = routing.codex.forkThread.mock.calls.length;
       const starts = routing.codex.startSession.mock.calls.length;
-      const importRoot = fs.mkdtempSync(path.join(os.tmpdir(), "synara-provider-import-"));
+      const importRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-import-"));
       const codexHome = path.join(importRoot, "codex-home");
       fs.mkdirSync(codexHome, { recursive: true });
       fs.writeFileSync(path.join(codexHome, "config.toml"), "", "utf8");
       const importEnvironment = {
         CODEX_HOME: codexHome,
-        SYNARA_HOME: path.join(importRoot, "synara-runtime"),
+        FHRA_HOME: path.join(importRoot, "fhra-runtime"),
       };
       yield* settings.updateSettings({
         providerInstances: {
@@ -3714,11 +3712,11 @@ routing.layer("ProviderServiceLive routing", (it) => {
         const provider = yield* ProviderService;
         const directory = yield* ProviderSessionDirectory;
         const threadId = asThreadId("external-import-codex-generation");
-        const importRoot = fs.mkdtempSync(path.join(os.tmpdir(), "synara-provider-import-retry-"));
+        const importRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-import-retry-"));
         const codexHome = path.join(importRoot, "codex-home");
         fs.mkdirSync(codexHome, { recursive: true });
         fs.writeFileSync(path.join(codexHome, "config.toml"), "", "utf8");
-        const importEnvironment = { SYNARA_HOME: path.join(importRoot, "synara-runtime") };
+        const importEnvironment = { FHRA_HOME: path.join(importRoot, "fhra-runtime") };
         const input = {
           threadId,
           provider: "codex" as const,
@@ -3944,7 +3942,7 @@ routing.layer("ProviderServiceLive routing", (it) => {
         const serverSettings = yield* ServerSettingsService;
         const previous = (yield* serverSettings.getSettings).providerInstances;
         const threadId = asThreadId("external-import-other-account");
-        const importRoot = fs.mkdtempSync(path.join(os.tmpdir(), "synara-provider-import-dest-"));
+        const importRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-import-dest-"));
         const workHome = path.join(importRoot, "work");
         const sourceHome = path.join(importRoot, "home");
         yield* serverSettings.updateSettings({
@@ -8245,7 +8243,7 @@ routing.layer("ProviderServiceLive routing", (it) => {
 
   it.effect("reuses persisted resume cursor when startSession is called after a restart", () =>
     Effect.gen(function* () {
-      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "synara-provider-service-start-"));
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-service-start-"));
       const dbPath = path.join(tempDir, "orchestration.sqlite");
       const persistenceLayer = makeSqlitePersistenceLive(dbPath);
       const runtimeRepositoryLayer = ProviderSessionRuntimeRepositoryLive.pipe(
@@ -8311,7 +8309,7 @@ routing.layer("ProviderServiceLive routing", (it) => {
 
   it.effect("clears stale resume cursor while preserving provider options for fresh restart", () =>
     Effect.gen(function* () {
-      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "synara-provider-service-clear-"));
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-service-clear-"));
       const dbPath = path.join(tempDir, "orchestration.sqlite");
       const persistenceLayer = makeSqlitePersistenceLive(dbPath);
       const runtimeRepositoryLayer = ProviderSessionRuntimeRepositoryLive.pipe(
@@ -8512,9 +8510,7 @@ routing.layer("ProviderServiceLive routing", (it) => {
 
   it.effect("rejects stopped Claude continuation when launch options are removed", () =>
     Effect.gen(function* () {
-      const tempDir = fs.mkdtempSync(
-        path.join(os.tmpdir(), "synara-provider-service-stop-runtime-"),
-      );
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-provider-service-stop-runtime-"));
       const dbPath = path.join(tempDir, "orchestration.sqlite");
       const persistenceLayer = makeSqlitePersistenceLive(dbPath);
       const runtimeRepositoryLayer = ProviderSessionRuntimeRepositoryLive.pipe(
@@ -8596,7 +8592,7 @@ routing.layer("ProviderServiceLive routing", (it) => {
   it.effect("recovers provider-instance sessions from current settings after options clear", () =>
     Effect.gen(function* () {
       const tempDir = fs.mkdtempSync(
-        path.join(os.tmpdir(), "synara-provider-service-instance-clear-"),
+        path.join(os.tmpdir(), "fhra-provider-service-instance-clear-"),
       );
       const dbPath = path.join(tempDir, "orchestration.sqlite");
       const threadId = asThreadId("thread-instance-options-clear");

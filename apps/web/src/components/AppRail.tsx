@@ -6,13 +6,7 @@
 //             items and their handlers and portals the rail into the slot the route shell
 //             places left of the panel, so no handler moves out of ThreadSidebar.
 
-import {
-  type ComponentType,
-  createContext,
-  type MouseEvent,
-  type ReactNode,
-  useContext,
-} from "react";
+import { type ComponentType, createContext, type ReactNode, useContext } from "react";
 import { createPortal } from "react-dom";
 
 import { TasksCoachmark } from "./OneTimeCoachmark";
@@ -29,14 +23,18 @@ import {
   InboxIcon,
   TasksIcon,
 } from "~/lib/icons";
-import { projectAppearanceKey, type ProjectAppearance } from "~/lib/projectAppearance";
+import {
+  projectAppearanceKey,
+  projectColorValue,
+  type ProjectAppearance,
+} from "~/lib/projectAppearance";
 import { cn } from "~/lib/utils";
 import {
   SIDEBAR_ROW_ACTIVE_CLASS_NAME,
   SIDEBAR_ROW_HOVER_CLASS_NAME,
   SIDEBAR_SECTION_LABEL_TONE_CLASS_NAME,
 } from "~/sidebarRowStyles";
-import { ProjectSidebarIcon } from "./ProjectSidebarIcon";
+import { ProjectInitialsBadge } from "./ProjectSidebarIcon";
 import type { SidebarActionBadge } from "./Sidebar.logic";
 import { SidebarIconButton } from "./SidebarIconButton";
 import { useTranslation } from "~/i18n";
@@ -61,21 +59,24 @@ export function railCentralGlyphs(name: string): AppRailGlyphs {
   return glyphs;
 }
 
-/** Rail glyphs for a project shortcut: the same glyph its sidebar row shows. */
+/** Rail glyphs for a project: a circular initials badge instead of the folder glyph. */
 export function railProjectGlyphs(
-  cwd: string,
+  label: string,
   appearance: ProjectAppearance | null,
 ): AppRailGlyphs {
-  const cacheKey = `project:${cwd}:${projectAppearanceKey(appearance)}`;
+  const cacheKey = `project-initials:${label}:${projectAppearanceKey(appearance)}`;
   const cached = glyphCache.get(cacheKey);
   if (cached) return cached;
+  const color =
+    appearance?.kind === "icon" && appearance.color !== null
+      ? projectColorValue(appearance.color)
+      : null;
   function ProjectRailGlyph({ className }: { className?: string }) {
     return (
-      <ProjectSidebarIcon
-        cwd={cwd}
-        expanded={false}
-        appearance={appearance}
-        {...(className ? { glyphClassName: className } : {})}
+      <ProjectInitialsBadge
+        label={label}
+        {...(className ? { className } : {})}
+        {...(color ? { style: { color } } : {})}
       />
     );
   }
@@ -112,6 +113,8 @@ const RAIL_HUGEICON_GLYPHS: Record<HugeiconRailItemId, AppRailGlyphs> = {
 /** Central glyphs matching the Codex rail for the remaining fixed rail items. */
 const RAIL_ITEM_GLYPH_NAMES: Record<Exclude<RailItemId, HugeiconRailItemId>, string> = {
   kanban: "columns-3-wide",
+  skills: "building-blocks",
+  plugins: "plugin-1",
   settings: "settings-gear-4",
 };
 
@@ -123,9 +126,6 @@ export function railItemGlyphs(id: RailItemId): AppRailGlyphs {
   if (isHugeiconRailItem(id)) return RAIL_HUGEICON_GLYPHS[id];
   return railCentralGlyphs(RAIL_ITEM_GLYPH_NAMES[id]);
 }
-
-/** The rail's "more" glyph (Codex's "…"). */
-export const RAIL_MORE_GLYPHS = railCentralGlyphs("dot-grid-1x3-horizontal");
 
 export type AppRailItem = {
   /** A rail item id, or a shortcut key ("space:…" / "project:…"). */
@@ -141,22 +141,19 @@ export type AppRailItem = {
 
 type AppRailProps = {
   items: ReadonlyArray<AppRailItem>;
-  /** Spaces and projects the user added from the "…" menu, below the fixed items. */
+  /** Spaces and projects pinned to the rail, below the fixed items. */
   shortcuts: ReadonlyArray<AppRailItem>;
-  /** The "…" menu trigger, after the shortcuts. */
-  moreSlot?: ReactNode;
   bottomItems: ReadonlyArray<AppRailItem>;
-  /** Rendered above the bottom items (the usage rings, then the Help menu like Codex's rail). */
+  /** Rendered above the bottom items (the Help menu, like Codex's rail). */
   bottomSlot?: ReactNode;
-  /** Right-click on the rail (offers "Customize"). */
-  onContextMenu?: ((event: MouseEvent) => void) | undefined;
 };
 
 /** Rail glyph size, shared with controls rendered into the rail slot (the Help menu). */
 export const APP_RAIL_GLYPH_CLASS_NAME = "size-5";
 
-/** Rail button box and active/idle tone, shared with controls rendered into the rail slot.
- *  Idle glyphs rest on the section-label grey; hover and the active item are full ink. */
+/** Rail button box and active/idle tone, shared with controls rendered into the rail slot and
+ *  with the sidebar footer's usage rings. Idle glyphs rest on the section-label grey; hover and
+ *  the active item are full ink. */
 export function appRailButtonClassName(active: boolean): string {
   return cn(
     "size-9 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-focus)]",
@@ -175,6 +172,8 @@ export const APP_RAIL_LABEL_KEYS = {
   tasks: "chat:tasks",
   pullRequests: "workspace:codeReview",
   automations: "automation:detail_breadcrumb",
+  skills: "settings:nav_skills",
+  plugins: "common:plugin_pluginsTab",
   studio: "common:hubs",
   settings: "workspace:toast_settings",
   "editor:file": "workspace:toolCallDetails_filesSection",
@@ -235,14 +234,7 @@ function editorRailItem(item: EditorRailItem): AppRailItem {
   };
 }
 
-export function AppRail({
-  items,
-  shortcuts,
-  moreSlot,
-  bottomItems,
-  bottomSlot,
-  onContextMenu,
-}: AppRailProps) {
+export function AppRail({ items, shortcuts, bottomItems, bottomSlot }: AppRailProps) {
   const { t } = useTranslation();
 
   // While an editor view is open its panes take the rail's active slot: the
@@ -252,7 +244,6 @@ export function AppRail({
   return (
     <nav
       aria-label={t("common:primary")}
-      onContextMenu={onContextMenu}
       className="flex w-(--app-rail-width) shrink-0 flex-col items-center gap-1.5 pt-2.5 pb-2.5 font-system-ui"
     >
       <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto [scrollbar-width:none]">
@@ -285,7 +276,6 @@ export function AppRail({
             ))}
           </>
         ) : null}
-        {moreSlot}
       </div>
       <div className="flex shrink-0 flex-col items-center gap-1.5">
         {bottomSlot}
@@ -301,11 +291,6 @@ const AppRailSlotContext = createContext<HTMLElement | null>(null);
 
 /** Provided by the route shell with the element the rail renders into. */
 export const AppRailSlotProvider = AppRailSlotContext.Provider;
-
-/** The element the rail renders into (null until the shell mounts); anchors rail popovers. */
-export function useAppRailSlot(): HTMLElement | null {
-  return useContext(AppRailSlotContext);
-}
 
 /** Renders the rail into the shell's slot; nothing until the slot is mounted. */
 export function AppRailPortal(props: AppRailProps) {

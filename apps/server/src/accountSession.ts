@@ -5,8 +5,8 @@ import {
   type ListSavedInboxRecapsInput,
   type ListSavedInboxRecapsResponse,
   type SavedInboxRecapIdInput,
-} from "@synara/contracts";
-import { ACCOUNT_INBOX_BETA_FEATURE } from "@synara/shared/betaFeatures";
+} from "@fhra/contracts";
+import { ACCOUNT_INBOX_BETA_FEATURE } from "@fhra/shared/betaFeatures";
 import { isServerBetaFeatureEnabled } from "./betaFeatureGate";
 import {
   remoteConnectionsUnavailableReason,
@@ -20,7 +20,7 @@ import {
  * credential file and every WorkOS round trip, and this module is the whole of
  * that. It is a thin adapter over `accountAuth` (the credential file, token
  * refresh, workspace scoping) and `AccountClient` (the HTTP surface) — the
- * `synara auth` CLI flow and the in-app flow share both, and the only thing
+ * `fhra auth` CLI flow and the in-app flow share both, and the only thing
  * this adds is the parts a GUI needs and a terminal does not: a status that
  * reports "signed out" instead of throwing, a device poll the server runs on
  * the client's behalf, and the in-app email OTP grant.
@@ -62,8 +62,8 @@ import type {
   ConfirmSyncKeyPairingRequest,
   SyncKeyPairingCode,
   SyncKeyPairingRequest,
-} from "@synara/contracts";
-import { AccountApiError, resolveAccountUrl, type AccountClient } from "@synara/shared/account";
+} from "@fhra/contracts";
+import { AccountApiError, resolveAccountUrl, type AccountClient } from "@fhra/shared/account";
 
 import {
   accountApiIssuer,
@@ -100,7 +100,6 @@ import {
 import { createServerAccountClient } from "./accountHttp";
 import { createSignInTiming, type SignInTiming } from "./accountSignInTiming";
 import { nudgeAccountUsageReporter } from "./accountUsageReporterRegistry";
-import { nudgeProEntitlement } from "./proEntitlementRegistry";
 import { isAccountRefusal } from "./accountRefusal";
 import { exponentialBackoffMs, jitterMs } from "./backoff";
 import { noteRemoteAccessGranted, nudgeHostAuthorization } from "./hostConnectivitySignals";
@@ -198,7 +197,7 @@ function isTransientSignInFailure(error: unknown): boolean {
 }
 
 export interface AccountSessionOptions {
-  /** Where the credential file lives — the server's Synara home. */
+  /** Where the credential file lives — the server's Fhra home. */
   readonly baseDir: string;
   /**
    * The account service to talk to. Defaults to the configured one, falling
@@ -316,7 +315,7 @@ export interface HostsAccountSession {
     readonly userId: string;
     readonly accountUrl: string;
     readonly key: CryptoKey;
-    readonly publicJwk: import("@synara/contracts").Es256PublicKeyJwk;
+    readonly publicJwk: import("@fhra/contracts").Es256PublicKeyJwk;
     readonly jkt: string;
   }>;
   recoverDeviceRegistration(input: {
@@ -895,8 +894,6 @@ export function createAccountSession(
       // the reporter's first flush has no watermark and backfills everything.
       // Deferred so its synchronous SQLite cannot delay this sign-in's answer.
       setTimeout(nudgeAccountUsageReporter, SIGN_IN_USAGE_NUDGE_DELAY_MS).unref?.();
-      // And the Synara Pro decision (the design canvas) re-reads this account's subscription.
-      nudgeProEntitlement();
     }
   }
 
@@ -1411,7 +1408,6 @@ export function createAccountSession(
         registrationRefusal = undefined;
         hostSecretsCoordinator = undefined;
       });
-      nudgeProEntitlement({ signedOut: true });
     },
 
     async signOut() {
@@ -1424,8 +1420,6 @@ export function createAccountSession(
       deviceRegistrationAttempt = undefined;
       registrationRefusal = undefined;
       hostSecretsCoordinator = undefined;
-      // Signed out always locks Pro features, before the refresh confirms it.
-      nudgeProEntitlement({ signedOut: true });
     },
 
     isVerificationUrlAllowed(url) {

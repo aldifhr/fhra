@@ -4,9 +4,9 @@
 
 import { useState } from "react";
 
-import type { DesktopAppIcon } from "@synara/contracts";
-import { desktopFlavorFromProtocol } from "@synara/shared/betaFeatures";
-import type { SynaraDesktopFlavor } from "@synara/shared/desktopIdentity";
+import type { DesktopAppIcon } from "@fhra/contracts";
+import { desktopFlavorFromProtocol } from "@fhra/shared/betaFeatures";
+import type { FhraDesktopFlavor } from "@fhra/shared/desktopIdentity";
 import { Spinner } from "~/components/ui/spinner";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { useTranslation } from "~/i18n";
@@ -31,7 +31,7 @@ const OTHER_BETA_DESKTOP_APP_ICONS = ["default", "icon", "beta"] as const;
 
 export function desktopAppIconsForPlatform(
   platform: string,
-  flavor: SynaraDesktopFlavor | "unknown" = "unknown",
+  flavor: FhraDesktopFlavor | "unknown" = "unknown",
 ): ReadonlyArray<DesktopAppIcon> {
   if (flavor === "beta") {
     return isMacPlatform(platform) ? MAC_BETA_DESKTOP_APP_ICONS : OTHER_BETA_DESKTOP_APP_ICONS;

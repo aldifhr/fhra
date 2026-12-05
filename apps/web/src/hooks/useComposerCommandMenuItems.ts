@@ -1,4 +1,5 @@
 import type {
+  HubRole,
   McpConnector,
   ProjectEntry,
   ProviderAgentDescriptor,
@@ -9,8 +10,8 @@ import type {
   ProviderMentionReference,
   ProviderPluginDescriptor,
   ProviderSkillDescriptor,
-} from "@synara/contracts";
-import { getAgentMentionAutocompleteAliases } from "@synara/contracts";
+} from "@fhra/contracts";
+import { getAgentMentionAutocompleteAliases } from "@fhra/contracts";
 import {
   buildCommandSearchFields,
   buildPluginSearchFields,
@@ -31,9 +32,9 @@ import {
   getProviderNativeSlashCommandSearchTerms,
   shouldHideProviderNativeCommandFromComposerMenu,
 } from "../composerSlashCommands";
-import { mcpConnectorMentionPath } from "@synara/shared/mcpConnectors";
-import { threadMentionPathForThreadId } from "@synara/shared/threadMentions";
-import { isGroupContainerKind } from "@synara/shared/projectContainers";
+import { mcpConnectorMentionPath } from "@fhra/shared/mcpConnectors";
+import { threadMentionPathForThreadId } from "@fhra/shared/threadMentions";
+import { isGroupContainerKind } from "@fhra/shared/projectContainers";
 
 import type { ComposerCommandItem } from "../components/chat/ComposerCommandMenu";
 import type { ProviderModelOption } from "../providerModelOptions";
@@ -254,6 +255,25 @@ export function buildThreadMentionComposerItems(
   }));
 }
 
+export function buildHubRoleComposerItems(
+  roles: readonly HubRole[] | undefined,
+  query: string,
+  translate: typeof t = t,
+): ComposerCommandItem[] {
+  return rankProviderDiscoveryItems(
+    (roles ?? []).filter((role) => role.kind === "worker"),
+    query,
+    (role) => [{ value: role.label }, { value: role.id }],
+  ).map((role) => ({
+    id: `hub-role:${role.id}`,
+    type: "hub-role" as const,
+    roleId: role.id,
+    label: `@${role.label}`,
+    mention: `@${role.label}`,
+    description: translate("workspace:hubRoleMentionDescription", { value0: role.label }),
+  }));
+}
+
 export function buildSearchableModelOptions(input: {
   providerOptions: ReadonlyArray<{
     value: ProviderKind;
@@ -311,12 +331,13 @@ export function useComposerCommandMenuItems(input: {
   canOfferCompactCommand: boolean;
   canOfferReviewCommand: boolean;
   canOfferForkCommand: boolean;
-  canOfferSideCommand: boolean;
   canOfferExportCommand: boolean;
   surfaceAppSlashCommands?: ReadonlySet<string>;
   /** Artifact publishing state reported by provider command discovery. */
   providerArtifacts?: ProviderArtifactsState | undefined;
   dynamicAgents: readonly ProviderAgentDescriptor[];
+  /** Worker roles offered as `@Role` mentions in a Hub coordinator composer. */
+  hubRoles?: readonly HubRole[] | undefined;
   threadMentionSources?: {
     readonly threads: readonly ComposerThreadMentionSource[];
     readonly projects: readonly Project[];
@@ -339,11 +360,11 @@ export function useComposerCommandMenuItems(input: {
     canOfferCompactCommand,
     canOfferReviewCommand,
     canOfferForkCommand,
-    canOfferSideCommand,
     canOfferExportCommand,
     surfaceAppSlashCommands,
     providerArtifacts,
     dynamicAgents,
+    hubRoles,
     threadMentionSources,
     connectors,
   } = input;
@@ -439,9 +460,12 @@ export function useComposerCommandMenuItems(input: {
           t,
         )
       : [];
-    // Keep mention suggestions ordered by primary intent: connectors, plugins,
-    // and chats first, then local context, then subagent delegation targets.
+    const roleItems = buildHubRoleComposerItems(hubRoles, composerTrigger.query, t);
+    // Keep mention suggestions ordered by primary intent: a Hub role first (it
+    // routes the whole request), then connectors, plugins, chats, local
+    // context, and finally subagent delegation targets.
     return [
+      ...roleItems,
       ...connectorItems,
       ...pluginItems,
       ...threadItems,
@@ -459,7 +483,6 @@ export function useComposerCommandMenuItems(input: {
       canOfferCompactCommand,
       canOfferReviewCommand,
       canOfferForkCommand,
-      canOfferSideCommand,
       canOfferExportCommand,
       providerNativeCommandNames: providerNativeCommands.map((command) => command.name),
     });

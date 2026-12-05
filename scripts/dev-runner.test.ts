@@ -22,16 +22,16 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
     const globalEnv = new Set(turboConfig.globalEnv ?? []);
 
     for (const name of [
-      "SYNARA_MODE",
-      "SYNARA_PORT",
-      "SYNARA_HOME",
-      "SYNARA_NO_BROWSER",
-      "SYNARA_AUTH_TOKEN",
-      "SYNARA_PUBLIC_URL",
-      "SYNARA_ALLOW_INSECURE_REMOTE",
-      "SYNARA_HOST",
-      "SYNARA_LOG_WS_EVENTS",
-      "SYNARA_AUTO_BOOTSTRAP_PROJECT_FROM_CWD",
+      "FHRA_MODE",
+      "FHRA_PORT",
+      "FHRA_HOME",
+      "FHRA_NO_BROWSER",
+      "FHRA_AUTH_TOKEN",
+      "FHRA_PUBLIC_URL",
+      "FHRA_ALLOW_INSECURE_REMOTE",
+      "FHRA_HOST",
+      "FHRA_LOG_WS_EVENTS",
+      "FHRA_AUTO_BOOTSTRAP_PROJECT_FROM_CWD",
       "VITE_WS_URL",
       "VITE_DEV_SERVER_URL",
     ]) {
@@ -40,10 +40,10 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
   });
 
   describe("resolveOffset", () => {
-    it("uses explicit SYNARA_PORT_OFFSET when provided", () => {
+    it("uses explicit FHRA_PORT_OFFSET when provided", () => {
       assert.deepStrictEqual(resolveOffset({ portOffset: 12, devInstance: undefined }), {
         offset: 12,
-        source: "SYNARA_PORT_OFFSET=12",
+        source: "FHRA_PORT_OFFSET=12",
       });
     });
 
@@ -56,7 +56,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
     it("throws for negative port offset", () => {
       assert.throws(
         () => resolveOffset({ portOffset: -1, devInstance: undefined }),
-        /Invalid SYNARA_PORT_OFFSET/,
+        /Invalid FHRA_PORT_OFFSET/,
       );
     });
   });
@@ -111,7 +111,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
     it.effect("rejects invalid boolean environment values", () =>
       Effect.gen(function* () {
         const error = yield* Effect.flip(
-          readDevRunnerBooleanEnvironment({ SYNARA_LOG_WS_EVENTS: "sometimes" }),
+          readDevRunnerBooleanEnvironment({ FHRA_LOG_WS_EVENTS: "sometimes" }),
         );
 
         assert.match(String(error), /Failed to read boolean development-runner configuration/);
@@ -125,7 +125,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       baseEnv: {},
       serverOffset: 0,
       webOffset: 0,
-      synaraHome: undefined,
+      fhraHome: undefined,
       authToken: undefined,
       noBrowser: undefined,
       autoBootstrapProjectFromCwd: undefined,
@@ -142,31 +142,31 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           baseEnv: { PATH: "/opt/homebrew/bin:/usr/bin" },
         });
 
-        assert.equal(env.SYNARA_PATH_HYDRATED, "1");
+        assert.equal(env.FHRA_PATH_HYDRATED, "1");
         assert.match(env.PATH ?? "", /\/opt\/homebrew\/bin/);
       }),
     );
 
-    it.effect("defaults SYNARA_HOME to ~/.synara when not provided", () =>
+    it.effect("defaults FHRA_HOME to ~/.fhra when not provided", () =>
       Effect.gen(function* () {
         const env = yield* createDevRunnerEnv({
           ...defaults,
         });
 
-        assert.equal(env.SYNARA_HOME, resolve(homedir(), ".synara"));
-        assert.equal(env.SYNARA_HOST, "127.0.0.1");
+        assert.equal(env.FHRA_HOME, resolve(homedir(), ".fhra"));
+        assert.equal(env.FHRA_HOST, "127.0.0.1");
         assert.equal(env.VITE_WS_URL, "ws://127.0.0.1:3773");
       }),
     );
 
-    it.effect("defaults watched desktop development to ~/.synara-dev", () =>
+    it.effect("defaults watched desktop development to ~/.fhra-dev", () =>
       Effect.gen(function* () {
         const env = yield* createDevRunnerEnv({
           ...defaults,
           mode: "dev:desktop",
         });
 
-        assert.equal(env.SYNARA_HOME, resolve(homedir(), ".synara-dev"));
+        assert.equal(env.FHRA_HOME, resolve(homedir(), ".fhra-dev"));
       }),
     );
 
@@ -175,10 +175,10 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         const env = yield* createDevRunnerEnv({
           ...defaults,
           mode: "dev:desktop",
-          baseEnv: { SYNARA_DESKTOP_FLAVOR: "canary" },
+          baseEnv: { FHRA_DESKTOP_FLAVOR: "canary" },
         });
 
-        assert.equal(env.SYNARA_HOME, resolve(homedir(), ".synara-canary"));
+        assert.equal(env.FHRA_HOME, resolve(homedir(), ".fhra-canary"));
       }),
     );
 
@@ -189,7 +189,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           host: "[::1]",
         });
 
-        assert.equal(env.SYNARA_HOST, "::1");
+        assert.equal(env.FHRA_HOST, "::1");
         assert.equal(env.VITE_WS_URL, "ws://[::1]:3773");
       }),
     );
@@ -199,7 +199,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         const env = yield* createDevRunnerEnv({
           ...defaults,
           mode: "dev:server",
-          synaraHome: "/tmp/custom-synara",
+          fhraHome: "/tmp/custom-fhra",
           authToken: "secret",
           noBrowser: true,
           autoBootstrapProjectFromCwd: false,
@@ -209,12 +209,12 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           devUrl: new URL("http://localhost:7331"),
         });
 
-        assert.equal(env.SYNARA_HOME, resolve("/tmp/custom-synara"));
-        assert.equal(env.SYNARA_PORT, "4222");
-        assert.equal(env.SYNARA_NO_BROWSER, "1");
-        assert.equal(env.SYNARA_AUTO_BOOTSTRAP_PROJECT_FROM_CWD, "0");
-        assert.equal(env.SYNARA_LOG_WS_EVENTS, "1");
-        assert.equal(env.SYNARA_HOST, "0.0.0.0");
+        assert.equal(env.FHRA_HOME, resolve("/tmp/custom-fhra"));
+        assert.equal(env.FHRA_PORT, "4222");
+        assert.equal(env.FHRA_NO_BROWSER, "1");
+        assert.equal(env.FHRA_AUTO_BOOTSTRAP_PROJECT_FROM_CWD, "0");
+        assert.equal(env.FHRA_LOG_WS_EVENTS, "1");
+        assert.equal(env.FHRA_HOST, "0.0.0.0");
         assert.equal(env.VITE_WS_URL, "ws://127.0.0.1:4222");
         assert.equal(env.VITE_DEV_SERVER_URL, "http://localhost:7331/");
       }),
@@ -225,12 +225,12 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         const env = yield* createDevRunnerEnv({
           ...defaults,
           baseEnv: {
-            SYNARA_LOG_WS_EVENTS: "keep-me-out",
+            FHRA_LOG_WS_EVENTS: "keep-me-out",
           },
         });
 
-        assert.equal(env.SYNARA_MODE, "web");
-        assert.equal(env.SYNARA_LOG_WS_EVENTS, undefined);
+        assert.equal(env.FHRA_MODE, "web");
+        assert.equal(env.FHRA_LOG_WS_EVENTS, undefined);
       }),
     );
   });

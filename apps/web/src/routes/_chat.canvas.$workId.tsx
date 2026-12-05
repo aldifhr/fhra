@@ -1,6 +1,5 @@
-import { ThreadId } from "@synara/contracts";
+import { ThreadId } from "@fhra/contracts";
 import { createFileRoute } from "@tanstack/react-router";
-import { CanvasRouteGate } from "~/components/canvas/CanvasProLocked";
 import CanvasWorkView from "~/components/canvas/CanvasWorkView";
 
 export const Route = createFileRoute("/_chat/canvas/$workId")({
@@ -13,15 +12,12 @@ export const Route = createFileRoute("/_chat/canvas/$workId")({
 function CanvasRoute() {
   const { workId } = Route.useParams();
   const { page, chat } = Route.useSearch();
-  // A deep link without Synara Pro shows the locked view; the work itself is never read.
   return (
-    <CanvasRouteGate>
-      <CanvasWorkView
-        key={workId}
-        workId={workId}
-        pageId={page}
-        chatThreadId={chat ? ThreadId.makeUnsafe(chat) : undefined}
-      />
-    </CanvasRouteGate>
+    <CanvasWorkView
+      key={workId}
+      workId={workId}
+      pageId={page}
+      chatThreadId={chat ? ThreadId.makeUnsafe(chat) : undefined}
+    />
   );
 }

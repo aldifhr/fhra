@@ -5,7 +5,7 @@ import {
   EventId,
   ProjectId,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -83,7 +83,7 @@ async function createWorktreeThreadReadModel(now: string, kind: "project" | "stu
         subagentNickname: null,
         subagentRole: null,
         forkSourceThreadId: null,
-        sidechatSourceThreadId: null,
+
         handoff: null,
         createdAt: now,
         updatedAt: now,
@@ -319,45 +319,6 @@ describe("decider worktree metadata", () => {
       associatedWorktreeBranch: WORKTREE_BRANCH,
       associatedWorktreeRef: WORKTREE_BRANCH,
     });
-  });
-
-  it("preserves purpose-built sidechat titles", async () => {
-    const now = new Date().toISOString();
-    const readModel = await createWorktreeThreadReadModel(now);
-
-    const result = await Effect.runPromise(
-      decideOrchestrationCommand({
-        command: {
-          type: "thread.fork.create",
-          commandId: CommandId.makeUnsafe("cmd-sidechat-title"),
-          threadId: FORK_THREAD_ID,
-          sourceThreadId: THREAD_ID,
-          sidechatSourceThreadId: THREAD_ID,
-          projectId: PROJECT_ID,
-          title: "Sidechat: Worktree thread",
-          modelSelection: {
-            provider: "codex",
-            model: "gpt-5-codex",
-          },
-          interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-          runtimeMode: "approval-required",
-          envMode: "local",
-          branch: null,
-          worktreePath: null,
-          importedMessages: [],
-          createdAt: now,
-        },
-        readModel,
-      }),
-    );
-
-    const createdEvent = (Array.isArray(result) ? result : [result])[0];
-    expect(createdEvent?.type).toBe("thread.created");
-    if (!createdEvent || createdEvent.type !== "thread.created") {
-      return;
-    }
-
-    expect(createdEvent.payload.title).toBe("Sidechat: Worktree thread");
   });
 
   it("keeps associated worktree metadata when switching back to local without an explicit clear", async () => {

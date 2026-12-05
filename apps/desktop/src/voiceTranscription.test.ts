@@ -1,4 +1,4 @@
-import { outboundHttp, type OutboundHttpResponse } from "@synara/shared/outboundHttp";
+import { outboundHttp, type OutboundHttpResponse } from "@fhra/shared/outboundHttp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({

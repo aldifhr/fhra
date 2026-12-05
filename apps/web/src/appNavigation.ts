@@ -36,11 +36,10 @@ function createAppHistory(): RouterHistory {
   if (!scope) return history;
   const push = history.push.bind(history);
   const replace = history.replace.bind(history);
-  history.push = (href, state, options) =>
-    push(href, { ...state, synaraExecution: scope }, options);
+  history.push = (href, state, options) => push(href, { ...state, fhraExecution: scope }, options);
   history.replace = (href, state, options) =>
-    replace(href, { ...state, synaraExecution: scope }, options);
-  const previousScope = history.location.state.synaraExecution;
+    replace(href, { ...state, fhraExecution: scope }, options);
+  const previousScope = history.location.state.fhraExecution;
   const remembered = executionSessionStorage.getItem("last-route:v1");
   // A fresh Canvas deep link names the work the user requested. Do not replace it
   // with the previously visited work; existing cross-host history still resets.
@@ -55,7 +54,7 @@ function createAppHistory(): RouterHistory {
   else history.replace(previousScope && previousScope !== scope ? "/" : history.location.href);
   history.flush();
   history.subscribe(() => {
-    if (history.location.state.synaraExecution !== scope) {
+    if (history.location.state.fhraExecution !== scope) {
       history.replace("/");
       return;
     }
@@ -162,6 +161,6 @@ export function useAppNavigationState(): AppNavigationState {
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
-    synaraExecution?: string;
+    fhraExecution?: string;
   }
 }

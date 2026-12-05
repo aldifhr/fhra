@@ -18,13 +18,13 @@ import {
   type ProviderKind,
   type ServerSettings,
   type TurnId,
-} from "@synara/contracts";
-import { getModelCapabilities } from "@synara/shared/model";
+} from "@fhra/contracts";
+import { getModelCapabilities } from "@fhra/shared/model";
 import {
   providerStartOptionsFromInstance,
   resolveModelSelectionInstanceId,
   resolveProviderInstance,
-} from "@synara/shared/providerInstances";
+} from "@fhra/shared/providerInstances";
 
 import { COMPOSER_PREDICTION_CONTEXT_BUDGET } from "../git/textGenerationShared.ts";
 import {

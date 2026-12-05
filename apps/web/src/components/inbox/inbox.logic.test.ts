@@ -1,16 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ProjectId, ThreadId, TodoId, type Todo } from "@synara/contracts";
+import { ProjectId, ThreadId, TodoId, type Todo } from "@fhra/contracts";
 
 import type { SidebarThreadSummary, ThreadSession } from "../../types";
 import { resolveThreadStatusPill } from "../Sidebar.logic";
 import { toLocalDueDate, type TaskRowModel, type TaskStatusKind } from "../tasks/tasks.logic";
-import type { StatsGetRecapResult } from "@synara/contracts";
+import type { StatsGetRecapResult } from "@fhra/contracts";
 
 import {
   collectNeedsYouItems,
   compareWithYesterday,
   countNeedsYouActions,
+  filterInboxByProject,
   groupInboxThreads,
   modelIconProvider,
   recapInputForRange,
@@ -25,6 +26,21 @@ import {
 // Local wall-clock instants, so the expectations hold in any test timezone.
 const local = (month: number, day: number, hour: number, minute = 0) =>
   new Date(2026, month - 1, day, hour, minute).getTime();
+
+describe("filterInboxByProject", () => {
+  it("keeps the whole app on Home and narrows to one project's rows otherwise", () => {
+    const items = [
+      { id: "a", projectId: ProjectId.makeUnsafe("project-1") },
+      { id: "b", projectId: ProjectId.makeUnsafe("project-2") },
+      { id: "c", projectId: null },
+    ];
+
+    expect(filterInboxByProject(items, null)).toBe(items);
+    expect(
+      filterInboxByProject(items, ProjectId.makeUnsafe("project-1")).map((item) => item.id),
+    ).toEqual(["a"]);
+  });
+});
 
 describe("resolveInboxDay", () => {
   it("splits the 4am working day into morning, afternoon, and evening", () => {

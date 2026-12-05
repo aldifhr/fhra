@@ -11,7 +11,7 @@ import {
   type ProjectImportArchivedFilter,
   type ProjectImportProject,
   type ProjectImportCatalogThread,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useTranslation } from "~/i18n";

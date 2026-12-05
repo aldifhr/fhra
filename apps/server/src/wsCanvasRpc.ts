@@ -1,12 +1,9 @@
 // FILE: wsCanvasRpc.ts
-// Purpose: The `canvas.*` RPC handlers and their event stream, as one Pro-gated unit.
+// Purpose: The `canvas.*` RPC handlers and their event stream.
 // Layer: server RPC handlers
 //
-// Extracted from wsRpc.ts (as wsAccountRpc.ts is) so the gate is enumerable: every
-// handler built here asks designCanvasAccess before it does any work, and the tests
-// iterate this module's keys, so a canvas RPC added here is gated and covered by
-// construction. Without Synara Pro (or the development opt-in) each one fails with
-// the stable PRO_REQUIRED refusal and the library on disk is left untouched.
+// Extracted from wsRpc.ts (as wsAccountRpc.ts is) so the handlers are enumerable: every
+// canvas RPC lives in this module, so a canvas RPC added here is covered by construction.
 
 import {
   type CanvasAddFontInput,
@@ -21,7 +18,7 @@ import {
   type ProjectId,
   WS_METHODS,
   type WsRpcError,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Effect, Option, Queue, Stream } from "effect";
 
 import { canvasImageAsset } from "./canvasAssets";
@@ -29,11 +26,6 @@ import { setCanvasChatSelection } from "./canvasChatSelection";
 import { makeCanvasFontService } from "./canvasFonts";
 import { makeCanvasLibraryStore } from "./canvasLibraryStore";
 import { registerCanvasRenderClient, submitCanvasRender } from "./canvasRenderRequests";
-import {
-  designCanvasProRequiredError,
-  isDesignCanvasEnabled,
-  onDesignCanvasAccessChange,
-} from "./designCanvasAccess";
 
 type CanvasLibraryStore = ReturnType<typeof makeCanvasLibraryStore>;
 
@@ -52,16 +44,8 @@ export interface CanvasRpcHandlerDeps {
 export function makeCanvasRpcHandlers(deps: CanvasRpcHandlerDeps) {
   const canvasLibrary = makeCanvasLibraryStore(deps.stateDir);
   const canvasFonts = makeCanvasFontService({ stateDir: deps.stateDir });
-  // Checked when each request runs, so a lapse or renewal applies to the next call.
-  const gate = Effect.suspend(() =>
-    isDesignCanvasEnabled() ? Effect.void : Effect.fail(designCanvasProRequiredError()),
-  );
   const canvasEffect = <A>(make: () => Effect.Effect<A, unknown>) =>
-    gate.pipe(
-      Effect.flatMap(() =>
-        make().pipe(Effect.mapError((cause) => deps.toRpcError(cause, "Canvas operation failed"))),
-      ),
-    );
+    make().pipe(Effect.mapError((cause) => deps.toRpcError(cause, "Canvas operation failed")));
   const canvasRpc = <A>(run: () => Promise<A>) =>
     canvasEffect(() => Effect.tryPromise({ try: run, catch: (error) => error }));
   /** A work that names a project is written only while that project exists. */
@@ -83,22 +67,13 @@ export function makeCanvasRpcHandlers(deps: CanvasRpcHandlerDeps) {
   const events = Stream.callback<CanvasStreamEvent>((queue) =>
     Effect.gen(function* () {
       const publish = (event: CanvasStreamEvent) => {
-        // Losing Pro silences an open subscription rather than failing it (a failed
-        // stream reconnects the client's whole socket); the client unsubscribes once
-        // its config shows the lock.
-        if (!isDesignCanvasEnabled()) return;
         Effect.runFork(Queue.offer(queue, event).pipe(Effect.asVoid));
       };
       const unsubscribe = canvasLibrary.subscribe(publish);
       // Each live editor client can answer agent screenshot requests.
       const releaseRenderer = registerCanvasRenderClient();
-      // Regaining Pro repairs whatever changed meanwhile with a full refetch.
-      const unwatch = onDesignCanvasAccessChange(({ access }) => {
-        if (access === "granted") publish({ type: "changed" });
-      });
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
-          unwatch();
           unsubscribe();
           releaseRenderer();
         }),
@@ -112,10 +87,7 @@ export function makeCanvasRpcHandlers(deps: CanvasRpcHandlerDeps) {
     [WS_METHODS.subscribeCanvasEvents]: (
       _input: unknown,
       { clientId }: { readonly clientId: number },
-    ) =>
-      isDesignCanvasEnabled()
-        ? deps.guardEventStream(clientId, events)
-        : Stream.fail(designCanvasProRequiredError()),
+    ) => deps.guardEventStream(clientId, events),
     [WS_METHODS.canvasList]: (input: Parameters<CanvasLibraryStore["list"]>[0]) =>
       canvasRpc(() => canvasLibrary.list(input)),
     [WS_METHODS.canvasGet]: (input: CanvasWorkInput) =>

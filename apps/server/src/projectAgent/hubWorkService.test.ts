@@ -5,8 +5,9 @@ import {
   ProjectId,
   ThreadId,
   TurnId,
+  type HubRole,
   type OrchestrationThreadShell,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Effect, Exit, Layer, Option } from "effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 
@@ -32,7 +33,17 @@ const tests = it.layer(
   ).pipe(Layer.provideMerge(SqlitePersistenceMemory)),
 );
 const now = "2026-10-02T10:00:00.000Z";
-function harness(name: string) {
+function visual(n: number) {
+  return {
+    visualId: `vis_${String(n).padStart(32, "0")}`,
+    format: "components" as const,
+    title: `Option ${n}`,
+    height: 240,
+    byteLength: 10,
+    sha256: "a".repeat(64),
+  };
+}
+function harness(name: string, options?: { readonly roles?: readonly HubRole[] }) {
   return Effect.gen(function* () {
     const repository = yield* HubWorkRepository;
     const commandReceipts = yield* OrchestrationCommandReceiptRepository;
@@ -47,6 +58,7 @@ function harness(name: string) {
         coordinatorThreadId: coordinator,
         coordinatorName: "Hub",
         coordinatorModelSelection: { provider: "codex", model: "fixture" },
+        ...(options?.roles ? { workerRouting: { roles: options.roles } } : {}),
         limits: {
           maxConcurrentWorkers: 1,
           maxNewWorkersPerTurn: 8,
@@ -143,6 +155,20 @@ function harness(name: string) {
             current.value.revision,
           );
         }),
+      setRoles: (roles: readonly HubRole[] | undefined) =>
+        Effect.gen(function* () {
+          const current = yield* projectAgentRepository.getConfig(projectId);
+          if (Option.isNone(current)) throw new Error("Missing test hub");
+          const { workerRouting: _previous, ...rest } = current.value;
+          yield* projectAgentRepository.saveConfig(
+            {
+              ...rest,
+              ...(roles === undefined ? {} : { workerRouting: { roles } }),
+              revision: current.value.revision + 1,
+            },
+            current.value.revision,
+          );
+        }),
       restart: () => makeHubWorkService(dependencies),
       setShells: (value: OrchestrationThreadShell[]) => {
         shells = value;
@@ -209,6 +235,27 @@ tests("Hub work provenance, ownership and lifecycle", (it) => {
           true,
         );
       }),
+  );
+
+  it.effect("mirrors a worker's visuals onto its card, newest last, deduped and capped", () =>
+    Effect.gen(function* () {
+      const h = yield* harness("visuals");
+      yield* h.service.submit(h.input);
+      const claimed = yield* h.service.claimNext(h.projectId);
+      yield* h.service.attachWorker({ workItemId: claimed!.id, workerThreadId: h.workerId });
+      for (const n of [1, 2, 2, 3, 4, 5])
+        yield* h.service.recordVisual({ callerThreadId: h.workerId, visual: visual(n) });
+      const record = yield* h.repository.get(claimed!.id);
+      assert.deepEqual(
+        record?.visuals?.map((entry) => entry.title),
+        ["Option 2", "Option 3", "Option 4", "Option 5"],
+      );
+      // A thread with no card is a no-op, not an error.
+      yield* h.service.recordVisual({
+        callerThreadId: ThreadId.makeUnsafe("not-a-worker"),
+        visual: visual(9),
+      });
+    }),
   );
 
   it.effect("freezes one worker per task key across retries, wakes and restarts", () =>
@@ -823,6 +870,94 @@ tests("Hub work provenance, ownership and lifecycle", (it) => {
       assert.equal(current?.state, "starting");
       assert.equal(current?.slotHeld, true);
       assert.equal(current?.admissionCommandId, commandId);
+    }),
+  );
+
+  it.effect("validates, freezes and replays a role-scoped task", () =>
+    Effect.gen(function* () {
+      const roles: HubRole[] = [
+        { id: "cto", label: "CTO", kind: "coordinator", brief: "Routes work." },
+        {
+          id: "frontend",
+          label: "Frontend",
+          kind: "worker",
+          brief: "Builds UI.",
+          allowedCapabilities: ["thread:read", "thread:write"],
+        },
+        {
+          id: "designer",
+          label: "Designer",
+          kind: "worker",
+          brief: "No environment control.",
+          readOnly: true,
+        },
+        {
+          id: "qa",
+          label: "QA",
+          kind: "worker",
+          brief: "Verifies behavior.",
+          repositoryScope: [ProjectId.makeUnsafe("some-other-hub")],
+        },
+      ];
+      const h = yield* harness("role-routing", { roles });
+      const base = {
+        ...h.input,
+        requestId: "role-request",
+        tasks: [
+          {
+            spec: { ...h.input.tasks[0]!.spec, taskKey: "fe-login", roleId: "frontend" },
+          },
+        ],
+      };
+      const first = yield* h.service.submit(base);
+      assert.equal(first.items[0]?.roleId, "frontend");
+      assert.equal(first.items[0]?.roleLabel, "Frontend");
+      assert.deepEqual(first.items[0]?.roleCapabilities, ["thread:read", "thread:write"]);
+      assert.equal((yield* h.service.submit(base)).replayed, true);
+
+      const designed = yield* h.service.submit({
+        ...base,
+        requestId: "read-only-request",
+        tasks: [{ spec: { ...base.tasks[0]!.spec, taskKey: "design-check", roleId: "designer" } }],
+      });
+      assert.equal(designed.items[0]?.roleLabel, "Designer");
+      assert.deepEqual(designed.items[0]?.roleCapabilities, [
+        "thread:read",
+        "thread:write",
+        "diagnostics:read",
+        "turn:plan",
+      ]);
+
+      const rejected = (roleId: string, taskKey: string) =>
+        Effect.exit(
+          h.service.submit({
+            ...base,
+            requestId: `reject-${taskKey}`,
+            tasks: [{ spec: { ...base.tasks[0]!.spec, taskKey, roleId } }],
+          }),
+        );
+      assert.equal(Exit.isFailure(yield* rejected("mobile", "unknown-role")), true);
+      assert.equal(Exit.isFailure(yield* rejected("cto", "coordinator-role")), true);
+      assert.equal(Exit.isFailure(yield* rejected("qa", "out-of-scope")), true);
+      assert.equal(
+        Exit.isFailure(
+          yield* Effect.exit(
+            h.service.submit({
+              ...base,
+              tasks: [{ spec: { ...base.tasks[0]!.spec, roleId: "qa" } }],
+            }),
+          ),
+        ),
+        true,
+      );
+
+      // A frozen task still replays after its role leaves the roster.
+      yield* h.setRoles(undefined);
+      const replay = yield* h.service.submit(base);
+      assert.equal(replay.replayed, true);
+      assert.equal(replay.items[0]?.roleId, "frontend");
+      assert.equal(replay.items[0]?.roleLabel, "Frontend");
+      assert.deepEqual(replay.items[0]?.roleCapabilities, ["thread:read", "thread:write"]);
     }),
   );
 });

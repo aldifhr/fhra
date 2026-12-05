@@ -5,15 +5,12 @@
 
 import { fileURLToPath } from "node:url";
 
-import { UI_LOCALES } from "@synara/contracts/uiLocale";
+import { UI_LOCALES } from "@fhra/contracts/uiLocale";
 import {
-  SYNARA_BETA_WINDOWS_INSTALLER_GUID,
-  SYNARA_STABLE_WINDOWS_INSTALLER_GUID,
-} from "@synara/shared/betaChannel";
-import {
-  synaraDesktopIdentity,
-  type SynaraPackagedDesktopFlavor,
-} from "@synara/shared/desktopIdentity";
+  FHRA_BETA_WINDOWS_INSTALLER_GUID,
+  FHRA_STABLE_WINDOWS_INSTALLER_GUID,
+} from "@fhra/shared/betaChannel";
+import { fhraDesktopIdentity, type FhraPackagedDesktopFlavor } from "@fhra/shared/desktopIdentity";
 
 import {
   createDesktopBundleFilePatterns,
@@ -22,9 +19,9 @@ import {
 import { MAC_ICON_ASSET_NAME, MAC_ICON_COMPOSER_DEPLOYMENT_TARGET } from "./mac-icon-catalog.ts";
 
 export const MICROPHONE_USAGE_DESCRIPTION =
-  "Synara needs microphone access so you can record voice notes and transcribe them into the chat composer, and, if you turn it on, to move the chat message trail with your voice.";
+  "Fhra needs microphone access so you can record voice notes and transcribe them into the chat composer, and, if you turn it on, to move the chat message trail with your voice.";
 export const AUDIO_CAPTURE_USAGE_DESCRIPTION =
-  "Synara reads how loud your Mac's audio is to animate the chat message trail. The audio itself is never recorded.";
+  "Fhra reads how loud your Mac's audio is to animate the chat message trail. The audio itself is never recorded.";
 // Bundle metadata uses the product version; electron-updater compares Darwin releases.
 export const MAC_MINIMUM_SYSTEM_VERSION = "13.0";
 export const MAC_MINIMUM_DARWIN_VERSION = "22.0.0";
@@ -32,18 +29,18 @@ export const MAC_ENTITLEMENTS_PATH = "apps/desktop/resources/entitlements.mac.pl
 export const MAC_INHERITED_ENTITLEMENTS_PATH =
   "apps/desktop/resources/entitlements.mac.inherit.plist";
 export const MAC_APPSNAP_HELPER_STAGE_PATH =
-  "apps/desktop/native/appsnap/build/synara-appsnap-helper";
+  "apps/desktop/native/appsnap/build/fhra-appsnap-helper";
 export const MAC_APPSNAP_HELPER_ASAR_EXCLUSION = "!apps/desktop/native/appsnap/build/**";
-export const MAC_APPSNAP_HELPER_BUNDLE_PATH = "Contents/Helpers/synara-appsnap-helper";
+export const MAC_APPSNAP_HELPER_BUNDLE_PATH = "Contents/Helpers/fhra-appsnap-helper";
 // In-process Node-API addon for the adjustable window blur (apps/desktop/native/window-material).
 export const MAC_WINDOW_MATERIAL_ADDON_STAGE_PATH =
-  "apps/desktop/native/window-material/build/synara-window-material.node";
+  "apps/desktop/native/window-material/build/fhra-window-material.node";
 export const MAC_WINDOW_MATERIAL_ADDON_ASAR_EXCLUSION = "!apps/desktop/native/window-material/**";
 export const MAC_WINDOW_MATERIAL_ADDON_BUNDLE_PATH =
-  "Contents/Frameworks/synara-window-material.node";
+  "Contents/Frameworks/fhra-window-material.node";
 export const MAC_DEVICE_HELPER_STAGE_PATH = "apps/server/dist/device-helper";
 export const MAC_DEVICE_HELPER_RESOURCE_PATH = "Resources/device-helper";
-export const WINDOWS_INSTALLER_GUID = SYNARA_STABLE_WINDOWS_INSTALLER_GUID;
+export const WINDOWS_INSTALLER_GUID = FHRA_STABLE_WINDOWS_INSTALLER_GUID;
 // Remote must install alongside Stable and Beta without owning their uninstaller.
 const REMOTE_WINDOWS_INSTALLER_GUID = "7639a24e-c753-4f4c-b4e3-37b259bdc793";
 // Asset catalog name and deployment target of the compiled Icon Composer icon,
@@ -51,7 +48,7 @@ const REMOTE_WINDOWS_INSTALLER_GUID = "7639a24e-c753-4f4c-b4e3-37b259bdc793";
 export { MAC_ICON_ASSET_NAME, MAC_ICON_COMPOSER_DEPLOYMENT_TARGET };
 export const MAC_ICON_ASSETS_CAR_STAGE_PATH = "apps/desktop/resources/Assets.car";
 export const MAC_ICON_ASSETS_CAR_BUNDLE_PATH = "Resources/Assets.car";
-export { SYNARA_BETA_WINDOWS_INSTALLER_GUID };
+export { FHRA_BETA_WINDOWS_INSTALLER_GUID };
 const MAC_DMG_ICON_PATH = "icon.icns";
 // electron-builder signs every file it classifies as binary, one `codesign`
 // call at a time, each with its own request to Apple's timestamp server. The
@@ -95,7 +92,7 @@ export interface CreateDesktopPlatformBuildConfigInput {
   /** Seal isolated local bundles without selecting a release certificate. */
   readonly adHocSign?: boolean;
   readonly windowsAzureSignOptions?: Record<string, string>;
-  readonly flavor?: SynaraPackagedDesktopFlavor | undefined;
+  readonly flavor?: FhraPackagedDesktopFlavor | undefined;
 }
 
 export interface DesktopNativeBuildHostInput {
@@ -176,16 +173,16 @@ export function createDesktopPlatformBuildConfig(
       // The universal build stages the same pre-lipo'd helper and addon in both app trees.
       // @electron/universal needs this pattern to preserve those existing fat binaries.
       x64ArchFiles:
-        "Contents/{Helpers/synara-appsnap-helper,Frameworks/synara-window-material.node,Resources/cua-driver/cua-driver,Resources/cloudflared/cloudflared}",
+        "Contents/{Helpers/fhra-appsnap-helper,Frameworks/fhra-window-material.node,Resources/cua-driver/cua-driver,Resources/cloudflared/cloudflared}",
       extendInfo: {
         NSMicrophoneUsageDescription: MICROPHONE_USAGE_DESCRIPTION,
         NSAudioCaptureUsageDescription: AUDIO_CAPTURE_USAGE_DESCRIPTION,
         NSScreenCaptureUsageDescription:
-          "Synara captures the windows you authorize for Computer use.",
+          "Fhra captures the windows you authorize for Computer use.",
         NSAccessibilityUsageDescription:
-          "Synara controls the windows you authorize for Computer use.",
+          "Fhra controls the windows you authorize for Computer use.",
         NSLocalNetworkUsageDescription:
-          "Synara connects to the browsers it drives on this Mac so agents can browse in the background.",
+          "Fhra connects to the browsers it drives on this Mac so agents can browse in the background.",
         CFBundleIconName: MAC_ICON_ASSET_NAME,
       },
     } satisfies Record<string, unknown>;
@@ -224,11 +221,11 @@ export function createDesktopPlatformBuildConfig(
         { from: "apps/desktop/resources/cua-driver", to: "Resources/cua-driver" },
         {
           from: MAC_APPSNAP_HELPER_STAGE_PATH,
-          to: "Helpers/synara-appsnap-helper",
+          to: "Helpers/fhra-appsnap-helper",
         },
         {
           from: MAC_WINDOW_MATERIAL_ADDON_STAGE_PATH,
-          to: "Frameworks/synara-window-material.node",
+          to: "Frameworks/fhra-window-material.node",
         },
         {
           from: MAC_DEVICE_HELPER_STAGE_PATH,
@@ -248,7 +245,7 @@ export function createDesktopPlatformBuildConfig(
   if (input.platform === "linux") {
     // One name per flavor for the executable, the `.desktop` file, its `Icon=` and
     // `StartupWMClass`, and the packaged `desktopName` (see desktop-artifact-identity.ts).
-    const linuxName = synaraDesktopIdentity(input.flavor ?? "production").userDataDirectoryName;
+    const linuxName = fhraDesktopIdentity(input.flavor ?? "production").userDataDirectoryName;
     return {
       ...nativePackaging,
       // The driver is spawned by path; an executable inside app.asar cannot
@@ -286,7 +283,7 @@ export function createDesktopPlatformBuildConfig(
         input.flavor === "remote"
           ? REMOTE_WINDOWS_INSTALLER_GUID
           : input.flavor === "beta"
-            ? SYNARA_BETA_WINDOWS_INSTALLER_GUID
+            ? FHRA_BETA_WINDOWS_INSTALLER_GUID
             : WINDOWS_INSTALLER_GUID,
     },
     win: {

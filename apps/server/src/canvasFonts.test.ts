@@ -1,8 +1,8 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { CanvasAssetUpload } from "@synara/contracts";
-import { OutboundHttpError, type OutboundHttpRequest } from "@synara/shared/outboundHttp";
+import { CanvasAssetUpload } from "@fhra/contracts";
+import { OutboundHttpError, type OutboundHttpRequest } from "@fhra/shared/outboundHttp";
 import { Schema } from "effect";
 import { afterEach, expect, it } from "vitest";
 import { makeCanvasFontService, type CanvasFontHttp } from "./canvasFonts";
@@ -14,7 +14,7 @@ afterEach(async () => {
   );
 });
 async function tempDir() {
-  const directory = await mkdtemp(path.join(tmpdir(), "synara-fonts-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "fhra-fonts-"));
   directories.push(directory);
   return directory;
 }

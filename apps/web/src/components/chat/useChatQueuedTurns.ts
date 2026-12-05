@@ -1,4 +1,4 @@
-import { ThreadId } from "@synara/contracts";
+import { ThreadId } from "@fhra/contracts";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { collapseExpandedComposerCursor, detectComposerTrigger } from "../../composer-logic";
@@ -468,8 +468,8 @@ export function useChatQueuedTurns({
     threadId,
   ]);
 
-  // A server thread that has never run (a side chat created with its first question queued) has
-  // no session yet, which reads as "disconnected"; its first send is the normal start, not a
+  // A server thread that has never run (created with its first question already queued) has no
+  // session yet, which reads as "disconnected"; its first send is the normal start, not a
   // reconnect to wait for, so it drains like a draft does.
   const isUnstartedThread =
     !isLocalDraftThread &&

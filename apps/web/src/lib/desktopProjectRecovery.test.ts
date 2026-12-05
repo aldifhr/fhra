@@ -6,7 +6,7 @@ import {
   ThreadId,
   type OrchestrationReadModel,
   type OrchestrationShellSnapshot,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -58,9 +58,6 @@ function makeThread(
     subagentNickname: null,
     subagentRole: null,
     forkSourceThreadId: null,
-    sidechatSourceThreadId: null,
-    sidechatLastActivityAt: null,
-    sidechatExpiredAt: null,
     lastKnownPr: null,
     latestTurn: null,
     handoff: null,
@@ -133,9 +130,6 @@ function makeShellSnapshot(
         subagentNickname: thread.subagentNickname,
         subagentRole: thread.subagentRole,
         forkSourceThreadId: thread.forkSourceThreadId,
-        sidechatSourceThreadId: thread.sidechatSourceThreadId,
-        sidechatLastActivityAt: thread.sidechatLastActivityAt,
-        sidechatExpiredAt: thread.sidechatExpiredAt,
         lastKnownPr: thread.lastKnownPr,
         latestTurn: thread.latestTurn,
         latestUserMessageAt: thread.latestUserMessageAt,

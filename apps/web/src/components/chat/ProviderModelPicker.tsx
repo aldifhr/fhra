@@ -8,12 +8,11 @@ import {
   type ProviderInstanceId,
   ProviderKind,
   type ServerProviderStatus,
-} from "@synara/contracts";
-import { resolveSelectableModel } from "@synara/shared/model";
+} from "@fhra/contracts";
+import { resolveSelectableModel } from "@fhra/shared/model";
 import * as Schema from "effect/Schema";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { type ProviderPickerKind, PROVIDER_OPTIONS } from "../../session-logic";
-import { appHistory } from "../../appNavigation";
 import {
   formatProviderModelOptionName,
   getOmpModelSelectionIssue,
@@ -67,6 +66,7 @@ import {
 } from "../../lib/providerInstancePresentation";
 import { ProviderAccountDot } from "../ProviderAccountMark";
 import { t, useTranslation } from "~/i18n";
+import { useSettingsDialogStore } from "../../settingsDialogStore";
 
 function isAvailableProviderOption(option: (typeof PROVIDER_OPTIONS)[number]): option is {
   value: ProviderKind;
@@ -764,7 +764,9 @@ export const ProviderModelMenuItems = function ProviderModelMenuItems(
     });
     if (status?.enabled === false) {
       return (
-        <MenuItem onClick={() => appHistory.push("/settings?section=providers")}>
+        <MenuItem
+          onClick={() => useSettingsDialogStore.getState().openSettings({ section: "providers" })}
+        >
           {t("chat:enableAProviderInSettings")}
         </MenuItem>
       );
@@ -811,7 +813,8 @@ export const ProviderModelMenuItems = function ProviderModelMenuItems(
                   disabled={!canOpenProviderSettings}
                   onClick={
                     canOpenProviderSettings
-                      ? () => appHistory.push("/settings?section=providers")
+                      ? () =>
+                          useSettingsDialogStore.getState().openSettings({ section: "providers" })
                       : undefined
                   }
                 >
@@ -853,7 +856,7 @@ export const ProviderModelMenuItems = function ProviderModelMenuItems(
               disabled={!canOpenProviderSettings}
               onClick={
                 canOpenProviderSettings
-                  ? () => appHistory.push("/settings?section=providers")
+                  ? () => useSettingsDialogStore.getState().openSettings({ section: "providers" })
                   : undefined
               }
             >
@@ -912,7 +915,9 @@ export const ProviderModelMenuItems = function ProviderModelMenuItems(
       visibleUnsupportedProviderInstances.length > 0 ? (
         <MenuSeparator />
       ) : null}
-      <MenuItem onClick={() => appHistory.push("/settings?section=providers")}>
+      <MenuItem
+        onClick={() => useSettingsDialogStore.getState().openSettings({ section: "providers" })}
+      >
         <PlusIcon aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
         <span>{t("chat:addProviders")}</span>
       </MenuItem>

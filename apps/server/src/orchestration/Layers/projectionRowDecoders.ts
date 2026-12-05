@@ -3,7 +3,7 @@
 // Layer: Server orchestration persistence query optimization
 // Exports: tryDecodeProjectionThreadShellRowFast, tryDecodeProjectionThreadRowFast,
 //          tryDecodeThreadLatestReplyRowFast, decodeRowsWithSchemaFallback
-// Depends on: @synara/contracts, effect, pullRequestLinksColumn
+// Depends on: @fhra/contracts, effect, pullRequestLinksColumn
 
 import {
   OrchestrationThreadPullRequest,
@@ -13,7 +13,6 @@ import {
   ThreadGoalAchievements,
   ThreadHandoff,
   ThreadPinnedMessages,
-  ThreadSidechatContext,
   UsageLimitRecovery,
   UsageLimitRecoverySource,
   type MessageId,
@@ -24,7 +23,7 @@ import {
   type ThreadEnvironmentMode,
   type ThreadId,
   type TurnId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Effect, Schema } from "effect";
 import { PullRequestLinksJsonColumn } from "../../persistence/pullRequestLinksColumn.ts";
 
@@ -32,7 +31,7 @@ const RUNTIME_MODES = new Set<string>(["approval-required", "auto", "full-access
 const INTERACTION_MODES = new Set<string>(["default", "plan", "debug"]);
 const ENV_MODES = new Set<string>(["local", "worktree"]);
 const CREATION_SOURCES = new Set<string>([
-  "synara_mcp",
+  "fhra_mcp",
   "external_mcp",
   "provider_native",
   "automation_run",
@@ -52,9 +51,6 @@ const decodeLastKnownPrJson = Schema.decodeUnknownSync(
   Schema.fromJsonString(OrchestrationThreadPullRequest),
 );
 const decodePullRequestsJson = Schema.decodeUnknownSync(PullRequestLinksJsonColumn);
-const decodeSidechatContextJson = Schema.decodeUnknownSync(
-  Schema.fromJsonString(ThreadSidechatContext),
-);
 const decodePinnedMessagesJson = Schema.decodeUnknownSync(
   Schema.fromJsonString(ThreadPinnedMessages),
 );
@@ -198,7 +194,6 @@ export function tryDecodeProjectionThreadShellRowFast(
   const subagentRole = asNullableTrimmedNonEmpty(row.subagentRole);
   const forkSourceThreadId = asNullableTrimmedNonEmpty(row.forkSourceThreadId);
   const forkSourceMessageId = asNullableTrimmedNonEmpty(row.forkSourceMessageId);
-  const sidechatSourceThreadId = asNullableTrimmedNonEmpty(row.sidechatSourceThreadId);
   if (
     parentThreadId === FAST_DECODE_FALLBACK ||
     creationSource === FAST_DECODE_FALLBACK ||
@@ -210,8 +205,7 @@ export function tryDecodeProjectionThreadShellRowFast(
     subagentNickname === FAST_DECODE_FALLBACK ||
     subagentRole === FAST_DECODE_FALLBACK ||
     forkSourceThreadId === FAST_DECODE_FALLBACK ||
-    forkSourceMessageId === FAST_DECODE_FALLBACK ||
-    sidechatSourceThreadId === FAST_DECODE_FALLBACK
+    forkSourceMessageId === FAST_DECODE_FALLBACK
   ) {
     return FAST_DECODE_FALLBACK;
   }
@@ -226,8 +220,6 @@ export function tryDecodeProjectionThreadShellRowFast(
         : FAST_DECODE_FALLBACK;
   const goalStartedAt = asNullableIsoDateTime(row.goalStartedAt);
   const goalPausedAt = asNullableIsoDateTime(row.goalPausedAt);
-  const sidechatLastActivityAt = asNullableIsoDateTime(row.sidechatLastActivityAt);
-  const sidechatExpiredAt = asNullableIsoDateTime(row.sidechatExpiredAt);
   const latestUserMessageAt = asNullableIsoDateTime(row.latestUserMessageAt);
   const latestHumanMessageAt = asNullableIsoDateTime(row.latestHumanMessageAt);
   const pendingApprovalCount = asNonNegativeInt(row.pendingApprovalCount);
@@ -250,8 +242,6 @@ export function tryDecodeProjectionThreadShellRowFast(
     goal === FAST_DECODE_FALLBACK ||
     goalStartedAt === FAST_DECODE_FALLBACK ||
     goalPausedAt === FAST_DECODE_FALLBACK ||
-    sidechatLastActivityAt === FAST_DECODE_FALLBACK ||
-    sidechatExpiredAt === FAST_DECODE_FALLBACK ||
     latestUserMessageAt === FAST_DECODE_FALLBACK ||
     latestHumanMessageAt === FAST_DECODE_FALLBACK ||
     pendingApprovalCount === FAST_DECODE_FALLBACK ||
@@ -271,7 +261,6 @@ export function tryDecodeProjectionThreadShellRowFast(
     return FAST_DECODE_FALLBACK;
   }
 
-  const sidechatContext = asNullableJson(row.sidechatContext, decodeSidechatContextJson);
   const lastKnownPr = asNullableJson(row.lastKnownPr, decodeLastKnownPrJson);
   const pullRequests = asPullRequestsJson(row.pullRequests);
   const handoff = asNullableJson(row.handoff, decodeThreadHandoffJson);
@@ -285,7 +274,6 @@ export function tryDecodeProjectionThreadShellRowFast(
     decodeUsageLimitRecoverySourceJson,
   );
   if (
-    sidechatContext === FAST_DECODE_FALLBACK ||
     lastKnownPr === FAST_DECODE_FALLBACK ||
     pullRequests === FAST_DECODE_FALLBACK ||
     handoff === FAST_DECODE_FALLBACK ||
@@ -324,10 +312,6 @@ export function tryDecodeProjectionThreadShellRowFast(
     subagentRole,
     forkSourceThreadId: forkSourceThreadId as ThreadId | null,
     forkSourceMessageId: forkSourceMessageId as MessageId | null,
-    sidechatSourceThreadId: sidechatSourceThreadId as ThreadId | null,
-    sidechatContext,
-    sidechatLastActivityAt,
-    sidechatExpiredAt,
     lastKnownPr,
     ...(pullRequests === undefined ? {} : { pullRequests }),
     latestTurnId: latestTurnId as TurnId | null,

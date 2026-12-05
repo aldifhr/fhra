@@ -1,5 +1,5 @@
-import type { PinnedMessage } from "@synara/contracts";
-import { MessageId, THREAD_NOTES_MAX_CHARS } from "@synara/contracts";
+import type { PinnedMessage } from "@fhra/contracts";
+import { MessageId, THREAD_NOTES_MAX_CHARS } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
 
 import {

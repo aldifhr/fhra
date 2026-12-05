@@ -24,7 +24,7 @@ layer("038_ReconcileLegacySidechatSource", (it) => {
       `;
 
       // The lineage reconciler spots the foreign row at ID 33 before the
-      // migrator runs, so Synara's 33 is replayed in the same pass instead of
+      // migrator runs, so Fhra's 33 is replayed in the same pass instead of
       // being skipped by the max-ID gate.
       yield* runMigrations({ toMigrationInclusive: 37 });
 
@@ -38,12 +38,14 @@ layer("038_ReconcileLegacySidechatSource", (it) => {
 
       yield* runMigrations();
 
+      // The side-chat feature is retired well after this migration, so the full run removes
+      // the column this test seeded.
       const finalColumns = yield* projectionThreadsColumnNames(sql);
-      assert.include(finalColumns, "sidechat_source_thread_id");
+      assert.notInclude(finalColumns, "sidechat_source_thread_id");
     }),
   );
 
-  it.effect("is a no-op when sidechat source already exists", () =>
+  it.effect("stays idempotent after the side-chat column is retired", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
 
@@ -51,7 +53,7 @@ layer("038_ReconcileLegacySidechatSource", (it) => {
       yield* runMigrations();
 
       const columns = yield* projectionThreadsColumnNames(sql);
-      assert.include(columns, "sidechat_source_thread_id");
+      assert.notInclude(columns, "sidechat_source_thread_id");
     }),
   );
 });

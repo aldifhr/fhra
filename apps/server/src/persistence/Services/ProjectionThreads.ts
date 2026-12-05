@@ -19,7 +19,6 @@ import {
   ThreadGoalAchievements,
   ThreadPinnedMessages,
   ThreadHandoff,
-  ThreadSidechatContext,
   ProjectId,
   ProviderInteractionMode,
   RuntimeMode,
@@ -29,7 +28,7 @@ import {
   UsageLimitRecovery,
   UsageLimitRecoverySource,
   TurnId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Option, Schema, ServiceMap } from "effect";
 import type { Effect } from "effect";
 
@@ -72,15 +71,6 @@ export const ProjectionThread = Schema.Struct({
   subagentRole: Schema.optional(Schema.NullOr(Schema.String)),
   forkSourceThreadId: Schema.optional(Schema.NullOr(ThreadId)),
   forkSourceMessageId: Schema.optional(Schema.NullOr(MessageId)),
-  sidechatSourceThreadId: Schema.optional(Schema.NullOr(ThreadId)),
-  // Standalone sidechats only (see ThreadSidechatContext); null for every other thread.
-  sidechatContext: Schema.optional(Schema.NullOr(ThreadSidechatContext)),
-  sidechatLastActivityAt: Schema.optional(Schema.NullOr(IsoDateTime)).pipe(
-    Schema.withDecodingDefault(() => null),
-  ),
-  sidechatExpiredAt: Schema.optional(Schema.NullOr(IsoDateTime)).pipe(
-    Schema.withDecodingDefault(() => null),
-  ),
   lastKnownPr: Schema.NullOr(OrchestrationThreadPullRequest),
   // Omission or null preserves the stored links on upsert; null on read means the row predates
   // links or holds links this build cannot decode (readers fall back to `lastKnownPr`).
@@ -187,4 +177,4 @@ export interface ProjectionThreadRepositoryShape {
 export class ProjectionThreadRepository extends ServiceMap.Service<
   ProjectionThreadRepository,
   ProjectionThreadRepositoryShape
->()("synara/persistence/Services/ProjectionThreads/ProjectionThreadRepository") {}
+>()("fhra/persistence/Services/ProjectionThreads/ProjectionThreadRepository") {}

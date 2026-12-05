@@ -1,4 +1,4 @@
-import { ThreadId } from "@synara/contracts";
+import { ThreadId } from "@fhra/contracts";
 import { useCallback, useEffect, useMemo, useSyncExternalStore, type SetStateAction } from "react";
 import { updateThreadDispatch, useThreadDispatchStore } from "../../lib/chatDispatchStore";
 import { markPendingTurnDispatch } from "../../pendingTurnDispatch";

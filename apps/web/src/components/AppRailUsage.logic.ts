@@ -1,16 +1,17 @@
 // FILE: AppRailUsage.logic.ts
-// Purpose: Pure selection rules for the provider usage rings at the bottom of the app rail.
+// Purpose: Pure selection rules for the provider usage rings at the bottom of the sidebar panel.
 
 import { t } from "~/i18n";
-import type { ProviderInstanceId, ProviderKind } from "@synara/contracts";
-import type { ResolvedProviderInstance } from "@synara/shared/providerInstances";
-import { PROVIDER_USAGE_PROVIDERS, providerUsageDisplayName } from "@synara/shared/providerUsage";
+import type { ProviderInstanceId, ProviderKind } from "@fhra/contracts";
+import type { ResolvedProviderInstance } from "@fhra/shared/providerInstances";
+import { PROVIDER_USAGE_PROVIDERS, providerUsageDisplayName } from "@fhra/shared/providerUsage";
 
 import type { RailUsageWindow } from "~/appSettings";
 import { providerAccountQualifiedLabel } from "~/lib/providerInstancePresentation";
 import type { ProviderUsageDisplayRow } from "~/lib/providerUsageDisplay";
 
-/** The rail is one icon wide, so the stacked rings stay capped to keep room for navigation. */
+/** The rings share one row at the sidebar's foot, so they stay capped to keep that row and the
+ *  navigation above it readable. */
 export const MAX_RAIL_USAGE_ACCOUNTS = 4;
 
 export interface RailUsageAccount {
@@ -19,7 +20,7 @@ export interface RailUsageAccount {
   readonly dotted: boolean;
 }
 
-/** Enabled usage-capable accounts, named consistently in Settings and the rail. */
+/** Enabled usage-capable accounts, named consistently in Settings and the sidebar. */
 export function getRailUsageAccounts(
   instances: ReadonlyArray<ResolvedProviderInstance>,
   disabledProviders: ReadonlyArray<ProviderKind> = [],

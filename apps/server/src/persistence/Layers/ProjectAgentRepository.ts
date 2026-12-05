@@ -23,7 +23,7 @@ import {
   ModelSelection,
   ProviderStartOptions,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Effect, Layer, Option, Schema } from "effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 import * as SqlSchema from "effect/unstable/sql/SqlSchema";
@@ -168,6 +168,7 @@ const SummaryRow = Schema.Struct({
   pausedAt: Schema.NullOr(IsoDateTime),
   archivedAt: Schema.NullOr(IsoDateTime),
   instructionsHash: Schema.NullOr(Schema.String),
+  workerRouting: Schema.NullOr(Schema.fromJsonString(ProjectAgentWorkerRouting)),
 });
 
 function toConfig(row: typeof ConfigRow.Type): ProjectAgentConfig {
@@ -687,7 +688,8 @@ const makeProjectAgentRepository = Effect.gen(function* () {
               c.archived_at AS "archivedAt",
               g.status AS "goalStatus",
               c.goal AS "goal",
-              dh.content_hash AS "instructionsHash"
+              dh.content_hash AS "instructionsHash",
+              c.worker_routing_json AS "workerRouting"
             FROM project_agent_configs c
             LEFT JOIN project_agent_goals g
               ON g.project_id = c.project_id
@@ -762,6 +764,7 @@ const makeProjectAgentRepository = Effect.gen(function* () {
               ProjectId.makeUnsafe(id),
             ),
             instructionsHash: row.instructionsHash,
+            workerRouting: row.workerRouting,
           }),
         );
       }),
@@ -1878,7 +1881,7 @@ const makeProjectAgentRepository = Effect.gen(function* () {
       sql<{ found: number }>`
         SELECT 1 AS found FROM projection_thread_activities
         WHERE activity_id GLOB 'agent-monitor:rollup:*'
-          AND thread_id = ${coordinatorThreadId} AND kind = 'synara.workers.settled'
+          AND thread_id = ${coordinatorThreadId} AND kind = 'fhra.workers.settled'
           AND json_extract(payload_json, '$.batchId') = ${batchId}
         LIMIT 1
       `.pipe(

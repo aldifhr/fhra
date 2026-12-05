@@ -29,15 +29,15 @@ vi.mock("../lib/serverReactQuery", async (importOriginal) => ({
   }),
 }));
 
-const activityKey = "synara:activity-onboarding:v1";
-const importKey = "synara:project-import-announcement:v1";
-const tourKey = "synara:app-tour:v1";
+const activityKey = "fhra:activity-onboarding:v1";
+const importKey = "fhra:project-import-announcement:v1";
+const tourKey = "fhra:app-tour:v1";
 const coachmark = "See running tasks, completed work, and anything that needs your attention.";
 const clients: QueryClient[] = [];
 const screens: Awaited<ReturnType<typeof render>>[] = [];
 
 beforeEach(() => {
-  for (const key of [activityKey, importKey, tourKey, "synara:tasks-onboarding:v1"])
+  for (const key of [activityKey, importKey, tourKey, "fhra:tasks-onboarding:v1"])
     localStorage.removeItem(key);
   useOnboardingDialogStore.setState({
     isOpen: false,
@@ -52,7 +52,7 @@ afterEach(async () => {
   vi.useRealTimers();
   for (const screen of screens.splice(0)) await screen.unmount();
   for (const client of clients.splice(0)) client.clear();
-  for (const key of [activityKey, importKey, tourKey, "synara:tasks-onboarding:v1"])
+  for (const key of [activityKey, importKey, tourKey, "fhra:tasks-onboarding:v1"])
     localStorage.removeItem(key);
 });
 
@@ -166,7 +166,7 @@ it("queues the Tasks hint behind Activity and remembers selection across layouts
   await page.getByRole("button", { name: "Open tasks" }).click();
   expect(selectTasks).toHaveBeenCalledOnce();
   await expect.element(page.getByText(copy)).not.toBeInTheDocument();
-  expect(localStorage.getItem("synara:tasks-onboarding:v1")).toBe("seen");
+  expect(localStorage.getItem("fhra:tasks-onboarding:v1")).toBe("seen");
   await screen.unmount();
   screens.splice(screens.indexOf(screen), 1);
   const remounted = await render(

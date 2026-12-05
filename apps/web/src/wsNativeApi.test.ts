@@ -23,7 +23,7 @@ import {
   WS_METHODS,
   type WsPush,
   type ServerProviderStatus,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const transportInstances: Array<{
@@ -203,7 +203,7 @@ describe("wsNativeApi", () => {
     };
     Object.assign(getWindowForTest(), {
       frameElement: {
-        synaraWorkspace: { host: selected, controllerWsUrl: "ws://127.0.0.1:58001" },
+        fhraWorkspace: { host: selected, controllerWsUrl: "ws://127.0.0.1:58001" },
       },
     });
     let environments = 0;
@@ -328,7 +328,7 @@ describe("wsNativeApi", () => {
     const listener = vi.fn();
     onServerWelcome(listener);
 
-    const payload = { cwd: "/tmp/workspace", homeDir: "/Users/tester", projectName: "synara-code" };
+    const payload = { cwd: "/tmp/workspace", homeDir: "/Users/tester", projectName: "fhra-code" };
     emitPush(WS_CHANNELS.serverWelcome, payload);
 
     expect(listener).toHaveBeenCalledTimes(1);
@@ -356,7 +356,7 @@ describe("wsNativeApi", () => {
     emitPush(WS_CHANNELS.serverWelcome, {
       cwd: "/tmp/workspace",
       homeDir: "/Users/tester",
-      projectName: "synara-code",
+      projectName: "fhra-code",
     });
 
     expect(listener).toHaveBeenCalledTimes(2);
@@ -364,7 +364,7 @@ describe("wsNativeApi", () => {
       expect.objectContaining({
         cwd: "/tmp/workspace",
         homeDir: "/Users/tester",
-        projectName: "synara-code",
+        projectName: "fhra-code",
       }),
     );
   });
@@ -436,7 +436,6 @@ describe("wsNativeApi", () => {
         defaultThreadEnvMode: "local",
         addProjectBaseDirectory: "",
         githubInboxIncludeUpstreams: false,
-        sidechatExpiry: "1h",
         threadTitleMaxWords: 6,
         sourceControlWritingStyle: "repository",
         sourceControlCustomInstructions: "",
@@ -477,6 +476,7 @@ describe("wsNativeApi", () => {
           omp: { enabled: true, binaryPath: "omp", agentDir: "", customModels: [] },
         },
         providerInstances: {},
+        customProviders: [],
         skills: { disabled: [] },
         newThreadDefaults: {
           modelSelectionByProvider: {},
@@ -891,7 +891,7 @@ describe("wsNativeApi", () => {
             policy: "loopback-browser",
             bootstrapMethods: ["one-time-token"],
             sessionMethods: ["browser-session-cookie", "bearer-session-token"],
-            sessionCookieName: "synara_session",
+            sessionCookieName: "fhra_session",
           },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },

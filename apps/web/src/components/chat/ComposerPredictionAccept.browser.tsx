@@ -5,7 +5,7 @@
 import "../../index.css";
 
 import type { LegendListRef } from "@legendapp/list/react";
-import { ThreadId, TurnId } from "@synara/contracts";
+import { ThreadId, TurnId } from "@fhra/contracts";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";

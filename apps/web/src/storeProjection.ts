@@ -10,8 +10,8 @@ import {
   type OrchestrationSpaceShell,
   type ThreadId,
   type TurnId,
-} from "@synara/contracts";
-import { deriveThreadSummaryMetadata } from "@synara/shared/threadSummary";
+} from "@fhra/contracts";
+import { deriveThreadSummaryMetadata } from "@fhra/shared/threadSummary";
 
 import {
   clearThreadDetailResumeCursor,
@@ -106,10 +106,6 @@ function toThreadShell(thread: Thread): ThreadShell {
     subagentNickname: thread.subagentNickname ?? null,
     subagentRole: thread.subagentRole ?? null,
     forkSourceThreadId: thread.forkSourceThreadId ?? null,
-    sidechatSourceThreadId: thread.sidechatSourceThreadId ?? null,
-    sidechatContext: thread.sidechatContext ?? null,
-    sidechatLastActivityAt: thread.sidechatLastActivityAt ?? null,
-    sidechatExpiredAt: thread.sidechatExpiredAt ?? null,
     lastKnownPr: thread.lastKnownPr ?? null,
     pullRequests: thread.pullRequests ?? [],
     handoff: thread.handoff ?? null,
@@ -385,11 +381,6 @@ function sidebarThreadSummariesEqual(
     left.hasLiveTailWork === right.hasLiveTailWork &&
     left.pendingBackgroundWorkCount === right.pendingBackgroundWorkCount &&
     (left.forkSourceThreadId ?? null) === (right.forkSourceThreadId ?? null) &&
-    (left.sidechatSourceThreadId ?? null) === (right.sidechatSourceThreadId ?? null) &&
-    // The context never changes after creation; its URL identifies the item.
-    (left.sidechatContext?.url ?? null) === (right.sidechatContext?.url ?? null) &&
-    (left.sidechatLastActivityAt ?? null) === (right.sidechatLastActivityAt ?? null) &&
-    (left.sidechatExpiredAt ?? null) === (right.sidechatExpiredAt ?? null) &&
     deepEqualJson(left.lastKnownPr ?? null, right.lastKnownPr ?? null) &&
     deepEqualJson(left.pullRequests ?? [], right.pullRequests ?? []) &&
     (left.handoff ?? null) === (right.handoff ?? null) &&
@@ -439,10 +430,6 @@ function buildSidebarThreadSummary(
     hasLiveTailWork: metadata.hasLiveTailWork,
     pendingBackgroundWorkCount: metadata.pendingBackgroundWorkCount,
     forkSourceThreadId: thread.forkSourceThreadId ?? null,
-    sidechatSourceThreadId: thread.sidechatSourceThreadId ?? null,
-    sidechatContext: thread.sidechatContext ?? null,
-    sidechatLastActivityAt: thread.sidechatLastActivityAt ?? null,
-    sidechatExpiredAt: thread.sidechatExpiredAt ?? null,
     lastKnownPr: thread.lastKnownPr ?? null,
     pullRequests: thread.pullRequests ?? [],
     handoff: thread.handoff ?? null,

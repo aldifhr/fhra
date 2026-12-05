@@ -15,10 +15,10 @@ describe("parseCheckpointCommit", () => {
     const entry = `${HEAD}\tHEAD@{1731456001 -0500}\tcommit: sample`;
     const raw = [
       "tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904",
-      "author Synara <synara@users.noreply.github.com> 1731456000 +0100",
-      "committer Synara <synara@users.noreply.github.com> 1731456001 -0500",
+      "author Fhra <fhra@users.noreply.github.com> 1731456000 +0100",
+      "committer Fhra <fhra@users.noreply.github.com> 1731456001 -0500",
       "",
-      "Synara checkpoint ref=refs/synara/checkpoints/a/turn/1",
+      "Fhra checkpoint ref=refs/fhra/checkpoints/a/turn/1",
       "",
       formatCheckpointHeadTrailer(HEAD, entry),
       "",
@@ -31,11 +31,11 @@ describe("parseCheckpointCommit", () => {
   });
 
   it("treats checkpoints without a valid recorded HEAD as legacy", () => {
-    const header = "committer Synara <s@example.com> 1731456001 +0000\n\n";
-    expect(parseCheckpointCommit(`${header}Synara checkpoint ref=x\n`).head).toBeNull();
-    expect(parseCheckpointCommit(`${header}Synara-Head: not-an-oid\n`).head).toBeNull();
+    const header = "committer Fhra <s@example.com> 1731456001 +0000\n\n";
+    expect(parseCheckpointCommit(`${header}Fhra checkpoint ref=x\n`).head).toBeNull();
+    expect(parseCheckpointCommit(`${header}Fhra-Head: not-an-oid\n`).head).toBeNull();
     // A trailer-shaped line in the header is not a recorded HEAD.
-    expect(parseCheckpointCommit(`Synara-Head: ${HEAD}\n`).head).toBeNull();
+    expect(parseCheckpointCommit(`Fhra-Head: ${HEAD}\n`).head).toBeNull();
   });
 });
 

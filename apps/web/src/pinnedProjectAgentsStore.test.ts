@@ -1,4 +1,4 @@
-import { ProjectId } from "@synara/contracts";
+import { ProjectId } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
 
 import { pinId, prunePinnedIds, unpinId } from "./pinning.logic";

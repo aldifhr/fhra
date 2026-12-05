@@ -1,5 +1,5 @@
-import type { CanvasExportEntry } from "@synara/contracts";
-import type { CanvasCodeFlavor } from "@synara/shared/designCanvasCode";
+import type { CanvasExportEntry } from "@fhra/contracts";
+import type { CanvasCodeFlavor } from "@fhra/shared/designCanvasCode";
 import type { t as translate } from "~/i18n";
 import { downloadBlob } from "~/lib/browserDownload";
 import type { CanvasExportTarget } from "~/lib/canvasExport";
@@ -202,7 +202,7 @@ export async function copySelectionAsCode(
 ) {
   const frame = editor.frame(item.frameId);
   if (!frame) return false;
-  const { canvasNodeToReact } = await import("@synara/shared/designCanvasCode");
+  const { canvasNodeToReact } = await import("@fhra/shared/designCanvasCode");
   await navigator.clipboard.writeText(
     canvasNodeToReact({
       frame,

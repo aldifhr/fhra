@@ -7,7 +7,7 @@
 
 import { cn } from "~/lib/utils";
 import { COARSE_HIT_AREA_TALL_CLASS_NAME } from "~/touchTargetStyles";
-import type { TodoDueDate } from "@synara/contracts";
+import type { ProjectId, TodoDueDate } from "@fhra/contracts";
 import { useRef } from "react";
 
 import { TaskListItem } from "../tasks/TaskListItem";
@@ -21,6 +21,7 @@ import { useTranslation } from "~/i18n";
 
 export function InboxTasks({
   tasks,
+  projectId,
   today,
   now,
   selection,
@@ -28,6 +29,8 @@ export function InboxTasks({
   onOpenTasks,
 }: {
   tasks: InboxTaskRows;
+  /** The panel's focused project, so a task added here stays in it. */
+  projectId: ProjectId | null;
   /** The working day's date: a task added here is due today, so it stays on this page. */
   today: TodoDueDate;
   now: Date;
@@ -88,7 +91,9 @@ export function InboxTasks({
       <TaskQuickAdd
         inputRef={quickAddRef}
         placeholder={t("common:addATaskForTodayOrPressTabTo")}
-        onCreate={(title, options) => selection.addTask(title, options, { dueDate: today })}
+        onCreate={(title, options) =>
+          selection.addTask(title, options, { dueDate: today, ...(projectId ? { projectId } : {}) })
+        }
       />
     </Group>
   );

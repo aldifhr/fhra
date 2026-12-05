@@ -2,10 +2,9 @@ import {
   DEFAULT_SERVER_SETTINGS_VIEW,
   type ServerConfig,
   type ServerSettingsView,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 import { TASKS_COACHMARK } from "../components/OneTimeCoachmark";
-import { REMOTE_CONNECTIONS_ANNOUNCEMENT_STORAGE_KEY } from "../components/hosts/RemoteConnectionsAnnouncement";
 import { FEATURE_TOUR_STORAGE_KEY } from "../featureTour/store";
 import { PROJECT_IMPORT_ANNOUNCEMENT_STORAGE_KEY } from "../projectImport/useProjectImportAnnouncement";
 
@@ -13,7 +12,7 @@ export function createBrowserTestServerConfig(checkedAt: string): ServerConfig {
   return {
     cwd: "/repo/project",
     worktreesDir: "/repo/.codex/worktrees",
-    keybindingsConfigPath: "/repo/project/.synara-keybindings.json",
+    keybindingsConfigPath: "/repo/project/.fhra-keybindings.json",
     keybindings: [],
     issues: [],
     providers: [
@@ -53,10 +52,7 @@ export function acknowledgeStartupAnnouncementsForTest(config: ServerConfig): vo
     JSON.stringify([config.worktreesDir]),
   );
   localStorage.setItem(TASKS_COACHMARK.storageKey, "seen");
-  localStorage.setItem("synara:activity-onboarding:v1", "seen");
-  const connectionAnnouncementSeen = JSON.stringify({ acknowledged: true });
-  localStorage.setItem(REMOTE_CONNECTIONS_ANNOUNCEMENT_STORAGE_KEY, connectionAnnouncementSeen);
-  localStorage.setItem("synara:ios-beta-announcement:v1", connectionAnnouncementSeen);
+  localStorage.setItem("fhra:activity-onboarding:v1", "seen");
 }
 
 export function createFullscreenTestHost(): HTMLDivElement {

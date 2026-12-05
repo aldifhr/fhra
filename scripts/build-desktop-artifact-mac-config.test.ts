@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { basename } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { SYNARA_PACKAGED_DESKTOP_FLAVORS } from "@synara/shared/desktopIdentity";
+import { FHRA_PACKAGED_DESKTOP_FLAVORS } from "@fhra/shared/desktopIdentity";
 import { desktopIconAssetPaths } from "./lib/brand-assets.ts";
 import { createDesktopArtifactIdentity } from "./lib/desktop-artifact-identity.ts";
 
@@ -56,25 +56,25 @@ describe("createDesktopPlatformBuildConfig", () => {
       target: "AppImage",
       flavor: "remote",
     });
-    assert.equal(linux.linux?.executableName, "synara-remote");
-    assert.deepStrictEqual(linux.linux?.desktop, { entry: { StartupWMClass: "synara-remote" } });
+    assert.equal(linux.linux?.executableName, "fhra-remote");
+    assert.deepStrictEqual(linux.linux?.desktop, { entry: { StartupWMClass: "fhra-remote" } });
   });
 
   it("aligns each Linux flavor's executable, desktop entry class and Electron desktopName", () => {
     // GNOME on Wayland matches a window's app_id (desktopName without `.desktop`) to the
     // desktop entry's file name or StartupWMClass; a mismatch draws a generic icon.
     const expected = {
-      production: "synara",
-      canary: "synara-canary",
-      cua: "synara-cua",
-      beta: "synara-beta",
-      remote: "synara-remote",
+      production: "fhra",
+      canary: "fhra-canary",
+      cua: "fhra-cua",
+      beta: "fhra-beta",
+      remote: "fhra-remote",
     } as const;
     assert.deepStrictEqual(
       Object.keys(expected).toSorted(),
-      SYNARA_PACKAGED_DESKTOP_FLAVORS.toSorted(),
+      FHRA_PACKAGED_DESKTOP_FLAVORS.toSorted(),
     );
-    for (const flavor of SYNARA_PACKAGED_DESKTOP_FLAVORS) {
+    for (const flavor of FHRA_PACKAGED_DESKTOP_FLAVORS) {
       const name = expected[flavor];
       const config = createDesktopPlatformBuildConfig({
         platform: "linux",
@@ -89,12 +89,12 @@ describe("createDesktopPlatformBuildConfig", () => {
     assert.equal(
       createDesktopPlatformBuildConfig({ platform: "linux", target: "AppImage" }).linux
         ?.executableName,
-      "synara",
+      "fhra",
     );
   });
 
   it("prunes unused Electron locales to the supported UI locales", () => {
-    for (const flavor of SYNARA_PACKAGED_DESKTOP_FLAVORS) {
+    for (const flavor of FHRA_PACKAGED_DESKTOP_FLAVORS) {
       const config = createDesktopPlatformBuildConfig({ platform: "mac", target: "dir", flavor });
       assert.deepStrictEqual(config.electronLanguages, ["en-US", "en-GB", "en_GB"]);
     }
@@ -130,7 +130,7 @@ describe("createDesktopPlatformBuildConfig", () => {
   });
 
   it("names every packaged Icon Composer asset for CFBundleIconName", () => {
-    for (const flavor of SYNARA_PACKAGED_DESKTOP_FLAVORS) {
+    for (const flavor of FHRA_PACKAGED_DESKTOP_FLAVORS) {
       assert.equal(
         basename(desktopIconAssetPaths(flavor).macIconComposer, ".icon"),
         MAC_ICON_ASSET_NAME,
@@ -165,46 +165,45 @@ describe("createDesktopPlatformBuildConfig", () => {
     assert.deepStrictEqual(mac.signIgnore, ["\\.pak$"]);
     const skipsOwnSignature = (file: string) =>
       (mac.signIgnore as string[]).some((pattern) => new RegExp(pattern).test(file));
-    const framework =
-      "/stage/Synara.app/Contents/Frameworks/Electron Framework.framework/Versions/A";
+    const framework = "/stage/Fhra.app/Contents/Frameworks/Electron Framework.framework/Versions/A";
     for (const data of [
       `${framework}/Resources/am.lproj/locale.pak`,
       `${framework}/Resources/resources.pak`,
-      "/stage/Synara.app/Contents/Frameworks/Electron Framework.framework/Resources/chrome_200_percent.pak",
+      "/stage/Fhra.app/Contents/Frameworks/Electron Framework.framework/Resources/chrome_200_percent.pak",
     ])
       assert.equal(skipsOwnSignature(data), true, data);
     for (const code of [
-      "/stage/Synara.app",
-      "/stage/Synara.app/Contents/MacOS/Synara",
-      "/stage/Synara.app/Contents/Frameworks/Electron Framework.framework",
+      "/stage/Fhra.app",
+      "/stage/Fhra.app/Contents/MacOS/Fhra",
+      "/stage/Fhra.app/Contents/Frameworks/Electron Framework.framework",
       `${framework}/Electron Framework`,
       `${framework}/Libraries/libffmpeg.dylib`,
       `${framework}/Helpers/chrome_crashpad_handler`,
-      "/stage/Synara.app/Contents/Frameworks/Synara Helper (Renderer).app",
-      "/stage/Synara.app/Contents/Frameworks/synara-window-material.node",
-      "/stage/Synara.app/Contents/Helpers/synara-appsnap-helper",
-      "/stage/Synara.app/Contents/Resources/cua-driver/cua-driver",
-      "/stage/Synara.app/Contents/Resources/cloudflared/cloudflared",
-      "/stage/Synara.app/Contents/Resources/app.asar",
-      "/stage/Synara.app/Contents/Resources/app.asar.unpacked/node_modules/node-pty/build/Release/pty.node",
-      "/stage/Synara.app/Contents/Resources/app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/claude",
-      "/stage/Synara.app/Contents/Resources/tool.pak/helper",
+      "/stage/Fhra.app/Contents/Frameworks/Fhra Helper (Renderer).app",
+      "/stage/Fhra.app/Contents/Frameworks/fhra-window-material.node",
+      "/stage/Fhra.app/Contents/Helpers/fhra-appsnap-helper",
+      "/stage/Fhra.app/Contents/Resources/cua-driver/cua-driver",
+      "/stage/Fhra.app/Contents/Resources/cloudflared/cloudflared",
+      "/stage/Fhra.app/Contents/Resources/app.asar",
+      "/stage/Fhra.app/Contents/Resources/app.asar.unpacked/node_modules/node-pty/build/Release/pty.node",
+      "/stage/Fhra.app/Contents/Resources/app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/claude",
+      "/stage/Fhra.app/Contents/Resources/tool.pak/helper",
     ])
       assert.equal(skipsOwnSignature(code), false, code);
-    assert.equal(MAC_APPSNAP_HELPER_BUNDLE_PATH, "Contents/Helpers/synara-appsnap-helper");
+    assert.equal(MAC_APPSNAP_HELPER_BUNDLE_PATH, "Contents/Helpers/fhra-appsnap-helper");
     assert.deepStrictEqual(mac.binaries, [
-      "Contents/Helpers/synara-appsnap-helper",
-      "Contents/Frameworks/synara-window-material.node",
+      "Contents/Helpers/fhra-appsnap-helper",
+      "Contents/Frameworks/fhra-window-material.node",
       "Contents/Resources/cua-driver/cua-driver",
       "Contents/Resources/cloudflared/cloudflared",
     ]);
     assert.equal(
       mac.x64ArchFiles,
-      "Contents/{Helpers/synara-appsnap-helper,Frameworks/synara-window-material.node,Resources/cua-driver/cua-driver,Resources/cloudflared/cloudflared}",
+      "Contents/{Helpers/fhra-appsnap-helper,Frameworks/fhra-window-material.node,Resources/cua-driver/cua-driver,Resources/cloudflared/cloudflared}",
     );
     assert.equal(
       MAC_APPSNAP_HELPER_STAGE_PATH,
-      "apps/desktop/native/appsnap/build/synara-appsnap-helper",
+      "apps/desktop/native/appsnap/build/fhra-appsnap-helper",
     );
     assert.equal(MAC_APPSNAP_HELPER_ASAR_EXCLUSION, "!apps/desktop/native/appsnap/build/**");
     assert.equal(config.files?.[0], "**/*");
@@ -218,12 +217,12 @@ describe("createDesktopPlatformBuildConfig", () => {
         to: "Resources/cua-driver",
       },
       {
-        from: "apps/desktop/native/appsnap/build/synara-appsnap-helper",
-        to: "Helpers/synara-appsnap-helper",
+        from: "apps/desktop/native/appsnap/build/fhra-appsnap-helper",
+        to: "Helpers/fhra-appsnap-helper",
       },
       {
-        from: "apps/desktop/native/window-material/build/synara-window-material.node",
-        to: "Frameworks/synara-window-material.node",
+        from: "apps/desktop/native/window-material/build/fhra-window-material.node",
+        to: "Frameworks/fhra-window-material.node",
       },
       {
         from: MAC_DEVICE_HELPER_STAGE_PATH,
@@ -243,11 +242,11 @@ describe("createDesktopPlatformBuildConfig", () => {
     assert.equal(extendInfo.NSAudioCaptureUsageDescription, AUDIO_CAPTURE_USAGE_DESCRIPTION);
     assert.equal(
       extendInfo.NSScreenCaptureUsageDescription,
-      "Synara captures the windows you authorize for Computer use.",
+      "Fhra captures the windows you authorize for Computer use.",
     );
     assert.equal(
       extendInfo.NSAccessibilityUsageDescription,
-      "Synara controls the windows you authorize for Computer use.",
+      "Fhra controls the windows you authorize for Computer use.",
     );
   });
 
@@ -315,7 +314,7 @@ describe("createDesktopPlatformBuildConfig", () => {
     const win = createDesktopPlatformBuildConfig({
       platform: "win",
       target: "nsis",
-      windowsAzureSignOptions: { publisherName: "Synara" },
+      windowsAzureSignOptions: { publisherName: "Fhra" },
     });
 
     assert.equal(linux.mac, undefined);
@@ -329,12 +328,12 @@ describe("createDesktopPlatformBuildConfig", () => {
     assert.deepStrictEqual(linux.asarUnpack, ["node_modules/node-pty/**"]);
     assert.deepStrictEqual(linux.linux, {
       target: ["AppImage"],
-      executableName: "synara",
+      executableName: "fhra",
       icon: "icon.png",
       category: "Development",
       desktop: {
         entry: {
-          StartupWMClass: "synara",
+          StartupWMClass: "fhra",
         },
       },
     });
@@ -352,8 +351,8 @@ describe("createDesktopPlatformBuildConfig", () => {
     assert.deepStrictEqual(win.win, {
       target: ["nsis"],
       icon: "icon.ico",
-      publisherName: "Synara",
-      azureSignOptions: { publisherName: "Synara" },
+      publisherName: "Fhra",
+      azureSignOptions: { publisherName: "Fhra" },
     });
   });
 

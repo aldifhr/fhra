@@ -21,8 +21,8 @@ private deployments retain the test-user allowlist. The implemented Polar policy
 takes precedence when paid enforcement is enabled, without replacing ownership,
 membership or device approval. Billing and paid Remote enforcement remain off by
 default. Current billing qualification is sandbox-only: keep production payments
-and paid enforcement off during preparation. See the [billing policy](../../apps/api/README.md#execution-host-policy-and-manual-paid-rollout).
-This note adds no deployment or production qualification.
+and paid enforcement off during preparation. This note adds no deployment or
+production qualification.
 
 The old relay source, control protocol, ticket issuance and polling feed have been removed alongside its deployment container, Docker workflow and application configuration. Their historical regressions remain in Git history. Live host-session close codes belong to `packages/contracts/src/hostSessions.ts`; current opaque transport and backpressure regressions run against the host gateway and Cloudflare boundary fixture. API and PostgreSQL hosting are separate from the removed traffic relay.
 

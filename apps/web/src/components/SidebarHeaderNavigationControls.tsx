@@ -3,7 +3,7 @@
 // Layer: Shared web shell chrome
 // Depends on: Sidebar state plus AppNavigationButtons
 
-import { DESKTOP_TOP_BAR_TRAFFIC_LIGHT_GUTTER_CSS_VAR } from "@synara/shared/desktopChrome";
+import { DESKTOP_TOP_BAR_TRAFFIC_LIGHT_GUTTER_CSS_VAR } from "@fhra/shared/desktopChrome";
 import {
   createContext,
   useCallback,
@@ -152,7 +152,7 @@ export function SidebarLeadingControlsDock({
     // and root gutter width are written separately, so either can change the offset.
     const topBar =
       isDesktopPresentation && isLinuxPlatform(getNavigatorPlatform())
-        ? anchor.closest(`.app-shell-top-strip, .${RAIL_LAYOUT_TOP_BAR_CLASS}`)
+        ? anchor.closest(`.${RAIL_LAYOUT_TOP_BAR_CLASS}`)
         : null;
     let gutterObserver: MutationObserver | undefined;
     if (topBar) {

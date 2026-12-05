@@ -73,18 +73,6 @@ export function compareVersions(a: string, b: string): number {
 }
 
 /**
- * Return the given entries sorted by version in descending order (newest
- * first). This is the canonical "display order" used everywhere we present a
- * list of releases to the user — both the post-update dialog and the
- * settings surface go through here to avoid drift between the two views.
- */
-export function sortEntriesByVersionDesc(
-  entries: readonly WhatsNewEntry[],
-): readonly WhatsNewEntry[] {
-  return entries.toSorted((left, right) => compareVersions(right.version, left.version));
-}
-
-/**
  * Inputs to `resolveWhatsNewState`. Kept as a plain object so the hook can
  * pass the same shape it already has — no parameter juggling.
  */
@@ -106,9 +94,8 @@ export interface WhatsNewInputs {
  * Decision returned by `resolveWhatsNewState`:
  *
  * - `show`: there's a curated release entry matching the current version.
- *   `currentEntry` drives the default "What's new?" view; `allEntries` is
- *   the full history for the "Complete changelog" secondary view. On
- *   dismiss, persist `nextLastSeenVersion`.
+ *   `currentEntry` drives the "What's new?" view. On dismiss, persist
+ *   `nextLastSeenVersion`.
  * - `silent-bootstrap`: first launch or no curated entry for this upgrade —
  *   no dialog, just record `nextLastSeenVersion` so we don't dump the
  *   backlog on the user or re-evaluate on every launch.
@@ -119,7 +106,6 @@ export type WhatsNewState =
   | {
       readonly kind: "show";
       readonly currentEntry: WhatsNewEntry;
-      readonly allEntries: readonly WhatsNewEntry[];
       readonly nextLastSeenVersion: string;
     }
   | {
@@ -134,10 +120,9 @@ export type WhatsNewState =
  * place the rules live; the hook and the tests both go through here.
  *
  * The IndieDevs-style dialog always anchors on the *current* release entry
- * (the one matching `currentVersion`), then offers the full changelog as a
- * secondary view. So here we don't try to batch up "all skipped releases"
- * into the main view — we just confirm the current release has curated
- * notes and surface them, letting the accordion handle history.
+ * (the one matching `currentVersion`). So here we don't try to batch up "all
+ * skipped releases" into the main view — we just confirm the current release
+ * has curated notes and surface them.
  */
 export function resolveWhatsNewState(inputs: WhatsNewInputs): WhatsNewState {
   const { entries, currentVersion, lastSeenVersion } = inputs;
@@ -167,7 +152,6 @@ export function resolveWhatsNewState(inputs: WhatsNewInputs): WhatsNewState {
   return {
     kind: "show",
     currentEntry,
-    allEntries: sortEntriesByVersionDesc(entries),
     nextLastSeenVersion: currentVersion,
   };
 }

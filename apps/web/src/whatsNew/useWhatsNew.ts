@@ -4,8 +4,8 @@
 //   2. A dialog with the release notes, opened only when the user taps the card.
 // Persists the "already seen this version" marker in localStorage so the popout
 // doesn't reappear after dismissal.
-// Layer: hook — glue between `logic.ts` (pure rules), the changelog data, and
-// the popout + dialog components.
+// Layer: hook — glue between `logic.ts` (pure rules), the release-notes data,
+// and the popout + dialog components.
 
 import { Schema } from "effect";
 import { useEffect, useRef, useState } from "react";
@@ -22,7 +22,7 @@ import {
   type WhatsNewState,
 } from "./logic";
 
-const WHATS_NEW_STORAGE_KEY = "synara:whats-new:v1";
+const WHATS_NEW_STORAGE_KEY = "fhra:whats-new:v1";
 // Keep the ~342 KB release-notes catalog off the critical startup path until
 // the workspace has hydrated and painted.
 const WHATS_NEW_LOAD_AFTER_HYDRATION_DELAY_MS = 1_000;
@@ -44,8 +44,6 @@ export interface UseWhatsNewResult {
    * dialog should render.
    */
   readonly currentEntry: WhatsNewEntry | null;
-  /** Full curated history, sorted newest-first, for the changelog view. */
-  readonly allEntries: readonly WhatsNewEntry[];
   /** Version the popout / dialog is announcing (the installed build). */
   readonly currentVersion: string;
   /** Whether the bottom-left "New: ..." card should be rendered. */
@@ -180,9 +178,6 @@ export function useWhatsNew(options?: {
   const currentEntry: WhatsNewEntry | null =
     initialState.kind === "show" ? initialState.currentEntry : null;
 
-  const allEntries: readonly WhatsNewEntry[] =
-    initialState.kind === "show" ? initialState.allEntries : [];
-
   const markSeen = () => {
     if (initialState.kind === "show") {
       setStorage({ lastSeenVersion: initialState.nextLastSeenVersion });
@@ -215,7 +210,6 @@ export function useWhatsNew(options?: {
 
   return {
     currentEntry,
-    allEntries,
     currentVersion,
     isPopoutVisible: open && isPopoutVisible && !isDialogOpen,
     isDialogOpen: open && isDialogOpen,

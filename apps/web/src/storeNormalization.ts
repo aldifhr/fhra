@@ -14,16 +14,16 @@ import {
   type ProviderKind,
   ThreadId,
   type TurnId,
-} from "@synara/contracts";
-import { resolveThreadBranchRegressionGuard } from "@synara/shared/git";
-import { mergeAsyncUserInput } from "@synara/shared/asyncUserInput";
-import { normalizeModelSlug } from "@synara/shared/model";
-import { createStalePendingInteractionMatcher } from "@synara/shared/pendingInteractions";
+} from "@fhra/contracts";
+import { resolveThreadBranchRegressionGuard } from "@fhra/shared/git";
+import { mergeAsyncUserInput } from "@fhra/shared/asyncUserInput";
+import { normalizeModelSlug } from "@fhra/shared/model";
+import { createStalePendingInteractionMatcher } from "@fhra/shared/pendingInteractions";
 import {
   deriveThreadSummaryMetadata,
   isStalePendingRequestFailureDetail,
   pendingRequestInstanceKey,
-} from "@synara/shared/threadSummary";
+} from "@fhra/shared/threadSummary";
 
 import { orderedActivities } from "./workLog";
 import { toAttachmentPreviewUrl } from "./lib/wsHttpUrl";
@@ -202,11 +202,6 @@ export function threadShellsEqual(left: ThreadShell | undefined, right: ThreadSh
     (left.subagentNickname ?? null) === (right.subagentNickname ?? null) &&
     (left.subagentRole ?? null) === (right.subagentRole ?? null) &&
     (left.forkSourceThreadId ?? null) === (right.forkSourceThreadId ?? null) &&
-    (left.sidechatSourceThreadId ?? null) === (right.sidechatSourceThreadId ?? null) &&
-    // The context never changes after creation; its URL identifies the item.
-    (left.sidechatContext?.url ?? null) === (right.sidechatContext?.url ?? null) &&
-    (left.sidechatLastActivityAt ?? null) === (right.sidechatLastActivityAt ?? null) &&
-    (left.sidechatExpiredAt ?? null) === (right.sidechatExpiredAt ?? null) &&
     deepEqualJson(left.lastKnownPr ?? null, right.lastKnownPr ?? null) &&
     deepEqualJson(left.pullRequests ?? [], right.pullRequests ?? []) &&
     (left.handoff ?? null) === (right.handoff ?? null) &&
@@ -2022,11 +2017,6 @@ export function normalizeThreadFromReadModel(
     previous.hasPendingUserInput === resolvedHasPendingUserInput &&
     previous.hasActionableProposedPlan === resolvedHasActionableProposedPlan &&
     (previous.forkSourceThreadId ?? null) === (incoming.forkSourceThreadId ?? null) &&
-    (previous.sidechatSourceThreadId ?? null) === (incoming.sidechatSourceThreadId ?? null) &&
-    // The context never changes after creation; its URL identifies the item.
-    (previous.sidechatContext?.url ?? null) === (incoming.sidechatContext?.url ?? null) &&
-    (previous.sidechatLastActivityAt ?? null) === (incoming.sidechatLastActivityAt ?? null) &&
-    (previous.sidechatExpiredAt ?? null) === (incoming.sidechatExpiredAt ?? null) &&
     deepEqualJson(previous.lastKnownPr ?? null, lastKnownPr) &&
     (previous.handoff ?? null) === handoff &&
     (previous.isProjectImport ?? false) === (incoming.isProjectImport ?? false) &&
@@ -2086,10 +2076,6 @@ export function normalizeThreadFromReadModel(
     associatedWorktreeRef: nextAssociatedWorktreeRef,
     createBranchFlowCompleted: resolvedCreateBranchFlowCompleted,
     forkSourceThreadId: incoming.forkSourceThreadId ?? null,
-    sidechatSourceThreadId: incoming.sidechatSourceThreadId ?? null,
-    sidechatContext: incoming.sidechatContext ?? null,
-    sidechatLastActivityAt: incoming.sidechatLastActivityAt ?? null,
-    sidechatExpiredAt: incoming.sidechatExpiredAt ?? null,
     lastKnownPr,
     pullRequests,
     handoff,
@@ -2253,10 +2239,6 @@ export function normalizeThreadShellSnapshot(
     subagentNickname: incoming.subagentNickname ?? null,
     subagentRole: incoming.subagentRole ?? null,
     forkSourceThreadId: incoming.forkSourceThreadId ?? null,
-    sidechatSourceThreadId: incoming.sidechatSourceThreadId ?? null,
-    sidechatContext: incoming.sidechatContext ?? null,
-    sidechatLastActivityAt: incoming.sidechatLastActivityAt ?? null,
-    sidechatExpiredAt: incoming.sidechatExpiredAt ?? null,
     lastKnownPr,
     pullRequests,
     handoff,

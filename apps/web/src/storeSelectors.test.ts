@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { MessageId, ProjectId, ThreadId } from "@synara/contracts";
+import type { MessageId, ProjectId, ThreadId } from "@fhra/contracts";
 
 import type { AppState } from "./store";
 import {
@@ -12,8 +12,6 @@ import {
   createNotificationThreadsSelector,
   createProjectLastActivityAtSelector,
   createSidebarDisplayThreadsSelector,
-  createSidechatSummariesForGitHubItemSelector,
-  createSidechatSummariesForSourceSelector,
   createThreadExistsSelector,
   createThreadGitActionsMetadataSelector,
   createThreadProjectIdSelector,
@@ -268,12 +266,6 @@ describe("sidebar thread visibility", () => {
     isPinned: true,
   } as SidebarThreadSummary;
   const normalSummary = { ...summaryA, id: threadIdC, title: "C" } as SidebarThreadSummary;
-  const sidechatSummary = {
-    ...summaryA,
-    id: "thread-sidechat" as ThreadId,
-    sidechatSourceThreadId: threadIdC,
-    isPinned: true,
-  } as SidebarThreadSummary;
   const state = makeState({
     threadIds: [threadIdA, threadIdB, threadIdC],
     sidebarThreadSummaryById: {
@@ -281,24 +273,6 @@ describe("sidebar thread visibility", () => {
       [threadIdB]: pinnedRunSummary,
       [threadIdC]: normalSummary,
     },
-  });
-
-  it("always hides side chats, including pinned side chats", () => {
-    expect(isSidebarThreadVisible(sidechatSummary)).toBe(false);
-    const standaloneSidechat = {
-      ...summaryA,
-      id: "thread-standalone-sidechat" as ThreadId,
-      isPinned: true,
-      sidechatContext: {
-        kind: "github-item",
-        itemKind: "issue",
-        repository: "acme/widgets",
-        number: 7,
-        url: "https://github.com/acme/widgets/issues/7",
-      },
-    } as SidebarThreadSummary;
-    expect(isSidebarThreadVisible(standaloneSidechat)).toBe(false);
-    expect(isSidebarThreadVisible(sidechatSummary, { hideAutomationRunThreads: true })).toBe(false);
   });
 
   it("filters run threads out of the display selector", () => {
@@ -342,74 +316,6 @@ describe("sidebar thread visibility", () => {
       threadIdB,
       threadIdC,
     ]);
-  });
-});
-
-describe("createSidechatSummariesForSourceSelector", () => {
-  it("selects only a host's side chats in latest-activity order", () => {
-    const sourceThreadId = "thread-source" as ThreadId;
-    const selectSidechats = createSidechatSummariesForSourceSelector(sourceThreadId);
-    const older = {
-      ...summaryA,
-      id: "sidechat-older" as ThreadId,
-      sidechatSourceThreadId: sourceThreadId,
-      sidechatLastActivityAt: "2026-08-30T10:00:00.000Z",
-    } as SidebarThreadSummary;
-    const newer = {
-      ...summaryA,
-      id: "sidechat-newer" as ThreadId,
-      sidechatSourceThreadId: sourceThreadId,
-      sidechatLastActivityAt: "2026-08-30T11:00:00.000Z",
-    } as SidebarThreadSummary;
-    const unrelated = {
-      ...summaryA,
-      id: "sidechat-unrelated" as ThreadId,
-      sidechatSourceThreadId: "other-source" as ThreadId,
-    } as SidebarThreadSummary;
-    const state = makeState({
-      threadIds: [older.id, unrelated.id, newer.id],
-      sidebarThreadSummaryById: {
-        [older.id]: older,
-        [unrelated.id]: unrelated,
-        [newer.id]: newer,
-      },
-    });
-
-    expect(selectSidechats(state).map((thread) => thread.id)).toEqual([newer.id, older.id]);
-  });
-
-  it("keeps its result reference when only an unrelated summary changes", () => {
-    const sourceThreadId = "thread-source" as ThreadId;
-    const selectSidechats = createSidechatSummariesForSourceSelector(sourceThreadId);
-    const sidechat = {
-      ...summaryA,
-      id: "sidechat-stable" as ThreadId,
-      sidechatSourceThreadId: sourceThreadId,
-    } as SidebarThreadSummary;
-    const unrelated = {
-      ...summaryA,
-      id: "thread-unrelated" as ThreadId,
-    } as SidebarThreadSummary;
-    const before = selectSidechats(
-      makeState({
-        threadIds: [sidechat.id, unrelated.id],
-        sidebarThreadSummaryById: {
-          [sidechat.id]: sidechat,
-          [unrelated.id]: unrelated,
-        },
-      }),
-    );
-    const after = selectSidechats(
-      makeState({
-        threadIds: [sidechat.id, unrelated.id],
-        sidebarThreadSummaryById: {
-          [sidechat.id]: sidechat,
-          [unrelated.id]: { ...unrelated, title: "Updated elsewhere" },
-        },
-      }),
-    );
-
-    expect(after).toBe(before);
   });
 });
 
@@ -717,51 +623,3 @@ function githubPullRequestContext(number: number, repository = "Acme/Widgets") {
     url: `https://github.com/acme/widgets/pull/${number}`,
   };
 }
-
-describe("createSidechatSummariesForGitHubItemSelector", () => {
-  it("selects one item's standalone side chats in one project, newest first", () => {
-    const projectId = summaryA.projectId;
-    const context = githubPullRequestContext;
-    const older = {
-      ...summaryA,
-      id: "item-older" as ThreadId,
-      sidechatContext: context(7),
-      sidechatLastActivityAt: "2026-09-30T10:00:00.000Z",
-    } as SidebarThreadSummary;
-    const newer = {
-      ...summaryA,
-      id: "item-newer" as ThreadId,
-      sidechatContext: context(7, "acme/widgets"),
-      sidechatLastActivityAt: "2026-09-30T11:00:00.000Z",
-    } as SidebarThreadSummary;
-    const otherItem = {
-      ...summaryA,
-      id: "item-other" as ThreadId,
-      sidechatContext: context(8),
-    } as SidebarThreadSummary;
-    const otherProject = {
-      ...summaryA,
-      id: "item-other-project" as ThreadId,
-      projectId: "project-elsewhere",
-      sidechatContext: context(7),
-    } as SidebarThreadSummary;
-    const archived = {
-      ...summaryA,
-      id: "item-archived" as ThreadId,
-      sidechatContext: context(7),
-      archivedAt: "2026-09-30T12:00:00.000Z",
-    } as SidebarThreadSummary;
-    const threads = [older, newer, otherItem, otherProject, archived];
-    const state = makeState({
-      threadIds: threads.map((thread) => thread.id),
-      sidebarThreadSummaryById: Object.fromEntries(threads.map((thread) => [thread.id, thread])),
-    });
-
-    const select = createSidechatSummariesForGitHubItemSelector({
-      projectId,
-      repository: "acme/widgets",
-      number: 7,
-    });
-    expect(select(state).map((thread) => thread.id)).toEqual([newer.id, older.id]);
-  });
-});

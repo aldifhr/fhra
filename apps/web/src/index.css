@@ -279,12 +279,12 @@
     opacity: 0;
   }
 
-  /* Rail layout, modeled on Codex. Three tones: the shell (top band + rail) is the lightest
-     in dark and a soft grey in light, the thread panel sits a step toward the surface, and
-     the route body is the surface itself. Panel, route body, and right dock form one inset
-     block under the top band: a hairline border, rounded corners, and a
-     small shell gap to the window's right and bottom edges. Route headers keep rendering
-     their titles and actions, now on the shell band above the block. */
+  /* Rail layout, modeled on Codex. Three tones: the shell (rail + window edge) is the
+     lightest in dark and a soft grey in light, the thread panel sits a step toward the
+     surface, and the route body is the surface itself. Panel, route body, and right dock
+     form one inset block: a hairline border, rounded corners, and a small shell gap to the
+     window's right and bottom edges. The block starts at the window's top edge, and route
+     headers render inside it. */
   [data-sidebar-layout="rail"] {
     --app-rail-shell-tone: color-mix(in srgb, var(--color-background-surface) 97%, black);
     --app-rail-panel-background: var(--color-background-surface);
@@ -967,7 +967,7 @@
   --warning: var(--color-amber-500);
   --warning-foreground: var(--color-amber-700);
   --claude: #d97757;
-  /* Beta brand: vivid Xcode-blue tile, black Synara mark, white BETA pill.
+  /* Beta brand: vivid Xcode-blue tile, black Fhra mark, white BETA pill.
      The update pill uses the gradient with white text; the Beta badge
      uses the white pill with blue ink, mirroring the pill baked into
      the desktop icon. Stable uses only the pill tokens, on its Beta card. */
@@ -1899,8 +1899,8 @@ label:has(> select#reasoning-effort) select {
     0 1px 4px -2px color-mix(in srgb, var(--color-black, #000) 16%, transparent);
 }
 
-/* Rounded chip holding the Synara mark in the box header, echoing the source
-   file's row gutter badge so the comment reads as "from Synara". */
+/* Rounded chip holding the Fhra mark in the box header, echoing the source
+   file's row gutter badge so the comment reads as "from Fhra". */
 .editor-file-viewer__comment-badge {
   display: inline-flex;
   align-items: center;
@@ -3374,7 +3374,7 @@ diffs-container {
 /* Composer shell/surface corner geometry — single source of truth so radius
    tweaks are not split across Tailwind utilities (and HMR cannot leave stale rules). */
 :root {
-  --composer-radius: 1.2rem;
+  --composer-radius: 1.35rem;
 }
 
 .chat-composer-shell,
@@ -3393,38 +3393,15 @@ diffs-container {
   corner-shape: round;
 }
 
-/* Composer tray: a soft, opaque grey background behind the unchanged composer and the chips
-   around it: the project / branch strip above it on the new chat, the permission / branch /
-   model row below it in started threads. The composer inside keeps its own surface, border,
-   shadow and radius; the tray only follows its corners. */
+/* Composer tray: spacing only. It used to paint a soft grey plate with its own hairline
+   behind the composer and the chips around it (the project / branch strip above it on the
+   new chat, the permission / branch / model row inside it), which drew a second outline
+   around the composer's own. The input surface is now the one raised outline, so the strips
+   around it read as plain rows over the transcript. Corners and padding stay. */
 :root {
-  --composer-tray-tone: color-mix(in oklab, var(--foreground) 2%, var(--background));
-  --composer-tray-border: color-mix(in srgb, var(--foreground) 3.5%, transparent);
   /* Resolved here, from the block composer's radius, so the tray keeps rounded corners when
      a started thread's one-line composer turns into a pill inside it. */
   --composer-tray-radius: calc(var(--composer-radius) + 0.25rem + 1px);
-}
-
-.dark {
-  --composer-tray-tone: color-mix(in oklab, var(--foreground) 4%, var(--background));
-  --composer-tray-border: color-mix(in srgb, var(--foreground) 7%, transparent);
-}
-
-/* The queued follow-up rail above the tray reads as a tab of it: the tray's grey and hairline
-   instead of the composer glass, so the stack does not draw a third outline. Whole-window
-   glass keeps the rail's raised tint, which the tray takes there too (see below). */
-:root:not([data-window-translucency="window"])
-  [data-composer-tray-host]
-  .chat-composer-stacked-top {
-  background: var(--composer-tray-tone);
-  border-color: var(--composer-tray-border);
-}
-
-:root:not([data-window-translucency="window"])
-  [data-composer-tray-host]
-  .chat-composer-stacked-top::before {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 /* Corners come from the shell's `squircle` utility, the same continuous shape as the composer
@@ -3432,8 +3409,17 @@ diffs-container {
 .chat-composer-shell[data-composer-tray] {
   border-radius: var(--composer-tray-radius);
   padding: 0.25rem;
-  border: 1px solid var(--composer-tray-border);
-  background: var(--composer-tray-tone);
+  border: 1px solid transparent;
+}
+
+/* Focus reads on the input surface alone: an accent-tinted hairline and a quiet halo of the
+   same tint. Ringing the whole shell instead would outline the chips around the input, which
+   never take the next keystroke. */
+.chat-composer-shell:focus-within .chat-composer-surface {
+  border-color: color-mix(in srgb, var(--info) 55%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--info) 30%, transparent),
+    0 6px 20px -10px color-mix(in srgb, var(--info) 55%, transparent);
 }
 
 /* Electron: leading inset for sidebar toggle + route nav past the window controls at the
@@ -3445,18 +3431,17 @@ diffs-container {
 }
 
 /* Rail layout route body (unlayered: it overrides the card's background and height
-   utilities and the seam rules). The card element still spans the header band, so it turns
-   transparent and draws the body from pseudo-elements: ::before is the surface behind the
-   route's content, ::after the hairline above it. Margins leave the right and bottom shell
-   gaps, and the card's own bottom radius with its overflow clip rounds whatever the route
-   paints there (fixed overlays are unaffected). The block's top corners sit under the band,
-   inside the card, so the route wrappers that hold a top bar go transparent (below) and the
-   rounded ::before shows through. The block has no shadow: its edge is the 1px border. */
+   utilities and the seam rules). The card element turns transparent and draws the body
+   from pseudo-elements: ::before is the surface behind the route's content, ::after the
+   hairline above it. Margins leave the right and bottom shell gaps. The block now starts
+   at the window's top edge, so the card and its pseudo-elements share the block radii and
+   the route wrappers that hold a top bar go transparent (below). The block has no shadow:
+   its edge is the 1px border. */
 [data-sidebar-layout="rail"] {
   /* Route body corners: square only where the panel joins it. */
   --app-rail-block-radii: 0 var(--app-rail-inset-radius) var(--app-rail-inset-radius) 0;
-  /* The card's own corners: its top edge is the band, so only the bottom ones round. */
-  --app-rail-card-radii: 0 0 var(--app-rail-inset-radius) 0;
+  /* The card clips its own pseudo-elements, so it must round exactly like the block. */
+  --app-rail-card-radii: var(--app-rail-block-radii);
 }
 
 /* Embedded content shares the controller's single window coat. */
@@ -3473,7 +3458,6 @@ diffs-container {
   :has([data-slot="sidebar"][data-side="left"][data-state="collapsed"])
 ) {
   --app-rail-block-radii: var(--app-rail-inset-radius);
-  --app-rail-card-radii: 0 0 var(--app-rail-inset-radius) var(--app-rail-inset-radius);
   --app-rail-corner-delay: 180ms;
 }
 
@@ -3507,7 +3491,7 @@ diffs-container {
   background: var(--color-background-surface);
 }
 
-/* Code, diff, and file viewers paint their own fill (`--synara-code-surface` in
+/* Code, diff, and file viewers paint their own fill (`--fhra-code-surface` in
    diffRendering.ts). On whole-window glass they go clear like the surface around them in the
    dock and the editor workspace, so the pane reads as one sheet of glass instead of an opaque
    slab; only what content scrolls under (sticky diff headers, the gutter once a row scrolls
@@ -3520,7 +3504,7 @@ diffs-container {
   ) {
   --app-code-viewer-surface: transparent;
   --app-code-viewer-sticky-surface: color-mix(in srgb, var(--popover) 96%, transparent);
-  --app-code-viewer-gutter-animation: synara-code-gutter-backing;
+  --app-code-viewer-gutter-animation: fhra-code-gutter-backing;
   --app-code-viewer-addition-row: color-mix(in srgb, var(--success) 10%, transparent);
   --app-code-viewer-deletion-row: color-mix(in srgb, var(--destructive) 10%, transparent);
 }
@@ -3548,7 +3532,7 @@ diffs-container {
 [data-sidebar-layout="rail"] .chat-content-card::after {
   content: "";
   position: absolute;
-  inset: var(--app-top-strip-height) 0 0 0;
+  inset: 0;
   pointer-events: none;
   opacity: 1;
   border-radius: var(--app-rail-block-radii);
@@ -3588,20 +3572,6 @@ diffs-container {
   transition: border-width 0s linear 300ms;
 }
 
-/* Short divider on the shell band above the seam, detached from the band's edges, marking
-   where the route header starts next to the panel. Hidden with the panel. */
-[data-sidebar-layout="rail"] .app-rail-header-divider {
-  position: absolute;
-  top: calc((var(--app-top-strip-height) - var(--app-chrome-divider-height)) / 2);
-  left: 0;
-  z-index: 30;
-  width: 1px;
-  height: var(--app-chrome-divider-height);
-  pointer-events: none;
-  background: var(--app-chrome-divider-color);
-  transition: opacity 300ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-
 /* The same hairline between adjacent tabs of a SurfaceTabStrip with `dividers`, centered in
    the strip's 4px (gap-1) gutter. It steps aside next to the active or hovered tab, whose
    own fill already sets it apart, like browser tab strips. */
@@ -3625,29 +3595,26 @@ diffs-container {
   opacity: 0;
 }
 
-[data-sidebar-layout="rail"]:is(
-    [data-shell-sidebar-state="collapsed"],
-    :has([data-slot="sidebar"][data-side="left"][data-state="collapsed"])
-  )
-  .app-rail-header-divider {
-  opacity: 0;
-}
-
-/* Settings floats its top bar over the scrolling page; on the opaque band the page must
-   start below it instead. */
+/* Settings floats its top bar over the scrolling page; the page must start below it. */
 [data-sidebar-layout="rail"] [data-slot="sidebar-inset-surface"].app-settings-surface {
   padding-top: var(--app-top-strip-height);
 }
 
-/* Route top bars sit on the shell band; the block's top border replaces their hairline.
-   The shell root already paints the band, so they stay clear: a second coat of the
-   translucent shell tone would read nearly opaque next to the rail. */
+/* Route top bars sit inside the block (the card surface shows through); the block's top
+   border replaces their hairline. A second coat of the translucent shell tone would read
+   nearly opaque next to the rail. */
 [data-sidebar-layout="rail"] .app-top-bar {
   background-color: transparent;
   background-image: none;
   /* The traffic-light gutter (below) arrives with the panel's collapse; ease it on the
      panel's own curve so the header's content glides instead of stepping. */
   transition: padding-left 300ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* The panel header is hidden while the panel slides away, so its gutter must land at once;
+   a delayed padding would make the docked toggle trail its reserved box. */
+[data-sidebar-layout="rail"] .app-rail-panel .app-top-bar {
+  transition: none;
 }
 
 /* Reduced motion keeps the header, reserved controls, and block edges on the same
@@ -3668,7 +3635,7 @@ diffs-container {
 }
 
 /* Right dock: its fixed container keeps the block's gap, and its surface is the card body
-   drawn above, so the dock header sits on the shell band like the route header. */
+   drawn above, so the dock header sits inside the block like the route header. */
 [data-sidebar-layout="rail"]
   [data-slot="sidebar"][data-side="right"]
   > [data-slot="sidebar-container"] {
@@ -3685,11 +3652,9 @@ diffs-container {
   translate: calc(100% + var(--app-rail-inset-gap)) 0;
 }
 
-/* Headers right of a collapsed panel clear the traffic lights from the rail's edge, not
-   the window's (the strip over rail + panel keeps the full inset). */
-:root[data-runtime="electron"]
-  [data-sidebar-layout="rail"]
-  .desktop-top-bar-traffic-light-gutter:not(.app-shell-top-strip) {
+/* Headers right of the rail clear the traffic lights from the rail's edge, not the
+   window's. */
+:root[data-runtime="electron"] [data-sidebar-layout="rail"] .desktop-top-bar-traffic-light-gutter {
   padding-left: calc(
     var(--desktop-top-bar-traffic-light-gutter, 90px) - var(--app-rail-width)
   ) !important;
@@ -3889,16 +3854,6 @@ diffs-container {
    solid slab, so it takes the stacked rail's lighter continuation of the raised tint. Over the
    empty-chat backdrop it takes a firm grey tint instead, so the dots stay out of the
    composer's sheer glass. */
-:root[data-window-translucency="window"] .chat-composer-shell[data-composer-tray] {
-  background: color-mix(in srgb, var(--app-glass-raised-surface) 50%, transparent);
-}
-
-:root[data-window-translucency="window"]
-  [data-empty-chat-backdrop-host]
-  .chat-composer-shell[data-composer-tray] {
-  background: color-mix(in srgb, var(--composer-tray-tone) 88%, transparent);
-}
-
 /* Interactive raised surfaces (cards, selects) lift one more step on hover. */
 :root[data-window-translucency="window"] .app-glass-raised:is(button, [role="button"]):hover {
   background:
@@ -4136,7 +4091,7 @@ diffs-container {
   --picker-option-py: 0.3125rem;
 }
 
-/* Sidebar Synara/Studio surface switcher: tight shell inset, airy option rows.
+/* Sidebar Fhra/Studio surface switcher: tight shell inset, airy option rows.
    Composer picker tokens otherwise pin option py to ~1px and win over Tailwind. */
 .sidebar-surface-picker-menu {
   --picker-menu-body-p: 0.25rem;

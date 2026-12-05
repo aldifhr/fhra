@@ -1,6 +1,6 @@
-import type { OrchestrationThreadPullRequest } from "@synara/contracts";
-import { resolveThreadBranchRegressionGuard } from "@synara/shared/git";
-import { threadPullRequestsEqual } from "@synara/shared/threadPullRequestLinks";
+import type { OrchestrationThreadPullRequest } from "@fhra/contracts";
+import { resolveThreadBranchRegressionGuard } from "@fhra/shared/git";
+import { threadPullRequestsEqual } from "@fhra/shared/threadPullRequestLinks";
 
 export type ThreadPullRequestLookup =
   | {

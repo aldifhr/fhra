@@ -91,8 +91,8 @@ export const ProviderListSkillsResult = Schema.Struct({
 });
 export type ProviderListSkillsResult = typeof ProviderListSkillsResult.Type;
 
-// Unified cross-provider skills catalog (Synara portable skills). Descriptors use
-// `scope` to carry the origin label ("synara", "codex", "claude", "cursor", ...).
+// Unified cross-provider skills catalog (Fhra portable skills). Descriptors use
+// `scope` to carry the origin label ("fhra", "codex", "claude", "cursor", ...).
 export const ProviderSkillsCatalogInput = Schema.Struct({
   cwd: Schema.optional(TrimmedNonEmptyString),
 });
@@ -100,9 +100,55 @@ export type ProviderSkillsCatalogInput = typeof ProviderSkillsCatalogInput.Type;
 
 export const ProviderSkillsCatalogResult = Schema.Struct({
   skills: Schema.Array(ProviderSkillDescriptor),
-  synaraSkillsDir: Schema.optional(TrimmedNonEmptyString),
+  fhraSkillsDir: Schema.optional(TrimmedNonEmptyString),
 });
 export type ProviderSkillsCatalogResult = typeof ProviderSkillsCatalogResult.Type;
+
+// Installing a portable skill from a public GitHub repository. `source` accepts a
+// github.com URL or `owner/repo[/path]`; `ref` pins a branch, tag, or commit.
+export const ProviderSkillSourceInput = Schema.Struct({
+  source: TrimmedNonEmptyString,
+  ref: Schema.optional(TrimmedNonEmptyString),
+});
+export type ProviderSkillSourceInput = typeof ProviderSkillSourceInput.Type;
+
+export const ProviderSkillInstallPreview = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  description: Schema.optional(TrimmedNonEmptyString),
+  repository: TrimmedNonEmptyString,
+  skillPath: TrimmedNonEmptyString,
+  sourceUrl: TrimmedNonEmptyString,
+  markdown: Schema.String,
+  /** True when a skill with this name already exists in the portable skills folder. */
+  installed: Schema.Boolean,
+});
+export type ProviderSkillInstallPreview = typeof ProviderSkillInstallPreview.Type;
+
+export const ProviderSkillInstallResult = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  directory: TrimmedNonEmptyString,
+});
+export type ProviderSkillInstallResult = typeof ProviderSkillInstallResult.Type;
+
+// Discovery through the skills.sh directory. It returns `owner/repo/skill` ids that the
+// installer resolves against GitHub; the directory itself does not host skill files.
+export const ProviderSkillSearchInput = Schema.Struct({
+  query: TrimmedNonEmptyString,
+});
+export type ProviderSkillSearchInput = typeof ProviderSkillSearchInput.Type;
+
+export const ProviderSkillSearchResultItem = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  name: TrimmedNonEmptyString,
+  source: TrimmedNonEmptyString,
+  installs: Schema.optional(Schema.Number),
+});
+export type ProviderSkillSearchResultItem = typeof ProviderSkillSearchResultItem.Type;
+
+export const ProviderSkillSearchResult = Schema.Struct({
+  results: Schema.Array(ProviderSkillSearchResultItem),
+});
+export type ProviderSkillSearchResult = typeof ProviderSkillSearchResult.Type;
 
 export const ProviderNativeCommandDescriptor = Schema.Struct({
   name: TrimmedNonEmptyString,

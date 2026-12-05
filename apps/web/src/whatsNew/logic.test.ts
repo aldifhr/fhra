@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveWhatsNewState, sortEntriesByVersionDesc, type WhatsNewEntry } from "./logic";
+import { resolveWhatsNewState, type WhatsNewEntry } from "./logic";
 
 const entry = (version: string, overrides?: Partial<WhatsNewEntry>): WhatsNewEntry => ({
   version,
@@ -13,41 +13,6 @@ const entry = (version: string, overrides?: Partial<WhatsNewEntry>): WhatsNewEnt
     },
   ],
   ...overrides,
-});
-
-describe("sortEntriesByVersionDesc", () => {
-  it("orders entries newest-first without mutating the input", () => {
-    const versions = [
-      "1.2",
-      "0.0.9",
-      "1.x.3",
-      "2.0.0",
-      "1",
-      "1.99.99",
-      "1.2.0",
-      "abc.def.ghi",
-      "0.0.10",
-      "1.1.99",
-    ];
-    const input = versions.map((version) => entry(version));
-    const sorted = sortEntriesByVersionDesc(input);
-
-    expect(sorted.map((e) => e.version)).toEqual([
-      "2.0.0",
-      "1.99.99",
-      "1.2",
-      "1.2.0",
-      "1.1.99",
-      "1.x.3",
-      "1",
-      "0.0.10",
-      "0.0.9",
-      "abc.def.ghi",
-    ]);
-    // Input array identity must be preserved — settings uses the same array
-    // for the accordion and the dialog derives another sort from it.
-    expect(input.map((e) => e.version)).toEqual(versions);
-  });
 });
 
 describe("resolveWhatsNewState", () => {
@@ -88,7 +53,7 @@ describe("resolveWhatsNewState", () => {
     expect(state).toEqual({ kind: "noop" });
   });
 
-  it("anchors on the current release entry and surfaces the full sorted history", () => {
+  it("anchors on the current release entry", () => {
     const state = resolveWhatsNewState({
       entries,
       currentVersion: "0.0.29",
@@ -100,10 +65,6 @@ describe("resolveWhatsNewState", () => {
     }
     expect(state.currentEntry.version).toBe("0.0.29");
     expect(state.nextLastSeenVersion).toBe("0.0.29");
-    // Accordion view shows everything we know about, newest first — including
-    // releases that come *after* the installed build so users can see what's
-    // coming next if the team chose to preview it.
-    expect(state.allEntries.map((e) => e.version)).toEqual(["0.1.0", "0.0.29", "0.0.28", "0.0.27"]);
   });
 
   it("silent-bootstraps when the user upgraded but there's no curated entry", () => {

@@ -5,12 +5,12 @@ import {
   DEFAULT_SERVER_SETTINGS_VIEW,
   type ProviderKind,
   type ServerProviderUsageSnapshot,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   deriveProviderInstances,
   type ResolvedProviderInstance,
-} from "@synara/shared/providerInstances";
-import { providerUsageDisplayName } from "@synara/shared/providerUsage";
+} from "@fhra/shared/providerInstances";
+import { providerUsageDisplayName } from "@fhra/shared/providerUsage";
 import { useQuery } from "@tanstack/react-query";
 
 import {

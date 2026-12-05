@@ -10,7 +10,7 @@ import {
   type ProviderInstanceId,
   type ProviderKind,
   type ServerProviderStatus,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   closestCenter,
   DndContext,
@@ -73,6 +73,7 @@ import {
   SettingsSectionShell,
 } from "../SettingsPanelPrimitives";
 import { ProviderAgentRow } from "./ProviderAgentRow";
+import { CustomProvidersSettingsPanel } from "./CustomProvidersSettingsPanel";
 import { ProviderSetupGuideButton } from "./ProviderDocsLinks";
 import {
   createClosedProviderInstallDisclosureState,
@@ -516,14 +517,14 @@ export function ProvidersSettingsPanel({
 
       <SettingsSection title="settings:performance">
         <SettingsRow
-          id="setting-keep-synara-responsive"
-          title="settings:keepSynaraResponsive"
+          id="setting-keep-fhra-responsive"
+          title="settings:keepFhraResponsive"
           description="settings:giveAgentProcessesAndTheirCommandsAModeratelyLower"
           status="Applies to newly launched agent processes. Restart existing sessions to apply consistently."
           resetAction={
             settings.lowerProviderProcessPriority !== defaults.lowerProviderProcessPriority ? (
               <SettingResetButton
-                label={t("settings:keepSynaraResponsive")}
+                label={t("settings:keepFhraResponsive")}
                 onClick={() =>
                   updateSettings({
                     lowerProviderProcessPriority: defaults.lowerProviderProcessPriority,
@@ -538,7 +539,7 @@ export function ProvidersSettingsPanel({
               onCheckedChange={(checked) =>
                 updateSettings({ lowerProviderProcessPriority: Boolean(checked) })
               }
-              aria-label={t("settings:keepSynaraResponsive")}
+              aria-label={t("settings:keepFhraResponsive")}
             />
           }
         />
@@ -576,7 +577,7 @@ export function ProvidersSettingsPanel({
           <SettingsRow
             id="setting-provider-updates"
             title="settings:providerUpdates_providerUpdates"
-            description="settings:reviewInstalledProviderToolsThatSynaraCanSafelyUpdate"
+            description="settings:reviewInstalledProviderToolsThatFhraCanSafelyUpdate"
             status={
               !settings.enableProviderUpdateChecks
                 ? "Automatic checks off"
@@ -625,6 +626,8 @@ export function ProvidersSettingsPanel({
           </SettingsRow>
         </SettingsSection>
       </div>
+      {/* Custom OpenAI-compatible endpoints sit beside the provider-native runtimes. */}
+      <CustomProvidersSettingsPanel />
     </div>
   );
 }

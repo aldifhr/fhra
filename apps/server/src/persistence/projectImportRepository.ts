@@ -8,7 +8,7 @@ import {
   ThreadHandoffImportedMessage,
   ThreadId,
   type ProjectId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 export const ProjectImportHistoryState = Schema.Struct({
   threadId: ThreadId,

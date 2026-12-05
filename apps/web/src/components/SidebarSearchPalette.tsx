@@ -15,7 +15,7 @@ import {
   MoonIcon,
   NewThreadIcon,
   SettingsIcon,
-  SidechatIcon,
+  ComposeChatIcon,
   SunIcon,
   UsageGaugeIcon,
   FolderIcon,
@@ -28,8 +28,8 @@ import {
   PROVIDER_DISPLAY_NAMES,
   type ProviderInstanceId,
   type ThreadId,
-} from "@synara/contracts";
-import { isGenericChatThreadTitle } from "@synara/shared/chatThreads";
+} from "@fhra/contracts";
+import { isGenericChatThreadTitle } from "@fhra/shared/chatThreads";
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomplete";
 import { LuArrowLeft, LuCornerLeftUp } from "react-icons/lu";
 import { type ComponentType, useEffect, useMemo, useState, type KeyboardEvent } from "react";
@@ -172,7 +172,7 @@ function actionHandler(
 type IconComponent = ComponentType<{ className?: string }>;
 
 const ACTION_ICONS: Record<string, IconComponent> = {
-  "new-chat": SidechatIcon,
+  "new-chat": ComposeChatIcon,
   "new-thread": NewThreadIcon,
   "add-project": FolderAddIcon,
   "import-thread": ImportThreadIcon,

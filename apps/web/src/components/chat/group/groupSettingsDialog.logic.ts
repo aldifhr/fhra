@@ -1,6 +1,12 @@
 import {
   DEFAULT_PROJECT_AGENT_LIMITS,
+  HUB_ROLE_BRIEF_MAX_LENGTH,
+  HUB_ROLE_ID_MAX_LENGTH,
+  HUB_ROLE_ID_PATTERN,
+  HUB_ROLE_LABEL_MAX_LENGTH,
+  HUB_ROLES_MAX,
   NEW_HUB_MAX_CONCURRENT_WORKERS,
+  type HubRole,
   type ModelSelection,
   PROJECT_AGENT_RESERVED_PATHS,
   type ProviderKind,
@@ -8,8 +14,8 @@ import {
   type ProjectAgentConfigureInput,
   type ProjectAgentOverview,
   type ProjectId,
-} from "@synara/contracts";
-import { MEMORY_NOTES_DOCUMENT_PREFIX } from "@synara/shared/projectAgent";
+} from "@fhra/contracts";
+import { MEMORY_NOTES_DOCUMENT_PREFIX } from "@fhra/shared/projectAgent";
 
 import { isDefaultGroupCoordinatorName } from "../../../lib/groupCoordinatorName";
 import { deepEqualJson } from "../../../storeNormalization";
@@ -59,6 +65,8 @@ export interface GroupSettingsDraft {
   readonly coordinatorModelSelection: ModelSelection;
   readonly workerModelSelection: ModelSelection;
   readonly workerEnvironment: "local" | "worktree";
+  /** Fixed roles the coordinator may route work to. Empty disables role routing. */
+  readonly roles: readonly HubRole[];
   readonly maxConcurrentWorkers: number;
   readonly autoMemoryEnabled: boolean;
   readonly libraryPath: string;
@@ -115,6 +123,7 @@ export function buildGroupSettingsDraft(input: {
     coordinatorModelSelection: config?.coordinatorModelSelection ?? fallbackSelection,
     workerModelSelection: config?.workerRouting?.modelSelection ?? fallbackSelection,
     workerEnvironment: config?.workerRouting?.environment ?? "local",
+    roles: config?.workerRouting?.roles ?? [],
     maxConcurrentWorkers: config?.limits.maxConcurrentWorkers ?? NEW_HUB_MAX_CONCURRENT_WORKERS,
     autoMemoryEnabled: config?.autoMemoryEnabled ?? true,
     libraryPath: config?.libraryPath ?? "",
@@ -190,6 +199,7 @@ export function groupSettingsDirtySections(
     draft.coordinatorColor !== baseline.coordinatorColor ||
     !modelSelectionsEqual(draft.coordinatorModelSelection, baseline.coordinatorModelSelection) ||
     !modelSelectionsEqual(draft.workerModelSelection, baseline.workerModelSelection) ||
+    !deepEqualJson(draft.roles, baseline.roles) ||
     draft.maxConcurrentWorkers !== baseline.maxConcurrentWorkers
   ) {
     dirty.add("general");
@@ -232,6 +242,7 @@ export function buildGroupConfigureInput(input: {
     ...config?.workerRouting,
     modelSelection: draft.workerModelSelection,
     environment: draft.workerEnvironment,
+    roles: draft.roles,
   };
 
   // Cleared fields are sent as `null` (the server nulls the column); a field is
@@ -335,6 +346,35 @@ export function resolveSaveAttemptRequestId(input: {
   return (input.generateRequestId ?? (() => crypto.randomUUID()))();
 }
 
+/**
+ * Client-side roster check so an obviously invalid role surfaces next to the
+ * form instead of as a raw server decode failure. The server stays authoritative.
+ */
+export function validateHubRoleRoster(roles: readonly HubRole[]): string | null {
+  if (roles.length > HUB_ROLES_MAX) return `A Hub can have at most ${HUB_ROLES_MAX} roles.`;
+  const seen = new Set<string>();
+  let coordinatorRoles = 0;
+  for (const role of roles) {
+    const id = role.id.trim();
+    if (id.length === 0) return "Every role needs an id.";
+    if (id.length > HUB_ROLE_ID_MAX_LENGTH || !HUB_ROLE_ID_PATTERN.test(id)) {
+      return `Role id '${id}' must be 1-${HUB_ROLE_ID_MAX_LENGTH} lowercase letters, digits or dashes.`;
+    }
+    if (seen.has(id)) return `Role id '${id}' appears twice in the roster.`;
+    seen.add(id);
+    if (role.label.trim().length === 0) return `Role '${id}' needs a label.`;
+    if (role.label.trim().length > HUB_ROLE_LABEL_MAX_LENGTH) {
+      return `Role label for '${id}' is too long.`;
+    }
+    if (role.brief.length > HUB_ROLE_BRIEF_MAX_LENGTH) {
+      return `The brief for role '${id}' is too long.`;
+    }
+    if (role.kind === "coordinator") coordinatorRoles += 1;
+  }
+  if (coordinatorRoles > 1) return "A Hub can bind at most one coordinator role.";
+  return null;
+}
+
 export type SaveGroupSettingsResult =
   | { readonly ok: true; readonly overview: ProjectAgentOverview }
   | { readonly ok: false; readonly error: string };
@@ -355,6 +395,10 @@ export async function saveGroupSettings(input: {
   const trimmedName = input.draft.name.trim();
   if (trimmedName.length === 0) {
     return { ok: false, error: "Give the hub a name." };
+  }
+  const roleError = validateHubRoleRoster(input.draft.roles);
+  if (roleError) {
+    return { ok: false, error: roleError };
   }
   try {
     // Configure first: a revision conflict must abort before the project meta

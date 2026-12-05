@@ -3,7 +3,7 @@
 //          single-conversation lookups.
 // Layer: Server orchestration (project import)
 
-import { isWorkspaceRootWithin, workspaceRootsEqual } from "@synara/shared/threadWorkspace";
+import { isWorkspaceRootWithin, workspaceRootsEqual } from "@fhra/shared/threadWorkspace";
 
 import { compareImportThreads } from "./projectImportCatalog";
 import { canonicalImportPath, findImportGitWorkspace } from "./projectImportPaths";

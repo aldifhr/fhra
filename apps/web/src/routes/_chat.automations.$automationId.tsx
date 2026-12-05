@@ -7,16 +7,16 @@ import {
   type ModelSelection,
   type ProviderOptionDescriptor,
   type ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   automationContinuationThreadId,
   automationRequiresTargetThread,
-} from "@synara/shared/automationMode";
+} from "@fhra/shared/automationMode";
 import {
   getModelCapabilities,
   getProviderOptionCurrentValue,
   getProviderOptionDescriptors,
-} from "@synara/shared/model";
+} from "@fhra/shared/model";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -62,7 +62,7 @@ import { automationCronExpressionError, automationTimezoneError } from "~/lib/au
 import {
   completionPolicyFromStopWhen,
   stopWhenFromCompletionPolicy,
-} from "@synara/shared/automationCompletionPolicy";
+} from "@fhra/shared/automationCompletionPolicy";
 import { automationLifecycleState, canPauseAutomation } from "~/lib/automationStatus";
 import { useDesktopTopBarWindowControlsGutterClassName } from "~/hooks/useDesktopTopBarGutter";
 import { RouteSurfaceHeader } from "~/components/RouteSurface";
@@ -109,9 +109,9 @@ export const Route = createFileRoute("/_chat/automations/$automationId")({
   component: AutomationDetailView,
 });
 
-// Sidebar summaries carry every field these surfaces read (id, projectId, title,
-// sidechatSourceThreadId) and do not rebuild on streamed message/activity deltas
-// the way the fully derived thread list does.
+// Sidebar summaries carry every field these surfaces read (id, projectId, title) and do
+// not rebuild on streamed message/activity deltas the way the fully derived thread list
+// does.
 const selectAllThreads = createSidebarThreadSummariesSelector();
 
 // Commit the trimmed text: the validators trim before checking, so committing the raw
@@ -463,7 +463,7 @@ function AutomationDetailView() {
                 title={editDisabledTitle}
               />
               <p className="text-ui-sm text-muted-foreground">
-                Run on {readExecutionContext()?.execution.label ?? "this computer"}. Keep Synara
+                Run on {readExecutionContext()?.execution.label ?? "this computer"}. Keep Fhra
                 running on that computer.
               </p>
               <AutomationSaveStatus

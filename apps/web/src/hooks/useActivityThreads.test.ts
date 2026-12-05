@@ -1,4 +1,4 @@
-import { ProjectId, ThreadId, type ProjectAgentSummary } from "@synara/contracts";
+import { ProjectId, ThreadId, type ProjectAgentSummary } from "@fhra/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppState } from "../store";
@@ -93,15 +93,11 @@ describe("useActivityThreads snooze visibility", () => {
     expect(useActivityThreads({ hideAutomationRunThreads: true })).toBe(result);
   });
 
-  it("keeps hidden coordinators and sidechats hidden and restores a server-cleared snooze", () => {
+  it("keeps hidden coordinators hidden and restores a server-cleared snooze", () => {
     harness.coordinatorIds = new Set(["coordinator"]);
     const snoozedUntil = "2026-10-02T12:00:00.000Z";
     setThreads([
       makeThread("coordinator", { snoozedUntil }),
-      makeThread("sidechat", {
-        snoozedUntil,
-        sidechatSourceThreadId: ThreadId.makeUnsafe("normal"),
-      }),
       makeThread("returned", { snoozedUntil: null, snoozeReminderAt: "2026-10-02T11:00:00.000Z" }),
     ]);
     const result = useActivityThreads({ hideAutomationRunThreads: true });

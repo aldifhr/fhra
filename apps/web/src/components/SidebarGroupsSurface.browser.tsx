@@ -5,7 +5,7 @@
 
 import "../index.css";
 
-import { ProjectId, ThreadId, type ProjectAgentSummary } from "@synara/contracts";
+import { ProjectId, ThreadId, type ProjectAgentSummary } from "@fhra/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
@@ -95,7 +95,6 @@ function makeThreadSummary(
     latestUserMessageAt: null,
     lastVisitedAt: null,
     archivedAt: null,
-    sidechatSourceThreadId: null,
   } as unknown as SidebarThreadSummary;
 }
 

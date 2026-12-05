@@ -1,4 +1,4 @@
-import type { OrchestrationEvent, ThreadId } from "@synara/contracts";
+import type { OrchestrationEvent, ThreadId } from "@fhra/contracts";
 
 export const THREAD_DETAIL_EVENT_TYPES = [
   "thread.message-sent",
@@ -25,8 +25,6 @@ export const THREAD_DETAIL_EVENT_TYPES = [
   "thread.pinned-message-label-set",
   "thread.archived",
   "thread.unarchived",
-  "thread.sidechat-activity-recorded",
-  "thread.sidechat-expired",
 ] as const satisfies ReadonlyArray<OrchestrationEvent["type"]>;
 
 const THREAD_DETAIL_EVENT_TYPE_SET = new Set<OrchestrationEvent["type"]>(THREAD_DETAIL_EVENT_TYPES);

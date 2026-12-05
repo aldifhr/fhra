@@ -18,15 +18,16 @@ import { createLinuxCuaDriverHost } from "./linuxCuaDriverHost";
 import { LinuxEscapeKillSwitchMonitor, linuxEscapeSession } from "./linuxEscapeKillSwitchMonitor";
 import { ComputerFrameTap } from "./computerFrameTap";
 import { ComputerShield } from "./computerShield";
-import { ProductAnalytics } from "./productAnalytics";
+import { DiagnosticsConsent, removeLegacyProductAnalyticsData } from "./diagnosticsConsent";
 import { attachBackendReliability } from "./backendReliability";
-import { attachProductAnalyticsIpc } from "./productAnalyticsIpc";
+import { attachDiagnosticsIpc } from "./diagnosticsIpc";
+import { ReliabilityReporter } from "./reliabilityReporter";
 import { createDesktopNotificationRetainer } from "./notificationRetention";
 import { registerComputerDesktopLifecycle } from "./computerDesktopLifecycle";
-import { COMPUTER_PERMISSION_KINDS } from "@synara/shared/computerGrants";
-import { CUA_HOST_SOCKET_ENV } from "@synara/shared/cuaDriverProtocol";
-import { MODEL_SCREEN_IMAGE_MAX_DIMENSION } from "@synara/shared/modelImageBudget";
-import { spawnProcessSync } from "@synara/shared/processRuntime";
+import { COMPUTER_PERMISSION_KINDS } from "@fhra/shared/computerGrants";
+import { CUA_HOST_SOCKET_ENV } from "@fhra/shared/cuaDriverProtocol";
+import { MODEL_SCREEN_IMAGE_MAX_DIMENSION } from "@fhra/shared/modelImageBudget";
+import { spawnProcessSync } from "@fhra/shared/processRuntime";
 // FILE: main.ts
 // Purpose: Starts the Electron shell, backend process, native menus, IPC bridges, and updater.
 // Layer: Desktop main process
@@ -79,32 +80,32 @@ import type {
   DesktopUpdateActionResult,
   DesktopUpdateState,
   DesktopWindowButtonLayout,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import type { CancellationToken, UpdateDownloadedEvent } from "electron-updater";
 
 import { buildContextMenuTemplate } from "./contextMenuTemplate";
-import { isKeyboardShortcutsHelpChord } from "@synara/shared/browserShortcuts";
-import { getMacTrafficLightPosition } from "@synara/shared/desktopChrome";
-import { DEVICE_HELPER_SOURCE_DIR_ENV } from "@synara/shared/deviceHelperCache";
+import { isKeyboardShortcutsHelpChord } from "@fhra/shared/browserShortcuts";
+import { getMacTrafficLightPosition } from "@fhra/shared/desktopChrome";
+import { DEVICE_HELPER_SOURCE_DIR_ENV } from "@fhra/shared/deviceHelperCache";
 import {
   desktopUpdateChannel,
-  SYNARA_DESKTOP_SMOKE_USER_DATA_ENV,
-  SYNARA_DESKTOP_BUNDLE_ID_ENV,
-  SYNARA_SOURCE_DESKTOP_BUILD_MARKER,
+  FHRA_DESKTOP_SMOKE_USER_DATA_ENV,
+  FHRA_DESKTOP_BUNDLE_ID_ENV,
+  FHRA_SOURCE_DESKTOP_BUILD_MARKER,
   canOverrideDesktopSmokeUserData,
-  resolveSynaraDesktopRuntimeFlavor,
-  synaraDesktopIdentity,
-  synaraSourceDesktopIdentity,
-} from "@synara/shared/desktopIdentity";
-import { applyShellEnvironmentHydrationMarker } from "@synara/shared/shell";
-import { RotatingFileSink } from "@synara/shared/logging";
+  resolveFhraDesktopRuntimeFlavor,
+  fhraDesktopIdentity,
+  fhraSourceDesktopIdentity,
+} from "@fhra/shared/desktopIdentity";
+import { applyShellEnvironmentHydrationMarker } from "@fhra/shared/shell";
+import { RotatingFileSink } from "@fhra/shared/logging";
 import {
   MIGRATION_DIVERGENCE_CONSENT_ENV,
   MIGRATION_RUNTIME_SOURCE_DIGEST_ENV,
   type MigrationRuntimeIdentityMismatch,
   type MigrationSchemaTooNewStartupBlock,
-} from "@synara/shared/migrationRecovery";
-import { ensureStaticSnapshot, findAsarArchivePath } from "@synara/shared/staticSnapshot";
+} from "@fhra/shared/migrationRecovery";
+import { ensureStaticSnapshot, findAsarArchivePath } from "@fhra/shared/staticSnapshot";
 import {
   BackendReadinessAbortedError,
   isBackendReadinessAborted,
@@ -323,7 +324,7 @@ import {
 } from "./browserIpc";
 import {
   BrowserHostPipeServer,
-  SYNARA_BROWSER_HOST_PIPE_PATH,
+  FHRA_BROWSER_HOST_PIPE_PATH,
   resolveBrowserHostPipeBackendEnv,
 } from "./browserUsePipeServer";
 import { normalizeDesktopWsUrl, resolveDesktopWsUrlFromEnv } from "./desktopWsBridge";
@@ -358,9 +359,9 @@ import {
   writeDesktopWindowState,
 } from "./windowState";
 import {
-  acknowledgeSynaraStorageSnapshot,
-  readSynaraStorageSnapshot,
-  resolveSynaraStorageSnapshotPath,
+  acknowledgeFhraStorageSnapshot,
+  readFhraStorageSnapshot,
+  resolveFhraStorageSnapshotPath,
 } from "./desktopStorageMigration";
 import { DESKTOP_IPC_CHANNELS } from "./ipcChannels";
 import { DesktopAppSnapManager } from "./appSnapManager";
@@ -371,7 +372,7 @@ import {
   listAudioInputDevices,
   MAX_MICROPHONE_ID_LENGTH,
 } from "./audioLevelMonitor";
-import { AUDIO_TRAIL_BETA_FEATURE, isBetaFeatureEnabled } from "@synara/shared/betaFeatures";
+import { AUDIO_TRAIL_BETA_FEATURE, isBetaFeatureEnabled } from "@fhra/shared/betaFeatures";
 import { hardenBrowserAnnotationWebviewPreferences } from "./browserAnnotations/webviewSecurity";
 import { LOCAL_HTML_PREVIEW_SCHEME } from "./localHtmlPreviewProtocol";
 import {
@@ -383,12 +384,12 @@ import {
   sendAppSnapState,
 } from "./appSnapIpc";
 
-const requestedSourceBuildMarker = process.env.SYNARA_SOURCE_DESKTOP_BUILD_MARKER;
+const requestedSourceBuildMarker = process.env.FHRA_SOURCE_DESKTOP_BUILD_MARKER;
 if (
   requestedSourceBuildMarker !== undefined &&
-  requestedSourceBuildMarker !== SYNARA_SOURCE_DESKTOP_BUILD_MARKER
+  requestedSourceBuildMarker !== FHRA_SOURCE_DESKTOP_BUILD_MARKER
 ) {
-  throw new Error("The source desktop launcher and built main are incompatible. Rebuild Synara.");
+  throw new Error("The source desktop launcher and built main are incompatible. Rebuild Fhra.");
 }
 
 // Capture the real archive identity before any explicit app.asar lookup. Static
@@ -402,7 +403,7 @@ const startupBundleIdentity = captureStartupBundleIdentity();
 // The reads a few lines below decide where this install's data lives, and two of them
 // depend on what this probe brings in: `resolveUserDataPath()` takes the Electron profile
 // directory from XDG_CONFIG_HOME on Linux, which the login-shell probe captures, and
-// `BASE_DIR` prefers SYNARA_HOME, which the Windows registry read hydrates whenever the
+// `BASE_DIR` prefers FHRA_HOME, which the Windows registry read hydrates whenever the
 // user set it persistently. Resolving either against an unhydrated environment would
 // silently relocate an existing user's profile and data directory.
 // (The probe also carries PATH, SSH_AUTH_SOCK and HOMEBREW_* for later provider spawns.
@@ -414,33 +415,33 @@ const MAX_CLIPBOARD_IMAGE_DATA_URL_LENGTH = 16 * 1024 * 1024;
 const packagedDesktopFlavor = app.isPackaged
   ? (
       JSON.parse(FS.readFileSync(Path.join(app.getAppPath(), "package.json"), "utf8")) as {
-        synaraDesktopFlavor?: unknown;
+        fhraDesktopFlavor?: unknown;
       }
-    ).synaraDesktopFlavor
+    ).fhraDesktopFlavor
   : undefined;
 const isSourceDesktopBuild =
-  requestedSourceBuildMarker === SYNARA_SOURCE_DESKTOP_BUILD_MARKER &&
+  requestedSourceBuildMarker === FHRA_SOURCE_DESKTOP_BUILD_MARKER &&
   packagedDesktopFlavor === undefined;
 const isDevelopment =
   (!app.isPackaged || isSourceDesktopBuild) && Boolean(process.env.VITE_DEV_SERVER_URL);
-const desktopFlavor = resolveSynaraDesktopRuntimeFlavor({
+const desktopFlavor = resolveFhraDesktopRuntimeFlavor({
   isPackaged: app.isPackaged,
   isDevelopment,
   packagedFlavor: packagedDesktopFlavor,
-  requestedFlavor: process.env.SYNARA_DESKTOP_FLAVOR,
+  requestedFlavor: process.env.FHRA_DESKTOP_FLAVOR,
   allowDevelopmentOverride: isSourceDesktopBuild,
 });
 const desktopIdentity = isSourceDesktopBuild
-  ? synaraSourceDesktopIdentity(synaraDesktopIdentity(desktopFlavor))
-  : synaraDesktopIdentity(desktopFlavor);
-// Beta and Remote ignore SYNARA_HOME so a globally exported Stable home
+  ? fhraSourceDesktopIdentity(fhraDesktopIdentity(desktopFlavor))
+  : fhraDesktopIdentity(desktopFlavor);
+// Beta and Remote ignore FHRA_HOME so a globally exported Stable home
 // cannot make a parallel app open (and migrate) Stable's database.
 const BASE_DIR =
   (desktopFlavor === "remote"
-    ? process.env.SYNARA_REMOTE_HOME?.trim()
+    ? process.env.FHRA_REMOTE_HOME?.trim()
     : desktopFlavor === "beta"
-      ? process.env.SYNARA_BETA_HOME?.trim()
-      : process.env.SYNARA_HOME?.trim()) ||
+      ? process.env.FHRA_BETA_HOME?.trim()
+      : process.env.FHRA_HOME?.trim()) ||
   Path.join(OS.homedir(), desktopIdentity.defaultHomeDirectoryName);
 const STATE_DIR = Path.join(BASE_DIR, "userdata");
 const DESKTOP_WINDOW_STATE_PATH = Path.join(STATE_DIR, "desktop-window-state.json");
@@ -452,8 +453,8 @@ function translateAutoUpdateDisabledReason(reason: string): string {
       "desktop:automaticUpdatesAreNotAvailableBecauseNoUpdateFeed",
     "Automatic updates are only available in packaged production builds.":
       "desktop:automaticUpdatesAreOnlyAvailableInPackagedProductionBuilds",
-    "Automatic updates are disabled by the SYNARA_DISABLE_AUTO_UPDATE setting.":
-      "desktop:automaticUpdatesAreDisabledByTheSYNARADISABLEAUTO",
+    "Automatic updates are disabled by the FHRA_DISABLE_AUTO_UPDATE setting.":
+      "desktop:automaticUpdatesAreDisabledByTheFHRADISABLEAUTO",
     "Automatic updates on Linux require running the AppImage build.":
       "desktop:automaticUpdatesOnLinuxRequireRunningTheAppImageBuild",
   };
@@ -476,7 +477,6 @@ const BACKEND_LOG_FILE_NAME = "server-child.log";
 const LOG_FILE_MAX_BYTES = 10 * 1024 * 1024;
 const LOG_FILE_MAX_FILES = 10;
 const APP_RUN_ID = Crypto.randomBytes(6).toString("hex");
-const PRODUCT_ANALYTICS_STARTUP_AT = performance.now();
 const DESKTOP_BACKEND_SHUTDOWN_TOKEN = Crypto.randomBytes(32).toString("hex");
 const DESKTOP_BROWSER_HOST_CAPABILITY = Crypto.randomBytes(32).toString("base64url");
 const DESKTOP_BROWSER_HOST_CAPABILITY_FD = 3;
@@ -487,28 +487,28 @@ const userDataPath = resolveUserDataPath();
 app.setPath("userData", userDataPath);
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
-// Stable and Remote share product events by default. Saved choices take precedence.
-// Stable never runs the release diagnostics sender.
-const productAnalytics = new ProductAnalytics({
-  homeDir: BASE_DIR,
-  channel: desktopFlavor === "beta" ? "beta" : desktopFlavor === "remote" ? "remote" : "stable",
-  appVersion: app.getVersion(),
-  platform: process.platform,
-  defaultEnabled: desktopFlavor === "production" || desktopFlavor === "remote",
-});
-if (hasSingleInstanceLock) productAnalytics.initialize();
+// Remote keeps its default-on diagnostics choice; Beta diagnostics stay automatic.
+// The retired product-analytics directory is removed after any saved Remote choice moves.
+const diagnosticsConsent =
+  desktopFlavor === "remote"
+    ? new DiagnosticsConsent({ homeDir: BASE_DIR, defaultEnabled: true })
+    : null;
+if (hasSingleInstanceLock) {
+  diagnosticsConsent?.initialize();
+  removeLegacyProductAnalyticsData(BASE_DIR);
+}
 
 // Diagnostics are constructed only for the Beta and Remote build flavors, so
 // production binaries never run a collection path. The payload schema is an
 // allowlist; error text may still contain fragments of user data. Remote follows
-// the sharing switch and never uploads raw crash dumps (process memory).
+// its diagnostics switch and never uploads raw crash dumps (process memory).
 const betaDiagnostics =
   desktopFlavor === "beta" || desktopFlavor === "remote"
     ? new BetaDiagnostics({
         homeDir: BASE_DIR,
         flavor: desktopFlavor,
         ...(desktopFlavor === "remote"
-          ? { isEnabled: () => productAnalytics.getState().enabled }
+          ? { isEnabled: () => diagnosticsConsent?.getState().enabled === true }
           : {}),
         appVersion: app.getVersion(),
         platform: process.platform,
@@ -536,11 +536,35 @@ const betaDiagnostics =
         },
       })
     : null;
-productAnalytics.onChange((enabled) => {
-  if (enabled) betaDiagnostics?.resumeSharing();
-  else betaDiagnostics?.discardQueue();
+const reliabilityReporter =
+  desktopFlavor === "beta" || desktopFlavor === "remote"
+    ? new ReliabilityReporter({
+        homeDir: BASE_DIR,
+        channel: desktopFlavor,
+        appVersion: app.getVersion(),
+        platform: process.platform,
+      })
+    : null;
+if (reliabilityReporter) {
+  reliabilityReporter.setEnabled(
+    desktopFlavor === "beta" || diagnosticsConsent?.getState().enabled === true,
+    { restorePending: true },
+  );
+}
+diagnosticsConsent?.onChange((enabled) => {
+  if (enabled) {
+    betaDiagnostics?.resumeSharing();
+    reliabilityReporter?.setEnabled(true, { restorePending: true });
+  } else {
+    betaDiagnostics?.discardQueue();
+    reliabilityReporter?.setEnabled(false);
+  }
 });
 // Raw process dumps can contain work content; no flavor starts an upload-capable reporter.
+
+const trackDiagnosticIssue = (issue: unknown): void => {
+  reliabilityReporter?.track(issue);
+};
 
 const trackBetaDiagnostics = (
   event: BetaDiagnosticsEventName,
@@ -559,8 +583,7 @@ process.stderr.on("error", handleDesktopStdioError);
 // stay exactly as before.
 process.on("uncaughtExceptionMonitor", (error: unknown) => {
   if (!isBrokenPipeError(error)) {
-    productAnalytics.track({ event: "app.crash", outcome: "failed" });
-    productAnalytics.trackReliability({ code: "app.main_unhandled" });
+    trackDiagnosticIssue({ code: "app.main_unhandled" });
   }
   betaDiagnostics?.trackError("main", error);
 });
@@ -597,7 +620,7 @@ const DESKTOP_AUXILIARY_SHUTDOWN_TIMEOUT_MS = 5_000;
 const POSIX_BACKEND_TERMINATE_DELAY_MS = 15_000;
 const POSIX_BACKEND_FORCE_KILL_DELAY_MS = 18_000;
 const POSIX_BACKEND_SHUTDOWN_TIMEOUT_MS = 20_000;
-const BACKEND_MAX_OLD_SPACE_ENV_KEYS = ["SYNARA_BACKEND_MAX_OLD_SPACE_MB"] as const;
+const BACKEND_MAX_OLD_SPACE_ENV_KEYS = ["FHRA_BACKEND_MAX_OLD_SPACE_MB"] as const;
 const DESKTOP_UPDATE_ALLOW_PRERELEASE = desktopFlavor === "beta" || desktopFlavor === "remote";
 const BROWSER_PERF_SAMPLE_INTERVAL_MS = 5_000;
 const DESKTOP_MENU_ZOOM_FACTOR_STEP = 1.1;
@@ -606,8 +629,8 @@ const DESKTOP_MENU_ZOOM_FACTOR_STEP = 1.1;
 let desktopMenuAccelerators: DesktopMenuAccelerators = DEFAULT_DESKTOP_MENU_ACCELERATORS;
 const DESKTOP_MENU_MIN_ZOOM_FACTOR = 0.25;
 const DESKTOP_MENU_MAX_ZOOM_FACTOR = 5;
-const SYNARA_BROWSER_LABEL = "Synara browser";
-const browserPerfLoggingEnabled = process.env.SYNARA_BROWSER_PERF === "1";
+const FHRA_BROWSER_LABEL = "Fhra browser";
+const browserPerfLoggingEnabled = process.env.FHRA_BROWSER_PERF === "1";
 
 type DesktopUpdateErrorContext = DesktopUpdateState["errorContext"];
 
@@ -746,7 +769,7 @@ function startBrowserPerformanceLogging(): void {
         name: metric.name,
       }));
 
-    console.info(`[${SYNARA_BROWSER_LABEL} perf]`, {
+    console.info(`[${FHRA_BROWSER_LABEL} perf]`, {
       ...snapshot.counters,
       trackedProcessIds: snapshot.trackedProcessIds,
       processes: processMetrics,
@@ -756,7 +779,7 @@ function startBrowserPerformanceLogging(): void {
 }
 
 async function ensureBrowserHostPipeServer(browserSessionReady?: Promise<void>): Promise<void> {
-  if (browserHostPipeServer || !SYNARA_BROWSER_HOST_PIPE_PATH) {
+  if (browserHostPipeServer || !FHRA_BROWSER_HOST_PIPE_PATH) {
     return;
   }
   const server = new BrowserHostPipeServer(browserManager, {
@@ -1079,7 +1102,7 @@ async function reserveBackendEndpoint(reason: string): Promise<void> {
   backendPort = await reserveLoopbackPort();
   backendHttpUrl = `http://127.0.0.1:${backendPort}`;
   backendWsUrl = `ws://127.0.0.1:${backendPort}/?token=${encodeURIComponent(backendAuthToken)}`;
-  process.env.SYNARA_DESKTOP_WS_URL = backendWsUrl;
+  process.env.FHRA_DESKTOP_WS_URL = backendWsUrl;
   // Push endpoint updates to any open renderer so preload can serve `getWsUrl()`
   // from its cached value without blocking the renderer main thread via sendSync.
   if (app.isReady()) {
@@ -1561,21 +1584,21 @@ function resolveEmbeddedCommitHash(): string | null {
 
   try {
     const raw = FS.readFileSync(packageJsonPath, "utf8");
-    const parsed = JSON.parse(raw) as { synaraCommitHash?: unknown };
-    return normalizeCommitHash(parsed.synaraCommitHash);
+    const parsed = JSON.parse(raw) as { fhraCommitHash?: unknown };
+    return normalizeCommitHash(parsed.fhraCommitHash);
   } catch {
     return null;
   }
 }
 
-declare const __SYNARA_WINDOWS_UPDATER_PUBLISHER__: string;
+declare const __FHRA_WINDOWS_UPDATER_PUBLISHER__: string;
 
 function resolveEmbeddedWindowsPublisherSubjects(): string[] {
   if (!app.isPackaged || process.platform !== "win32") {
     return [];
   }
 
-  const subject = __SYNARA_WINDOWS_UPDATER_PUBLISHER__.trim();
+  const subject = __FHRA_WINDOWS_UPDATER_PUBLISHER__.trim();
   return subject ? [subject] : [];
 }
 
@@ -1584,7 +1607,7 @@ function resolveAboutCommitHash(): string | null {
     return aboutCommitHashCache;
   }
 
-  const envCommitHash = normalizeCommitHash(process.env.SYNARA_COMMIT_HASH);
+  const envCommitHash = normalizeCommitHash(process.env.FHRA_COMMIT_HASH);
   if (envCommitHash) {
     aboutCommitHashCache = envCommitHash;
     return aboutCommitHashCache;
@@ -1626,14 +1649,14 @@ async function requireCurrentDesktopMigrationBundle(): Promise<boolean> {
 }
 
 async function rejectUnverifiableDesktopMigrationBundle(error: unknown): Promise<false> {
-  productAnalytics.trackReliability({ code: "migration.startup_blocked" });
+  trackDiagnosticIssue({ code: "migration.startup_blocked" });
   const message = formatErrorMessage(error);
   writeDesktopLogHeader(`migration bundle source check failed message=${message}`);
   await dialog.showMessageBox({
     type: "error",
-    title: t("desktop:synaraCouldNotVerifyItsServerBuild"),
+    title: t("desktop:fhraCouldNotVerifyItsServerBuild"),
     message: t("desktop:theMigrationSourceCouldNotBeCheckedSafely"),
-    detail: t("desktop:rebuildWithBunRunBuildDesktopBeforeStartingSynara", { value0: message }),
+    detail: t("desktop:rebuildWithBunRunBuildDesktopBeforeStartingFhra", { value0: message }),
     buttons: [t("desktop:quit3")],
     defaultId: 0,
     noLink: true,
@@ -1645,13 +1668,13 @@ async function rejectUnverifiableDesktopMigrationBundle(error: unknown): Promise
 async function rejectDesktopMigrationBundleMismatch(
   mismatch: MigrationRuntimeIdentityMismatch,
 ): Promise<false> {
-  productAnalytics.trackReliability({ code: "migration.startup_blocked" });
+  trackDiagnosticIssue({ code: "migration.startup_blocked" });
   writeDesktopLogHeader(
     `migration bundle source mismatch expected=${mismatch.expectedDigest} actual=${mismatch.actualDigest}`,
   );
   await dialog.showMessageBox({
     type: "error",
-    title: t("desktop:synaraSServerBuildIsStale"),
+    title: t("desktop:fhraSServerBuildIsStale"),
     message: t("desktop:theBuiltMigrationCodeDoesNotMatchThisCheckout"),
     detail: t("desktop:expectedButTheDesktopBundleContainsRebuildWithBun", {
       value0: mismatch.expectedDigest,
@@ -1707,10 +1730,10 @@ async function handleDesktopMigrationRecovery(): Promise<DesktopMigrationRecover
     markerRemains: () => hasPendingDesktopMigrationRecovery(paths),
     choose: async ({ previousFailure }) => {
       await ensureAutoUpdaterConfigured();
-      productAnalytics.trackReliability({
+      trackDiagnosticIssue({
         code: previousFailure === null ? "migration.startup_blocked" : "migration.recovery_failed",
       });
-      // The user is here because Synara cannot open its database, so the
+      // The user is here because Fhra cannot open its database, so the
       // in-app update button is unreachable by definition. A newer build is
       // often the actual fix, and this dialog is the only surface left to
       // offer it from: installing it in place when the updater can reach the
@@ -1737,8 +1760,8 @@ async function handleDesktopMigrationRecovery(): Promise<DesktopMigrationRecover
       ];
       if (canInstallUpdate) {
         choices.push({
-          label: t("desktop:updateSynaraAndRestart"),
-          detail: t("desktop:installTheNewestSynaraReleaseWhichMayAlreadyContain"),
+          label: t("desktop:updateFhraAndRestart"),
+          detail: t("desktop:installTheNewestFhraReleaseWhichMayAlreadyContain"),
           decision: "install-update",
         });
       }
@@ -1749,7 +1772,7 @@ async function handleDesktopMigrationRecovery(): Promise<DesktopMigrationRecover
             value0: t(
               canInstallUpdate
                 ? "desktop:downloadThatRelease"
-                : "desktop:downloadTheLatestSynaraRelease",
+                : "desktop:downloadTheLatestFhraRelease",
             ),
           }),
           decision: "open-release-page",
@@ -1766,16 +1789,16 @@ async function handleDesktopMigrationRecovery(): Promise<DesktopMigrationRecover
         type: previousFailure === null ? "warning" : "error",
         title:
           previousFailure === null
-            ? t("desktop:synaraNeedsToRecoverItsDatabase")
+            ? t("desktop:fhraNeedsToRecoverItsDatabase")
             : restoreFailed
               ? t("desktop:migrationRecoveryFailed")
-              : t("desktop:synaraCouldNotUpdateItself"),
+              : t("desktop:fhraCouldNotUpdateItself"),
         message:
           previousFailure === null
-            ? t("desktop:synaraStoppedADatabaseMigrationBeforeItCouldFinish")
+            ? t("desktop:fhraStoppedADatabaseMigrationBeforeItCouldFinish")
             : restoreFailed
               ? t("desktop:theSavedDatabaseBackupCouldNotBeRestored")
-              : t("desktop:theNewestSynaraReleaseCouldNotBeInstalled"),
+              : t("desktop:theNewestFhraReleaseCouldNotBeInstalled"),
         detail: t("desktop:youCanNoProviderOrChatProcessWillStart", {
           value0: previousFailure === null ? "" : `${previousFailure.message}\n\n`,
           value1: options,
@@ -1862,7 +1885,7 @@ let servedStaticRootCache: ServedStaticRoot | null | undefined;
 // being replaced beneath the running app (Electron caches the header per process,
 // so every later read returns bytes from the wrong offsets). Extract the client
 // to a per-archive snapshot on real disk and serve that instead — both for the
-// synara:// protocol here and, via SYNARA_STATIC_DIR, for the backend's HTTP static
+// fhra:// protocol here and, via FHRA_STATIC_DIR, for the backend's HTTP static
 // route. Memoized so one app run serves one coherent asset generation.
 function resolveServedStaticRoot(): ServedStaticRoot | null {
   if (servedStaticRootCache === undefined) {
@@ -1954,7 +1977,7 @@ function handleFatalStartupError(stage: string, error: unknown): void {
   if (!isQuitting) {
     isQuitting = true;
     dialog.showErrorBox(
-      t("desktop:synaraFailedToStart"),
+      t("desktop:fhraFailedToStart"),
       t("desktop:stage", {
         value0: stage,
         value1: message,
@@ -2102,7 +2125,7 @@ function adjustWindowZoomFromMenu(multiplier: number): void {
 // A configured app-update.yml (or the mock-updates flag) is the prerequisite for any
 // auto-update activity; centralized so the menu and the enable check stay in lockstep.
 function hasConfiguredUpdateFeed(): boolean {
-  return readAppUpdateYml() !== null || Boolean(process.env.SYNARA_DESKTOP_MOCK_UPDATES);
+  return readAppUpdateYml() !== null || Boolean(process.env.FHRA_DESKTOP_MOCK_UPDATES);
 }
 
 function resolveAutoUpdateDisabledReason(): string | null {
@@ -2112,7 +2135,7 @@ function resolveAutoUpdateDisabledReason(): string | null {
     platform: process.platform,
     appImage: process.env.APPIMAGE,
     disabledByEnv:
-      desktopIdentity.usesScriptedUpdates || process.env.SYNARA_DISABLE_AUTO_UPDATE === "1",
+      desktopIdentity.usesScriptedUpdates || process.env.FHRA_DISABLE_AUTO_UPDATE === "1",
     hasUpdateFeedConfig: hasConfiguredUpdateFeed(),
   });
 }
@@ -2144,7 +2167,7 @@ async function checkForUpdatesFromMenu(): Promise<void> {
     void dialog.showMessageBox({
       type: "info",
       title: t("desktop:youReUpToDate"),
-      message: t("desktop:synaraIsCurrentlyTheNewestVersionAvailable", {
+      message: t("desktop:fhraIsCurrentlyTheNewestVersionAvailable", {
         value0: updateState.currentVersion,
       }),
       buttons: [t("desktop:common_ok")],
@@ -2153,7 +2176,7 @@ async function checkForUpdatesFromMenu(): Promise<void> {
     void dialog.showMessageBox({
       type: "info",
       title: t("desktop:updateFound"),
-      message: t("desktop:synaraIsPreparingTheUpdateInTheBackground"),
+      message: t("desktop:fhraIsPreparingTheUpdateInTheBackground"),
       buttons: [t("desktop:common_ok")],
     });
   } else if (updateState.status === "downloaded") {
@@ -2324,22 +2347,22 @@ function resolveNotificationIconPath(): string | null {
     return null;
   }
   if (process.platform === "win32") {
-    return resolveResourcePath("synara.png") ?? resolveIconPath("ico");
+    return resolveResourcePath("fhra.png") ?? resolveIconPath("ico");
   }
-  return resolveResourcePath("synara.png") ?? resolveIconPath("png");
+  return resolveResourcePath("fhra.png") ?? resolveIconPath("png");
 }
 
 let windowMaterialAddon: WindowMaterialAddon | null | undefined;
 function loadWindowMaterialAddon(): WindowMaterialAddon | null {
   if (windowMaterialAddon !== undefined) return windowMaterialAddon;
   const addonPath = app.isPackaged
-    ? Path.resolve(process.resourcesPath, "..", "Frameworks", "synara-window-material.node")
+    ? Path.resolve(process.resourcesPath, "..", "Frameworks", "fhra-window-material.node")
     : Path.resolve(
         __dirname,
         "..",
         ".electron-runtime",
         "window-material",
-        "synara-window-material.node",
+        "fhra-window-material.node",
       );
   try {
     const addonModule: { exports: Partial<WindowMaterialAddon> } = { exports: {} };
@@ -2380,9 +2403,9 @@ const desktopWindowTranslucency = resolveDesktopWindowTranslucency({
 
 function resolveAppSnapHelperPath(): string {
   if (app.isPackaged) {
-    return Path.resolve(process.resourcesPath, "..", "Helpers", "synara-appsnap-helper");
+    return Path.resolve(process.resourcesPath, "..", "Helpers", "fhra-appsnap-helper");
   }
-  return Path.resolve(__dirname, "..", ".electron-runtime", "appsnap", "synara-appsnap-helper");
+  return Path.resolve(__dirname, "..", ".electron-runtime", "appsnap", "fhra-appsnap-helper");
 }
 
 /// The .app bundle that owns this process; the permission guide drags this
@@ -2591,7 +2614,7 @@ function showDesktopNotification(input: {
  * Resolve the Electron userData directory path.
  *
  * Electron derives the default userData path from `productName` in
- * package.json. We override it to a clean lowercase Synara name.
+ * package.json. We override it to a clean lowercase Fhra name.
  */
 function resolveUserDataPath(): string {
   const appDataBase = resolveDesktopAppDataBase();
@@ -2602,7 +2625,7 @@ function resolveUserDataPath(): string {
       packagedFlavor: packagedDesktopFlavor,
       sourceBuildMarker: requestedSourceBuildMarker,
     })
-      ? process.env[SYNARA_DESKTOP_SMOKE_USER_DATA_ENV]
+      ? process.env[FHRA_DESKTOP_SMOKE_USER_DATA_ENV]
       : undefined,
   });
 }
@@ -2610,13 +2633,13 @@ function resolveUserDataPath(): string {
 function repairBrowserProfileBeforeElectronReady(userDataPath: string): void {
   const browserProfileRepair = repairBrowserProfileFromBridgeManifest(userDataPath);
   if (browserProfileRepair.status === "repaired") {
-    console.info("[desktop] Completed Synara browser profile bridge repair", {
+    console.info("[desktop] Completed Fhra browser profile bridge repair", {
       sourcePath: browserProfileRepair.sourcePath,
       targetPath: browserProfileRepair.targetPath,
       copiedEntries: browserProfileRepair.copiedEntries,
     });
   } else if (browserProfileRepair.status === "repair-failed") {
-    console.warn("[desktop] Failed to complete Synara browser profile bridge repair", {
+    console.warn("[desktop] Failed to complete Fhra browser profile bridge repair", {
       sourcePath: browserProfileRepair.sourcePath,
       targetPath: browserProfileRepair.targetPath,
       error: browserProfileRepair.error,
@@ -3179,10 +3202,10 @@ function restartAfterStartupBundleSwap(error: BundleChangedDuringStartupError): 
   void dialog
     .showMessageBox({
       type: "warning",
-      title: t("desktop:synaraNeedsToRestart"),
-      message: t("desktop:synaraChangedWhileItWasOpening"),
+      title: t("desktop:fhraNeedsToRestart"),
+      message: t("desktop:fhraChangedWhileItWasOpening"),
       detail: t("desktop:theCurrentProcessCannotSafelyReadTheReplacedApplication"),
-      buttons: [t("desktop:restartSynara")],
+      buttons: [t("desktop:restartFhra")],
       defaultId: 0,
     })
     .catch(() => undefined)
@@ -3194,7 +3217,7 @@ function restartAfterStartupBundleSwap(error: BundleChangedDuringStartupError): 
 
 // Electron caches the asar header per process, so once app.asar changes on disk
 // (updater retry racing a relaunch, a reinstall, a build copied over the bundle)
-// every archive read in this process — the synara:// protocol, the backend's static
+// every archive read in this process — the fhra:// protocol, the backend's static
 // files, lazily-loaded renderer chunks — resolves to stale offsets and silently
 // returns the wrong bytes. Detect the swap and offer a restart; continuing is
 // never safe.
@@ -3234,8 +3257,8 @@ function startBundleSwapWatcher(): void {
     void dialog
       .showMessageBox({
         type: "warning",
-        title: t("desktop:synaraWasReplacedOnDisk"),
-        message: t("desktop:theInstalledSynaraAppChangedWhileItWasRunning"),
+        title: t("desktop:fhraWasReplacedOnDisk"),
+        message: t("desktop:theInstalledFhraAppChangedWhileItWasRunning"),
         detail: t("desktop:theInterfaceKeepsRunningFromASafeguardedCopyBut"),
         buttons: [t("desktop:restartNow"), t("desktop:later")],
         defaultId: 0,
@@ -3431,7 +3454,7 @@ function processInstallMarkerOnStartup(): void {
   }
 
   automaticUpdateActivitySuppressed = true;
-  const message = t("desktop:synaraRestartedButUpdateWasNotInstalledTryAgain", {
+  const message = t("desktop:fhraRestartedButUpdateWasNotInstalledTryAgain", {
     value0: marker.toVersion,
   });
   setUpdateState(
@@ -3882,7 +3905,7 @@ async function installLatestUpdateForMigrationRecovery(): Promise<string | null>
   }
 
   if (updateState.status === "up-to-date") {
-    return t("desktop:synaraIsAlreadyTheNewestReleaseSoUpdatingCannot", {
+    return t("desktop:fhraIsAlreadyTheNewestReleaseSoUpdatingCannot", {
       version: app.getVersion(),
     });
   }
@@ -4177,7 +4200,7 @@ async function configureAutoUpdater(): Promise<void> {
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
   // The dedicated channel keeps the permanent compatibility release on the
-  // default feed while Synara versions advance independently.
+  // default feed while Fhra versions advance independently.
   autoUpdater.channel = desktopUpdateChannel(desktopFlavor);
   autoUpdater.allowPrerelease = DESKTOP_UPDATE_ALLOW_PRERELEASE;
   autoUpdater.allowDowngrade = false;
@@ -4360,7 +4383,7 @@ function backendCompileCacheDir(): string {
   return resolveBackendCompileCacheDir(STATE_DIR, app.getVersion());
 }
 
-// Builds process-local Node args so provider/tool children do not inherit Synara's heap guard.
+// Builds process-local Node args so provider/tool children do not inherit Fhra's heap guard.
 function backendNodeArgs(): string[] {
   const configuredMaxOldSpaceMb =
     BACKEND_MAX_OLD_SPACE_ENV_KEYS.map((key) => process.env[key]).find(
@@ -4581,7 +4604,7 @@ async function startCuaHost(options?: { readonly deferLifecycle?: boolean }): Pr
   }
 }
 
-declare const __SYNARA_STABLE_ACCOUNT_URL__: string;
+declare const __FHRA_STABLE_ACCOUNT_URL__: string;
 
 function backendEnv(): NodeJS.ProcessEnv {
   const servedStaticRoot = resolveServedStaticRoot();
@@ -4589,19 +4612,19 @@ function backendEnv(): NodeJS.ProcessEnv {
   const migrationDivergenceConsent = migrationConsentHandoff.take();
   const stableAccountUrl =
     app.isPackaged && !isSourceDesktopBuild && desktopFlavor === "production"
-      ? __SYNARA_STABLE_ACCOUNT_URL__
+      ? __FHRA_STABLE_ACCOUNT_URL__
       : "";
   const accountUrl =
-    process.env.SYNARA_ACCOUNT_URL?.trim() || stableAccountUrl || desktopIdentity.defaultAccountUrl;
+    process.env.FHRA_ACCOUNT_URL?.trim() || stableAccountUrl || desktopIdentity.defaultAccountUrl;
   const env: NodeJS.ProcessEnv = {
     ...resolveBrowserHostPipeBackendEnv(
       process.env,
-      browserHostPipeServer ? SYNARA_BROWSER_HOST_PIPE_PATH : null,
+      browserHostPipeServer ? FHRA_BROWSER_HOST_PIPE_PATH : null,
       browserHostPipeServer ? DESKTOP_BROWSER_HOST_CAPABILITY_FD : null,
     ),
     // Point the backend's HTTP static route at the same swap-immune snapshot the
-    // synara:// protocol serves, so both surfaces survive app.asar being replaced.
-    ...(servedStaticRoot?.snapshotted ? { SYNARA_STATIC_DIR: servedStaticRoot.dir } : {}),
+    // fhra:// protocol serves, so both surfaces survive app.asar being replaced.
+    ...(servedStaticRoot?.snapshotted ? { FHRA_STATIC_DIR: servedStaticRoot.dir } : {}),
     ...(app.isPackaged
       ? { [DEVICE_HELPER_SOURCE_DIR_ENV]: Path.join(process.resourcesPath, "device-helper") }
       : {}),
@@ -4612,28 +4635,28 @@ function backendEnv(): NodeJS.ProcessEnv {
       ? { [MIGRATION_DIVERGENCE_CONSENT_ENV]: migrationDivergenceConsent }
       : {}),
     ...(cuaHostEndpoint ? { [CUA_HOST_SOCKET_ENV]: cuaHostEndpoint } : {}),
-    [SYNARA_DESKTOP_BUNDLE_ID_ENV]: desktopIdentity.bundleId,
-    SYNARA_MODE: "desktop",
-    SYNARA_NO_BROWSER: "1",
-    SYNARA_PORT: String(backendPort),
-    SYNARA_HOME: BASE_DIR,
-    SYNARA_AUTH_TOKEN: backendAuthToken,
-    SYNARA_DESKTOP_SHUTDOWN_TOKEN: DESKTOP_BACKEND_SHUTDOWN_TOKEN,
+    [FHRA_DESKTOP_BUNDLE_ID_ENV]: desktopIdentity.bundleId,
+    FHRA_MODE: "desktop",
+    FHRA_NO_BROWSER: "1",
+    FHRA_PORT: String(backendPort),
+    FHRA_HOME: BASE_DIR,
+    FHRA_AUTH_TOKEN: backendAuthToken,
+    FHRA_DESKTOP_SHUTDOWN_TOKEN: DESKTOP_BACKEND_SHUTDOWN_TOKEN,
     // Packaged launches supply their account authority without shell setup.
-    ...(accountUrl ? { SYNARA_ACCOUNT_URL: accountUrl } : {}),
-    ...(stableAccountUrl && process.env.SYNARA_REMOTE_CONNECTIONS === undefined
-      ? { SYNARA_REMOTE_CONNECTIONS: "1" }
+    ...(accountUrl ? { FHRA_ACCOUNT_URL: accountUrl } : {}),
+    ...(stableAccountUrl && process.env.FHRA_REMOTE_CONNECTIONS === undefined
+      ? { FHRA_REMOTE_CONNECTIONS: "1" }
       : {}),
     ...(app.isPackaged
       ? {
-          SYNARA_CLOUDFLARED_PATH: Path.join(
+          FHRA_CLOUDFLARED_PATH: Path.join(
             process.resourcesPath,
             "cloudflared",
             process.platform === "win32" ? "cloudflared.exe" : "cloudflared",
           ),
         }
-      : process.env.SYNARA_CLOUDFLARED_PATH
-        ? { SYNARA_CLOUDFLARED_PATH: process.env.SYNARA_CLOUDFLARED_PATH }
+      : process.env.FHRA_CLOUDFLARED_PATH
+        ? { FHRA_CLOUDFLARED_PATH: process.env.FHRA_CLOUDFLARED_PATH }
         : {}),
   };
   // The backend runs the same login-shell probe at startup and does not begin listening
@@ -4702,7 +4725,7 @@ function backendFailureDialogDetail(reason: string): string {
   const cause = summary.length > 0 ? summary : reason;
   return [
     cause,
-    t("desktop:synaraPausedAutomaticRestartsSoAFailingBackendCan"),
+    t("desktop:fhraPausedAutomaticRestartsSoAFailingBackendCan"),
     t("desktop:logFile", { value0: Path.join(LOG_DIR, BACKEND_LOG_FILE_NAME) }),
   ].join("\n\n");
 }
@@ -4731,8 +4754,8 @@ function presentBackendStartupGiveUp(reason: string): void {
     for (;;) {
       const result = await dialog.showMessageBox({
         type: "error",
-        title: t("desktop:synaraSBackendDidnTStart"),
-        message: t("desktop:synaraSBackendFailedToStartTimesInA", {
+        title: t("desktop:fhraSBackendDidnTStart"),
+        message: t("desktop:fhraSBackendFailedToStartTimesInA", {
           value0: BACKEND_MAX_CONSECUTIVE_START_FAILURES,
         }),
         detail,
@@ -4770,7 +4793,7 @@ function schemaTooNewRestoreDetail(
   restoreCandidate: ReturnType<typeof resolveDesktopMigrationRestoreCandidate>,
 ): string {
   if (restoreCandidate) {
-    return t("desktop:synaraVerifiedTheExactPreMigrationBackupAtIts", {
+    return t("desktop:fhraVerifiedTheExactPreMigrationBackupAtIts", {
       value0: restoreCandidate.backupPath,
       value1: restoreCandidate.backupMigrationId,
     });
@@ -4808,8 +4831,7 @@ async function handleDesktopSchemaTooNewRecovery(
     choose: async ({ previousFailure }) => {
       await ensureAutoUpdaterConfigured();
       const restoreFailed = previousFailure?.attempt === "restore";
-      if (previousFailure !== null)
-        productAnalytics.trackReliability({ code: "migration.recovery_failed" });
+      if (previousFailure !== null) trackDiagnosticIssue({ code: "migration.recovery_failed" });
       const canInstallUpdate = canInstallUpdateFromRecovery();
       const releaseUrl = updateState.releaseUrl;
       const choices: Array<{
@@ -4826,7 +4848,7 @@ async function handleDesktopSchemaTooNewRecovery(
         });
       }
       if (canInstallUpdate) {
-        choices.push({ label: t("desktop:updateSynaraAndRestart"), decision: "install-update" });
+        choices.push({ label: t("desktop:updateFhraAndRestart"), decision: "install-update" });
       }
       if (releaseUrl !== null) {
         choices.push({ label: t("desktop:downloadLatestRelease"), decision: "open-release-page" });
@@ -4841,10 +4863,10 @@ async function handleDesktopSchemaTooNewRecovery(
           type: previousFailure === null ? "warning" : "error",
           title:
             previousFailure === null
-              ? t("desktop:thisDatabaseIsNewerThanSynara")
+              ? t("desktop:thisDatabaseIsNewerThanFhra")
               : restoreFailed
                 ? t("desktop:databaseRestoreFailed")
-                : t("desktop:synaraCouldNotUpdateItself"),
+                : t("desktop:fhraCouldNotUpdateItself"),
           message:
             previousFailure === null
               ? t("desktop:databaseMigrationIsNewerThanThisBuildSupports", {
@@ -4853,7 +4875,7 @@ async function handleDesktopSchemaTooNewRecovery(
                 })
               : restoreFailed
                 ? t("desktop:theVerifiedDatabaseBackupCouldNotBeRestored")
-                : t("desktop:theNewestSynaraReleaseCouldNotBeInstalled"),
+                : t("desktop:theNewestFhraReleaseCouldNotBeInstalled"),
           detail: t("desktop:theBackendAndProviderProcessesWillRemainStoppedUntil", {
             value0: previousFailure === null ? "" : `${previousFailure.message}\n\n`,
             value1: schemaTooNewRestoreDetail(block, restoreCandidate),
@@ -4901,7 +4923,7 @@ async function handleDesktopSchemaTooNewRecovery(
 function handleBackendStartupBlock(block: BackendStartupBlock): void {
   if (isQuitting || backendLifecycleDialogInFlight) return;
   if (block.kind.startsWith("migration-"))
-    productAnalytics.trackReliability({ code: "migration.startup_blocked" });
+    trackDiagnosticIssue({ code: "migration.startup_blocked" });
 
   const diagnosticId =
     betaDiagnostics?.trackIssue("main", {
@@ -4938,20 +4960,20 @@ function handleBackendStartupBlock(block: BackendStartupBlock): void {
             type: "error",
             title:
               previousFailure === null
-                ? t("desktop:synaraCouldNotVerifyMigrationRecovery")
-                : t("desktop:synaraCouldNotUpdateItself"),
+                ? t("desktop:fhraCouldNotVerifyMigrationRecovery")
+                : t("desktop:fhraCouldNotUpdateItself"),
             message:
               previousFailure === null
                 ? t("desktop:theBackendStoppedForDatabaseSafetyButItsRecovery")
-                : t("desktop:theNewestSynaraReleaseCouldNotBeInstalled"),
-            detail: t("desktop:synaraWillKeepTheBackendAndProviderProcessesStopped", {
+                : t("desktop:theNewestFhraReleaseCouldNotBeInstalled"),
+            detail: t("desktop:fhraWillKeepTheBackendAndProviderProcessesStopped", {
               value0: previousFailure === null ? "" : `${previousFailure.message}\n\n`,
             }),
             buttons: choices.map((choice) =>
               t(
                 {
                   restore: "desktop:restoreBackupAndRestart",
-                  "install-update": "desktop:updateSynaraAndRestart",
+                  "install-update": "desktop:updateFhraAndRestart",
                   "open-release-page": "desktop:downloadLatestRelease",
                   "open-logs": "desktop:openLogs",
                   quit: "desktop:quit3",
@@ -4985,7 +5007,7 @@ function handleBackendStartupBlock(block: BackendStartupBlock): void {
       const challenge = block.challenge;
       const result = await showBlockDialog({
         type: "warning",
-        title: t("desktop:synaraFoundADifferentDatabaseMigrationHistory"),
+        title: t("desktop:fhraFoundADifferentDatabaseMigrationHistory"),
         message: t("desktop:migrationDoesNotMatchThisBuild", {
           value0: challenge.firstDivergedId,
         }),
@@ -5014,11 +5036,11 @@ function handleBackendStartupBlock(block: BackendStartupBlock): void {
     if (block.kind === "migration-runtime-identity-mismatch") {
       await showBlockDialog({
         type: "error",
-        title: t("desktop:synaraSServerBuildDoesNotMatch"),
+        title: t("desktop:fhraSServerBuildDoesNotMatch"),
         message: t("desktop:theDesktopAndServerMigrationCodeCameFromDifferent"),
         detail: app.isPackaged
-          ? t("desktop:updateOrReinstallSynaraBeforeStartingItAgainThe")
-          : t("desktop:rebuildWithBunRunBuildDesktopBeforeStartingSynara2"),
+          ? t("desktop:updateOrReinstallFhraBeforeStartingItAgainThe")
+          : t("desktop:rebuildWithBunRunBuildDesktopBeforeStartingFhra2"),
         buttons: [t("desktop:quit3")],
         defaultId: 0,
         noLink: true,
@@ -5030,9 +5052,9 @@ function handleBackendStartupBlock(block: BackendStartupBlock): void {
     if (block.kind === "migration-recovery-required") {
       const result = await showBlockDialog({
         type: "warning",
-        title: t("desktop:synaraNeedsToRecoverItsDatabase"),
+        title: t("desktop:fhraNeedsToRecoverItsDatabase"),
         message: t("desktop:aDatabaseMigrationDidNotFinishSafely"),
-        detail: t("desktop:restartSynaraToOpenTheVerifiedBackupRecoveryFlow"),
+        detail: t("desktop:restartFhraToOpenTheVerifiedBackupRecoveryFlow"),
         buttons: [t("desktop:restartAndRecover"), t("desktop:quit3")],
         defaultId: 0,
         cancelId: 1,
@@ -5049,8 +5071,8 @@ function handleBackendStartupBlock(block: BackendStartupBlock): void {
 
     const processDetail =
       block.ownerPid === null
-        ? t("desktop:synaraCouldNotVerifyTheDatabaseLockTheLock")
-        : t("desktop:anotherSynaraServerProcessIsAlreadyUsingThisDatabase", {
+        ? t("desktop:fhraCouldNotVerifyTheDatabaseLockTheLock")
+        : t("desktop:anotherFhraServerProcessIsAlreadyUsingThisDatabase", {
             value0: block.ownerPid,
           });
     for (;;) {
@@ -5058,13 +5080,13 @@ function handleBackendStartupBlock(block: BackendStartupBlock): void {
         type: "warning",
         title:
           block.ownerPid === null
-            ? t("desktop:synaraCouldNotVerifyDatabaseOwnership")
-            : t("desktop:synaraIsAlreadyRunningElsewhere"),
+            ? t("desktop:fhraCouldNotVerifyDatabaseOwnership")
+            : t("desktop:fhraIsAlreadyRunningElsewhere"),
         message:
           block.ownerPid === null
-            ? t("desktop:synaraCouldNotSafelyOpenYourLocalData")
-            : t("desktop:yourLocalSynaraDataIsInUseByAnother"),
-        detail: t("desktop:closeAnyOtherSynaraAppOrDevelopmentServerUsing", {
+            ? t("desktop:fhraCouldNotSafelyOpenYourLocalData")
+            : t("desktop:yourLocalFhraDataIsInUseByAnother"),
+        detail: t("desktop:closeAnyOtherFhraAppOrDevelopmentServerUsing", {
           value0: processDetail,
           value1: Path.join(LOG_DIR, BACKEND_LOG_FILE_NAME),
         }),
@@ -5189,8 +5211,8 @@ function startBackend(trigger: BackendStartTrigger = "lifecycle"): void {
       // workers keep DNS and crypto, and so remote authorization, moving meanwhile.
       UV_THREADPOOL_SIZE: process.env.UV_THREADPOOL_SIZE || "16",
       ELECTRON_RUN_AS_NODE: "1",
-      SYNARA_SERVER_ENTRY: backendEntry,
-      SYNARA_DESKTOP_PARENT_STDIN: "1",
+      FHRA_SERVER_ENTRY: backendEntry,
+      FHRA_DESKTOP_PARENT_STDIN: "1",
       [DESKTOP_UPDATE_IPC_ENV]: supportsDesktopUpdateControl(app.isPackaged, process.platform)
         ? "1"
         : "0",
@@ -5226,14 +5248,14 @@ function startBackend(trigger: BackendStartTrigger = "lifecycle"): void {
       backendProcess === child &&
       message !== null &&
       typeof message === "object" &&
-      (message as { readonly type?: unknown }).type === "synara:server:startup-ready"
+      (message as { readonly type?: unknown }).type === "fhra:server:startup-ready"
     ) {
       listeningDetector.markReady();
     }
   });
   let backendReachedReadiness = false;
   attachBackendReliability(child, {
-    report: (issue) => productAnalytics.trackReliability(issue),
+    report: (issue) => trackDiagnosticIssue(issue),
   });
   attachDesktopUpdateControl(child, {
     isPackaged: app.isPackaged,
@@ -5328,7 +5350,7 @@ function startBackend(trigger: BackendStartTrigger = "lifecycle"): void {
   });
 
   child.on("error", (error) => {
-    if (!isQuitting) productAnalytics.trackReliability({ code: "backend.spawn_failed" });
+    if (!isQuitting) trackDiagnosticIssue({ code: "backend.spawn_failed" });
     startupHealthMonitor.abort();
     if (backendListeningDetector === listeningDetector) {
       listeningDetector.fail(error);
@@ -5370,8 +5392,7 @@ function startBackend(trigger: BackendStartTrigger = "lifecycle"): void {
       const reason = `code=${code ?? "null"} signal=${signal ?? "null"}`;
       lastBackendFailureDetail = outputTailDetector.read();
       if (!expectedExit) {
-        productAnalytics.track({ event: "app.crash", outcome: "failed" });
-        productAnalytics.trackReliability({
+        trackDiagnosticIssue({
           code: backendReachedReadiness ? "backend.exit_after_ready" : "backend.exit_before_ready",
         });
         trackBetaDiagnostics("app.child-process-crash", {
@@ -5522,7 +5543,8 @@ async function shutdownDesktopRuntime(reason: string): Promise<void> {
         trackBetaDiagnostics("app.exit", { kind: "lifecycle" });
         await betaDiagnostics.dispose().catch(() => undefined);
       }
-      productAnalytics.dispose();
+      reliabilityReporter?.dispose();
+      diagnosticsConsent?.dispose();
       desktopShutdownComplete = true;
       writeDesktopLogHeader(`${reason} shutdown complete`);
       // Release the persistent log descriptors. close() is idempotent and a
@@ -5662,9 +5684,13 @@ function requestGracefulAppQuit(reason: string): void {
 }
 
 function registerIpcHandlers(waitForBrowserSessionReady?: () => Promise<void>): void {
-  const storageSnapshotPath = resolveSynaraStorageSnapshotPath(app.getPath("userData"));
+  const storageSnapshotPath = resolveFhraStorageSnapshotPath(app.getPath("userData"));
 
-  attachProductAnalyticsIpc(productAnalytics, () => mainWindow?.webContents ?? null);
+  attachDiagnosticsIpc(
+    diagnosticsConsent,
+    reliabilityReporter,
+    () => mainWindow?.webContents ?? null,
+  );
 
   ipcMain.removeAllListeners(IPC.betaDiagnostics.enabled);
   ipcMain.on(IPC.betaDiagnostics.enabled, (event: IpcMainEvent) => {
@@ -5682,12 +5708,12 @@ function registerIpcHandlers(waitForBrowserSessionReady?: () => Promise<void>): 
 
   ipcMain.removeAllListeners(IPC.storageMigration.read);
   ipcMain.on(IPC.storageMigration.read, (event: IpcMainEvent) => {
-    event.returnValue = readSynaraStorageSnapshot(storageSnapshotPath);
+    event.returnValue = readFhraStorageSnapshot(storageSnapshotPath);
   });
 
   ipcMain.removeHandler(IPC.storageMigration.acknowledge);
   ipcMain.handle(IPC.storageMigration.acknowledge, async () => {
-    await acknowledgeSynaraStorageSnapshot(storageSnapshotPath);
+    await acknowledgeFhraStorageSnapshot(storageSnapshotPath);
   });
 
   ipcMain.removeAllListeners(IPC.wsUrl);
@@ -6119,10 +6145,10 @@ function registerIpcHandlers(waitForBrowserSessionReady?: () => Promise<void>): 
     homeDir: OS.homedir(),
     betaHomeDir: resolveBetaHomeDir(),
     flavor: desktopFlavor === "development" ? "production" : desktopFlavor,
-    feedUrlOverride: process.env.SYNARA_BETA_FEED_URL,
-    installDirOverride: process.env.SYNARA_BETA_INSTALL_DIR,
+    feedUrlOverride: process.env.FHRA_BETA_FEED_URL,
+    installDirOverride: process.env.FHRA_BETA_INSTALL_DIR,
     expectedTeamId: ownAppTeamId(),
-    betaUserDataDir: process.env.SYNARA_BETA_USER_DATA,
+    betaUserDataDir: process.env.FHRA_BETA_USER_DATA,
     stableExecutablePath: desktopFlavor === "production" ? process.execPath : undefined,
     stableHomeDir: desktopFlavor === "production" ? BASE_DIR : undefined,
     canTrashOwnBundle: isTrashableBetaBundle(),
@@ -6155,7 +6181,7 @@ function registerIpcHandlers(waitForBrowserSessionReady?: () => Promise<void>): 
         return {
           ok: false,
           error: "internal" as const,
-          message: t("desktop:synaraIsOpenButSynaraBetaCouldNotBe", {
+          message: t("desktop:fhraIsOpenButFhraBetaCouldNotBe", {
             value0: formatErrorMessage(error),
           }),
         };
@@ -6287,7 +6313,7 @@ function registerIpcHandlers(waitForBrowserSessionReady?: () => Promise<void>): 
             "Secure browser session persistence failed.",
           ];
           console.warn(
-            "[Synara browser]",
+            "[Fhra browser]",
             error instanceof Error && allowed.includes(error.message)
               ? error.message
               : "Browser session checkpoint failed.",
@@ -6355,7 +6381,7 @@ function getTitleBarOptions(): BrowserWindowConstructorOptions {
   if (process.platform === "darwin") {
     return {
       titleBarStyle: "hiddenInset",
-      // Derived from the shared chat-surface header geometry (@synara/shared/desktopChrome)
+      // Derived from the shared chat-surface header geometry (@fhra/shared/desktopChrome)
       // so the native lights and the renderer's leading toggle/arrow controls always share
       // the same vertical center. Tune the height/radius there, never the raw px here.
       trafficLightPosition: getMacTrafficLightPosition(),
@@ -6438,7 +6464,7 @@ function createWindow(): BrowserWindow {
       windowTranslucency: desktopWindowTranslucency ?? null,
       betaDiagnosticsEnabled: betaDiagnostics !== null,
       hasStorageMigrationSnapshot: FS.existsSync(
-        resolveSynaraStorageSnapshotPath(app.getPath("userData")),
+        resolveFhraStorageSnapshotPath(app.getPath("userData")),
       ),
     }),
     "utf8",
@@ -6455,7 +6481,7 @@ function createWindow(): BrowserWindow {
     ...getWindowMaterialOptions(),
     webPreferences: {
       preload: Path.join(__dirname, "preload.js"),
-      additionalArguments: [`--synara-boot-config=${preloadBootConfig}`],
+      additionalArguments: [`--fhra-boot-config=${preloadBootConfig}`],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -6658,8 +6684,7 @@ function attachRendererCrashRecovery(window: BrowserWindow): void {
     const quitAskPending = runningChatsQuitGuard.hasPendingAsk();
     runningChatsQuitGuard.allowPending();
     if (!isQuitting && ["crashed", "oom", "abnormal-exit"].includes(details.reason)) {
-      productAnalytics.track({ event: "app.crash", outcome: "failed" });
-      productAnalytics.trackReliability({ code: "app.renderer_crashed" });
+      trackDiagnosticIssue({ code: "app.renderer_crashed" });
     }
     // A pending quit ask has not started shutdown: an unexpected crash while
     // that ask is open still belongs in diagnostics, even though recovery quits.
@@ -6729,13 +6754,13 @@ function presentRendererCrashRecovery(
 
   const message =
     response.cause === "reload-budget-exhausted"
-      ? t("desktop:synaraSWindowCrashedTimesInARow", { value0: response.crashes })
-      : t("desktop:synaraSWindowStoppedUnexpectedly");
+      ? t("desktop:fhraSWindowCrashedTimesInARow", { value0: response.crashes })
+      : t("desktop:fhraSWindowStoppedUnexpectedly");
   const detail = [
     t("desktop:theWindowSRendererProcessExited", { reason }),
     response.cause === "reload-budget-exhausted"
-      ? t("desktop:synaraPausedAutomaticReloadsSoARepeatingCrashCan")
-      : t("desktop:thisExitReasonRepeatsOnReloadSoSynaraDid"),
+      ? t("desktop:fhraPausedAutomaticReloadsSoARepeatingCrashCan")
+      : t("desktop:thisExitReasonRepeatsOnReloadSoFhraDid"),
     t("desktop:logFile", { value0: Path.join(LOG_DIR, DESKTOP_LOG_FILE_NAME) }),
   ].join("\n\n");
 
@@ -6743,7 +6768,7 @@ function presentRendererCrashRecovery(
     for (;;) {
       const result = await dialog.showMessageBox({
         type: "error",
-        title: t("desktop:synaraSWindowStopped"),
+        title: t("desktop:fhraSWindowStopped"),
         message,
         detail,
         buttons: [t("desktop:panel_reload"), t("desktop:openLogs"), t("desktop:quit3")],
@@ -6789,7 +6814,7 @@ function configureMediaPermissions(): void {
     },
     {
       // Browser pages are untrusted web origins. They must never inherit the
-      // microphone grant used by Synara's own voice-composer renderer.
+      // microphone grant used by Fhra's own voice-composer renderer.
       targetSession: session.fromPartition(BROWSER_SESSION_PARTITION),
       trustedRequester: () => null,
     },
@@ -6889,8 +6914,8 @@ async function runBrowserSessionOperation(
   } catch {
     console.warn(
       operation === "initialize"
-        ? "[Synara browser] Secure session restoration did not complete."
-        : "[Synara browser] Could not save session cookies for the next launch.",
+        ? "[Fhra browser] Secure session restoration did not complete."
+        : "[Fhra browser] Could not save session cookies for the next launch.",
     );
   } finally {
     clearTimeout(timer);
@@ -6901,7 +6926,7 @@ let deferredStartupWorkStarted = false;
 
 // Schedules non-critical desktop setup after the renderer has received its initial
 // static assets so Menu.setApplicationMenu (~33 ms) and Undici (~40 ms) do not
-// contend with synara://app protocol responses during first paint.
+// contend with fhra://app protocol responses during first paint.
 function scheduleDeferredDesktopStartupWork(): void {
   if (deferredStartupWorkStarted || isQuitting) {
     return;
@@ -6965,8 +6990,7 @@ function startDesktopShellSetup(): void {
   void ensureDesktopHttpRuntime()
     .then(() => {
       if (isQuitting) return;
-      productAnalytics.start();
-      productAnalytics.track({ event: "app.open", outcome: "succeeded" });
+      reliabilityReporter?.start();
       if (betaDiagnostics) {
         betaDiagnostics.start();
         const previousLaunchVersion = parseLastLaunchVersion(readLaunchVersionRecordContents());
@@ -7030,7 +7054,7 @@ function startEarlyBackendIfEligible(): void {
   earlyBackendPreparedPromise = Promise.all([
     reserveBackendEndpoint("early-bootstrap"),
     ensureBrowserHostPipeServer(deferredBrowserToolsReady).catch((error) => {
-      console.warn("[Synara browser] Failed to start browser host pipe", error);
+      console.warn("[Fhra browser] Failed to start browser host pipe", error);
     }),
     startCuaHost({ deferLifecycle: true }),
   ])
@@ -7108,7 +7132,7 @@ async function bootstrap(browserNetworkGuardReady: Promise<void>): Promise<void>
     await Promise.all([
       reserveBackendEndpoint("bootstrap"),
       ensureBrowserHostPipeServer(browserToolsReady).catch((error) => {
-        console.warn("[Synara browser] Failed to start browser host pipe", error);
+        console.warn("[Fhra browser] Failed to start browser host pipe", error);
       }),
       startCuaHost(),
     ]);
@@ -7253,14 +7277,6 @@ if (hasSingleInstanceLock) {
       });
       await browserNetworkGuardReady;
       writeDesktopLogHeader("app ready");
-      productAnalytics.track({
-        event: "performance.startup",
-        outcome: "succeeded",
-        durationMs: Math.min(
-          86_400_000,
-          Math.round(performance.now() - PRODUCT_ANALYTICS_STARTUP_AT),
-        ),
-      });
 
       app.on("browser-window-blur", () => {
         markDesktopAppBackgrounded();

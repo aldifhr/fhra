@@ -7,7 +7,7 @@ import {
   type OrchestrationSession,
   type OrchestrationThreadShell,
   type ProviderSession,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -47,7 +47,7 @@ function threadShell(overrides: Partial<OrchestrationThreadShell> = {}): Orchest
     subagentNickname: null,
     subagentRole: null,
     forkSourceThreadId: null,
-    sidechatSourceThreadId: null,
+
     lastKnownPr: null,
     latestTurn: {
       turnId: OLD_TURN_ID,
@@ -608,7 +608,7 @@ describe("planProviderRuntimeReconciliation", () => {
           id: "provider-runtime-reconcile:activity",
           tone: "info",
           kind: "provider.runtime.reconciled",
-          summary: "Synara recovered a stale running state",
+          summary: "Fhra recovered a stale running state",
           payload: {
             provider: plan.provider,
             action: plan.action,

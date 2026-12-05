@@ -6,6 +6,7 @@ import {
 } from "~/lib/hosts/automationWorkspace";
 import { readWorkspaceFrame, workspaceRoute } from "~/lib/hosts/workspaceFrame";
 import { readWorkspaceSessions } from "~/lib/hosts/workspaceSessions";
+import { useSettingsDialogStore } from "../../settingsDialogStore";
 import { ComputerPicker, useWorkspaceComputers } from "../hosts/ComputerPicker";
 import { toastManager } from "../ui/toast";
 
@@ -73,7 +74,7 @@ export function AutomationComputerPicker({
       disabled={disabled}
       purpose="Run on"
       onChange={select}
-      onManage={() => navigate("/settings?section=connections")}
+      onManage={() => useSettingsDialogStore.getState().openSettings({ section: "computer" })}
     />
   );
 }

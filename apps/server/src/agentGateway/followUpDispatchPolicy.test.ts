@@ -1,4 +1,4 @@
-import { ThreadId, TurnId } from "@synara/contracts";
+import { ThreadId, TurnId } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
 
 import { resolveFollowUpDispatchMode } from "./followUpDispatchPolicy.ts";

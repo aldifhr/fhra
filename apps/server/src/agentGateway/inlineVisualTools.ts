@@ -1,5 +1,5 @@
 // FILE: inlineVisualTools.ts
-// Purpose: The `synara_show_visual` gateway tool: an agent publishes a visual into its own
+// Purpose: The `fhra_show_visual` gateway tool: an agent publishes a visual into its own
 //          running turn, shown inline above its final reply. Usually a component spec the
 //          app draws natively; a self-contained HTML document for anything the spec can't express.
 // Layer: Agent Gateway tool (provider-neutral; every provider with the thread-scoped gateway)
@@ -22,8 +22,8 @@ import {
   type InlineVisualActivityPayload,
   type InlineVisualBlock,
   type InlineVisualFormat,
-} from "@synara/contracts";
-import { compileInlineVisualFormula } from "@synara/shared/inlineVisualFormula";
+} from "@fhra/contracts";
+import { compileInlineVisualFormula } from "@fhra/shared/inlineVisualFormula";
 import { Effect, Schema, Semaphore } from "effect";
 
 import { writeInlineVisual } from "../inlineVisualStore.ts";
@@ -53,6 +53,7 @@ const DESCRIPTION = [
     "compare {options:[{title, subtitle?, highlight?, points:[{label, value}]}]} 2-4 options side by side; use the same point labels in each and highlight the recommended one. " +
     "calculator {title?, inputs:[{id, label, value, min?, max?, step?, unit?}], outputs:[{id?, label, formula, prefix?, unit?, decimals?, emphasis?}]} live results as the reader edits inputs; formulas use input ids and the ids of outputs above them, + - * / % ^, parentheses, and min max round floor ceil abs sqrt. " +
     "choices {prompt?, options:[{label, description?, message?}]} 1-6 next steps; a click sends message (default label) as the reader's next message. " +
+    "design-options {prompt?, options:[{label, title, description?, layout, highlight?, message?}]} 2-4 labelled design variants drawn as small landing-page wireframes; layout is centered, split, editorial, or bento, labels are short like A, B, C, and a click sends message (default label). Use it for layout or landing-page recommendations instead of a compare block. " +
     "tabs {tabs:[{label, blocks:[...]}]} 2-6 views of the same subject; tabs hold any block except tabs.",
   "tone is neutral, accent, success, warning, or danger: accent marks the one thing that matters, the rest are statuses. Keep labels short, put units in unit instead of every value, and order blocks as the reader should read them: the answer first, then detail.",
   // The HTML fallback.
@@ -190,6 +191,18 @@ function readSpecBlocks(raw: unknown): ReadonlyArray<InlineVisualBlock> {
         });
         break;
       }
+      case "design-options": {
+        const labels = new Set<string>();
+        for (const option of block.options) {
+          const label = option.label.trim().toLowerCase();
+          if (labels.has(label)) fail(`label "${option.label}" is used twice`);
+          labels.add(label);
+        }
+        if (block.options.filter((option) => option.highlight === true).length > 1) {
+          fail("more than one option is highlighted");
+        }
+        break;
+      }
       case "tabs":
         block.tabs.forEach((tab, tabIndex) =>
           tab.blocks.forEach((child, index) =>
@@ -232,6 +245,8 @@ function estimateSpecHeight(blocks: ReadonlyArray<InlineVisualBlock>): number {
         return titled + 32 + block.inputs.length * 52 + block.outputs.length * 32;
       case "choices":
         return (block.prompt ? 28 : 0) + block.options.length * 36;
+      case "design-options":
+        return (block.prompt ? 28 : 0) + 150;
       case "tabs":
         return (
           44 +

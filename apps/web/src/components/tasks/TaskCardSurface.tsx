@@ -5,7 +5,7 @@
 // Layer: Tasks UI component
 // Exports: useTaskSelection, TaskCardSurface, TaskSelection
 
-import type { TodoDueDate, TodoId } from "@synara/contracts";
+import type { ProjectId, TodoDueDate, TodoId } from "@fhra/contracts";
 import { useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -43,7 +43,7 @@ export function useTaskSelection(
     addTask: (
       title: string,
       { open, onError }: { open: boolean; onError: () => void },
-      defaults: { dueDate?: TodoDueDate } = {},
+      defaults: { dueDate?: TodoDueDate; projectId?: ProjectId } = {},
     ) => {
       const id = newTodoId();
       createTodo(

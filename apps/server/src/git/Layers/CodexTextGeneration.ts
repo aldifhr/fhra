@@ -21,10 +21,10 @@ import { ChildProcessSpawner } from "effect/unstable/process";
 import {
   DEFAULT_GIT_TEXT_GENERATION_MODEL,
   DEFAULT_GIT_TEXT_GENERATION_REASONING_EFFORT,
-} from "@synara/contracts";
-import { sanitizeGeneratedThreadTitle } from "@synara/shared/chatThreads";
-import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@synara/shared/git";
-import { getModelSelectionStringOptionValue } from "@synara/shared/model";
+} from "@fhra/contracts";
+import { sanitizeGeneratedThreadTitle } from "@fhra/shared/chatThreads";
+import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@fhra/shared/git";
+import { getModelSelectionStringOptionValue } from "@fhra/shared/model";
 
 import {
   hydrateCodexProviderCredentialEnvironment,
@@ -121,7 +121,7 @@ function minimumCodexAuthValidityMs(timing: CodexTextGenerationTiming): number {
 class CodexTextGenerationTimingConfig extends ServiceMap.Service<
   CodexTextGenerationTimingConfig,
   CodexTextGenerationTiming
->()("synara/git/CodexTextGenerationTimingConfig") {}
+>()("fhra/git/CodexTextGenerationTimingConfig") {}
 
 export function codexTextGenerationPlatformError(
   platform: NodeJS.Platform,
@@ -447,7 +447,7 @@ const makeCodexTextGeneration = Effect.gen(function* () {
     return Effect.gen(function* () {
       const homePath = yield* acquireSecureTempDirectory({
         directory: tempDir(),
-        prefix: "synara-codex-text-home-",
+        prefix: "fhra-codex-text-home-",
       }).pipe(
         Effect.mapError(
           (cause) =>
@@ -642,7 +642,7 @@ const makeCodexTextGeneration = Effect.gen(function* () {
         });
         const schemaPath = yield* acquireSecureTempFile({
           directory: tempDir(),
-          prefix: "synara-codex-schema-",
+          prefix: "fhra-codex-schema-",
           content: JSON.stringify(toJsonSchemaObject(outputSchemaJson)),
         }).pipe(
           Effect.mapError(
@@ -656,7 +656,7 @@ const makeCodexTextGeneration = Effect.gen(function* () {
         );
         const outputPath = yield* acquireSecureTempFile({
           directory: tempDir(),
-          prefix: "synara-codex-output-",
+          prefix: "fhra-codex-output-",
           content: "",
         }).pipe(
           Effect.mapError(

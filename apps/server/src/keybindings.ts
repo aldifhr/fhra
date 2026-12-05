@@ -17,7 +17,7 @@ import {
   UNASSIGNED_KEYBINDING_KEY,
   type ServerConfigIssue,
   type ServerKeybindingEdit,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Mutable } from "effect/Types";
 import {
   Array,
@@ -48,7 +48,7 @@ import {
   isUnassignedKeybindingRule,
   keybindingRuleIdentity,
   parseKeybindingShortcut,
-} from "@synara/shared/keybindingRules";
+} from "@fhra/shared/keybindingRules";
 import { writeFileStringAtomically } from "./atomicWrite";
 import { ServerConfig } from "./config";
 
@@ -140,7 +140,6 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "ctrl+1", command: "terminal.workspace.terminal", when: "terminalWorkspaceOpen" },
   { key: "ctrl+2", command: "terminal.workspace.chat", when: "terminalWorkspaceOpen" },
   { key: "mod+shift+b", command: "browser.toggle", when: "!terminalFocus" },
-  { key: "mod+alt+s", command: "sidechat.toggle", when: "!terminalFocus || isMac" },
   { key: "mod+d", command: "diff.toggle", when: "!terminalFocus" },
   { key: "alt+arrowdown", command: "diff.change.next", when: "!terminalFocus" },
   { key: "alt+arrowup", command: "diff.change.previous", when: "!terminalFocus" },
@@ -1057,7 +1056,7 @@ export interface KeybindingsShape {
  * Keybindings - Service tag for keybinding configuration operations.
  */
 export class Keybindings extends ServiceMap.Service<Keybindings, KeybindingsShape>()(
-  "synara/keybindings",
+  "fhra/keybindings",
 ) {}
 
 const makeKeybindings = Effect.gen(function* () {

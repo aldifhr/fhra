@@ -131,7 +131,7 @@ const ServerProviderStatusWire = Schema.Struct({
       status: Schema.Literals(["unknown", "current", "behind_latest"]),
       currentVersion: Schema.NullOr(TrimmedNonEmptyString),
       latestVersion: Schema.NullOr(TrimmedNonEmptyString),
-      // False when Synara has no registry to learn the latest version from (a
+      // False when Fhra has no registry to learn the latest version from (a
       // self-updating CLI like `cursor-agent`), so `status` can never leave
       // "unknown" no matter how current the install is. Absent on older servers,
       // where callers must assume a source exists and keep the legacy behavior.
@@ -226,16 +226,6 @@ export type ServerProviderUpdateState = NonNullable<ServerProviderStatus["update
 
 const ServerProviderStatuses = Schema.Array(ServerProviderStatus);
 
-/**
- * Whether this host serves the design canvas: "granted" with a confirmed Synara Pro
- * subscription (or a development opt-in), "locked" otherwise. The server decides and
- * refuses every canvas RPC while locked; clients only choose what to show.
- */
-export const ServerDesignCanvasAccess = Schema.Struct({
-  access: Schema.Literals(["granted", "locked"]),
-});
-export type ServerDesignCanvasAccess = typeof ServerDesignCanvasAccess.Type;
-
 export const ServerConfig = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   homeDir: Schema.optional(TrimmedNonEmptyString),
@@ -251,8 +241,6 @@ export const ServerConfig = Schema.Struct({
   issues: ServerConfigIssues,
   providers: ServerProviderStatuses,
   availableEditors: Schema.Array(EditorId),
-  /** Absent from servers older than the Pro gate; clients treat absence as locked. */
-  designCanvas: Schema.optional(ServerDesignCanvasAccess),
 });
 export type ServerConfig = typeof ServerConfig.Type;
 
@@ -641,8 +629,6 @@ export type ServerEditKeybindingsResult = typeof ServerEditKeybindingsResult.Typ
 export const ServerConfigUpdatedPayload = Schema.Struct({
   issues: ServerConfigIssues,
   providers: ServerProviderStatuses,
-  /** Present when the update is a design canvas access change; clients refetch the config. */
-  designCanvas: Schema.optional(ServerDesignCanvasAccess),
 });
 export type ServerConfigUpdatedPayload = typeof ServerConfigUpdatedPayload.Type;
 

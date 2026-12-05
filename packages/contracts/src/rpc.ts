@@ -367,11 +367,22 @@ import {
   ProviderListPluginsResult,
   ProviderListSkillsInput,
   ProviderListSkillsResult,
+  ProviderSkillInstallPreview,
+  ProviderSkillInstallResult,
+  ProviderSkillSearchInput,
+  ProviderSkillSearchResult,
+  ProviderSkillSourceInput,
   ProviderSkillsCatalogInput,
   ProviderSkillsCatalogResult,
   ProviderReadPluginInput,
   ProviderReadPluginResult,
 } from "./providerDiscovery";
+import {
+  CustomProviderEndpointInput,
+  CustomProviderFetchModelsResult,
+  CustomProviderTestConnectionInput,
+  CustomProviderTestConnectionResult,
+} from "./customProviders";
 import {
   ProjectCreateLocalFilePreviewGrantInput,
   ProjectCreateLocalFilePreviewGrantResult,
@@ -1851,6 +1862,24 @@ export const WsProviderListSkillsCatalogRpc = Rpc.make(WS_METHODS.providerListSk
   error: WsRpcError,
 });
 
+export const WsProviderPreviewSkillInstallRpc = Rpc.make(WS_METHODS.providerPreviewSkillInstall, {
+  payload: ProviderSkillSourceInput,
+  success: ProviderSkillInstallPreview,
+  error: WsRpcError,
+});
+
+export const WsProviderInstallSkillRpc = Rpc.make(WS_METHODS.providerInstallSkill, {
+  payload: ProviderSkillSourceInput,
+  success: ProviderSkillInstallResult,
+  error: WsRpcError,
+});
+
+export const WsProviderSearchSkillsRpc = Rpc.make(WS_METHODS.providerSearchSkills, {
+  payload: ProviderSkillSearchInput,
+  success: ProviderSkillSearchResult,
+  error: WsRpcError,
+});
+
 export const WsProviderListPluginsRpc = Rpc.make(WS_METHODS.providerListPlugins, {
   payload: ProviderListPluginsInput,
   success: ProviderListPluginsResult,
@@ -1862,6 +1891,24 @@ export const WsProviderReadPluginRpc = Rpc.make(WS_METHODS.providerReadPlugin, {
   success: ProviderReadPluginResult,
   error: WsRpcError,
 });
+
+export const WsProviderFetchCustomProviderModelsRpc = Rpc.make(
+  WS_METHODS.providerFetchCustomProviderModels,
+  {
+    payload: CustomProviderEndpointInput,
+    success: CustomProviderFetchModelsResult,
+    error: WsRpcError,
+  },
+);
+
+export const WsProviderTestCustomProviderConnectionRpc = Rpc.make(
+  WS_METHODS.providerTestCustomProviderConnection,
+  {
+    payload: CustomProviderTestConnectionInput,
+    success: CustomProviderTestConnectionResult,
+    error: WsRpcError,
+  },
+);
 
 export const WsProviderListModelsRpc = Rpc.make(WS_METHODS.providerListModels, {
   payload: ProviderListModelsInput,
@@ -2643,6 +2690,8 @@ export type WsFeatureRpc =
   | typeof WsServerDesktopUpdateRpc
   | typeof WsServerGetSettingsRpc
   | typeof WsServerUpdateSettingsRpc
+  | typeof WsProviderFetchCustomProviderModelsRpc
+  | typeof WsProviderTestCustomProviderConnectionRpc
   | typeof WsServerRefreshProvidersRpc
   | typeof WsServerUpdateProviderRpc
   | typeof WsServerListExternalMcpIntegrationsRpc
@@ -2687,6 +2736,9 @@ export type WsFeatureRpc =
   | typeof WsProviderListCommandsRpc
   | typeof WsProviderListSkillsRpc
   | typeof WsProviderListSkillsCatalogRpc
+  | typeof WsProviderPreviewSkillInstallRpc
+  | typeof WsProviderInstallSkillRpc
+  | typeof WsProviderSearchSkillsRpc
   | typeof WsProviderListPluginsRpc
   | typeof WsProviderReadPluginRpc
   | typeof WsProviderListModelsRpc
@@ -2877,6 +2929,8 @@ const wsApplicationRpcGroup = RpcGroup.make(
   WsServerDesktopUpdateRpc,
   WsServerGetSettingsRpc,
   WsServerUpdateSettingsRpc,
+  WsProviderFetchCustomProviderModelsRpc,
+  WsProviderTestCustomProviderConnectionRpc,
   WsServerRefreshProvidersRpc,
   WsServerUpdateProviderRpc,
   WsServerListExternalMcpIntegrationsRpc,
@@ -2921,6 +2975,9 @@ const wsApplicationRpcGroup = RpcGroup.make(
   WsProviderListCommandsRpc,
   WsProviderListSkillsRpc,
   WsProviderListSkillsCatalogRpc,
+  WsProviderPreviewSkillInstallRpc,
+  WsProviderInstallSkillRpc,
+  WsProviderSearchSkillsRpc,
   WsProviderListPluginsRpc,
   WsProviderReadPluginRpc,
   WsProviderListModelsRpc,

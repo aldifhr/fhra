@@ -17,12 +17,12 @@ import {
   type ProviderKind,
   type RuntimeMode,
   type ThreadId,
-} from "@synara/contracts";
-import { automationRequiresTargetThread } from "@synara/shared/automationMode";
+} from "@fhra/contracts";
+import { automationRequiresTargetThread } from "@fhra/shared/automationMode";
 import {
   type ActiveAutomationRunStatus,
   isActiveAutomationRunStatus,
-} from "@synara/shared/automationRunLifecycle";
+} from "@fhra/shared/automationRunLifecycle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -117,7 +117,6 @@ import { useProviderModelCatalog } from "~/hooks/useProviderModelCatalog";
 import { useProviderStatusesForLocalConfig } from "~/hooks/useProviderStatusesForLocalConfig";
 import { useStore } from "~/store";
 import { resolveThreadPickerTitle } from "./-chatThreadRoute.logic";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
 import { getFormatLocale, useTranslation, t } from "~/i18n";
 
 export const automationQueryKey = ["automations"] as const;
@@ -130,10 +129,11 @@ const AUTOMATION_DEFINITION_UPDATE_SCOPE = {
   id: "automation-definition-updates",
 } as const;
 
-export function automationTargetThreads<
-  TThread extends Pick<Thread, "projectId" | "sidechatSourceThreadId" | "sidechatContext">,
->(threads: readonly TThread[], projectId: string): readonly TThread[] {
-  return threads.filter((thread) => thread.projectId === projectId && !isSidechatThread(thread));
+export function automationTargetThreads<TThread extends Pick<Thread, "projectId">>(
+  threads: readonly TThread[],
+  projectId: string,
+): readonly TThread[] {
+  return threads.filter((thread) => thread.projectId === projectId);
 }
 
 export function automationDefinitionUpdateMutationOptions(
@@ -1018,9 +1018,7 @@ export function AutomationDialog({
   readonly computerPicker?: import("react").ReactNode;
   readonly form: AutomationFormState;
   readonly projects: ReturnType<typeof useStore.getState>["projects"];
-  readonly threads: ReadonlyArray<
-    Pick<Thread, "id" | "projectId" | "title" | "sidechatSourceThreadId" | "sidechatContext">
-  >;
+  readonly threads: ReadonlyArray<Pick<Thread, "id" | "projectId" | "title">>;
   readonly warnings?: readonly AutomationDraftWarning[];
   readonly acknowledgedWarningIds?: ReadonlySet<AutomationDraftWarningId>;
   readonly onOpenChange: (open: boolean) => void;
@@ -1210,7 +1208,7 @@ export function AutomationDialog({
               <span>{readExecutionContext()?.execution.label ?? "This computer"}</span>
             )}
           </div>
-          <p>This computer must stay awake with Synara running. Other computers can be closed.</p>
+          <p>This computer must stay awake with Fhra running. Other computers can be closed.</p>
           {projects.length === 0 ? (
             <p>Add a project on this computer before creating an automation.</p>
           ) : null}

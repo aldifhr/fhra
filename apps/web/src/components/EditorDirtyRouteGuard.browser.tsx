@@ -44,12 +44,12 @@ async function mount() {
     getParentRoute: () => root,
     path: "/editor",
     component: () => (
-      <button onClick={() => void router.navigate({ to: "/settings" })}>Next page</button>
+      <button onClick={() => void router.navigate({ to: "/plugins" })}>Next page</button>
     ),
   });
   const next = createRoute({
     getParentRoute: () => root,
-    path: "/settings",
+    path: "/plugins",
     component: () => <p>Next page content</p>,
   });
   const router = createRouter({
@@ -88,7 +88,7 @@ it("saves the latest buffer before allowing navigation", async () => {
   expect(router.state.location.pathname).toBe("/editor");
   session.change("latest");
   finish({ relativePath: "file.ts", version: "sha256:first" });
-  await expect.poll(() => router.state.location.pathname).toBe("/settings");
+  await expect.poll(() => router.state.location.pathname).toBe("/plugins");
   expect(writeFile).toHaveBeenLastCalledWith(
     expect.objectContaining({ contents: "latest", expectedVersion: "sha256:first" }),
   );

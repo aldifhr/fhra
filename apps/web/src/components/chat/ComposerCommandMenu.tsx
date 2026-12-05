@@ -7,7 +7,7 @@ import {
   type ProviderKind,
   type ProviderPluginDescriptor,
   type ProviderSkillDescriptor,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { type ReactNode } from "react";
 import { type ComposerTriggerKind } from "../../composer-logic";
 import { type ComposerSlashCommand } from "../../composerSlashCommands";
@@ -22,6 +22,7 @@ import {
   PluginIcon,
   SkillCubeIcon,
   TerminalIcon,
+  UsersIcon,
   WorktreeIcon,
 } from "~/lib/icons";
 import { type ProviderCommandNotice } from "~/lib/claudeArtifactCommands";
@@ -70,14 +71,12 @@ function commandMenuTitle(
       return t("chat:codeReview");
     case "fork":
       return t("workspace:fork");
-    case "side":
-      return t("chat:sidechat");
     case "status":
       return t("chat:detail_status");
     case "subagents":
       return t("chat:subagents");
     case "feedback":
-      return t("workspace:feedbackSynara");
+      return t("workspace:feedbackFhra");
     default:
       return humanizeProviderCommandName(item.command);
   }
@@ -140,6 +139,10 @@ function commandMenuSecondaryText(item: ComposerCommandItem): string | null {
     return item.description;
   }
 
+  if (item.type === "hub-role") {
+    return item.description;
+  }
+
   if (
     item.type === "plugin" ||
     item.type === "connector" ||
@@ -154,6 +157,15 @@ function commandMenuSecondaryText(item: ComposerCommandItem): string | null {
 }
 
 export type ComposerCommandItem =
+  | {
+      id: string;
+      type: "hub-role";
+      roleId: string;
+      label: string;
+      /** Literal `@Role` text inserted into the prompt. */
+      mention: string;
+      description: string;
+    }
   | {
       id: string;
       type: "path";
@@ -264,6 +276,7 @@ export function groupCommandItems(
   groupSlashCommandSections: boolean,
 ): ComposerCommandGroupModel[] {
   if (triggerKind === "mention") {
+    const roleItems = items.filter((item) => item.type === "hub-role");
     const connectorItems = items.filter((item) => item.type === "connector");
     const pluginItems = items.filter((item) => item.type === "plugin");
     const threadItems = items.filter((item) => item.type === "thread");
@@ -271,6 +284,7 @@ export function groupCommandItems(
     const agentItems = items.filter((item) => item.type === "agent");
     const otherItems = items.filter(
       (item) =>
+        item.type !== "hub-role" &&
         item.type !== "connector" &&
         item.type !== "plugin" &&
         item.type !== "thread" &&
@@ -280,6 +294,9 @@ export function groupCommandItems(
     );
 
     const groups: ComposerCommandGroupModel[] = [];
+    if (roleItems.length > 0) {
+      groups.push({ id: "roles", label: t("workspace:hubRoles"), items: roleItems });
+    }
     if (connectorItems.length > 0) {
       groups.push({ id: "connectors", label: "Connectors", items: connectorItems });
     }
@@ -504,6 +521,8 @@ function commandMenuItemGlyph(item: ComposerCommandItem, theme: "light" | "dark"
       return <BrainIcon className={cls} />;
     case "agent":
       return <BotIcon className={cls} />;
+    case "hub-role":
+      return <UsersIcon className={cls} />;
     case "plugin":
       return <PluginIcon className={cls} />;
     case "thread":

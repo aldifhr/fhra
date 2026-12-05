@@ -6,8 +6,7 @@ paths, error prose, function/file names, log excerpts or raw process memory.
 Regex redaction alone is not sufficient to enforce this rule.
 
 Stable never constructs the release-diagnostics sender. Beta release diagnostics
-remain automatic; their existing collection policy is separate from the
-product-analytics switch. Remote release diagnostics follow **Share usage and
+remain automatic. Remote release diagnostics follow **Share usage and
 diagnostics** in Settings → General → Privacy. Turning sharing off aborts pending
 requests where possible and removes unsent diagnostics and local context.
 Beta/Remote homes and their random installation identities remain separate.
@@ -43,11 +42,12 @@ upload acknowledgement does not mean a maintainer has reviewed it.
 Recent fixed activity and numeric memory samples remain local to the process;
 they are not serialized into error stacks or crash logs. Resize and error
 listeners do not change application exception or recovery behavior. The
-server-owned health snapshot remains a rolling observation. Provider/model/effort,
-execution outcomes and token counters have moved to the separate product-consent
-owner; both the diagnostics sender and receiver drop these retired fields from
-legacy clients. Historical provider/turn samples remain clearly labelled as
-legacy rolling samples until their existing retention removes them.
+server-owned health snapshot remains a rolling observation. Product analytics was
+retired: provider/model/effort, execution outcomes and token counters are no longer
+collected through this path, and both the diagnostics sender and receiver drop
+these retired fields from legacy clients. Historical provider/turn samples remain
+clearly labelled as legacy rolling samples until their existing retention removes
+them.
 
 ## Queue, ingestion and historical records
 
@@ -76,21 +76,19 @@ deployed, or historical data has been deleted. Migration `0009` records a bounde
 cleanup checkpoint; it does not read or erase the historical dataset during
 schema migration. A separately authorized operator enables the cleanup job to
 scrub legacy D1 text/content-derived grouping and triage keys and delete indexed
-and orphan R2 dumps. See the [cleanup runbook](../apps/analytics/DIAGNOSTICS-CONTENT-CLEANUP.md).
+and orphan R2 dumps.
 No production cleanup is performed by checking out or testing this code.
 
-Product events expire after 30 days and extracted diagnostic usage rows after
-90 days, in capped scheduled batches. Other diagnostic records currently have
-no automatic expiry; the historical content scrub is distinct from retention.
+Diagnostic usage rows expire after 90 days in capped scheduled batches. Other
+diagnostic records currently have no automatic expiry; the historical content
+scrub is distinct from retention.
 
-## Product analytics
+## Anonymous reliability reports
 
-### Anonymous reliability reports
-
-The desktop can also send fixed reliability categories through the product-sharing
-choice. This separate lane requires a recorded affirmative choice in every flavor,
-including Remote; Remote's default-on product policy alone does not enable it.
-Stable still does not construct the release-diagnostics sender.
+The desktop can also send fixed reliability categories. In Beta this lane is
+automatic; in Remote it follows the same **Share usage and diagnostics** choice as
+the release-diagnostics sender. Stable still does not construct the
+release-diagnostics sender.
 
 Reports contain only an independent random receipt UUID, UTC day, fixed issue
 code, release version, channel and platform. They contain no installation,
@@ -120,7 +118,7 @@ completed the work. Reports count observations, not distinct users or incidents;
 multiple categories may describe the same underlying failure.
 
 The primary desktop process owns the flavor-local
-`product-analytics/reliability.json` spool. It retains at most 500 records for
+`diagnostics/reliability.json` spool. It retains at most 500 records for
 seven UTC days and removes expired records during flush even while offline.
 It retries batches of at most 50 records/64 KiB and
 removes only receipt IDs acknowledged by `/v1/reliability-events` after durable
@@ -134,163 +132,4 @@ an immediate process kill, disk failure, prolonged outage or sustained overflow.
 Cloudflare exposes authenticated aggregate reads at `/api/reliability`, grouped
 by day/version/platform/channel/code. Receipts expire after 14 days and totals
 after 90 days in bounded cleanup batches. No account lookup or customer-specific
-incident reconstruction is available from these anonymous aggregates. See the
-[reliability runbook](../apps/analytics/RELIABILITY.md) for deployment order and queries.
-
-### Product event collection
-
-Desktop Settings → General → Privacy offers **Share product analytics**, off by
-default in Stable and Beta. Event consent belongs to the controlling installation, not the account. Host
-execution aggregates follow the execution host’s own local product choice,
-including work requested by connected phones and other controllers. Browser/CLI clients do not expose this
-desktop sender. iPhone/iPad provide their own local consent control.
-
-When enabled, fixed events record app readiness, selected feature opens, pairing,
-connection/reconnection outcomes, chat request acknowledgements and startup
-duration. The desktop also observes live terminal turn activities; available
-usage counters are included without model names. Missing counters stay unknown.
-A turn that failed, or was interrupted by a provider error, also carries one fixed
-`failure` category derived from the provider's error code (for example
-`edge_blocked` for a Cloudflare 403 page, `auth`, `rate_limit`, `usage_limit`,
-`overloaded`, `server_error`, `network`) and, when the provider reports it, the
-numeric HTTP status. A cancelled turn without a provider error is a user stop and
-has no category. Error messages never leave the app; the receiver rejects any
-category outside the fixed list and a status without a category.
-These observations are not complete host execution totals: closed clients,
-history and native completion events are not included. They are not billing data.
-
-Each envelope contains a random per-installation UUID, event UUID, timestamp,
-app version, channel, surface and platform. Additional fields are restricted to
-fixed enums and bounded durations/token counts, including the fixed provider categories
-`codex`, `claude` and `other`. No account identifiers or account-derived hashes, custom model
-names, task/project/repository names, paths, URL routes, URLs, hostnames, IP addresses,
-prompts, chat content, files, credentials or error text enter this path. The random UUID is independent of login,
-billing and the Beta diagnostics identity.
-
-Events go to the Cloudflare Worker `/v1/product-events` and a separate D1
-`product_events` table, viewed through its authenticated Product dashboard.
-They are unrelated to private account usage, Saved Inbox and public profile
-data. Raw product events are scheduled for deletion 30 days after receipt. Daily
-cleanup deletes at most 100,000 rows in batches of 10,000, so an unusually large
-backlog can take longer. This cleanup does not remove separate diagnostic records.
-
-The desktop uses its flavor-specific `product-analytics` directory for consent,
-the random identifier and an expiring queue (at most 500 events, seven days).
-Uploads are limited to 50 events/64 KiB, with timeout and backoff. Turning off
-collection aborts pending uploads where possible, clears unsent events and
-removes the identifier. Re-enabling generates a fresh random identifier without
-relinking it through an account. Turning off cannot
-retract a request already received by Cloudflare; retention applies there.
-The first account-free upgrade also replaces the legacy analytics identifier and
-discards its unsent telemetry before replay. Consent and local workspace history
-are preserved.
-
-Release dependency: deploy additive migration `0010_product_host_usage.sql` and
-the receiving Worker before shipping the host-usage client. Apply additive migration
-`0014_product_turn_failures.sql` before deploying the Worker that writes turn
-failure categories. Apply `0015_product_connection_detail.sql` before the Worker that writes
-connection network and route. Ship updated iPhone/iPad clients and Desktop Beta after
-that Worker. An older receiver rejects the new mobile connection failure values
-and the new Desktop Beta reliability codes. See
-[analytics deployment order](../apps/analytics/README.md#deployment). `/v1/crash` remains
-retired with HTTP 410 in every flavor. `/v1/events` accepts Beta and
-Remote diagnostics; Remote events follow the sharing switch.
-
-### Synara Remote
-
-From version **1.0.6-remote.18**, Remote product events use the `remote` channel and
-are **on by default** until the user turns sharing off; the choice persists per
-installation and an existing off choice is preserved. Native iPhone/iPad apps from
-**build 139** also default to on with their own local switch. Besides the events
-above, Remote records `app.active` once per UTC day while the app runs, so long
-sessions count as active days. Failed connections, pairings and chat requests can
-carry one fixed `reason` category (for example `unreachable`, `not_accepting`,
-`host_unlinked`, `timeout`); the receiver rejects a reason on any other outcome. A
-failed connection, reconnection or pairing can also carry one fixed `failure` stage
-(for example `no_route`, `route_upgrade`, `tls_handshake`, `session_authorize`,
-`subscription_required`) and its numeric HTTP status. Any connection event can carry
-the network kind (`wifi`, `cellular`, `wired`, `other`, `none`) and the connection
-path (`local` network, account-published `direct` endpoint or managed `tunnel`). These
-are fixed categories, never the address, hostname or network name. The
-Product dashboard's **Why things failed** table groups pairing by local or
-remote mode when the client reports it. Remote pairing rows include the
-reported failure stage and HTTP status when available. The
-dashboard counts installations active in the last 24 hours, 7 days and 30 days, and
-installations that sent a chat request in those windows. These are rolling windows
-ending now, not calendar-day, calendar-week or calendar-month totals. One person using
-multiple installations may be counted more than once.
-
-Remote and the other desktop lanes also record `command.used` for built-in keyboard
-shortcuts (`shortcut:terminal.toggle`) and slash commands (`slash:plan`), once per key
-press or command. Numbered jumps share one name; anything a person defined, such as a
-custom shortcut, script or skill, is reported as `custom`. The receiver accepts only
-that fixed `shortcut:` or `slash:` shape.
-
-Product events are installation-only: signing in or out does not identify, merge or
-relink analytics installations. Older clients used a deterministic account hash;
-updated clients delete the saved hash and scrub it from queued envelopes. The updated
-receiver discards that legacy field, and the account-hash removal migration deletes
-it from stored product rows. These changes require updated clients, Worker and schema;
-source changes alone do not update a deployed service or installed app.
-
-### Product-consented host execution windows
-
-The desktop server reuses the existing projection snapshot/grouper, and the same
-product sender posts a separate closed `hostUsage` payload to `/v1/product-events`.
-Stable never constructs a diagnostics sender. Stable/Beta remain default-off and
-Remote keeps its existing default and explicit off choice. The local product
-policy records a sharing generation and resume timestamp; generation and upload
-are gated by that policy. Re-enabling starts a fresh cutoff and excludes turns
-requested while sharing was off. Restart preserves the cutoff and daily receipts.
-
-Snapshots cover completed UTC calendar days and freeze after a ten-minute settling
-grace. `windowStart`, `windowEnd`, `coveredFrom` and `generatedAt` make partial
-consent days and capture time explicit. A daily receipt is derived locally only
-from the random product UUID and UTC bounds. No installation/account identifier,
-project/thread identifier, platform or app version is stored with model counters.
-Cloudflare retains the opaque daily receipt for 14 days and merges accepted
-counters by day/channel/catalogued dimensions for 90 UTC days. Aggregate timestamps
-are fixed to the UTC window boundary; precise arrival is retained only on the
-short-lived receipts, preventing a timestamp join to per-host model updates. Receipts have no
-cross-day key; model records have a fixed aggregate placeholder. Retention uses
-bounded daily batches, so a backlog can delay physical cleanup.
-
-Each snapshot reads at most 5,000 finished projection turns and retains at most
-100 dimension groups. Coverage records eligible/included turns, omitted limits,
-terminal records lacking completion times (by request day), token-entry truncation
-and counter limits. Missing completion times never fall back to request times.
-Absent request settings are `other`, including effort, permissions and origin;
-provider routing may differ from recorded request settings.
-
-Input/output/cached-token totals each have their own sample denominator. A zero
-explicitly reported by every usage entry is measured; an empty object, absent or
-invalid field stays unknown for that field. More than 64 entries makes that
-turn’s tokens unknown and increments truncation coverage. Aggregate overflow also
-becomes unmeasured and increments coverage. User-defined usage-map keys are never
-retained. Only bundled provider/model and finite effort/mode/origin categories
-cross the file and network boundaries.
-
-Offline windows older than 14 days are not uploaded. Frozen windows do not absorb
-late projection updates after capture. Missing windows are gaps, not measured
-zeros; coverage describes received snapshots, not all hosts. The Product provider
-table reports host executions, including connected-phone work without claiming
-phone-source attribution. It reuses the legacy breakdown table but keeps these
-windows separate from rolling diagnostic samples and renderer completion events.
-None of these observations are account billing or globally exact execution totals.
-
-### Aggregate reporting cohorts
-
-Cohort-capable clients add only a UTC cohort entry day and one fixed return stage
-(`new`, `week1`, `month1`) to successful `app.active` events after the receiver confirms
-support. Cohorts measure new reporting installations, including upgrades adopting the
-measurement, resets and reinstalls; they do not measure downloads or people. Return
-windows cover days 7–13 and 30–36, and rates remain unknown until each full window plus
-seven days of delayed-upload grace has passed. Missing return reports do not establish
-an uninstall or subscription cancellation. Existing activity is not backfilled.
-
-Raw events keep their 30-day cleanup schedule. Only day/channel/surface aggregate counts
-survive in `product_cohorts`, with a 90-cohort-day scheduled cleanup target and capped
-batches; no installation or account identifier is stored in that table. Local cohort
-state is deleted with product opt-out. Re-enabling starts a new random reporting identity.
-This protocol requires migration 0008, the cohort-capable receiver and updated senders;
-source changes do not deploy it or enable native cohort reporting.
+incident reconstruction is available from these anonymous aggregates.

@@ -1,5 +1,5 @@
 // FILE: codexProcessEnv.ts
-// Purpose: Builds the exact environment used when Synara launches Codex subprocesses.
+// Purpose: Builds the exact environment used when Fhra launches Codex subprocesses.
 // Layer: Server runtime utility
 // Exports: Codex process env builder and browser-plugin overlay helpers.
 // Depends on: Codex home path helpers, shared Codex config parsing, login-shell env reader.
@@ -10,19 +10,19 @@ import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { parse as parseToml } from "smol-toml";
 
-import { readActiveCodexProviderEnvKey } from "@synara/shared/codexConfig";
+import { readActiveCodexProviderEnvKey } from "@fhra/shared/codexConfig";
 import {
   readEnvironmentFromLoginShell,
   resolveLoginShell,
   type ShellEnvironmentReader,
-} from "@synara/shared/shell";
+} from "@fhra/shared/shell";
 
 import {
   resolveBaseCodexHomePath,
   resolveCodexHomeOverlayAccountSegment,
   resolveCodexImportOverlayPath,
-  resolveSynaraCodexHomeOverlayPath,
-  SYNARA_CODEX_HOME_OVERLAY_DIR,
+  resolveFhraCodexHomeOverlayPath,
+  FHRA_CODEX_HOME_OVERLAY_DIR,
   withoutInheritedCodexImportHome,
 } from "./codexHomePaths.ts";
 import {
@@ -52,27 +52,27 @@ const CODEX_ACCOUNT_PRIVATE_STATE_FILES = new Set(["auth.json", "models_cache.js
 // SQLite databases and their WAL/SHM/journal sidecars are never mirrored into
 // the overlay. SQLite derives sidecar paths from the path it opened the
 // database through, and on Windows deleting a sidecar through a symlink only
-// removes the link, so a per-file mirror lets Synara's app-server and an
+// removes the link, so a per-file mirror lets Fhra's app-server and an
 // external `codex` CLI end up with two WALs on one database. The overlay
 // instead points CODEX_SQLITE_HOME at the source home so every process opens
 // the same files through the same path.
 const CODEX_SQLITE_STATE_ENTRY_PATTERN = /^.+\.sqlite(?:-(?:wal|shm|journal))?$/;
-const SYNARA_CONFIG_SUPPRESSIONS_FILE = "synara-config-suppressions-v1.json";
-const LEGACY_SYNARA_SHARED_CONTINUATION_MARKER_FILE = "synara-shared-continuation-v1.json";
-const SYNARA_SHARED_CONTINUATION_MARKER_FILE = "synara-shared-continuation-v2.json";
-const SYNARA_SHARED_CONTINUATION_MARKER_VERSION = 2;
+const FHRA_CONFIG_SUPPRESSIONS_FILE = "fhra-config-suppressions-v1.json";
+const LEGACY_FHRA_SHARED_CONTINUATION_MARKER_FILE = "fhra-shared-continuation-v1.json";
+const FHRA_SHARED_CONTINUATION_MARKER_FILE = "fhra-shared-continuation-v2.json";
+const FHRA_SHARED_CONTINUATION_MARKER_VERSION = 2;
 const SHARED_CONTINUATION_GENERATION_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const SYNARA_SHARED_CONTINUATION_LOCK_DIRECTORY = ".synara-shared-continuation-v1.lock";
-const SYNARA_SHARED_CONTINUATION_LOCK_OWNER_FILE = "owner.json";
-const SYNARA_SHARED_CONTINUATION_LOCK_QUARANTINE_INFIX = ".quarantine-";
-const SYNARA_SHARED_CONTINUATION_LOCK_TIMEOUT_MS = 10_000;
-const SYNARA_SHARED_CONTINUATION_LOCK_POLL_MS = 25;
-const SYNARA_SHARED_CONTINUATION_ORPHAN_LOCK_GRACE_MS = 2_000;
+const FHRA_SHARED_CONTINUATION_LOCK_DIRECTORY = ".fhra-shared-continuation-v1.lock";
+const FHRA_SHARED_CONTINUATION_LOCK_OWNER_FILE = "owner.json";
+const FHRA_SHARED_CONTINUATION_LOCK_QUARANTINE_INFIX = ".quarantine-";
+const FHRA_SHARED_CONTINUATION_LOCK_TIMEOUT_MS = 10_000;
+const FHRA_SHARED_CONTINUATION_LOCK_POLL_MS = 25;
+const FHRA_SHARED_CONTINUATION_ORPHAN_LOCK_GRACE_MS = 2_000;
 const REQUIRED_SHARED_CONTINUATION_DIRECTORIES = ["sessions", "archived_sessions"] as const;
 const REQUIRED_SHARED_CONTINUATION_FILES = ["history.jsonl", "session_index.jsonl"] as const;
-const SYNARA_MANAGED_MCP_TABLE_HEADER = "[mcp_servers.synara]";
-export const SYNARA_COMPETING_BROWSER_PLUGIN_SECTION_HEADERS = [
+const FHRA_MANAGED_MCP_TABLE_HEADER = "[mcp_servers.fhra]";
+export const FHRA_COMPETING_BROWSER_PLUGIN_SECTION_HEADERS = [
   '[plugins."browser@openai-bundled"]',
   '[plugins."chrome@openai-bundled"]',
   '[plugins."computer-use@openai-bundled"]',
@@ -292,7 +292,7 @@ function parseManagedCodexConfig(config: string): {
     root = parseToml(config) as Record<string, unknown>;
   } catch (error) {
     throw new Error(
-      "Codex config.toml must be valid TOML so Synara can verify managed account state safely.",
+      "Codex config.toml must be valid TOML so Fhra can verify managed account state safely.",
       { cause: error },
     );
   }
@@ -326,7 +326,7 @@ function assertCodexSqliteHomeMatchesSource(input: {
   ) {
     const displayPath = typeof configured === "string" && configured ? configured : "<invalid>";
     throw new Error(
-      `Codex config sqlite_home at ${displayPath} must resolve to the source CODEX_HOME ${path.resolve(input.sourceHomePath)} so Synara account overlays share one continuation database.`,
+      `Codex config sqlite_home at ${displayPath} must resolve to the source CODEX_HOME ${path.resolve(input.sourceHomePath)} so Fhra account overlays share one continuation database.`,
     );
   }
 }
@@ -354,7 +354,7 @@ function assertManagedCodexHomeUsesObservableAuth(input: {
   if (mode !== "keyring" && mode !== "auto") return;
   const accountLabel = input.accountId?.trim() || "default";
   throw new Error(
-    `Codex account '${accountLabel}' uses cli_auth_credentials_store = "${mode}". Synara-managed Codex homes require file-backed Codex auth so account changes can invalidate long-lived app-server sessions; set the root cli_auth_credentials_store = "file" before starting this account.`,
+    `Codex account '${accountLabel}' uses cli_auth_credentials_store = "${mode}". Fhra-managed Codex homes require file-backed Codex auth so account changes can invalidate long-lived app-server sessions; set the root cli_auth_credentials_store = "file" before starting this account.`,
   );
 }
 
@@ -836,7 +836,7 @@ function* resolveCodexProcessSourceEnvironmentIo(
     return env;
   }
   const overlayHomePath = resolveBaseCodexHomePath(env);
-  if (path.basename(overlayHomePath) !== SYNARA_CODEX_HOME_OVERLAY_DIR) return env;
+  if (path.basename(overlayHomePath) !== FHRA_CODEX_HOME_OVERLAY_DIR) return env;
   const sourceHomePath = resolveBaseCodexHomePath(env, sourceHint);
   try {
     if (yield* codexPathsReferenceSameLocationIo(overlayHomePath, sourceHomePath)) return env;
@@ -854,7 +854,7 @@ function* resolveCodexProcessSourceEnvironmentIo(
     }
     const markerBytes = yield* readCodexPreparedHomeFileSnapshotIo(
       source,
-      SYNARA_SHARED_CONTINUATION_MARKER_FILE,
+      FHRA_SHARED_CONTINUATION_MARKER_FILE,
     );
     if (markerBytes === undefined) return env;
     const marker = JSON.parse(markerBytes.toString("utf8")) as {
@@ -864,7 +864,7 @@ function* resolveCodexProcessSourceEnvironmentIo(
       migratedFromVersion?: unknown;
     } | null;
     if (
-      marker?.version !== SYNARA_SHARED_CONTINUATION_MARKER_VERSION ||
+      marker?.version !== FHRA_SHARED_CONTINUATION_MARKER_VERSION ||
       marker.sourceHomeIdentity !== (yield* resolveCodexPathIdentityIo(sourceHomePath)) ||
       typeof marker.generation !== "string" ||
       !SHARED_CONTINUATION_GENERATION_PATTERN.test(marker.generation) ||
@@ -945,7 +945,7 @@ function* prepareCodexAuthTrackingIo(
     ...(input.accountId ? { accountId: input.accountId } : {}),
     ...(shadowHomePath ? { shadowHomePath } : {}),
   });
-  const overlayHomePath = resolveSynaraCodexHomeOverlayPath(env, sourceHomePath, accountSegment);
+  const overlayHomePath = resolveFhraCodexHomeOverlayPath(env, sourceHomePath, accountSegment);
   const authoritativeAuthHomePath =
     shadowHomePath ??
     (accountSegment && !hasDedicatedAccountHome ? overlayHomePath : sourceHomePath);
@@ -1013,7 +1013,7 @@ function isSafePluginSectionHeader(value: unknown): value is string {
   );
 }
 
-export async function readSynaraConfigSuppressions(markerPath: string): Promise<readonly string[]> {
+export async function readFhraConfigSuppressions(markerPath: string): Promise<readonly string[]> {
   try {
     const parsed = JSON.parse(await fs.readFile(markerPath, "utf8")) as unknown;
     if (typeof parsed !== "object" || parsed === null) return [];
@@ -1084,7 +1084,7 @@ export function disableCodexConfigSections(
       : undefined;
     if (enabledValueIndex !== undefined) {
       if (!/^(?:true|false)[\t ]*(?:#.*)?$/.test(line.slice(enabledValueIndex))) {
-        throw new Error("Codex plugin enabled must be a boolean before Synara can disable it.");
+        throw new Error("Codex plugin enabled must be a boolean before Fhra can disable it.");
       }
       output.push("enabled = false");
       targetSectionHasEnabled = true;
@@ -1113,14 +1113,14 @@ export function disableCompetingCodexBrowserPluginsInConfig(config: string): str
   return disableCodexConfigSections(
     config,
     [
-      ...SYNARA_COMPETING_BROWSER_PLUGIN_SECTION_HEADERS,
+      ...FHRA_COMPETING_BROWSER_PLUGIN_SECTION_HEADERS,
       ...findConflictingLocalBrowserPluginSections(config),
     ],
     true,
   );
 }
 
-async function writeSynaraConfigSuppressions(
+async function writeFhraConfigSuppressions(
   markerPath: string,
   sectionHeaders: readonly string[],
 ): Promise<void> {
@@ -1244,15 +1244,15 @@ interface SharedContinuationMigration {
 }
 
 function sharedContinuationMarkerPath(sourceHomePath: string): string {
-  return path.join(sourceHomePath, SYNARA_SHARED_CONTINUATION_MARKER_FILE);
+  return path.join(sourceHomePath, FHRA_SHARED_CONTINUATION_MARKER_FILE);
 }
 
 function legacySharedContinuationMarkerPath(sourceHomePath: string): string {
-  return path.join(sourceHomePath, LEGACY_SYNARA_SHARED_CONTINUATION_MARKER_FILE);
+  return path.join(sourceHomePath, LEGACY_FHRA_SHARED_CONTINUATION_MARKER_FILE);
 }
 
 function sharedContinuationLockPath(sourceHomePath: string): string {
-  return path.join(sourceHomePath, SYNARA_SHARED_CONTINUATION_LOCK_DIRECTORY);
+  return path.join(sourceHomePath, FHRA_SHARED_CONTINUATION_LOCK_DIRECTORY);
 }
 
 function errorCode(error: unknown): string | undefined {
@@ -1297,7 +1297,7 @@ async function readSharedContinuationLock(
     if (!lockStat.isDirectory() || lockStat.isSymbolicLink()) {
       throw new Error(`Codex continuation lock at ${lockPath} must be a real directory.`);
     }
-    const ownerPath = path.join(lockPath, SYNARA_SHARED_CONTINUATION_LOCK_OWNER_FILE);
+    const ownerPath = path.join(lockPath, FHRA_SHARED_CONTINUATION_LOCK_OWNER_FILE);
     const ownerStat = await lstatIfExists(ownerPath);
     if (ownerStat && (!ownerStat.isFile() || ownerStat.isSymbolicLink())) {
       throw new Error(`Codex continuation lock owner at ${ownerPath} must be a regular file.`);
@@ -1364,7 +1364,7 @@ function sameSharedContinuationLock(
 async function quarantineObservedSharedContinuationLock(input: {
   readonly observed: SharedContinuationLockSnapshot;
 }): Promise<boolean> {
-  const quarantinePath = `${input.observed.lockPath}${SYNARA_SHARED_CONTINUATION_LOCK_QUARANTINE_INFIX}${randomUUID()}`;
+  const quarantinePath = `${input.observed.lockPath}${FHRA_SHARED_CONTINUATION_LOCK_QUARANTINE_INFIX}${randomUUID()}`;
   try {
     await fs.rename(input.observed.lockPath, quarantinePath);
   } catch (error) {
@@ -1400,7 +1400,7 @@ function sharedContinuationLockIsStale(snapshot: SharedContinuationLockSnapshot)
   if (snapshot.pid !== undefined) {
     return !processIsAlive(snapshot.pid);
   }
-  return Date.now() - snapshot.createdAtMs >= SYNARA_SHARED_CONTINUATION_ORPHAN_LOCK_GRACE_MS;
+  return Date.now() - snapshot.createdAtMs >= FHRA_SHARED_CONTINUATION_ORPHAN_LOCK_GRACE_MS;
 }
 
 async function withSharedContinuationLock<T>(
@@ -1434,7 +1434,7 @@ async function withSharedContinuationLock<T>(
       }
       try {
         await fs.writeFile(
-          path.join(lockPath, SYNARA_SHARED_CONTINUATION_LOCK_OWNER_FILE),
+          path.join(lockPath, FHRA_SHARED_CONTINUATION_LOCK_OWNER_FILE),
           `${JSON.stringify({ token, pid: process.pid, createdAtMs: Date.now() })}\n`,
           { encoding: "utf8", flag: "wx", mode: 0o600 },
         );
@@ -1465,10 +1465,10 @@ async function withSharedContinuationLock<T>(
         continue;
       }
     }
-    if (Date.now() - startedAt >= SYNARA_SHARED_CONTINUATION_LOCK_TIMEOUT_MS) {
+    if (Date.now() - startedAt >= FHRA_SHARED_CONTINUATION_LOCK_TIMEOUT_MS) {
       throw new Error(`Timed out waiting for Codex continuation-state lock at ${lockPath}.`);
     }
-    await sleep(SYNARA_SHARED_CONTINUATION_LOCK_POLL_MS);
+    await sleep(FHRA_SHARED_CONTINUATION_LOCK_POLL_MS);
   }
 
   const release = async () => {
@@ -1517,9 +1517,9 @@ function isSharedContinuationEntry(entryName: string): boolean {
 
 function isSharedContinuationLockEntry(entryName: string): boolean {
   return (
-    entryName === SYNARA_SHARED_CONTINUATION_LOCK_DIRECTORY ||
+    entryName === FHRA_SHARED_CONTINUATION_LOCK_DIRECTORY ||
     entryName.startsWith(
-      `${SYNARA_SHARED_CONTINUATION_LOCK_DIRECTORY}${SYNARA_SHARED_CONTINUATION_LOCK_QUARANTINE_INFIX}`,
+      `${FHRA_SHARED_CONTINUATION_LOCK_DIRECTORY}${FHRA_SHARED_CONTINUATION_LOCK_QUARANTINE_INFIX}`,
     )
   );
 }
@@ -1898,7 +1898,7 @@ function readSharedContinuationV2Marker(
       readonly migratedFromVersion?: unknown;
     };
     if (
-      marker.version === SYNARA_SHARED_CONTINUATION_MARKER_VERSION &&
+      marker.version === FHRA_SHARED_CONTINUATION_MARKER_VERSION &&
       marker.sourceHomeIdentity === resolveCodexPathIdentity(sourceHomePath) &&
       typeof marker.generation === "string" &&
       SHARED_CONTINUATION_GENERATION_PATTERN.test(marker.generation) &&
@@ -1932,7 +1932,7 @@ function sharedContinuationMarkerContent(
   metadata: SharedContinuationGenerationMetadata,
 ): string {
   return `${JSON.stringify({
-    version: SYNARA_SHARED_CONTINUATION_MARKER_VERSION,
+    version: FHRA_SHARED_CONTINUATION_MARKER_VERSION,
     sourceHomeIdentity: resolveCodexPathIdentity(sourceHomePath),
     generation: metadata.generation,
     ...(metadata.migratedFromVersion === 1 ? { migratedFromVersion: 1 } : {}),
@@ -1946,7 +1946,7 @@ async function writeSharedContinuationV2Marker(
   const markerPath = sharedContinuationMarkerPath(sourceHomePath);
   const temporaryPath = path.join(
     sourceHomePath,
-    `.synara-shared-continuation-v2.${process.pid}.${randomUUID()}.tmp`,
+    `.fhra-shared-continuation-v2.${process.pid}.${randomUUID()}.tmp`,
   );
   try {
     await fs.writeFile(temporaryPath, sharedContinuationMarkerContent(sourceHomePath, metadata), {
@@ -2125,7 +2125,7 @@ export function readCodexSharedContinuationGeneration(
   const shadowHomePath = input.shadowHomePath
     ? resolveBaseCodexHomePath(env, input.shadowHomePath)
     : undefined;
-  const overlayHomePath = resolveSynaraCodexHomeOverlayPath(
+  const overlayHomePath = resolveFhraCodexHomeOverlayPath(
     env,
     sourceHomePath,
     resolveCodexHomeOverlayAccountSegment({
@@ -2160,9 +2160,9 @@ export function isCodexSharedContinuationStatePrepared(input: CodexSourceHomeInp
 }
 
 /**
- * Removes SQLite links that earlier Synara releases mirrored into the overlay.
+ * Removes SQLite links that earlier Fhra releases mirrored into the overlay.
  * Only symlinks are removed: a regular database file in the overlay is left
- * untouched because Synara no longer owns or reads it.
+ * untouched because Fhra no longer owns or reads it.
  */
 async function removeLegacyCodexOverlaySqliteLinks(overlayHomePath: string): Promise<void> {
   for (const entry of await fs.readdir(overlayHomePath)) {
@@ -2272,9 +2272,9 @@ function findManagedConfigBlock(
     }
     const rawLine = config.lines[index] ?? "";
     const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
-    if (line === SYNARA_MANAGED_CODEX_CONFIG_BEGIN) {
+    if (line === FHRA_MANAGED_CODEX_CONFIG_BEGIN) {
       begin = index;
-    } else if (line === SYNARA_MANAGED_CODEX_CONFIG_END && begin !== undefined) {
+    } else if (line === FHRA_MANAGED_CODEX_CONFIG_END && begin !== undefined) {
       return { begin, end: index };
     }
   }
@@ -2286,8 +2286,8 @@ function appendConfigBlock(config: string, block: string): string {
   return base.length > 0 ? `${base}\n\n${block}\n` : `${block}\n`;
 }
 
-export const SYNARA_MANAGED_CODEX_CONFIG_BEGIN = "# >>> synara managed config >>>";
-export const SYNARA_MANAGED_CODEX_CONFIG_END = "# <<< synara managed config <<<";
+export const FHRA_MANAGED_CODEX_CONFIG_BEGIN = "# >>> fhra managed config >>>";
+export const FHRA_MANAGED_CODEX_CONFIG_END = "# <<< fhra managed config <<<";
 
 export function extractManagedCodexConfigSection(config: string): string | undefined {
   const parsed = splitConfigLines(config);
@@ -2551,7 +2551,7 @@ export function mergeShellEnvPolicyExclude(config: string, envVarName: string): 
 
 function appendManagedCodexConfigSection(config: string, section: string): string {
   let overlayConfig = config;
-  const managedMcpTableName = normalizeTomlTableHeaderName(SYNARA_MANAGED_MCP_TABLE_HEADER);
+  const managedMcpTableName = normalizeTomlTableHeaderName(FHRA_MANAGED_MCP_TABLE_HEADER);
   const managedMcpDescendantPrefix = `${managedMcpTableName!.slice(0, -1)},`;
   const tables: string[] = [];
 
@@ -2566,10 +2566,10 @@ function appendManagedCodexConfigSection(config: string, section: string): strin
       continue;
     }
     if (tableName === managedMcpTableName) {
-      // The session-scoped gateway entry is authoritative inside Synara's
+      // The session-scoped gateway entry is authoritative inside Fhra's
       // overlay. The user's source config remains untouched.
-      overlayConfig = removeTomlTableNamespace(overlayConfig, SYNARA_MANAGED_MCP_TABLE_HEADER);
-      // Recover only the fields Synara generates for its HTTP gateway. Saved
+      overlayConfig = removeTomlTableNamespace(overlayConfig, FHRA_MANAGED_MCP_TABLE_HEADER);
+      // Recover only the fields Fhra generates for its HTTP gateway. Saved
       // stdio fields (including multiline args/env) make Codex reject the config.
       tables.push(
         [
@@ -2591,7 +2591,7 @@ function appendManagedCodexConfigSection(config: string, section: string): strin
   // unmatched begin marker left in place must not suppress the new block.
   return appendConfigBlock(
     overlayConfig,
-    `${SYNARA_MANAGED_CODEX_CONFIG_BEGIN}\n${tables.join("\n\n")}\n${SYNARA_MANAGED_CODEX_CONFIG_END}`,
+    `${FHRA_MANAGED_CODEX_CONFIG_BEGIN}\n${tables.join("\n\n")}\n${FHRA_MANAGED_CODEX_CONFIG_END}`,
   );
 }
 
@@ -2633,7 +2633,7 @@ async function serializeCodexOverlayPreparation<A>(
   }
 }
 
-async function prepareSynaraCodexHomeOverlayUnlocked(input: {
+async function prepareFhraCodexHomeOverlayUnlocked(input: {
   readonly env: NodeJS.ProcessEnv;
   readonly homePath?: string;
   readonly shadowHomePath?: string;
@@ -2700,7 +2700,7 @@ async function prepareSynaraCodexHomeOverlayUnlocked(input: {
     ...(input.accountId ? { accountId: input.accountId } : {}),
     ...(shadowHomePath ? { shadowHomePath } : {}),
   });
-  const overlayHomePath = resolveSynaraCodexHomeOverlayPath(
+  const overlayHomePath = resolveFhraCodexHomeOverlayPath(
     input.env,
     sourceHomePath,
     accountSegment,
@@ -2739,8 +2739,8 @@ async function prepareSynaraCodexHomeOverlayUnlocked(input: {
     for (const entry of prioritizeCodexOverlayEntries(await fs.readdir(sourceHomePath))) {
       if (
         entry === "config.toml" ||
-        entry === LEGACY_SYNARA_SHARED_CONTINUATION_MARKER_FILE ||
-        entry === SYNARA_SHARED_CONTINUATION_MARKER_FILE ||
+        entry === LEGACY_FHRA_SHARED_CONTINUATION_MARKER_FILE ||
+        entry === FHRA_SHARED_CONTINUATION_MARKER_FILE ||
         isSharedContinuationLockEntry(entry) ||
         isCodexSqliteStateEntry(entry) ||
         isSharedContinuationEntry(entry)
@@ -2837,17 +2837,17 @@ async function writeManagedCodexOverlayConfig(
   sourceConfig: string,
   appendConfigToml: string | undefined,
 ): Promise<void> {
-  const suppressionMarkerPath = path.join(overlayHomePath, SYNARA_CONFIG_SUPPRESSIONS_FILE);
+  const suppressionMarkerPath = path.join(overlayHomePath, FHRA_CONFIG_SUPPRESSIONS_FILE);
   const suppressedSections = [
     ...new Set([
-      ...SYNARA_COMPETING_BROWSER_PLUGIN_SECTION_HEADERS,
+      ...FHRA_COMPETING_BROWSER_PLUGIN_SECTION_HEADERS,
       ...findConflictingLocalBrowserPluginSections(sourceConfig),
-      ...(await readSynaraConfigSuppressions(suppressionMarkerPath)),
+      ...(await readFhraConfigSuppressions(suppressionMarkerPath)),
     ]),
   ].slice(0, MAX_CONFIG_SUPPRESSION_SECTIONS);
   const overlayConfigPath = path.join(overlayHomePath, "config.toml");
-  // A development/Canary Synara can be launched from a terminal managed by
-  // another Synara instance. In that case CODEX_HOME points at the parent
+  // A development/Canary Fhra can be launched from a terminal managed by
+  // another Fhra instance. In that case CODEX_HOME points at the parent
   // instance's overlay, whose managed block contains the parent's MCP port.
   // Drop that complete block on every rebuild, including probes that append
   // no section of their own, so the parent's endpoint never reaches this
@@ -2874,10 +2874,10 @@ async function writeManagedCodexOverlayConfig(
     }
   }
   await writeCodexOverlayConfigAtomically(overlayConfigPath, overlayConfig);
-  await writeSynaraConfigSuppressions(suppressionMarkerPath, suppressedSections);
+  await writeFhraConfigSuppressions(suppressionMarkerPath, suppressedSections);
 }
 
-async function prepareSynaraCodexHomeOverlay(input: {
+async function prepareFhraCodexHomeOverlay(input: {
   readonly env: NodeJS.ProcessEnv;
   readonly homePath?: string;
   readonly shadowHomePath?: string;
@@ -2891,7 +2891,7 @@ async function prepareSynaraCodexHomeOverlay(input: {
   const shadowHomePath = input.shadowHomePath
     ? resolveBaseCodexHomePath(input.env, input.shadowHomePath)
     : undefined;
-  const overlayHomePath = resolveSynaraCodexHomeOverlayPath(
+  const overlayHomePath = resolveFhraCodexHomeOverlayPath(
     input.env,
     sourceHomePath,
     resolveCodexHomeOverlayAccountSegment({
@@ -2915,7 +2915,7 @@ async function prepareSynaraCodexHomeOverlay(input: {
     return undefined;
   }
   return serializeCodexOverlayPreparation(overlayHomePath, () =>
-    prepareSynaraCodexHomeOverlayUnlocked(input),
+    prepareFhraCodexHomeOverlayUnlocked(input),
   );
 }
 
@@ -2933,7 +2933,7 @@ type CodexHomeOverlayPreparationInput = Pick<
   | "explicitProviderEnvironment"
 >;
 
-// Require actual directories inside Synara state before creating links or opening SQLite.
+// Require actual directories inside Fhra state before creating links or opening SQLite.
 async function ensurePrivateCodexDirectory(directory: string, create: boolean): Promise<void> {
   if (create) {
     await fs.mkdir(directory, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
@@ -2941,7 +2941,7 @@ async function ensurePrivateCodexDirectory(directory: string, create: boolean): 
     });
   }
   if (!(await fs.lstat(directory)).isDirectory()) {
-    throw new Error("Synara's Codex import storage must be a real directory.");
+    throw new Error("Fhra's Codex import storage must be a real directory.");
   }
 }
 
@@ -2952,7 +2952,7 @@ async function preparePrivateCodexImportOverlay(
 ): Promise<string> {
   const account = await runCodexAuthIoAsync(prepareCodexAuthTrackingIo(input));
   if (codexPathsReferenceSameLocation(importHome, path.dirname(account.sourceConfigPath))) {
-    throw new Error("Synara's Codex import storage must be separate from the account's history.");
+    throw new Error("Fhra's Codex import storage must be separate from the account's history.");
   }
   const overlays = path.join(importHome, "overlays");
   const overlay = resolveCodexImportOverlayPath(
@@ -2966,7 +2966,7 @@ async function preparePrivateCodexImportOverlay(
     await ensurePrivateCodexDirectory(overlay, true);
     const entries = await fs.readdir(importHome, { withFileTypes: true });
     if (entries.some((entry) => isCodexSqliteStateEntry(entry.name) && !entry.isFile())) {
-      throw new Error("Synara's Codex import database must be a real file.");
+      throw new Error("Fhra's Codex import database must be a real file.");
     }
     await prepareSharedCodexContinuationState({
       sourceHomePath: importHome,
@@ -3005,7 +3005,7 @@ async function prepareCodexHomeOverlayWithSourcePolicy(
     return preparePrivateCodexImportOverlay(input, input.codexImportHome, continuationSourcePolicy);
   }
   const env = await runCodexAuthIoAsync(resolveCodexProcessSourceEnvironmentIo(input));
-  return prepareSynaraCodexHomeOverlay({
+  return prepareFhraCodexHomeOverlay({
     env,
     ...(input.homePath ? { homePath: input.homePath } : {}),
     ...(input.shadowHomePath ? { shadowHomePath: input.shadowHomePath } : {}),

@@ -1,4 +1,4 @@
-import { ProjectId, ThreadId } from "@synara/contracts";
+import { ProjectId, ThreadId } from "@fhra/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -154,21 +154,11 @@ describe("buildOpenThreadTabs", () => {
     expect(tabs.map((tab) => tab.title)).toEqual(["Locke [explorer]"]);
   });
 
-  it("drops threads that no longer exist, and archived or Side chats unless on screen", () => {
+  it("drops threads that no longer exist or are archived unless on screen", () => {
     const sources: OpenThreadTabSource[] = [
       serverSource("kept"),
       { ...serverSource("deleted"), summary: undefined },
       serverSource("archived", { archivedAt: "2026-09-30T00:00:00.000Z" }),
-      serverSource("side", { sidechatSourceThreadId: ThreadId.makeUnsafe("kept") }),
-      serverSource("standalone-side", {
-        sidechatContext: {
-          kind: "github-item",
-          itemKind: "issue",
-          repository: "acme/widgets",
-          number: 42,
-          url: "https://github.com/acme/widgets/issues/42",
-        },
-      }),
     ];
 
     expect(

@@ -3,7 +3,7 @@
 // Layer: Web UI lifecycle helper
 // Depends on: rightDockStore pane kind taxonomy
 
-import type { ThreadId } from "@synara/contracts";
+import type { ThreadId } from "@fhra/contracts";
 
 import type { RightDockPaneKind } from "~/rightDockStore.logic";
 
@@ -91,7 +91,6 @@ export function scheduleDeferredDockPaneHydration(input: {
 const DEFERRED_RUNTIME_PANE_KINDS: ReadonlySet<RightDockPaneKind> = new Set<RightDockPaneKind>([
   "browser",
   "device",
-  "sidechat",
   "terminal",
 ]);
 

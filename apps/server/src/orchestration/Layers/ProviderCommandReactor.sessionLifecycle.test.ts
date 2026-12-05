@@ -6,14 +6,8 @@
 // Note: one contiguous slice of the former single ProviderCommandReactor.test.ts, in its
 //       original order, so CI can run the slices on separate workers.
 
-import type { ModelSelection, OrchestrationSession } from "@synara/contracts";
-import {
-  CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  EventId,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  ThreadId,
-} from "@synara/contracts";
+import type { ModelSelection, OrchestrationSession } from "@fhra/contracts";
+import { CommandId, DEFAULT_PROVIDER_INTERACTION_MODE, EventId, ThreadId } from "@fhra/contracts";
 import { Duration, Deferred, Effect, Option, Stream } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { ComputerManager } from "../../computer/ComputerManager.ts";
@@ -1431,21 +1425,20 @@ describe("ProviderCommandReactor", () => {
   );
 
   it.each(["opencode"] as const)(
-    "lets the %s sidechat bootstrap satisfy the durable transcript recap",
+    "lets the %s fork bootstrap satisfy the durable transcript recap",
     async (provider) => {
-      const threadId = ThreadId.makeUnsafe(`thread-${provider}-sidechat-bootstrap`);
+      const threadId = ThreadId.makeUnsafe(`thread-${provider}-fork-bootstrap`);
       const harness = await createHarness();
       const now = new Date().toISOString();
 
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.fork.create",
-          commandId: CommandId.makeUnsafe(`cmd-${provider}-sidechat-create`),
+          commandId: CommandId.makeUnsafe(`cmd-${provider}-fork-create`),
           threadId,
           sourceThreadId: ThreadId.makeUnsafe("thread-1"),
-          sidechatSourceThreadId: ThreadId.makeUnsafe("thread-1"),
           projectId: asProjectId("project-1"),
-          title: `${provider} sidechat`,
+          title: `${provider} fork`,
           modelSelection: { provider, model: "openai/gpt-5" },
           runtimeMode: "approval-required",
           interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -1454,16 +1447,16 @@ describe("ProviderCommandReactor", () => {
           worktreePath: null,
           importedMessages: [
             {
-              messageId: asMessageId(`${provider}-sidechat-imported-user`),
+              messageId: asMessageId(`${provider}-fork-imported-user`),
               role: "user",
-              text: "The imported sidechat color is amber.",
+              text: "The imported fork color is amber.",
               createdAt: now,
               updatedAt: now,
             },
             {
-              messageId: asMessageId(`${provider}-sidechat-imported-assistant`),
+              messageId: asMessageId(`${provider}-fork-imported-assistant`),
               role: "assistant",
-              text: "I will retain amber for this sidechat.",
+              text: "I will retain amber for this fork.",
               createdAt: now,
               updatedAt: now,
             },
@@ -1474,12 +1467,12 @@ describe("ProviderCommandReactor", () => {
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.turn.start",
-          commandId: CommandId.makeUnsafe(`cmd-${provider}-sidechat-turn`),
+          commandId: CommandId.makeUnsafe(`cmd-${provider}-fork-turn`),
           threadId,
           message: {
-            messageId: asMessageId(`${provider}-sidechat-native-user`),
+            messageId: asMessageId(`${provider}-fork-native-user`),
             role: "user",
-            text: "Which color did the sidechat retain?",
+            text: "Which color did the fork retain?",
             attachments: [],
           },
           runtimeMode: "approval-required",
@@ -1490,12 +1483,11 @@ describe("ProviderCommandReactor", () => {
       await waitFor(() => harness.sendTurn.mock.calls.length === 1);
 
       const sentInput = harness.sendTurn.mock.calls[0]?.[0] as { readonly input?: string };
-      expect(sentInput.input).toContain("<sidechat_context>");
-      expect(sentInput.input).not.toContain("<thread_context>");
-      expect(sentInput.input).toContain("The imported sidechat color is amber.");
+      expect(sentInput.input).toContain("<thread_context>");
+      expect(sentInput.input).toContain("The imported fork color is amber.");
       expect(harness.completePriorTranscriptBootstrap).not.toHaveBeenCalled();
       await emitHarnessTurnTerminal(harness, {
-        eventId: `${provider}-sidechat-bootstrap-completed`,
+        eventId: `${provider}-fork-bootstrap-completed`,
         provider,
         type: "completed",
         threadId,
@@ -5157,112 +5149,6 @@ describe("ProviderCommandReactor", () => {
       finishArchive();
       await manager.dispose();
     }
-  });
-
-  it("does not restore pending sidechat context after an explicit session stop", async () => {
-    const threadId = ThreadId.makeUnsafe("thread-stopped-droid-sidechat");
-    const harness = await createHarness({
-      forkThreadResult: {
-        threadId,
-        resumeCursor: { sessionId: "stopped-droid-sidechat" },
-      },
-    });
-    const now = new Date().toISOString();
-    await Effect.runPromise(
-      harness.engine.dispatch({
-        type: "thread.fork.create",
-        commandId: CommandId.makeUnsafe("cmd-stopped-droid-sidechat-create"),
-        threadId,
-        sourceThreadId: ThreadId.makeUnsafe("thread-1"),
-        sidechatSourceThreadId: ThreadId.makeUnsafe("thread-1"),
-        projectId: asProjectId("project-1"),
-        title: "Stopped Droid sidechat",
-        modelSelection: {
-          provider: "droid",
-          model: "claude-sonnet-4-6",
-        },
-        runtimeMode: "approval-required",
-        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-        envMode: "local",
-        branch: null,
-        worktreePath: null,
-        importedMessages: [
-          {
-            messageId: asMessageId("stopped-droid-sidechat-imported-user"),
-            role: "user",
-            text: "Context cleared by stop",
-            createdAt: now,
-            updatedAt: now,
-          },
-        ],
-        createdAt: now,
-      }),
-    );
-
-    await Effect.runPromise(
-      harness.engine.dispatch({
-        type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-stopped-droid-sidechat-overlong"),
-        threadId,
-        message: {
-          messageId: asMessageId("stopped-droid-sidechat-overlong-user"),
-          role: "user",
-          text: "x".repeat(PROVIDER_SEND_TURN_MAX_INPUT_CHARS - 100),
-          attachments: [],
-        },
-        runtimeMode: "approval-required",
-        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-        createdAt: now,
-      }),
-    );
-    await waitFor(async () => {
-      const readModel = await Effect.runPromise(harness.engine.getReadModel());
-      return (
-        readModel.threads.find((thread) => thread.id === threadId)?.session?.status === "error"
-      );
-    });
-
-    await Effect.runPromise(
-      harness.engine.dispatch({
-        type: "thread.session.stop",
-        commandId: CommandId.makeUnsafe("cmd-stopped-droid-sidechat-stop"),
-        threadId,
-        createdAt: now,
-      }),
-    );
-    await waitFor(async () => {
-      const readModel = await Effect.runPromise(harness.engine.getReadModel());
-      return (
-        harness.stopRuntimeSession.mock.calls.length === 1 &&
-        readModel.threads.find((thread) => thread.id === threadId)?.session?.status === "stopped"
-      );
-    });
-
-    await Effect.runPromise(
-      harness.engine.dispatch({
-        type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-stopped-droid-sidechat-fresh-turn"),
-        threadId,
-        message: {
-          messageId: asMessageId("stopped-droid-sidechat-fresh-user"),
-          role: "user",
-          text: "Start fresh after stop",
-          attachments: [],
-        },
-        runtimeMode: "approval-required",
-        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-        createdAt: now,
-      }),
-    );
-
-    await waitFor(() => harness.sendTurn.mock.calls.length === 1);
-    // Explicit stop keeps the provider binding: only the runtime is stopped.
-    expect(harness.stopSession).not.toHaveBeenCalled();
-    const input = harness.sendTurn.mock.calls[0]?.[0] as { input?: string } | undefined;
-    expect(input?.input).not.toContain("<sidechat_context>");
-    expect(input?.input).not.toContain("<thread_context>");
-    expect(input?.input).not.toContain("Context cleared by stop");
-    expect(input?.input).toContain("Start fresh after stop");
   });
 
   it("routes subagent interrupts through the parent provider session using the child provider thread id", async () => {

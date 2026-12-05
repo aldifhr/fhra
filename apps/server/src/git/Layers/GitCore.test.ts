@@ -36,7 +36,7 @@ import { createDetachedWorktreeForSetup } from "../worktreeSetupStream.ts";
 // ── Helpers ──
 
 const ServerConfigLayer = ServerConfig.layerTest(process.cwd(), {
-  prefix: "synara-git-core-test-",
+  prefix: "fhra-git-core-test-",
 });
 const GitCoreTestLayer = GitCoreLive.pipe(
   Layer.provide(ServerConfigLayer),
@@ -191,12 +191,12 @@ process.stdout.write("converted content\\n");
     );
     yield* git(cwd, [
       "config",
-      "diff.synara-test.textconv",
+      "diff.fhra-test.textconv",
       `${quoteGitShellArgument(process.execPath.replaceAll("\\", "/"))} ${quoteGitShellArgument(converterPath.replaceAll("\\", "/"))}`,
     ]);
     yield* writeTextFile(
       path.join(cwd, ".gitattributes"),
-      "*.md diff=synara-test\n*.txt diff=synara-test\n",
+      "*.md diff=fhra-test\n*.txt diff=fhra-test\n",
     );
     yield* git(cwd, ["add", ".gitattributes"]);
     yield* git(cwd, ["commit", "-m", "configure textconv attributes"]);
@@ -1600,7 +1600,7 @@ it.layer(TestLayer)("git integration", (it) => {
           expect(yield* currentBranchName(tmp)).toBe("feature");
           const stashList = yield* git(tmp, ["stash", "list"]);
           expect(stashList).toContain("pre-existing stash");
-          expect(stashList).not.toContain("synara: stash before switching to feature");
+          expect(stashList).not.toContain("fhra: stash before switching to feature");
           expect(yield* readTextFile(path.join(tmp, "README.md"))).toBe("dirty changes\n");
         }),
     );
@@ -1630,7 +1630,7 @@ it.layer(TestLayer)("git integration", (it) => {
         expect(yield* readTextFile(path.join(tmp, "README.md"))).toBe("conflicting content\n");
         expect((yield* git(tmp, ["status", "--short"])).trim()).toBe("");
         expect(yield* git(tmp, ["stash", "list"])).toContain(
-          "synara: stash before switching to conflicting",
+          "fhra: stash before switching to conflicting",
         );
       }),
     );
@@ -1789,21 +1789,21 @@ it.layer(TestLayer)("git integration", (it) => {
       Effect.gen(function* () {
         const tmp = yield* makeTmpDir();
         yield* initRepoWithCommit(tmp);
-        yield* (yield* GitCore).createBranch({ cwd: tmp, branch: "synara/feat/session" });
-        yield* (yield* GitCore).createBranch({ cwd: tmp, branch: "synara/feat/session-1" });
-        yield* (yield* GitCore).createBranch({ cwd: tmp, branch: "synara/tmp-working" });
-        yield* (yield* GitCore).checkoutBranch({ cwd: tmp, branch: "synara/tmp-working" });
+        yield* (yield* GitCore).createBranch({ cwd: tmp, branch: "fhra/feat/session" });
+        yield* (yield* GitCore).createBranch({ cwd: tmp, branch: "fhra/feat/session-1" });
+        yield* (yield* GitCore).createBranch({ cwd: tmp, branch: "fhra/tmp-working" });
+        yield* (yield* GitCore).checkoutBranch({ cwd: tmp, branch: "fhra/tmp-working" });
 
         const renamed = yield* (yield* GitCore).renameBranch({
           cwd: tmp,
-          oldBranch: "synara/tmp-working",
-          newBranch: "synara/feat/session",
+          oldBranch: "fhra/tmp-working",
+          newBranch: "fhra/feat/session",
         });
 
-        expect(renamed.branch).toBe("synara/feat/session-2");
+        expect(renamed.branch).toBe("fhra/feat/session-2");
         const branches = yield* (yield* GitCore).listBranches({ cwd: tmp });
         expect(branches.branches.find((branch) => branch.current)?.name).toBe(
-          "synara/feat/session-2",
+          "fhra/feat/session-2",
         );
       }),
     );
@@ -1971,7 +1971,7 @@ it.layer(TestLayer)("git integration", (it) => {
           cwd: tmp,
           ref: "HEAD",
           path: wtPath,
-          newBranch: "synara/retry",
+          newBranch: "fhra/retry",
           copyChangesFrom: tmp,
         };
         const failed = yield* Effect.result(core.createDetachedWorktree(input));
@@ -2020,7 +2020,7 @@ it.layer(TestLayer)("git integration", (it) => {
           cwd: tmp,
           ref: "HEAD",
           path: copiedPath,
-          newBranch: "synara/slow-disk",
+          newBranch: "fhra/slow-disk",
           copyChangesFrom: tmp,
         });
         expect(yield* readTextFile(path.join(copiedPath, "README.md"))).toBe("# slow disk edit\n");
@@ -2030,7 +2030,7 @@ it.layer(TestLayer)("git integration", (it) => {
         yield* core.createWorktree({
           cwd: tmp,
           branch: initialBranch,
-          newBranch: "synara/slow-disk-named",
+          newBranch: "fhra/slow-disk-named",
           path: namedPath,
         });
         expect(existsSync(path.join(namedPath, "README.md"))).toBe(true);
@@ -2051,16 +2051,16 @@ it.layer(TestLayer)("git integration", (it) => {
           cwd: tmp,
           ref: "HEAD",
           path: wtPath,
-          newBranch: "synara/abcd1234",
+          newBranch: "fhra/abcd1234",
         });
 
         expect(result.worktree).toEqual({
           path: wtPath,
           ref: expectedHead,
-          branch: "synara/abcd1234",
+          branch: "fhra/abcd1234",
         });
-        expect(yield* git(wtPath, ["symbolic-ref", "--short", "HEAD"])).toBe("synara/abcd1234");
-        expect(yield* git(tmp, ["rev-parse", "refs/heads/synara/abcd1234"])).toBe(expectedHead);
+        expect(yield* git(wtPath, ["symbolic-ref", "--short", "HEAD"])).toBe("fhra/abcd1234");
+        expect(yield* git(tmp, ["rev-parse", "refs/heads/fhra/abcd1234"])).toBe(expectedHead);
 
         yield* core.removeWorktree({
           cwd: tmp,
@@ -2068,7 +2068,7 @@ it.layer(TestLayer)("git integration", (it) => {
           force: true,
           reclaimTemporaryBranch: true,
         });
-        const remainingBranches = yield* git(tmp, ["branch", "--list", "synara/abcd1234"]);
+        const remainingBranches = yield* git(tmp, ["branch", "--list", "fhra/abcd1234"]);
         expect(remainingBranches).toBe("");
       }),
     );
@@ -2100,7 +2100,7 @@ it.layer(TestLayer)("git integration", (it) => {
             cwd: tmp,
             ref: "HEAD",
             path: branchPath,
-            newBranch: "synara/par12345",
+            newBranch: "fhra/par12345",
           });
           expect(worktreeAddArgs[0]?.slice(0, 5)).toEqual([
             "-c",
@@ -2151,7 +2151,7 @@ it.layer(TestLayer)("git integration", (it) => {
             cwd: tmp,
             ref: "HEAD",
             path: wtPath,
-            newBranch: "synara/ph123456",
+            newBranch: "fhra/ph123456",
             copyChangesFrom: tmp,
           },
           {
@@ -2185,7 +2185,7 @@ it.layer(TestLayer)("git integration", (it) => {
               cwd: tmp,
               ref: "refs/heads/missing",
               path: path.join(tmp, "wt-invalid-ref"),
-              newBranch: "synara/notstarted",
+              newBranch: "fhra/notstarted",
             },
             {
               onPhase: (phase) =>
@@ -2198,7 +2198,7 @@ it.layer(TestLayer)("git integration", (it) => {
 
         expect(Exit.isFailure(result)).toBe(true);
         expect(phases).toEqual([]);
-        expect(yield* git(tmp, ["branch", "--list", "synara/notstarted"])).toBe("");
+        expect(yield* git(tmp, ["branch", "--list", "fhra/notstarted"])).toBe("");
       }),
     );
 
@@ -2217,12 +2217,12 @@ it.layer(TestLayer)("git integration", (it) => {
             cwd: tmp,
             ref: "HEAD",
             path: wtPath,
-            newBranch: "synara/rollback1",
+            newBranch: "fhra/rollback1",
           }),
         );
 
         expect(Exit.isFailure(result)).toBe(true);
-        expect(yield* git(tmp, ["branch", "--list", "synara/rollback1"])).toBe("");
+        expect(yield* git(tmp, ["branch", "--list", "fhra/rollback1"])).toBe("");
       }),
     );
 
@@ -2281,7 +2281,7 @@ it.layer(TestLayer)("git integration", (it) => {
           cwd: tmp,
           ref: "HEAD",
           path: wtPath,
-          newBranch: "synara/ab12cd34",
+          newBranch: "fhra/ab12cd34",
         });
         const operations: string[] = [];
         const core = yield* makeIsolatedGitCore((input) => {
@@ -2303,7 +2303,7 @@ it.layer(TestLayer)("git integration", (it) => {
           operations.indexOf("GitCore.removeWorktree.reclaimBranch"),
         );
         expect(existsSync(wtPath)).toBe(false);
-        expect(yield* git(tmp, ["branch", "--list", "synara/ab12cd34"])).toBe("");
+        expect(yield* git(tmp, ["branch", "--list", "fhra/ab12cd34"])).toBe("");
       }),
     );
 
@@ -2768,12 +2768,12 @@ it.layer(TestLayer)("git integration", (it) => {
           yield* initRepoWithCommit(tmp);
           const core = yield* GitCore;
 
-          yield* git(tmp, ["remote", "add", "origin", "git@github.com:example-org/synara.git"]);
+          yield* git(tmp, ["remote", "add", "origin", "git@github.com:example-org/fhra.git"]);
 
           const remoteName = yield* core.ensureRemote({
             cwd: tmp,
             preferredName: "origin",
-            url: "git@github.com:example-org/synara.git/",
+            url: "git@github.com:example-org/fhra.git/",
           });
 
           expect(remoteName).toBe("origin");
@@ -3421,7 +3421,7 @@ it.layer(TestLayer)("git integration", (it) => {
         expect(refPatch).not.toContain("deleted file mode");
         expect(refPatch).toContain("-one");
         expect(refPatch).toContain("+two");
-        expect(refPatch).not.toContain("synara-ref-blob-");
+        expect(refPatch).not.toContain("fhra-ref-blob-");
 
         const stats = yield* core.readDiffStats(tmp, "ref", baseSha);
         expect(stats).toEqual({ additions: 2, deletions: 1, fileCount: 1 });
@@ -3723,7 +3723,7 @@ it.layer(TestLayer)("git integration", (it) => {
           yield* git(tmp, [
             "checkout",
             "-b",
-            "synara/pr-488/statemachine",
+            "fhra/pr-488/statemachine",
             "--track",
             "jasonLaster/statemachine",
           ]);
@@ -3745,7 +3745,7 @@ it.layer(TestLayer)("git integration", (it) => {
             yield* git(tmp, ["ls-remote", "--heads", "jasonLaster", "statemachine"]),
           ).toContain("statemachine");
           expect(
-            yield* git(tmp, ["ls-remote", "--heads", "jasonLaster", "synara/pr-488/statemachine"]),
+            yield* git(tmp, ["ls-remote", "--heads", "jasonLaster", "fhra/pr-488/statemachine"]),
           ).toBe("");
         }),
     );

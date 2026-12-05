@@ -3,7 +3,7 @@ import {
   ProjectId,
   ThreadId,
   type GitListBranchesResult,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 

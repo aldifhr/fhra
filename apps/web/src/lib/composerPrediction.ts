@@ -15,8 +15,8 @@ import type {
   ServerGenerateComposerPredictionResult,
   ThreadId,
   TurnId,
-} from "@synara/contracts";
-import { resolveModelSelectionInstanceId } from "@synara/shared/providerInstances";
+} from "@fhra/contracts";
+import { resolveModelSelectionInstanceId } from "@fhra/shared/providerInstances";
 import { createStore } from "zustand/vanilla";
 
 /** The key a prediction lives under: host, provider instance (account), thread, and turn. */
@@ -242,7 +242,7 @@ export const COMPOSER_PREDICTION_STORE_LIMIT = 64;
 export const COMPOSER_PREDICTION_SETTLED_LIMIT = 256;
 
 // v1 also recorded transient failures and discarded drafts as settled turns.
-const SETTLED_STORAGE_KEY = "synara:composer-prediction-settled:v2";
+const SETTLED_STORAGE_KEY = "fhra:composer-prediction-settled:v2";
 
 function readSettledKeys(): ReadonlySet<string> {
   try {

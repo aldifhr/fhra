@@ -6,7 +6,7 @@ import type { ToolContext } from "./toolRuntime.ts";
 import {
   makeAgentGatewayTurnPlanTools,
   parseTurnPlanSteps,
-  SYNARA_UPDATE_PLAN_TOOL_NAME,
+  FHRA_UPDATE_PLAN_TOOL_NAME,
   TURN_PLAN_MAX_STEPS,
 } from "./turnPlanTools.ts";
 
@@ -16,9 +16,9 @@ const context = {} as ToolContext;
 const text = (result: McpToolCallResult) =>
   result.content[0]?.type === "text" ? result.content[0].text : "";
 
-describe("synara_update_plan", () => {
+describe("fhra_update_plan", () => {
   it("is a Claude-only tool whose schema stays out of tool search", () => {
-    assert.equal(updatePlan?.definition.name, SYNARA_UPDATE_PLAN_TOOL_NAME);
+    assert.equal(updatePlan?.definition.name, FHRA_UPDATE_PLAN_TOOL_NAME);
     assert.equal(updatePlan?.requiredCapability, "turn:plan");
     assert.equal(updatePlan?.requiresActiveTurn, true);
     assert.equal(updatePlan?.definition._meta?.["anthropic/alwaysLoad"], true);

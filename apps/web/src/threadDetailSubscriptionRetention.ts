@@ -3,7 +3,7 @@
 // Layer: Web subscription retention utility
 // Exports: retain/release helpers, the connection lease selector, and a React listener.
 
-import { WS_STREAM_LIMITS, type ThreadId } from "@synara/contracts";
+import { WS_STREAM_LIMITS, type ThreadId } from "@fhra/contracts";
 import { useSyncExternalStore } from "react";
 import {
   isSessionOpenOrLatestTurnRunning,
@@ -384,7 +384,6 @@ export function resolveThreadDetailSubscriptionLeaseIds(input: {
   readonly visibleThreadIds: readonly ThreadId[];
   readonly retainedThreadIds: readonly ThreadId[];
   readonly serverThreadIds: ReadonlySet<ThreadId>;
-  readonly retentionExcludedThreadIds?: ReadonlySet<ThreadId>;
 }): ThreadId[] {
   const threadIds = new Set<ThreadId>();
   for (const threadId of input.visibleThreadIds) {
@@ -393,9 +392,8 @@ export function resolveThreadDetailSubscriptionLeaseIds(input: {
     // provider events cannot outrun promotion into the server snapshot.
     threadIds.add(threadId);
   }
-  const leasableRetainedThreadIds = input.retainedThreadIds.filter(
-    (threadId) =>
-      !input.retentionExcludedThreadIds?.has(threadId) && input.serverThreadIds.has(threadId),
+  const leasableRetainedThreadIds = input.retainedThreadIds.filter((threadId) =>
+    input.serverThreadIds.has(threadId),
   );
   // Work still producing events first, then the predicate that shields detail
   // from eviction (live or actionable work), then the rest.

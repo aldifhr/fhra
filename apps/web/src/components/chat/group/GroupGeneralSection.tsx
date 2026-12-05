@@ -1,4 +1,4 @@
-import { DEFAULT_PROJECT_AGENT_LIMITS, type ModelSelection } from "@synara/contracts";
+import { DEFAULT_PROJECT_AGENT_LIMITS, type ModelSelection } from "@fhra/contracts";
 
 import { Input } from "~/components/ui/input";
 import {
@@ -14,6 +14,7 @@ import { cn } from "~/lib/utils";
 import { CharacterCountTextarea } from "./CharacterCountTextarea";
 import { COORDINATOR_COLOR_OPTIONS, COORDINATOR_ICON_OPTIONS } from "./coordinatorAppearance";
 import { GroupEffortRow, GroupModelRow } from "./GroupModelEffortRow";
+import { HubRolesEditor } from "./HubRolesEditor";
 import {
   GROUP_GOAL_MAX_CHARS,
   GROUP_NAME_MAX_CHARS,
@@ -169,6 +170,8 @@ export function GroupGeneralSection(props: {
           />
         </SettingsCard>
       </SettingsSectionShell>
+
+      <HubRolesEditor roles={draft.roles} onChange={(roles) => onChange({ roles })} />
 
       <SettingsSectionShell title="workspace:nav_models">
         <SettingsCard>

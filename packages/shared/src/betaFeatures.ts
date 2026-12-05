@@ -3,14 +3,14 @@
 // Layer: Shared contracts (consumed by desktop main, server, and web UI)
 
 import {
-  SYNARA_BETA_BUNDLE_ID,
-  SYNARA_CANARY_BUNDLE_ID,
-  SYNARA_CUA_BUNDLE_ID,
-  SYNARA_DEVELOPMENT_BUNDLE_ID,
-  SYNARA_PRODUCTION_BUNDLE_ID,
-  SYNARA_REMOTE_BUNDLE_ID,
-  type SynaraDesktopFlavor,
-} from "@synara/shared/desktopIdentity";
+  FHRA_BETA_BUNDLE_ID,
+  FHRA_CANARY_BUNDLE_ID,
+  FHRA_CUA_BUNDLE_ID,
+  FHRA_DEVELOPMENT_BUNDLE_ID,
+  FHRA_PRODUCTION_BUNDLE_ID,
+  FHRA_REMOTE_BUNDLE_ID,
+  type FhraDesktopFlavor,
+} from "@fhra/shared/desktopIdentity";
 
 /**
  * Features that ship only in non-Stable builds. Keep a feature out of Stable
@@ -41,7 +41,7 @@ export const AUDIO_TRAIL_BETA_FEATURE = "audio-trail";
 export const PULL_REQUEST_AUTO_FIX_BETA_FEATURE = "pull-request-auto-fix";
 
 /**
- * Inline visuals (Stable and Beta): the `synara_show_visual` agent tool,
+ * Inline visuals (Stable and Beta): the `fhra_show_visual` agent tool,
  * component-spec and sandboxed HTML transcript rows, and the document read.
  */
 export const INLINE_VISUALS_BETA_FEATURE = "inline-visuals";
@@ -60,15 +60,23 @@ export const NATIVE_EDITOR_BETA_FEATURE = "native-editor";
 
 /**
  * Canvas (Stable and Beta): the design canvas destination, its chat cards and side pane, the
- * `canvas.*` RPCs, the `synara_*canvas*` agent tools and the per-turn canvas context. Not a
- * flavor gate: the server unlocks it per signed-in account with Synara Pro (see
- * `apps/server/src/designCanvasAccess.ts`).
+ * `canvas.*` RPCs, the `fhra_*canvas*` agent tools and the per-turn canvas context. Not a
+ * flavor or plan gate: every host serves it.
  */
 export const DESIGN_CANVAS_BETA_FEATURE = "design-canvas";
 
 export const SSH_HOSTS_BETA_FEATURE = "ssh-hosts";
 
-export const BETA_ONLY_FEATURES: readonly BetaOnlyFeature[] = [SSH_HOSTS_BETA_FEATURE];
+/**
+ * Workspace rail section (Beta only): the rail keeps Home, Spaces, and Settings, and the
+ * route destinations move into the panel's Workspace section and the search palette.
+ */
+export const RAIL_WORKSPACE_SECTION_BETA_FEATURE = "rail-workspace-section";
+
+export const BETA_ONLY_FEATURES: readonly BetaOnlyFeature[] = [
+  SSH_HOSTS_BETA_FEATURE,
+  RAIL_WORKSPACE_SECTION_BETA_FEATURE,
+];
 
 /**
  * Whether a Beta-only feature is on for this host. Only the Stable
@@ -77,7 +85,7 @@ export const BETA_ONLY_FEATURES: readonly BetaOnlyFeature[] = [SSH_HOSTS_BETA_FE
  */
 export function isBetaFeatureEnabled(
   feature: BetaOnlyFeature,
-  flavor: SynaraDesktopFlavor | "unknown",
+  flavor: FhraDesktopFlavor | "unknown",
 ): boolean {
   return !BETA_ONLY_FEATURES.includes(feature) || flavor !== "production";
 }
@@ -85,19 +93,19 @@ export function isBetaFeatureEnabled(
 /** Maps a desktop bundle id to its flavor; blank or unrecognized -> "unknown". */
 export function desktopFlavorFromBundleId(
   bundleId: string | undefined,
-): SynaraDesktopFlavor | "unknown" {
+): FhraDesktopFlavor | "unknown" {
   switch (bundleId?.trim()) {
-    case SYNARA_PRODUCTION_BUNDLE_ID:
+    case FHRA_PRODUCTION_BUNDLE_ID:
       return "production";
-    case SYNARA_DEVELOPMENT_BUNDLE_ID:
+    case FHRA_DEVELOPMENT_BUNDLE_ID:
       return "development";
-    case SYNARA_CANARY_BUNDLE_ID:
+    case FHRA_CANARY_BUNDLE_ID:
       return "canary";
-    case SYNARA_CUA_BUNDLE_ID:
+    case FHRA_CUA_BUNDLE_ID:
       return "cua";
-    case SYNARA_REMOTE_BUNDLE_ID:
+    case FHRA_REMOTE_BUNDLE_ID:
       return "remote";
-    case SYNARA_BETA_BUNDLE_ID:
+    case FHRA_BETA_BUNDLE_ID:
       return "beta";
     default:
       return "unknown";
@@ -106,24 +114,24 @@ export function desktopFlavorFromBundleId(
 
 /**
  * Maps the web app's own URL scheme to the hosting desktop's flavor. A Stable
- * build serves `synara:` pages; a development build serves the same scheme, so
+ * build serves `fhra:` pages; a development build serves the same scheme, so
  * the caller passes whether this is a dev build. Anything else (http, missing
  * window) is "unknown".
  */
 export function desktopFlavorFromProtocol(
   protocol: string | undefined,
   isDevBuild: boolean,
-): SynaraDesktopFlavor | "unknown" {
+): FhraDesktopFlavor | "unknown" {
   switch (protocol) {
-    case "synara-remote:":
+    case "fhra-remote:":
       return "remote";
-    case "synara-beta:":
+    case "fhra-beta:":
       return "beta";
-    case "synara-canary:":
+    case "fhra-canary:":
       return "canary";
-    case "synara-cua:":
+    case "fhra-cua:":
       return "cua";
-    case "synara:":
+    case "fhra:":
       return isDevBuild ? "development" : "production";
     default:
       return "unknown";

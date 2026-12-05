@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 
-import { MessageId, type ProjectKind, type ThreadId } from "@synara/contracts";
-import { isGroupContainerKind } from "@synara/shared/projectContainers";
-import { isWorkspaceRootWithin } from "@synara/shared/threadWorkspace";
+import { MessageId, type ProjectKind, type ThreadId } from "@fhra/contracts";
+import { isGroupContainerKind } from "@fhra/shared/projectContainers";
+import { isWorkspaceRootWithin } from "@fhra/shared/threadWorkspace";
 
 export function isGroupCoordinatorHostProject(input: {
   readonly kind: ProjectKind | undefined;

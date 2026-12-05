@@ -168,12 +168,10 @@ test("docs-only detection keeps code in docs-like trees on the code path", () =>
     "docs/release.md",
     "docs/img/a.png",
     "apps/web/notes.mdx",
-    "apps/marketing/content/post.json",
     ".github/evidence/shot.png",
   ])
     assert.ok(isDocsPath(path), path);
   for (const path of [
-    "apps/marketing/src/docs/page.tsx",
     "apps/web/src/assets/icons.ts",
     "apps/web/public/icon.png",
     ".github/workflows/ci.yml",
@@ -256,11 +254,9 @@ test("history readers clone blobless; jobs that never read history stay shallow"
 });
 test("filtered scopes preserve lifecycle scripts and the scripts workspace links", () => {
   assert.ok(
-    setup.includes(
-      "static) bun install --frozen-lockfile --filter './' --filter '@synara/scripts'",
-    ),
+    setup.includes("static) bun install --frozen-lockfile --filter './' --filter '@fhra/scripts'"),
   );
-  assert.ok(setup.includes("runtime) bun install --frozen-lockfile --filter '!@synara/marketing'"));
+  assert.ok(setup.includes("runtime) bun install --frozen-lockfile --concurrent-scripts=1"));
   assert.ok(!setup.includes("--ignore-scripts"));
   assert.ok(setup.includes("inputs.turbo == 'true'"));
   const turbo = JSON.parse(read("../../turbo.json"));
@@ -303,7 +299,7 @@ test("caches restore in every consumer and save from one owner per key", () => {
   assert.ok(fingerprint.includes("node scripts/ci-install-key.ts"));
   assert.ok(
     steps["Install dependencies"].includes(
-      "server) bun install --frozen-lockfile --filter './' --filter '@synara/cli' --filter '@synara/desktop' --filter '@synara/analytics' --concurrent-scripts=1",
+      "server) bun install --frozen-lockfile --filter './' --filter '@fhra/cli' --filter '@fhra/desktop' --concurrent-scripts=1",
     ),
   );
   const restore = steps["Restore node_modules"];
@@ -354,7 +350,7 @@ test("caches restore in every consumer and save from one owner per key", () => {
     [
       {
         pkg: "web",
-        filters: "--filter=@synara/web",
+        filters: "--filter=@fhra/web",
         "test-args": "--config=vitest.unit.ci.config.ts --project=web --project=web-local-time",
         scope: "web",
         "save-modules": "true",
@@ -362,7 +358,7 @@ test("caches restore in every consumer and save from one owner per key", () => {
       },
       {
         pkg: "server 1/3",
-        filters: "--filter=@synara/cli",
+        filters: "--filter=@fhra/cli",
         "test-args": "--shard=1/3",
         scope: "server",
         "save-modules": "true",
@@ -370,14 +366,14 @@ test("caches restore in every consumer and save from one owner per key", () => {
       },
       {
         pkg: "server 2/3",
-        filters: "--filter=@synara/cli",
+        filters: "--filter=@fhra/cli",
         "test-args": "--shard=2/3",
         scope: "server",
         budget: 210,
       },
       {
         pkg: "server 3/3",
-        filters: "--filter=@synara/cli",
+        filters: "--filter=@fhra/cli",
         "test-args": "--shard=3/3",
         scope: "server",
         budget: 210,
@@ -405,7 +401,7 @@ test("caches restore in every consumer and save from one owner per key", () => {
   ]);
 });
 test("compiler cache tracks compiler inputs and survives workspace bumps and bundler-only edits", () => {
-  const scratch = mkdtempSync(join(tmpdir(), "synara-compiler-key-"));
+  const scratch = mkdtempSync(join(tmpdir(), "fhra-compiler-key-"));
   try {
     mkdirSync(join(scratch, "apps/web"), { recursive: true });
     mkdirSync(join(scratch, "scripts"));
@@ -422,7 +418,7 @@ test("compiler cache tracks compiler inputs and survives workspace bumps and bun
       "lockfileVersion": 3,
       "workspaces": {
         "apps/web": {
-          "name": "@synara/web",
+          "name": "@fhra/web",
           "version": "1.5.4",
           "dependencies": { "version": "^2.0.0", },
         },
@@ -462,7 +458,7 @@ test("compiler cache tracks compiler inputs and survives workspace bumps and bun
 });
 
 test("dependency archives survive release metadata bumps and invalidate install inputs", () => {
-  const scratch = mkdtempSync(join(tmpdir(), "synara-install-key-"));
+  const scratch = mkdtempSync(join(tmpdir(), "fhra-install-key-"));
   try {
     const inputs = {
       "package.json": JSON.stringify({
@@ -476,7 +472,7 @@ test("dependency archives survive release metadata bumps and invalidate install 
         "packages": { "dep": ["dep@2.0.0", "", {}, "sha512-example",], },
       }`,
       "apps/web/package.json": JSON.stringify({
-        name: "@synara/web",
+        name: "@fhra/web",
         version: "1.5.4",
         scripts: { prepare: "node prepare.mjs" },
       }),
@@ -512,12 +508,12 @@ test("dependency archives survive release metadata bumps and invalidate install 
 });
 
 test("browser tests and Desktop CI use separate compiler cache namespaces", () => {
-  assert.match(workflowEnv.SYNARA_CI_NODE_VERSION, /^\d+\.\d+\.\d+$/);
+  assert.match(workflowEnv.FHRA_CI_NODE_VERSION, /^\d+\.\d+\.\d+$/);
   const setupSteps = requireFromScripts("yaml").parse(setup).runs.steps;
   const nodeIndex = setupSteps.findIndex((step) => step.uses?.startsWith("actions/setup-node@"));
   assert.deepEqual(setupSteps[nodeIndex]?.with, {
-    "node-version": "${{ env.SYNARA_CI_NODE_VERSION }}",
-    "node-version-file": "${{ env.SYNARA_CI_NODE_VERSION == '' && 'package.json' || '' }}",
+    "node-version": "${{ env.FHRA_CI_NODE_VERSION }}",
+    "node-version-file": "${{ env.FHRA_CI_NODE_VERSION == '' && 'package.json' || '' }}",
   });
   assert.ok(nodeIndex < setupSteps.findIndex((step) => step.id === "web-transform-key"));
   const steps = Object.fromEntries(
@@ -596,13 +592,13 @@ test("browser tests and Desktop CI use separate compiler cache namespaces", () =
   );
   const desktopBuild = jobs.build.steps.find((step) => step.id === "desktop-build");
   assert.equal(
-    desktopBuild.env.SYNARA_WEB_BUILD_TRANSFORM_CACHE_DIR,
+    desktopBuild.env.FHRA_WEB_BUILD_TRANSFORM_CACHE_DIR,
     "${{ runner.temp }}/web-transform-cache",
   );
-  assert.equal(workflow.match(/SYNARA_WEB_BUILD_TRANSFORM_CACHE_DIR:/g)?.length, 1);
+  assert.equal(workflow.match(/FHRA_WEB_BUILD_TRANSFORM_CACHE_DIR:/g)?.length, 1);
   assert.ok(
     read("../../apps/web/turbo.jsonc").includes(
-      '"passThroughEnv": ["SYNARA_WEB_BUILD_TRANSFORM_CACHE_DIR"]',
+      '"passThroughEnv": ["FHRA_WEB_BUILD_TRANSFORM_CACHE_DIR"]',
     ),
   );
   for (const other of [
@@ -613,8 +609,8 @@ test("browser tests and Desktop CI use separate compiler cache namespaces", () =
     const text = read(other);
     assert.ok(!text.includes("web-transform-cache"), other);
     assert.ok(!text.includes("web-transform-fallback"), other);
-    assert.ok(!text.includes("SYNARA_WEB_TRANSFORM_CACHE_DIR"), other);
-    assert.ok(!text.includes("SYNARA_WEB_BUILD_TRANSFORM_CACHE_DIR"), other);
+    assert.ok(!text.includes("FHRA_WEB_TRANSFORM_CACHE_DIR"), other);
+    assert.ok(!text.includes("FHRA_WEB_BUILD_TRANSFORM_CACHE_DIR"), other);
   }
 });
 test("only the Core lane replays hot-path compiler events, keyed by source and toolchain", () => {
@@ -631,7 +627,7 @@ test("only the Core lane replays hot-path compiler events, keyed by source and t
   // The guard reads the directory the setup action exports; nothing overrides it.
   assert.equal(compiler.env, undefined);
   const cache = read("../../apps/web/src/test/compilerEventCache.ts");
-  assert.ok(cache.includes("env.SYNARA_WEB_TRANSFORM_CACHE_DIR?.trim()"));
+  assert.ok(cache.includes("env.FHRA_WEB_TRANSFORM_CACHE_DIR?.trim()"));
   assert.ok(cache.includes('path.join(root, "hot-path-compiler")'));
   assert.ok(cache.includes(".update(compilerCacheFingerprint(repositoryRoot))"));
   for (const input of ["toolchain", "path.resolve(input.filePath)", "input.source"])
@@ -667,7 +663,7 @@ test("the Electron runtime cache keys on its own lockfile resolution", () => {
   const lockfile = `{
     "lockfileVersion": 1,
     "workspaces": {
-      "apps/web": { "name": "@synara/web", "version": "1.5.4" },
+      "apps/web": { "name": "@fhra/web", "version": "1.5.4" },
     },
     "packages": {
       "@axe-core/playwright": ["@axe-core/playwright@4.13.0", "", {}, "sha512-axe"],
@@ -694,7 +690,7 @@ test("the Electron runtime cache keys on its own lockfile resolution", () => {
   assert.throws(() => lockfilePackageFingerprint(lockfile, ["missing"]), /no entry for missing/);
 });
 test("fingerprint steps fail instead of writing an empty cache key", () => {
-  const scratch = mkdtempSync(join(tmpdir(), "synara-empty-fingerprint-"));
+  const scratch = mkdtempSync(join(tmpdir(), "fhra-empty-fingerprint-"));
   try {
     const bin = join(scratch, "bin");
     mkdirSync(bin);
@@ -728,7 +724,7 @@ test("a restored compiler cache drops claims and staging files from interrupted 
     /- name: Enable web transform cache[\s\S]*?      run: \|\n([\s\S]*?)(?=\n\n|\n    - name:)/,
   )?.[1];
   assert.ok(enable, "The actual setup shell must be covered");
-  const scratch = mkdtempSync(join(tmpdir(), "synara-transform-claims-"));
+  const scratch = mkdtempSync(join(tmpdir(), "fhra-transform-claims-"));
   try {
     const cache = join(scratch, "web-transform-cache");
     mkdirSync(join(cache, "ab", "abcd.json.lock"), { recursive: true });
@@ -745,7 +741,7 @@ test("a restored compiler cache drops claims and staging files from interrupted 
       .split("\n")
       .toSorted();
     assert.deepEqual(listing, [join(cache, "ab"), join(cache, "ab", "abcd.json")]);
-    assert.equal(readFileSync(githubEnv, "utf8"), `SYNARA_WEB_TRANSFORM_CACHE_DIR=${cache}\n`);
+    assert.equal(readFileSync(githubEnv, "utf8"), `FHRA_WEB_TRANSFORM_CACHE_DIR=${cache}\n`);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -760,11 +756,11 @@ test("Windows uses the runner-volume cache and Web installs only its dependency 
     .map((line) => line.replace(/^        /, ""))
     .join("\n");
   for (const [platform, scope, filters] of [
-    ["Windows", "runtime", ["!@synara/marketing"]],
-    ["Linux", "runtime", ["!@synara/marketing"]],
-    ["macOS", "runtime", ["!@synara/marketing"]],
-    ["Linux", "web", ["./", "@synara/web"]],
-    ["Linux", "server", ["./", "@synara/cli", "@synara/desktop", "@synara/analytics"]],
+    ["Windows", "runtime", []],
+    ["Linux", "runtime", []],
+    ["macOS", "runtime", []],
+    ["Linux", "web", ["./", "@fhra/web"]],
+    ["Linux", "server", ["./", "@fhra/cli", "@fhra/desktop"]],
   ]) {
     const result = spawnSync(
       "bash",
@@ -891,7 +887,7 @@ test("measured critical-path distribution stays three-way and skips redundant ap
     ]),
   );
   assert.deepEqual(
-    browserPair?.map((step) => step.env.SYNARA_WEB_TRANSFORM_CACHE_SHARED),
+    browserPair?.map((step) => step.env.FHRA_WEB_TRANSFORM_CACHE_SHARED),
     ["true", "true"],
   );
   const browserSteps = jobs.browser.steps;

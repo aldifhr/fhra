@@ -60,11 +60,11 @@ describe("workspacePathsStore", () => {
 
     const { useWorkspacePathsStore } = await import("./workspacePathsStore");
 
-    useWorkspacePathsStore.getState().setChatWorkspaceRoot("/Users/tester/Documents/Synara");
+    useWorkspacePathsStore.getState().setChatWorkspaceRoot("/Users/tester/Documents/Fhra");
     useWorkspacePathsStore.getState().setChatWorkspaceRoot(undefined);
 
     expect(useWorkspacePathsStore.getState().chatWorkspaceRoot).toBe(
-      "/Users/tester/Documents/Synara",
+      "/Users/tester/Documents/Fhra",
     );
   });
 
@@ -74,13 +74,11 @@ describe("workspacePathsStore", () => {
 
     const { useWorkspacePathsStore } = await import("./workspacePathsStore");
 
-    useWorkspacePathsStore
-      .getState()
-      .setStudioWorkspaceRoot("/Users/tester/Documents/Synara/Studio");
+    useWorkspacePathsStore.getState().setStudioWorkspaceRoot("/Users/tester/Documents/Fhra/Studio");
     useWorkspacePathsStore.getState().setStudioWorkspaceRoot(undefined);
 
     expect(useWorkspacePathsStore.getState().studioWorkspaceRoot).toBe(
-      "/Users/tester/Documents/Synara/Studio",
+      "/Users/tester/Documents/Fhra/Studio",
     );
   });
 
@@ -92,20 +90,20 @@ describe("workspacePathsStore", () => {
 
     useWorkspacePathsStore.getState().setServerWorkspacePaths({
       homeDir: "/Users/tester",
-      chatWorkspaceRoot: "/Users/tester/Documents/Synara",
-      studioWorkspaceRoot: "/Users/tester/Documents/Synara/Studio",
-      groupsWorkspaceRoot: "/Users/tester/Documents/Synara/Groups",
+      chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
+      studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
+      groupsWorkspaceRoot: "/Users/tester/Documents/Fhra/Groups",
     });
 
     expect(useWorkspacePathsStore.getState().homeDir).toBe("/Users/tester");
     expect(useWorkspacePathsStore.getState().chatWorkspaceRoot).toBe(
-      "/Users/tester/Documents/Synara",
+      "/Users/tester/Documents/Fhra",
     );
     expect(useWorkspacePathsStore.getState().studioWorkspaceRoot).toBe(
-      "/Users/tester/Documents/Synara/Studio",
+      "/Users/tester/Documents/Fhra/Studio",
     );
     expect(useWorkspacePathsStore.getState().groupsWorkspaceRoot).toBe(
-      "/Users/tester/Documents/Synara/Groups",
+      "/Users/tester/Documents/Fhra/Groups",
     );
   });
 
@@ -116,8 +114,8 @@ describe("workspacePathsStore", () => {
     let workspaceModule = await import("./workspacePathsStore");
     workspaceModule.useWorkspacePathsStore.getState().setServerWorkspacePaths({
       homeDir: "/Users/tester",
-      chatWorkspaceRoot: "/Users/tester/Documents/Synara",
-      studioWorkspaceRoot: "/Users/tester/Documents/Synara/Studio",
+      chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
+      studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
     });
 
     vi.resetModules();
@@ -125,7 +123,7 @@ describe("workspacePathsStore", () => {
 
     expect(workspaceModule.useWorkspacePathsStore.getState().homeDir).toBe("/Users/tester");
     expect(workspaceModule.useWorkspacePathsStore.getState().chatWorkspaceRoot).toBe(
-      "/Users/tester/Documents/Synara",
+      "/Users/tester/Documents/Fhra",
     );
     expect(workspaceModule.useWorkspacePathsStore.getState().studioWorkspaceRoot).toBeNull();
     expect(workspaceModule.useWorkspacePathsStore.getState().groupsWorkspaceRoot).toBeNull();
@@ -134,11 +132,11 @@ describe("workspacePathsStore", () => {
   it("migrates cached paths without retaining legacy workspace pages", async () => {
     installMemoryLocalStorage();
     localStorage.setItem(
-      "synara:workspace-pages:v2",
+      "fhra:workspace-pages:v2",
       JSON.stringify({
         state: {
           homeDir: "/Users/legacy",
-          chatWorkspaceRoot: "/Users/legacy/Documents/Synara",
+          chatWorkspaceRoot: "/Users/legacy/Documents/Fhra",
           workspacePages: [{ id: "retired-workspace", title: "Workspace 1" }],
         },
         version: 2,
@@ -150,12 +148,12 @@ describe("workspacePathsStore", () => {
 
     expect(useWorkspacePathsStore.getState().homeDir).toBe("/Users/legacy");
     expect(useWorkspacePathsStore.getState().chatWorkspaceRoot).toBe(
-      "/Users/legacy/Documents/Synara",
+      "/Users/legacy/Documents/Fhra",
     );
     expect(useWorkspacePathsStore.getState()).not.toHaveProperty("workspacePages");
 
     useWorkspacePathsStore.getState().setHomeDir("/Users/current");
-    expect(localStorage.getItem("synara:workspace-pages:v2")).toBeNull();
-    expect(localStorage.getItem("synara:workspace-paths:v1")).not.toBeNull();
+    expect(localStorage.getItem("fhra:workspace-pages:v2")).toBeNull();
+    expect(localStorage.getItem("fhra:workspace-paths:v1")).not.toBeNull();
   });
 });

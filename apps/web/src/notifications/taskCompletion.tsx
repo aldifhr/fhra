@@ -1,10 +1,9 @@
-import { canvasDockHostId } from "~/rightDockStore.logic";
 // FILE: taskCompletion.tsx
 // Purpose: Bridges thread completion and attention-needed events to in-app toasts and OS notifications.
 // Layer: Notification runtime
 // Exports: TaskCompletionNotifications and browser permission helpers
 
-import { ThreadId } from "@synara/contracts";
+import { ThreadId } from "@fhra/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useMemo, useEffect, useRef, useState } from "react";
 import { toastManager } from "../components/ui/toast";
@@ -13,7 +12,6 @@ import { useAppSettings } from "../appSettings";
 import { isElectron } from "../env";
 import { useDiffRouteSearch } from "../hooks/useDiffRouteSearch";
 import { selectSplitView, useSplitViewStore } from "../splitViewStore";
-import { selectRightDockState, useRightDockStore } from "../rightDockStore";
 import { useStore } from "../store";
 import {
   collectSnoozedThreadIds,
@@ -160,7 +158,6 @@ function showThreadToast(
 export function TaskCompletionNotifications() {
   const { settings } = useAppSettings();
   const navigate = useNavigate();
-  const canvasWorkId = useParams({ strict: false, select: (params) => params.workId ?? null });
   const activeThreadId = useParams({
     strict: false,
     select: (params) =>
@@ -169,12 +166,6 @@ export function TaskCompletionNotifications() {
   const routeSearch = useDiffRouteSearch();
   const splitView = useSplitViewStore(
     useMemo(() => selectSplitView(routeSearch.splitViewId ?? null), [routeSearch.splitViewId]),
-  );
-  const rightDockState = useRightDockStore(
-    useMemo(
-      () => selectRightDockState(canvasWorkId ? canvasDockHostId(canvasWorkId) : activeThreadId),
-      [activeThreadId, canvasWorkId],
-    ),
   );
   const [notificationThreadsSelector] = useState(() => createNotificationThreadsSelector());
   const threads = useStore(notificationThreadsSelector);
@@ -189,8 +180,6 @@ export function TaskCompletionNotifications() {
   const visibleThreadIds = resolveVisibleToastThreadIds({
     activeThreadId,
     splitView,
-    rightDockRendered: routeSearch.view !== "editor",
-    rightDockState,
   });
   const previousThreadsRef = useRef<readonly Thread[]>([]);
   const previousTerminalStateRef = useRef(terminalStateByThreadId);

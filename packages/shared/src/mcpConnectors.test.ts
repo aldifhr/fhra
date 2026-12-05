@@ -35,9 +35,13 @@ describe("MCP_CONNECTOR_PRESETS", () => {
   });
 
   it("leaves out vendors that refuse an unregistered client", () => {
-    for (const id of ["figma", "github"]) {
-      expect(findMcpConnectorPreset(id)).toBeUndefined();
-    }
+    expect(findMcpConnectorPreset("figma")).toBeUndefined();
+  });
+
+  it("offers GitHub through the user's own OAuth app", () => {
+    const github = findMcpConnectorPreset("github");
+    expect(github?.requiresOwnApp).toBe(true);
+    expect(github?.appSetupUrl?.startsWith("https://")).toBe(true);
   });
 });
 
@@ -100,9 +104,9 @@ describe("connector names", () => {
     expect(mcpConnectorServerName("acme_docs")).toBe("acme_docs_connector");
   });
 
-  it("never yields a name that passes for Synara's own server", () => {
-    expect(mcpConnectorSlug("Synara")).toBe("custom_synara");
-    expect(mcpConnectorSlug("synara tools").startsWith("synara")).toBe(false);
+  it("never yields a name that passes for Fhra's own server", () => {
+    expect(mcpConnectorSlug("Fhra")).toBe("custom_fhra");
+    expect(mcpConnectorSlug("fhra tools").startsWith("fhra")).toBe(false);
   });
 });
 

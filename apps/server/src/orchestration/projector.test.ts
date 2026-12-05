@@ -5,7 +5,7 @@ import {
   SpaceId,
   ThreadId,
   type OrchestrationEvent,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -247,10 +247,6 @@ describe("orchestration projector", () => {
         subagentNickname: null,
         subagentRole: null,
         forkSourceThreadId: null,
-        sidechatSourceThreadId: null,
-        sidechatContext: null,
-        sidechatLastActivityAt: null,
-        sidechatExpiredAt: null,
         lastKnownPr: null,
         pullRequests: [],
         latestTurn: null,
@@ -269,104 +265,6 @@ describe("orchestration projector", () => {
         session: null,
       },
     ]);
-  });
-
-  it("projects side chat activity and expiry timestamps", async () => {
-    const createdAt = "2026-08-30T10:00:00.000Z";
-    const activityAt = "2026-08-30T10:15:00.000Z";
-    const expiredAt = "2026-08-30T11:15:00.000Z";
-    const afterCreate = await Effect.runPromise(
-      projectEvent(
-        createEmptyReadModel(createdAt),
-        makeEvent({
-          sequence: 1,
-          type: "thread.created",
-          aggregateKind: "thread",
-          aggregateId: "thread-sidechat",
-          occurredAt: createdAt,
-          commandId: "cmd-create-sidechat",
-          payload: {
-            threadId: "thread-sidechat",
-            projectId: "project-1",
-            title: "Side investigation",
-            modelSelection: { provider: "codex", model: "gpt-5-codex" },
-            runtimeMode: "full-access",
-            branch: null,
-            worktreePath: null,
-            sidechatSourceThreadId: "thread-source",
-            sidechatLastActivityAt: createdAt,
-            sidechatExpiredAt: null,
-            createdAt,
-            updatedAt: createdAt,
-          },
-        }),
-      ),
-    );
-    const afterActivity = await Effect.runPromise(
-      projectEvent(
-        afterCreate,
-        makeEvent({
-          sequence: 2,
-          type: "thread.sidechat-activity-recorded",
-          aggregateKind: "thread",
-          aggregateId: "thread-sidechat",
-          occurredAt: activityAt,
-          commandId: "cmd-sidechat-activity",
-          payload: { threadId: "thread-sidechat", lastActivityAt: activityAt },
-        }),
-      ),
-    );
-    const afterExpiry = await Effect.runPromise(
-      projectEvent(
-        afterActivity,
-        makeEvent({
-          sequence: 3,
-          type: "thread.sidechat-expired",
-          aggregateKind: "thread",
-          aggregateId: "thread-sidechat",
-          occurredAt: expiredAt,
-          commandId: "cmd-sidechat-expire",
-          payload: {
-            threadId: "thread-sidechat",
-            expectedLastActivityAt: activityAt,
-            expiredAt,
-          },
-        }),
-      ),
-    );
-    const afterStoppedSession = await Effect.runPromise(
-      projectEvent(
-        afterExpiry,
-        makeEvent({
-          sequence: 4,
-          type: "thread.session-set",
-          aggregateKind: "thread",
-          aggregateId: "thread-sidechat",
-          occurredAt: "2026-08-30T11:15:01.000Z",
-          commandId: "cmd-stop-expired-sidechat",
-          payload: {
-            threadId: "thread-sidechat",
-            session: {
-              threadId: "thread-sidechat",
-              status: "stopped",
-              providerName: "codex",
-              providerSessionId: "session-sidechat",
-              providerThreadId: "provider-thread-sidechat",
-              runtimeMode: "full-access",
-              activeTurnId: null,
-              lastError: null,
-              updatedAt: "2026-08-30T11:15:01.000Z",
-            },
-          },
-        }),
-      ),
-    );
-
-    expect(afterStoppedSession.threads[0]).toMatchObject({
-      sidechatLastActivityAt: activityAt,
-      sidechatExpiredAt: expiredAt,
-      updatedAt: "2026-08-30T11:15:01.000Z",
-    });
   });
 
   it.each([
@@ -656,7 +554,7 @@ describe("orchestration projector", () => {
             threadId: "thread-1",
             turnId: "turn-1",
             checkpointTurnCount: 1,
-            checkpointRef: "refs/synara/checkpoints/thread-1/turn/1",
+            checkpointRef: "refs/fhra/checkpoints/thread-1/turn/1",
             status: "ready",
             files: [],
             assistantMessageId: null,
@@ -689,7 +587,7 @@ describe("orchestration projector", () => {
             threadId: "thread-1",
             turnId: "turn-0",
             checkpointTurnCount: 1,
-            checkpointRef: "refs/synara/checkpoints/thread-1/turn/0",
+            checkpointRef: "refs/fhra/checkpoints/thread-1/turn/0",
             status: "ready",
             files: [],
             assistantMessageId: "assistant-0",
@@ -926,7 +824,7 @@ describe("orchestration projector", () => {
             threadId: "thread-1",
             turnId: "turn-1",
             checkpointTurnCount: 1,
-            checkpointRef: "refs/synara/checkpoints/thread-1/turn/1",
+            checkpointRef: "refs/fhra/checkpoints/thread-1/turn/1",
             status: "ready",
             files: [],
             assistantMessageId: null,
@@ -981,7 +879,7 @@ describe("orchestration projector", () => {
             threadId: "thread-1",
             turnId: "turn-1",
             checkpointTurnCount: 1,
-            checkpointRef: "refs/synara/checkpoints/thread-1/turn/1",
+            checkpointRef: "refs/fhra/checkpoints/thread-1/turn/1",
             status: "ready",
             files: [],
             assistantMessageId: null,
@@ -1217,7 +1115,7 @@ describe("orchestration projector", () => {
           threadId: "thread-1",
           turnId: "turn-1",
           checkpointTurnCount: 1,
-          checkpointRef: "refs/synara/checkpoints/thread-1/turn/1",
+          checkpointRef: "refs/fhra/checkpoints/thread-1/turn/1",
           status: "ready",
           files: [],
           assistantMessageId: "assistant-msg-1",
@@ -1291,7 +1189,7 @@ describe("orchestration projector", () => {
           threadId: "thread-1",
           turnId: "turn-2",
           checkpointTurnCount: 2,
-          checkpointRef: "refs/synara/checkpoints/thread-1/turn/2",
+          checkpointRef: "refs/fhra/checkpoints/thread-1/turn/2",
           status: "ready",
           files: [],
           assistantMessageId: "assistant-msg-2",
@@ -1396,7 +1294,7 @@ describe("orchestration projector", () => {
           threadId: "thread-revert",
           turnId: "turn-1",
           checkpointTurnCount: 1,
-          checkpointRef: "refs/synara/checkpoints/thread-revert/turn/1",
+          checkpointRef: "refs/fhra/checkpoints/thread-revert/turn/1",
           status: "ready",
           files: [],
           assistantMessageId: "assistant-keep",
@@ -1432,7 +1330,7 @@ describe("orchestration projector", () => {
           threadId: "thread-revert",
           turnId: "turn-2",
           checkpointTurnCount: 2,
-          checkpointRef: "refs/synara/checkpoints/thread-revert/turn/2",
+          checkpointRef: "refs/fhra/checkpoints/thread-revert/turn/2",
           status: "ready",
           files: [],
           assistantMessageId: "assistant-remove",
@@ -1656,7 +1554,7 @@ describe("orchestration projector", () => {
             threadId: "thread-capped",
             turnId: `turn-${index}`,
             checkpointTurnCount: index + 1,
-            checkpointRef: `refs/synara/checkpoints/thread-capped/turn/${index + 1}`,
+            checkpointRef: `refs/fhra/checkpoints/thread-capped/turn/${index + 1}`,
             status: "ready",
             files: [],
             assistantMessageId: `msg-${index}`,

@@ -484,31 +484,6 @@ export const DEFAULT_RUNTIME_MODE: RuntimeMode = "full-access";
 export const ProviderInteractionMode = Schema.Literals(["default", "plan", "debug"]);
 export type ProviderInteractionMode = typeof ProviderInteractionMode.Type;
 export const DEFAULT_PROVIDER_INTERACTION_MODE: ProviderInteractionMode = "default";
-const SidechatSourceThreadId = Schema.optional(Schema.NullOr(ThreadId)).pipe(
-  Schema.withDecodingDefault(() => null),
-);
-const SidechatLifecycleTimestamp = Schema.optional(Schema.NullOr(IsoDateTime)).pipe(
-  Schema.withDecodingDefault(() => null),
-);
-/**
- * What a standalone sidechat is about. A sidechat either forks a source thread
- * (`sidechatSourceThreadId`) or, with no source thread, carries this context: today only a
- * GitHub pull request or issue asked about from the inbox. Identifiers only; the item's
- * title, body and comments reach the provider as untrusted data in the user's own message.
- */
-export const ThreadSidechatContext = Schema.Struct({
-  kind: Schema.Literal("github-item"),
-  // Same literals as `GitHubInboxItemKind`; importing it here would create a module cycle.
-  itemKind: Schema.Literals(["pullRequest", "issue"]),
-  repository: TrimmedNonEmptyString,
-  number: PositiveInt,
-  url: TrimmedNonEmptyString,
-});
-export type ThreadSidechatContext = typeof ThreadSidechatContext.Type;
-// Absent on every event and projection written before standalone sidechats existed.
-const SidechatContextField = Schema.optional(Schema.NullOr(ThreadSidechatContext)).pipe(
-  Schema.withDecodingDefault(() => null),
-);
 export const ProviderRequestKind = Schema.Literals([
   "command",
   "file-read",
@@ -524,7 +499,7 @@ export const TurnDispatchMode = Schema.Literals(["queue", "steer"]);
 export type TurnDispatchMode = typeof TurnDispatchMode.Type;
 export const DEFAULT_TURN_DISPATCH_MODE: TurnDispatchMode = "queue";
 // Marks who dispatched a user turn: a person typing, an automation run, or
-// another agent through the Synara agent gateway (MCP tools).
+// another agent through the Fhra agent gateway (MCP tools).
 // Absent is treated as "user"; only server-dispatched turns carry the flag.
 export const MessageDispatchOrigin = Schema.Literals(["user", "automation", "agent"]);
 export type MessageDispatchOrigin = typeof MessageDispatchOrigin.Type;
@@ -532,7 +507,7 @@ export type MessageDispatchOrigin = typeof MessageDispatchOrigin.Type;
 // create. Dedicated automations' own threads stay unmarked: they are persistent
 // conversations the user keeps, not run artifacts.
 export const ThreadCreationSource = Schema.Literals([
-  "synara_mcp",
+  "fhra_mcp",
   "external_mcp",
   "provider_native",
   "automation_run",
@@ -1197,10 +1172,6 @@ export const OrchestrationThread = Schema.Struct({
    * fork must not carry native history past it. Null/absent = whole thread.
    */
   forkSourceMessageId: Schema.optional(Schema.NullOr(MessageId)),
-  sidechatSourceThreadId: SidechatSourceThreadId,
-  sidechatContext: SidechatContextField,
-  sidechatLastActivityAt: SidechatLifecycleTimestamp,
-  sidechatExpiredAt: SidechatLifecycleTimestamp,
   lastKnownPr: Schema.optional(Schema.NullOr(OrchestrationThreadPullRequest)).pipe(
     Schema.withDecodingDefault(() => null),
   ),
@@ -1308,10 +1279,6 @@ export const OrchestrationThreadShell = Schema.Struct({
     Schema.withDecodingDefault(() => null),
   ),
   forkSourceMessageId: Schema.optional(Schema.NullOr(MessageId)),
-  sidechatSourceThreadId: SidechatSourceThreadId,
-  sidechatContext: SidechatContextField,
-  sidechatLastActivityAt: SidechatLifecycleTimestamp,
-  sidechatExpiredAt: SidechatLifecycleTimestamp,
   lastKnownPr: Schema.optional(Schema.NullOr(OrchestrationThreadPullRequest)).pipe(
     Schema.withDecodingDefault(() => null),
   ),
@@ -1572,8 +1539,6 @@ const ThreadCreateCommand = Schema.Struct({
   lastKnownPr: Schema.optional(Schema.NullOr(OrchestrationThreadPullRequest)).pipe(
     Schema.withDecodingDefault(() => null),
   ),
-  /** Makes the thread a standalone sidechat (no source thread). */
-  sidechatContext: Schema.optional(ThreadSidechatContext),
   createdAt: IsoDateTime,
 });
 
@@ -1638,14 +1603,9 @@ const ThreadForkCreateCommand = Schema.Struct({
   createBranchFlowCompleted: Schema.optional(Schema.Boolean).pipe(
     Schema.withDecodingDefault(() => false),
   ),
-  sidechatSourceThreadId: SidechatSourceThreadId,
   /** Fork from a specific turn: the source message the imported transcript ends at. */
   throughMessageId: Schema.optional(MessageId),
-  /** Side chats can copy the complete stored transcript without uploading it over RPC. */
-  importedMessages: Schema.Union([
-    Schema.Array(ThreadHandoffImportedMessage),
-    Schema.Literal("source-thread"),
-  ]),
+  importedMessages: Schema.Array(ThreadHandoffImportedMessage),
   createdAt: IsoDateTime,
 });
 
@@ -2275,21 +2235,6 @@ const ThreadConversationRollbackCompleteCommand = Schema.Struct({
   createdAt: IsoDateTime,
 });
 
-const ThreadSidechatActivityRecordCommand = Schema.Struct({
-  type: Schema.Literal("thread.sidechat.activity.record"),
-  commandId: CommandId,
-  threadId: ThreadId,
-  activityAt: IsoDateTime,
-});
-
-const ThreadSidechatExpireCommand = Schema.Struct({
-  type: Schema.Literal("thread.sidechat.expire"),
-  commandId: CommandId,
-  threadId: ThreadId,
-  expectedLastActivityAt: IsoDateTime,
-  expiredAt: IsoDateTime,
-});
-
 const ThreadUsageLimitAdmitCommand = Schema.Struct({
   recoveryId: Schema.optional(TrimmedNonEmptyString),
   type: Schema.Literal("thread.usage-limit.admit"),
@@ -2388,8 +2333,6 @@ const InternalOrchestrationCommand = Schema.Union([
   ThreadConversationRollbackCommand,
   ThreadConversationRollbackCompleteCommand,
   ThreadDispatchQueuedTurnCommand,
-  ThreadSidechatActivityRecordCommand,
-  ThreadSidechatExpireCommand,
   ThreadPullRequestSyncCommand,
 ]);
 export type InternalOrchestrationCommand = typeof InternalOrchestrationCommand.Type;
@@ -2442,8 +2385,6 @@ export const OrchestrationEventType = Schema.Literals([
   "thread.proposed-plan-upserted",
   "thread.turn-diff-completed",
   "thread.activity-appended",
-  "thread.sidechat-activity-recorded",
-  "thread.sidechat-expired",
 ]);
 export type OrchestrationEventType = typeof OrchestrationEventType.Type;
 
@@ -2563,10 +2504,6 @@ export const ThreadCreatedPayload = Schema.Struct({
    * fork must not carry native history past it. Null/absent = whole thread.
    */
   forkSourceMessageId: Schema.optional(Schema.NullOr(MessageId)),
-  sidechatSourceThreadId: SidechatSourceThreadId,
-  sidechatContext: SidechatContextField,
-  sidechatLastActivityAt: SidechatLifecycleTimestamp,
-  sidechatExpiredAt: SidechatLifecycleTimestamp,
   lastKnownPr: Schema.optional(Schema.NullOr(OrchestrationThreadPullRequest)).pipe(
     Schema.withDecodingDefault(() => null),
   ),
@@ -2580,17 +2517,6 @@ export const ThreadCreatedPayload = Schema.Struct({
 export const ThreadDeletedPayload = Schema.Struct({
   threadId: ThreadId,
   deletedAt: IsoDateTime,
-});
-
-export const ThreadSidechatActivityRecordedPayload = Schema.Struct({
-  threadId: ThreadId,
-  lastActivityAt: IsoDateTime,
-});
-
-export const ThreadSidechatExpiredPayload = Schema.Struct({
-  threadId: ThreadId,
-  expectedLastActivityAt: IsoDateTime,
-  expiredAt: IsoDateTime,
 });
 
 export const ThreadArchivedPayload = Schema.Struct({
@@ -3120,16 +3046,6 @@ export const OrchestrationEvent = Schema.Union([
     ...EventBaseFields,
     type: Schema.Literal("thread.activity-appended"),
     payload: ThreadActivityAppendedPayload,
-  }),
-  Schema.Struct({
-    ...EventBaseFields,
-    type: Schema.Literal("thread.sidechat-activity-recorded"),
-    payload: ThreadSidechatActivityRecordedPayload,
-  }),
-  Schema.Struct({
-    ...EventBaseFields,
-    type: Schema.Literal("thread.sidechat-expired"),
-    payload: ThreadSidechatExpiredPayload,
   }),
 ]);
 export type OrchestrationEvent = typeof OrchestrationEvent.Type;

@@ -1,4 +1,4 @@
-import { isBetaFeatureEnabled } from "@synara/shared/betaFeatures";
+import { isBetaFeatureEnabled } from "@fhra/shared/betaFeatures";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -8,17 +8,20 @@ import {
   RouterProvider,
   type AnyRoute,
 } from "@tanstack/react-router";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
+import type { Todo } from "@fhra/contracts";
 import { useStore } from "~/store";
 import type { SidebarThreadSummary } from "~/types";
+import { toLocalDueDate } from "../tasks/tasks.logic";
 
 const fixture = vi.hoisted(() => ({
   getRecap: vi.fn(),
   navigate: vi.fn(),
   activity: vi.fn(),
   listTodos: vi.fn(),
+  search: {} as { projectId?: string },
 }));
 vi.mock("~/betaFeatures", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/betaFeatures")>()),
@@ -27,6 +30,7 @@ vi.mock("~/betaFeatures", async (importOriginal) => ({
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useNavigate: () => fixture.navigate,
+  useSearch: () => fixture.search,
 }));
 vi.mock("~/nativeApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/nativeApi")>()),
@@ -56,6 +60,10 @@ vi.mock("../RouteSurface", async (importOriginal) => ({
 import InboxView from "./InboxView";
 import { Route as inboxRoute } from "~/routes/_chat.inbox";
 
+beforeEach(() => {
+  fixture.search = {};
+});
+
 it("opens a Stable Inbox deep link", async () => {
   const mounted = vi.fn();
   const root = createRootRoute();
@@ -84,8 +92,7 @@ it("opens a Stable Inbox deep link", async () => {
   }
 });
 
-it("offers Tasks in the Stable Inbox", async () => {
-  fixture.navigate.mockReset();
+it("offers Tasks in the Stable Inbox", async () => {  fixture.navigate.mockReset();
   fixture.listTodos.mockReset();
   fixture.listTodos.mockResolvedValue({ todos: [] });
   fixture.activity.mockReturnValue({ visibleNonGroupThreads: [] });
@@ -98,14 +105,73 @@ it("offers Tasks in the Stable Inbox", async () => {
   );
   try {
     await expect.element(view.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
-    await expect
-      .element(view.getByText("The day recap needs a newer Synara server."))
-      .toBeVisible();
+    await expect.element(view.getByText("The day recap needs a newer Fhra server.")).toBeVisible();
     expect(fixture.getRecap).toHaveBeenCalled();
     expect(fixture.navigate).not.toHaveBeenCalled();
     expect(fixture.listTodos).toHaveBeenCalled();
     await expect.element(view.getByRole("heading", { name: "Today’s tasks" })).toBeVisible();
     await expect.element(view.getByRole("button", { name: "All tasks" })).toBeVisible();
+  } finally {
+    await view.unmount();
+    client.clear();
+  }
+});
+
+it("shows only the focused project's threads and tasks, without the recap", async () => {
+  fixture.search = { projectId: "project-alpha" };
+  fixture.navigate.mockReset();
+  fixture.listTodos.mockReset();
+  fixture.getRecap.mockReset();
+  const today = toLocalDueDate(new Date());
+  const thread = (id: string, projectId: string, title: string) =>
+    ({
+      id,
+      projectId,
+      title,
+      modelSelection: { provider: "codex" },
+      latestTurn: { state: "completed", completedAt: "2026-08-02T10:00:00.000Z" },
+      lastVisitedAt: "2026-08-02T09:00:00.000Z",
+      createdAt: "2026-08-02T08:00:00.000Z",
+    }) as unknown as SidebarThreadSummary;
+  const todo = (id: string, projectId: string, title: string) =>
+    ({
+      id,
+      title,
+      notes: "",
+      priority: "none",
+      projectId,
+      dueDate: today,
+      threadId: null,
+      delegationBaseTurnId: null,
+      linkedAt: null,
+      completedAt: null,
+      createdAt: "2026-08-02T08:00:00.000Z",
+      updatedAt: "2026-08-02T08:00:00.000Z",
+    }) as unknown as Todo;
+  fixture.activity.mockReturnValue({
+    visibleNonGroupThreads: [
+      thread("inbox-alpha", "project-alpha", "Alpha chat"),
+      thread("inbox-beta", "project-beta", "Beta chat"),
+    ],
+  });
+  fixture.listTodos.mockResolvedValue({
+    todos: [
+      todo("todo-alpha", "project-alpha", "Alpha task"),
+      todo("todo-beta", "project-beta", "Beta task"),
+    ],
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = await render(
+    <QueryClientProvider client={client}>
+      <InboxView />
+    </QueryClientProvider>,
+  );
+  try {
+    await expect.element(view.getByText("Alpha chat")).toBeVisible();
+    await expect.element(view.getByText("Alpha task")).toBeVisible();
+    await expect.element(view.getByText("Beta chat")).not.toBeInTheDocument();
+    await expect.element(view.getByText("Beta task")).not.toBeInTheDocument();
+    expect(fixture.getRecap).not.toHaveBeenCalled();
   } finally {
     await view.unmount();
     client.clear();

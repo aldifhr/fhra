@@ -3,7 +3,7 @@ import {
   type ModelSlug,
   type ProviderKind,
   type ProviderSkillReference,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useCallback } from "react";
 import { formatComposerMentionToken, skillMentionPrefix } from "~/lib/composerMentions";
@@ -209,6 +209,16 @@ export function useChatComposerCommands({
       }
       const { snapshot, trigger } = resolveActiveComposerTrigger();
       if (!trigger) return;
+      if (item.type === "hub-role") {
+        // A role mention is host-policy text parsed by the coordinator, not an
+        // inline reference: insert the literal `@Role` token.
+        applyComposerTriggerReplacement({
+          snapshot,
+          trigger,
+          base: `${item.mention} `,
+        });
+        return;
+      }
       if (item.type === "path") {
         applyComposerTriggerReplacement({
           snapshot,

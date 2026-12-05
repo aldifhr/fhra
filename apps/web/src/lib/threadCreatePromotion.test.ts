@@ -5,7 +5,7 @@ import {
   ThreadId,
   type ClientOrchestrationCommand,
   type NativeApi,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useStore } from "../store";
@@ -119,7 +119,6 @@ describe("threadCreatePromotion", () => {
           subagentNickname: null,
           subagentRole: null,
           forkSourceThreadId: null,
-          sidechatSourceThreadId: null,
           lastKnownPr: null,
           latestTurn: null,
           createdAt: "2026-05-06T20:00:00.000Z",
@@ -189,7 +188,6 @@ describe("threadCreatePromotion", () => {
             subagentNickname: null,
             subagentRole: null,
             forkSourceThreadId: null,
-            sidechatSourceThreadId: null,
             lastKnownPr: null,
             latestTurn: null,
             createdAt: "2026-05-06T20:00:00.000Z",

@@ -10,11 +10,11 @@ import {
   TurnId,
   type AutomationCreateInput,
   type AutomationRunStatus,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   AUTOMATION_RUN_TRANSITIONS,
   canTransitionAutomationRun,
-} from "@synara/shared/automationRunLifecycle";
+} from "@fhra/shared/automationRunLifecycle";
 import { Effect, Layer, Option } from "effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 

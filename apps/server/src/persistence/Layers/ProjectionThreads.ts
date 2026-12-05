@@ -20,10 +20,9 @@ import {
   ThreadPinnedMessages,
   ThreadHandoff,
   ThreadGoalAchievements,
-  ThreadSidechatContext,
   UsageLimitRecovery,
   UsageLimitRecoverySource,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 const SqliteBoolean = Schema.Number.pipe(
   Schema.decodeTo(Schema.Boolean, {
@@ -46,7 +45,6 @@ const ProjectionThreadDbRow = ProjectionThread.mapFields(
     ),
     lastKnownPr: Schema.NullOr(Schema.fromJsonString(OrchestrationThreadPullRequest)),
     pullRequests: Schema.optional(PullRequestLinksJsonColumn),
-    sidechatContext: Schema.optional(Schema.NullOr(Schema.fromJsonString(ThreadSidechatContext))),
     pinnedMessages: Schema.NullOr(Schema.fromJsonString(ThreadPinnedMessages)),
     goalAchievements: Schema.optional(
       Schema.NullOr(Schema.fromJsonString(ThreadGoalAchievements)),
@@ -90,10 +88,6 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           subagent_role,
           fork_source_thread_id,
           fork_source_message_id,
-          sidechat_source_thread_id,
-          sidechat_context_json,
-          sidechat_last_activity_at,
-          sidechat_expired_at,
           last_known_pr_json,
           pull_requests_json,
           latest_turn_id,
@@ -150,10 +144,6 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           ${row.subagentRole ?? null},
           ${row.forkSourceThreadId ?? null},
           ${row.forkSourceMessageId ?? null},
-          ${row.sidechatSourceThreadId ?? null},
-          ${row.sidechatContext == null ? null : JSON.stringify(row.sidechatContext)},
-          ${row.sidechatLastActivityAt ?? null},
-          ${row.sidechatExpiredAt ?? null},
           ${row.lastKnownPr === null ? null : JSON.stringify(row.lastKnownPr)},
           ${row.pullRequests == null ? null : JSON.stringify(row.pullRequests)},
           ${row.latestTurnId},
@@ -210,10 +200,6 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           subagent_role = excluded.subagent_role,
           fork_source_thread_id = excluded.fork_source_thread_id,
           fork_source_message_id = excluded.fork_source_message_id,
-          sidechat_source_thread_id = excluded.sidechat_source_thread_id,
-          sidechat_context_json = excluded.sidechat_context_json,
-          sidechat_last_activity_at = excluded.sidechat_last_activity_at,
-          sidechat_expired_at = excluded.sidechat_expired_at,
           last_known_pr_json = excluded.last_known_pr_json,
           pull_requests_json = CASE
             WHEN ${row.pullRequests == null ? 1 : 0} = 1
@@ -308,10 +294,6 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           subagent_role AS "subagentRole",
           fork_source_thread_id AS "forkSourceThreadId",
           fork_source_message_id AS "forkSourceMessageId",
-          sidechat_source_thread_id AS "sidechatSourceThreadId",
-          sidechat_context_json AS "sidechatContext",
-          sidechat_last_activity_at AS "sidechatLastActivityAt",
-          sidechat_expired_at AS "sidechatExpiredAt",
           last_known_pr_json AS "lastKnownPr",
           pull_requests_json AS "pullRequests",
           latest_turn_id AS "latestTurnId",
@@ -377,10 +359,6 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           subagent_role AS "subagentRole",
           fork_source_thread_id AS "forkSourceThreadId",
           fork_source_message_id AS "forkSourceMessageId",
-          sidechat_source_thread_id AS "sidechatSourceThreadId",
-          sidechat_context_json AS "sidechatContext",
-          sidechat_last_activity_at AS "sidechatLastActivityAt",
-          sidechat_expired_at AS "sidechatExpiredAt",
           last_known_pr_json AS "lastKnownPr",
           pull_requests_json AS "pullRequests",
           latest_turn_id AS "latestTurnId",

@@ -10,8 +10,8 @@ import {
   COMPOSER_PREDICTION_MAX_CHARS,
   DEFAULT_SERVER_SETTINGS,
   DEFAULT_THREAD_TITLE_MAX_WORDS,
-} from "@synara/contracts";
-import { MAX_CHAT_THREAD_TITLE_WORDS } from "@synara/shared/chatThreads";
+} from "@fhra/contracts";
+import { MAX_CHAT_THREAD_TITLE_WORDS } from "@fhra/shared/chatThreads";
 
 import {
   buildAutomationCompletionEvaluationPrompt,

@@ -1,10 +1,10 @@
-import { FILESYSTEM_PATH_MAX_LENGTH, type FilesystemBrowseInput } from "@synara/contracts";
+import { FILESYSTEM_PATH_MAX_LENGTH, type FilesystemBrowseInput } from "@fhra/contracts";
 import {
   isExplicitRelativePath,
   isUncPath,
   isWindowsAbsolutePath,
   isWindowsDrivePath,
-} from "@synara/shared/path";
+} from "@fhra/shared/path";
 import { getNavigatorPlatform, isWindowsPlatform } from "./utils";
 
 function isRootPath(value: string): boolean {

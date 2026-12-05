@@ -3,7 +3,7 @@
 // Layer: Chat shell overlay
 // Depends on: shared dialog UI, shortcut label builder, and current project script metadata.
 
-import type { ResolvedKeybindingsConfig } from "@synara/contracts";
+import type { ResolvedKeybindingsConfig } from "@fhra/contracts";
 import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
@@ -22,7 +22,6 @@ import {
   type ShortcutSheetContext,
   type ShortcutSheetSection,
 } from "../shortcutsSheet";
-import { useDesignCanvasAccess } from "./canvas/designCanvasAccess";
 import type { ProjectScript } from "../types";
 import { useTranslation } from "~/i18n";
 
@@ -73,14 +72,12 @@ function ShortcutsDialogContent(props: {
     };
   }, []);
 
-  // The canvas's own keys are listed only where this host serves the canvas (Synara Pro).
-  const canvas = useDesignCanvasAccess() === "granted";
+  // The canvas's own keys are listed with the rest: the canvas ships in both apps.
   const sections = buildShortcutSheetSections({
     keybindings: props.keybindings,
     projectScripts: props.projectScripts,
     platform: props.platform,
     context: props.context,
-    canvas,
   });
   const filteredSections = filterShortcutSheetSections(sections, query);
   const hasResults = filteredSections.some((section) => section.entries.length > 0);

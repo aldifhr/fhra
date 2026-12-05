@@ -20,7 +20,6 @@ import {
   OrchestrationThreadPullRequest,
   PendingClaudeCacheReview,
   ThreadPinnedMessages,
-  ThreadSidechatContext,
   ThreadGoalAchievements,
   ProjectScript,
   ProjectAdditionalFolders,
@@ -46,7 +45,7 @@ import {
   UsageLimitRecoverySource,
   ModelSelection,
   type ServerSettings,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Effect, Layer, Option, Schema, Struct } from "effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 import * as SqlSchema from "effect/unstable/sql/SqlSchema";
@@ -64,12 +63,12 @@ import {
   PullRequestLinksJsonColumn,
   resolveStoredPullRequestLinks,
 } from "../../persistence/pullRequestLinksColumn.ts";
-import { deriveThreadSummaryMetadata } from "@synara/shared/threadSummary";
+import { deriveThreadSummaryMetadata } from "@fhra/shared/threadSummary";
 import {
   BACKGROUND_TASKS_CHANGED_NATIVE_EVENT_TYPE,
   canSessionFinishBackgroundTasks,
   foldOutstandingBackgroundTaskIds,
-} from "@synara/shared/backgroundTasks";
+} from "@fhra/shared/backgroundTasks";
 import { ProjectionCheckpoint } from "../../persistence/Services/ProjectionCheckpoints.ts";
 import { ProjectionProject } from "../../persistence/Services/ProjectionProjects.ts";
 import { ProjectionSpace } from "../../persistence/Services/ProjectionSpaces.ts";
@@ -178,7 +177,6 @@ const ProjectionThreadDbRowSchema = ProjectionThread.mapFields(
     ),
     lastKnownPr: Schema.NullOr(Schema.fromJsonString(OrchestrationThreadPullRequest)),
     pullRequests: Schema.optional(PullRequestLinksJsonColumn),
-    sidechatContext: Schema.optional(Schema.NullOr(Schema.fromJsonString(ThreadSidechatContext))),
     pinnedMessages: Schema.NullOr(Schema.fromJsonString(ThreadPinnedMessages)),
     goalAchievements: Schema.optional(
       Schema.NullOr(Schema.fromJsonString(ThreadGoalAchievements)),
@@ -218,7 +216,6 @@ const ProjectionThreadShellDbRowSchema = Schema.Struct(ProjectionThreadShellFiel
     ),
     lastKnownPr: Schema.NullOr(Schema.fromJsonString(OrchestrationThreadPullRequest)),
     pullRequests: Schema.optional(PullRequestLinksJsonColumn),
-    sidechatContext: Schema.optional(Schema.NullOr(Schema.fromJsonString(ThreadSidechatContext))),
     modelSelection: ModelSelectionJsonRaw,
   }),
 );
@@ -1012,10 +1009,6 @@ function toProjectedThreadShellFromStoredSummary(input: {
     ...(threadRow.forkSourceMessageId
       ? { forkSourceMessageId: threadRow.forkSourceMessageId }
       : {}),
-    sidechatSourceThreadId: threadRow.sidechatSourceThreadId ?? null,
-    sidechatContext: threadRow.sidechatContext ?? null,
-    sidechatLastActivityAt: threadRow.sidechatLastActivityAt ?? null,
-    sidechatExpiredAt: threadRow.sidechatExpiredAt ?? null,
     lastKnownPr: threadRow.lastKnownPr,
     pullRequests: resolveStoredPullRequestLinks(threadRow),
     latestTurn: input.latestTurn,
@@ -1092,10 +1085,6 @@ function toProjectedThread(input: {
     ...(threadRow.forkSourceMessageId
       ? { forkSourceMessageId: threadRow.forkSourceMessageId }
       : {}),
-    sidechatSourceThreadId: threadRow.sidechatSourceThreadId ?? null,
-    sidechatContext: threadRow.sidechatContext ?? null,
-    sidechatLastActivityAt: threadRow.sidechatLastActivityAt ?? null,
-    sidechatExpiredAt: threadRow.sidechatExpiredAt ?? null,
     lastKnownPr: threadRow.lastKnownPr,
     pullRequests: resolveStoredPullRequestLinks(threadRow),
     latestTurn: input.latestTurn,
@@ -1328,10 +1317,6 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
           subagent_role AS "subagentRole",
           fork_source_thread_id AS "forkSourceThreadId",
           fork_source_message_id AS "forkSourceMessageId",
-          sidechat_source_thread_id AS "sidechatSourceThreadId",
-          sidechat_context_json AS "sidechatContext",
-          sidechat_last_activity_at AS "sidechatLastActivityAt",
-          sidechat_expired_at AS "sidechatExpiredAt",
           last_known_pr_json AS "lastKnownPr",
           pull_requests_json AS "pullRequests",
           latest_turn_id AS "latestTurnId",
@@ -1396,10 +1381,6 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
           subagent_role AS "subagentRole",
           fork_source_thread_id AS "forkSourceThreadId",
           fork_source_message_id AS "forkSourceMessageId",
-          sidechat_source_thread_id AS "sidechatSourceThreadId",
-          sidechat_context_json AS "sidechatContext",
-          sidechat_last_activity_at AS "sidechatLastActivityAt",
-          sidechat_expired_at AS "sidechatExpiredAt",
           last_known_pr_json AS "lastKnownPr",
           pull_requests_json AS "pullRequests",
           latest_turn_id AS "latestTurnId",
@@ -2225,10 +2206,6 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
           subagent_role AS "subagentRole",
           fork_source_thread_id AS "forkSourceThreadId",
           fork_source_message_id AS "forkSourceMessageId",
-          sidechat_source_thread_id AS "sidechatSourceThreadId",
-          sidechat_context_json AS "sidechatContext",
-          sidechat_last_activity_at AS "sidechatLastActivityAt",
-          sidechat_expired_at AS "sidechatExpiredAt",
           last_known_pr_json AS "lastKnownPr",
           pull_requests_json AS "pullRequests",
           latest_turn_id AS "latestTurnId",
@@ -2297,10 +2274,6 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
           subagent_role AS "subagentRole",
           fork_source_thread_id AS "forkSourceThreadId",
           fork_source_message_id AS "forkSourceMessageId",
-          sidechat_source_thread_id AS "sidechatSourceThreadId",
-          sidechat_context_json AS "sidechatContext",
-          sidechat_last_activity_at AS "sidechatLastActivityAt",
-          sidechat_expired_at AS "sidechatExpiredAt",
           last_known_pr_json AS "lastKnownPr",
           pull_requests_json AS "pullRequests",
           latest_turn_id AS "latestTurnId",
@@ -2789,10 +2762,6 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
           subagent_role AS "subagentRole",
           fork_source_thread_id AS "forkSourceThreadId",
           fork_source_message_id AS "forkSourceMessageId",
-          sidechat_source_thread_id AS "sidechatSourceThreadId",
-          sidechat_context_json AS "sidechatContext",
-          sidechat_last_activity_at AS "sidechatLastActivityAt",
-          sidechat_expired_at AS "sidechatExpiredAt",
           last_known_pr_json AS "lastKnownPr",
           pull_requests_json AS "pullRequests",
           latest_turn_id AS "latestTurnId",

@@ -5,7 +5,7 @@ import type {
   DesignLayerEdit,
   DesignViewport,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,

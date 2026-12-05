@@ -6,7 +6,7 @@ import {
   type ProviderKind,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import * as Equal from "effect/Equal";
 import { deepMerge, type DeepPartial } from "./Struct";
 import { defaultInstanceIdForProvider, deriveProviderInstances } from "./providerInstances";
@@ -37,22 +37,28 @@ export function applyServerSettingsPatch(
     patch.providerInstances !== undefined
       ? { ...merged, providerInstances: patch.providerInstances }
       : merged;
+  // A removed custom provider must not survive the deep merge, so a patched list
+  // replaces the stored one instead of merging entry by entry.
+  const withCustomProviders: ServerSettings =
+    patch.customProviders !== undefined
+      ? { ...withInstances, customProviders: patch.customProviders }
+      : withInstances;
   const newThreadSelections = patch.newThreadDefaults?.modelSelectionByProvider;
   // A deep merge would keep options the client just cleared (fast mode off, an
   // effort reset), so each patched provider's selection replaces the stored one.
   const next: ServerSettings =
     newThreadSelections !== undefined
       ? {
-          ...withInstances,
+          ...withCustomProviders,
           newThreadDefaults: {
-            ...withInstances.newThreadDefaults,
+            ...withCustomProviders.newThreadDefaults,
             modelSelectionByProvider: {
               ...current.newThreadDefaults.modelSelectionByProvider,
               ...newThreadSelections,
             },
           },
         }
-      : withInstances;
+      : withCustomProviders;
   if (!selectionPatch) {
     return next;
   }

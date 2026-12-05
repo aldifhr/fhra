@@ -24,7 +24,6 @@ import { ThreadGitMetadataReactorLive } from "./orchestration/Layers/ThreadGitMe
 import { ProviderCommandReactorLive } from "./orchestration/Layers/ProviderCommandReactor";
 import { ProviderRuntimeIngestionLive } from "./orchestration/Layers/ProviderRuntimeIngestion";
 import { RuntimeReceiptBusLive } from "./orchestration/Layers/RuntimeReceiptBus";
-import { SidechatExpiryReactorLive } from "./orchestration/Layers/SidechatExpiryReactor";
 import { ThreadSnoozeReactorLive } from "./orchestration/Layers/ThreadSnoozeReactor";
 import { UsageLimitRecoveryReactorLive } from "./orchestration/Layers/UsageLimitRecoveryReactor";
 import { ThreadDeletionReactorLive } from "./orchestration/Layers/ThreadDeletionReactor";
@@ -177,7 +176,6 @@ export function makeServerRuntimeServicesLayer(
     ManagedAttachmentCleanupLive,
     HubOutputReactorLive,
     ThreadGitMetadataReactorLive,
-    SidechatExpiryReactorLive,
     ThreadSnoozeReactorLive,
     KeepAwakeLive,
     ExternalMcpServiceLive,

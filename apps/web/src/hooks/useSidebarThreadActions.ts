@@ -3,7 +3,7 @@
 // Layer: Web Sidebar controller hook
 // Exports: useSidebarThreadActions
 
-import { type ProjectId, ThreadId } from "@synara/contracts";
+import { type ProjectId, ThreadId } from "@fhra/contracts";
 import { pluralize } from "~/i18n/pluralize";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -71,6 +71,7 @@ import { getThreadFromState } from "../threadDerivation";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import type { Project, SidebarThreadSummary } from "../types";
 import { t, useTranslation } from "~/i18n";
+import { useSettingsDialogStore } from "../settingsDialogStore";
 
 /**
  * How long a confirmed settle override may outlive its projection push. Well
@@ -928,13 +929,13 @@ export function useSidebarThreadActions(input: {
                 returnToThreadOnUndo: options?.returnToThreadOnUndo === true,
               }),
             onViewArchived: () => {
-              void navigate({ to: "/settings", search: { section: "archived" } });
+              useSettingsDialogStore.getState().openSettings({ section: "archived" });
             },
           },
         },
       });
     },
-    [navigate, releaseArchivedWorktree, restoreArchivedThreadFromToast],
+    [releaseArchivedWorktree, restoreArchivedThreadFromToast],
   );
 
   const archiveThreadWithUndo = useCallback(

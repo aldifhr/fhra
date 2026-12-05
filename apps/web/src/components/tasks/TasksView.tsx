@@ -6,7 +6,8 @@
 // Layer: Tasks route surface
 // Exports: TasksView (default)
 
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import type { ProjectId } from "@fhra/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -36,8 +37,15 @@ export default function TasksView() {
   useEffect(() => {
     if (!tasksSurfaceEnabled) void navigate({ to: "/kanban", replace: true });
   }, [navigate, tasksSurfaceEnabled]);
-  const { todos, isLoading, isError, refetch } = useTodoList();
+  const { todos: allTodos, isLoading, isError, refetch } = useTodoList();
   const mutations = useTodoMutations();
+  // A route from a project's panel carries its id: show only that project's tasks.
+  const search = useSearch({ strict: false }) as { projectId?: ProjectId };
+  const projectId = search.projectId ?? null;
+  const todos = useMemo(
+    () => (projectId === null ? allTodos : allTodos.filter((todo) => todo.projectId === projectId)),
+    [allTodos, projectId],
+  );
   // Ticks relative times, and lets a just-linked chat settle from Starting to missing.
   const nowMs = useNowMs(true, 15_000);
   const now = useMemo(() => new Date(nowMs), [nowMs]);
@@ -108,7 +116,12 @@ export default function TasksView() {
               <div role="list" aria-label={t("common:toDo")} className="flex flex-col gap-0.5">
                 {openRows.map(renderRow)}
               </div>
-              <TaskQuickAdd inputRef={quickAddRef} onCreate={selection.addTask} />
+              <TaskQuickAdd
+                inputRef={quickAddRef}
+                onCreate={(title, options) =>
+                  selection.addTask(title, options, projectId ? { projectId } : {})
+                }
+              />
             </div>
 
             {completed.length > 0 ? (

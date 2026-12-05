@@ -1,4 +1,4 @@
-import type { ProjectResolveWorkspaceFileReferencesResult } from "@synara/contracts";
+import type { ProjectResolveWorkspaceFileReferencesResult } from "@fhra/contracts";
 
 import { ensureNativeApi } from "~/nativeApi";
 

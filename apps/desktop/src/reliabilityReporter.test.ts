@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import type { ReliabilityRecord } from "@synara/contracts";
+import type { ReliabilityRecord } from "@fhra/contracts";
 
 import { ReliabilityReporter } from "./reliabilityReporter";
 
@@ -11,11 +11,11 @@ const roots: string[] = [];
 const reporters: ReliabilityReporter[] = [];
 
 function makeHome() {
-  const homeDir = mkdtempSync(join(tmpdir(), "synara-reliability-"));
+  const homeDir = mkdtempSync(join(tmpdir(), "fhra-reliability-"));
   roots.push(homeDir);
   return {
     homeDir,
-    path: join(homeDir, "product-analytics", "reliability.json"),
+    path: join(homeDir, "diagnostics", "reliability.json"),
   };
 }
 
@@ -217,7 +217,7 @@ it("a new opt-in cannot restore data left behind by a failed opt-out cleanup", a
 
   // Make the existing spool unavailable without deleting its bytes.
   const directory = dirname(path);
-  const heldDirectory = join(homeDir, "held-product-analytics");
+  const heldDirectory = join(homeDir, "held-diagnostics");
   renameSync(directory, heldDirectory);
   reporter.setEnabled(false);
   writeFileSync(directory, "blocks spool persistence");

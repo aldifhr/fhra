@@ -7,9 +7,9 @@ import {
   type DesignLayerAppliedEdit,
   type DesignLayerDuplicate,
   type DesignLayersEditInput,
-} from "@synara/contracts";
-import { stableJsonStringify } from "@synara/shared/browserAutomationCatalogue";
-import { serializeDesignLayers, validateDesignLayers } from "@synara/shared/designCanvasLayers";
+} from "@fhra/contracts";
+import { stableJsonStringify } from "@fhra/shared/browserAutomationCatalogue";
+import { serializeDesignLayers, validateDesignLayers } from "@fhra/shared/designCanvasLayers";
 import { inlineDesignStyles, parseDeclarations } from "./designCanvasInline";
 import {
   DESIGN_MAPPED_TAG_CSS,

@@ -12,9 +12,9 @@ import {
   TurnId,
   type OrchestrationCommand,
   type OrchestrationEvent,
-} from "@synara/contracts";
-import { makeKeyedDrainableWorker } from "@synara/shared/KeyedDrainableWorker";
-import type { DrainableWorkerStatus } from "@synara/shared/DrainableWorker";
+} from "@fhra/contracts";
+import { makeKeyedDrainableWorker } from "@fhra/shared/KeyedDrainableWorker";
+import type { DrainableWorkerStatus } from "@fhra/shared/DrainableWorker";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Cause, Effect, Fiber, Layer, ManagedRuntime, Option, PubSub, Stream } from "effect";
@@ -58,8 +58,8 @@ const OrchestrationProjectionSnapshotQueryLive = OrchestrationProjectionSnapshot
  */
 const fingerprintPoison = vi.hoisted(() => new Set<string>());
 
-vi.mock("@synara/shared/KeyedDrainableWorker", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@synara/shared/KeyedDrainableWorker")>();
+vi.mock("@fhra/shared/KeyedDrainableWorker", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@fhra/shared/KeyedDrainableWorker")>();
   return { ...actual, makeKeyedDrainableWorker: vi.fn(actual.makeKeyedDrainableWorker) };
 });
 
@@ -168,7 +168,7 @@ const asTurnId = (value: string): TurnId => TurnId.makeUnsafe(value);
 const asCheckpointRef = (value: string): CheckpointRef => CheckpointRef.makeUnsafe(value);
 
 const TestServerConfigLayer = ServerConfig.layerTest(process.cwd(), {
-  prefix: "synara-orchestration-engine-test-",
+  prefix: "fhra-orchestration-engine-test-",
 });
 
 async function createOrchestrationSystem(pipeline?: OrchestrationProjectionPipelineShape) {
@@ -3292,190 +3292,6 @@ describe("OrchestrationEngine", () => {
     await runtime.dispose();
   });
 
-  it("copies a multi-MiB Side transcript beyond the 2,000-message display window exactly once", async () => {
-    const system = await createOrchestrationSystem();
-    const createdAt = now();
-    const projectId = asProjectId("side-large-project");
-    const sourceThreadId = ThreadId.makeUnsafe("side-large-source");
-    const threadId = ThreadId.makeUnsafe("side-large-target");
-    const common = {
-      projectId,
-      createdAt,
-      modelSelection: { provider: "codex" as const, model: "gpt-5-codex" },
-      interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-      runtimeMode: "approval-required" as const,
-      branch: null,
-      worktreePath: null,
-    };
-    try {
-      await system.run(
-        system.engine.dispatch({
-          type: "project.create",
-          commandId: CommandId.makeUnsafe("large-project"),
-          projectId,
-          createdAt,
-          title: "Project",
-          workspaceRoot: "/tmp/project",
-          defaultModelSelection: null,
-        }),
-      );
-      await system.run(
-        system.engine.dispatch({
-          ...common,
-          type: "thread.create",
-          commandId: CommandId.makeUnsafe("large-source"),
-          threadId: sourceThreadId,
-          title: "Source",
-        }),
-      );
-      const attachment = {
-        type: "image",
-        id: "att_source",
-        name: "diagram.png",
-        sourcePath: "./diagram.png",
-        mimeType: "image/png",
-        sizeBytes: 17,
-      };
-      const messages = Array.from({ length: 2003 }, (_, i) => ({
-        id: `original-${i}`,
-        role: i % 2 ? "assistant" : "user",
-        text: `${i} ${"文".repeat(512)}`,
-        attachments: i === 0 ? [attachment] : [],
-        at: new Date(Date.parse(createdAt) + i).toISOString(),
-      }));
-      // Seed persisted rows directly, as on a restarted host without an in-memory chat history.
-      await system.run(system.sql`INSERT INTO projection_thread_messages
-        (thread_id, message_id, role, text, attachments_json, sequence, created_at, updated_at, is_streaming)
-        SELECT ${sourceThreadId}, value->>'id', value->>'role', value->>'text', value->'attachments', key + 1,
-          value->>'at', value->>'at', key = ${messages.length - 1} FROM json_each(${JSON.stringify(messages)})`);
-      const command = {
-        ...common,
-        type: "thread.fork.create" as const,
-        commandId: CommandId.makeUnsafe("large-side"),
-        threadId,
-        sourceThreadId,
-        sidechatSourceThreadId: sourceThreadId,
-        title: "Sidechat: Source",
-        importedMessages: "source-thread" as const,
-      };
-      await system.run(system.engine.dispatch(command));
-      await system.run(system.engine.dispatch(command));
-      const copies = await system.run(system.sql<{
-        id: string;
-        role: string;
-        text: string;
-        attachments: string;
-        at: string;
-      }>`
-        SELECT message_id AS id, role, COALESCE(json_extract(text_json, '$'), text) AS text, attachments_json AS attachments,
-          created_at AS at FROM projection_thread_messages WHERE thread_id = ${threadId} ORDER BY sequence`);
-      expect(copies.length).toBe(messages.length - 1); // Only the unfinished streaming message is excluded.
-      expect(new Set(copies.map((row) => row.id)).size).toBe(copies.length);
-      expect(
-        copies.every((row, i) => {
-          const original = messages[i]!;
-          return (
-            row.id !== original.id &&
-            row.role === original.role &&
-            row.text === original.text &&
-            row.at === original.at &&
-            isDeepStrictEqual(JSON.parse(row.attachments ?? "[]"), original.attachments)
-          );
-        }),
-      ).toBe(true);
-    } finally {
-      await system.dispose();
-    }
-  });
-
-  it("loads authoritative pending interactions before expiring a side chat", async () => {
-    const system = await createOrchestrationSystem();
-    const createdAt = now();
-    const projectId = asProjectId("project-sidechat-pending-expiry");
-    const sourceThreadId = ThreadId.makeUnsafe("thread-sidechat-pending-source");
-    const sidechatId = ThreadId.makeUnsafe("thread-sidechat-pending");
-
-    await system.run(
-      system.engine.dispatch({
-        type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-sidechat-pending-project"),
-        projectId,
-        title: "Sidechat pending expiry",
-        workspaceRoot: "/tmp/sidechat-pending-expiry",
-        defaultModelSelection: null,
-        createdAt,
-      }),
-    );
-    await system.run(
-      system.engine.dispatch({
-        type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-sidechat-pending-source"),
-        threadId: sourceThreadId,
-        projectId,
-        title: "Source thread",
-        modelSelection: { provider: "codex", model: "gpt-5-codex" },
-        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-        runtimeMode: "approval-required",
-        branch: null,
-        worktreePath: null,
-        createdAt,
-      }),
-    );
-    await system.run(
-      system.engine.dispatch({
-        type: "thread.fork.create",
-        commandId: CommandId.makeUnsafe("cmd-sidechat-pending-create"),
-        threadId: sidechatId,
-        sourceThreadId,
-        sidechatSourceThreadId: sourceThreadId,
-        projectId,
-        title: "Pending side chat",
-        modelSelection: { provider: "codex", model: "gpt-5-codex" },
-        runtimeMode: "approval-required",
-        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-        envMode: "local",
-        branch: null,
-        worktreePath: null,
-        importedMessages: [],
-        createdAt,
-      }),
-    );
-    await system.run(
-      system.engine.dispatch({
-        type: "thread.activity.append",
-        commandId: CommandId.makeUnsafe("cmd-sidechat-pending-approval"),
-        threadId: sidechatId,
-        activity: {
-          id: EventId.makeUnsafe("activity-sidechat-pending-approval"),
-          tone: "approval",
-          kind: "approval.requested",
-          summary: "Approval requested",
-          payload: {
-            requestId: "approval-sidechat-pending",
-            requestKind: "command",
-          },
-          turnId: null,
-          createdAt,
-        },
-        createdAt,
-      }),
-    );
-
-    await expect(
-      system.run(
-        system.engine.dispatch({
-          type: "thread.sidechat.expire",
-          commandId: CommandId.makeUnsafe("cmd-sidechat-pending-expire"),
-          threadId: sidechatId,
-          expectedLastActivityAt: createdAt,
-          expiredAt: new Date(Date.parse(createdAt) + 3_600_000).toISOString(),
-        }),
-      ),
-    ).rejects.toThrow("still has a pending interaction");
-
-    await system.dispose();
-  });
-
   it.each(["typed", "synchronous"] as const)(
     "retries projection bootstrap while idle after an ambiguous persisted commit (%s failure)",
     async (failureKind) => {
@@ -3776,7 +3592,7 @@ describe("OrchestrationEngine", () => {
         projectId: asProjectId("project-cross-kind-studio"),
         kind: "studio",
         title: "Studio",
-        workspaceRoot: "/tmp/synara-cross-kind-studio",
+        workspaceRoot: "/tmp/fhra-cross-kind-studio",
         defaultModelSelection: null,
         createdAt,
       }),
@@ -3788,7 +3604,7 @@ describe("OrchestrationEngine", () => {
         projectId: asProjectId("project-cross-kind-app"),
         kind: "project",
         title: "App",
-        workspaceRoot: "/tmp/synara-cross-kind-app",
+        workspaceRoot: "/tmp/fhra-cross-kind-app",
         defaultModelSelection: null,
         createdAt,
       }),
@@ -3804,7 +3620,7 @@ describe("OrchestrationEngine", () => {
           projectId: asProjectId("project-on-studio-root"),
           kind: "project",
           title: "Studio folder",
-          workspaceRoot: "/tmp/synara-cross-kind-studio",
+          workspaceRoot: "/tmp/fhra-cross-kind-studio",
           defaultModelSelection: null,
           createdAt,
         }),
@@ -3820,7 +3636,7 @@ describe("OrchestrationEngine", () => {
           projectId: asProjectId("project-studio-on-project-root"),
           kind: "studio",
           title: "Studio",
-          workspaceRoot: "/tmp/synara-cross-kind-app",
+          workspaceRoot: "/tmp/fhra-cross-kind-app",
           defaultModelSelection: null,
           createdAt,
         }),
@@ -3834,7 +3650,7 @@ describe("OrchestrationEngine", () => {
           type: "project.meta.update",
           commandId: CommandId.makeUnsafe("cmd-cross-kind-project-root-update"),
           projectId: asProjectId("project-cross-kind-app"),
-          workspaceRoot: "/tmp/synara-cross-kind-studio",
+          workspaceRoot: "/tmp/fhra-cross-kind-studio",
         }),
       ),
     ).rejects.toThrow("already uses workspace root");
@@ -3855,7 +3671,7 @@ describe("OrchestrationEngine", () => {
           commandId: CommandId.makeUnsafe("cmd-cross-kind-pinned-kind-change"),
           projectId: asProjectId("project-cross-kind-app"),
           kind: "studio",
-          workspaceRoot: "/tmp/synara-cross-kind-pinned-studio",
+          workspaceRoot: "/tmp/fhra-cross-kind-pinned-studio",
         }),
       ),
     ).rejects.toThrow("Only projects can be pinned.");
@@ -3869,7 +3685,7 @@ describe("OrchestrationEngine", () => {
         projectId: asProjectId("project-cross-kind-chat"),
         kind: "chat",
         title: "Home",
-        workspaceRoot: "/tmp/synara-cross-kind-studio",
+        workspaceRoot: "/tmp/fhra-cross-kind-studio",
         defaultModelSelection: null,
         createdAt,
       }),
@@ -3900,7 +3716,7 @@ describe("OrchestrationEngine", () => {
         projectId: asProjectId("project-studio-source"),
         kind: "studio",
         title: "Studio",
-        workspaceRoot: "/tmp/synara-studio-source",
+        workspaceRoot: "/tmp/fhra-studio-source",
         defaultModelSelection: null,
         createdAt,
       }),
@@ -3912,7 +3728,7 @@ describe("OrchestrationEngine", () => {
         projectId: asProjectId("project-studio-target"),
         kind: "studio",
         title: "Studio",
-        workspaceRoot: "/tmp/synara-studio-target",
+        workspaceRoot: "/tmp/fhra-studio-target",
         defaultModelSelection: null,
         createdAt,
       }),
@@ -3924,7 +3740,7 @@ describe("OrchestrationEngine", () => {
           type: "project.meta.update",
           commandId: CommandId.makeUnsafe("cmd-studio-target-root-update"),
           projectId: asProjectId("project-studio-target"),
-          workspaceRoot: "/tmp/synara-studio-source",
+          workspaceRoot: "/tmp/fhra-studio-source",
         }),
       ),
     ).rejects.toThrow("already uses workspace root");

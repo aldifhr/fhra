@@ -16,8 +16,8 @@ import type {
   ThreadEnvironmentMode,
   ThreadId,
   TurnId,
-} from "@synara/contracts";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@synara/contracts";
+} from "@fhra/contracts";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@fhra/contracts";
 import type { ComposerFileAttachment } from "../composerDraftDomain";
 import { revokeObjectPreviewUrl } from "../composerDraftAttachments";
 import { hasActiveComposerSend } from "./composerSendOwnership";
@@ -27,8 +27,8 @@ import {
   filterPastedTextsWithText,
   pastedTextTitle,
 } from "./composerPastedText";
-import { buildPromptThreadTitleFallback } from "@synara/shared/chatThreads";
-import { isPendingThreadWorktree } from "@synara/shared/threadEnvironment";
+import { buildPromptThreadTitleFallback } from "@fhra/shared/chatThreads";
+import { isPendingThreadWorktree } from "@fhra/shared/threadEnvironment";
 import type { NewChatDefault, ProviderInstanceOption } from "../appSettings";
 import { composerDraftHasAttachments, composerDraftsMatchForCleanup } from "../composerDraftDomain";
 import {
@@ -184,7 +184,7 @@ function buildDraftPromptFileAttachment(input: {
   if (input.existingAttachmentCount >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
     return null;
   }
-  const name = `synara-prompt-${input.messageId}.md`;
+  const name = `fhra-prompt-${input.messageId}.md`;
   const file = new File([input.text], name, { type: "text/markdown" });
   return {
     attachment: {

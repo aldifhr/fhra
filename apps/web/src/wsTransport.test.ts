@@ -30,7 +30,7 @@ import {
   WsOrchestrationDispatchCommandRpc,
   WsRpcError,
   type WsBootstrapNegotiateResult,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 import {
   shouldKeepServerLifecycleStream,
@@ -74,7 +74,7 @@ import {
 } from "./threadDetailResumeCursors";
 import { markRequestNotSent } from "./lib/rpcTransportFailure";
 import { RpcRequestQueue } from "./lib/rpcRequestQueue";
-import { WS_REQUEST_CLASS_LIMITS } from "@synara/shared/wsRequestClass";
+import { WS_REQUEST_CLASS_LIMITS } from "@fhra/shared/wsRequestClass";
 import {
   addWsCompatibilityIssueListener,
   emitWsCompatibilityIssue,
@@ -589,7 +589,7 @@ it.each([false, true])(
       vi.fn(() => Promise.resolve(jsonResponse(200, NEGOTIATION_RESULT))),
     );
     resetThreadDetailResumeCursorsForTests();
-    const transport = new WsTransport("ws://remote.synara.test:3020");
+    const transport = new WsTransport("ws://remote.fhra.test:3020");
     const threadId = ThreadId.makeUnsafe("half-open-resume");
     try {
       await waitUntil(() => expect(sockets).toHaveLength(1));
@@ -658,7 +658,7 @@ it("uses any inbound server frame as liveness evidence even when pongs are absen
     "fetch",
     vi.fn(() => Promise.resolve(jsonResponse(200, NEGOTIATION_RESULT))),
   );
-  const transport = new WsTransport("ws://remote.synara.test:3020");
+  const transport = new WsTransport("ws://remote.fhra.test:3020");
   try {
     await waitUntil(() => expect(sockets).toHaveLength(1));
     const socket = sockets[0]!;
@@ -752,7 +752,7 @@ it("bounds the feature probe even when server pongs keep arriving without its RP
     "fetch",
     vi.fn(() => Promise.resolve(jsonResponse(200, NEGOTIATION_RESULT))),
   );
-  const transport = new WsTransport("ws://remote.synara.test:3020");
+  const transport = new WsTransport("ws://remote.fhra.test:3020");
   try {
     await waitUntil(() => expect(sockets).toHaveLength(1));
     const socket = sockets[0]!;
@@ -1454,9 +1454,9 @@ describe("WsTransport", () => {
       kind: "completed" as const,
       result: {
         worktree: {
-          path: "/repo/.codex/worktrees/generated/synara",
+          path: "/repo/.codex/worktrees/generated/fhra",
           ref: "0123456789abcdef0123456789abcdef01234567",
-          branch: "synara/abcd1234",
+          branch: "fhra/abcd1234",
         },
       },
     };
@@ -4069,51 +4069,18 @@ describe("terminal remote recovery", () => {
   const ready = () =>
     jsonResponse(200, { ...NEGOTIATION_RESULT, remoteAttachmentId: "fresh-attachment" });
 
-  it("counts remote success only after the live RPC probe responds", async () => {
-    const track = vi.fn();
-    Object.assign(window, { desktopBridge: { productAnalytics: { track } } });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ready()));
-    const transport = new WsTransport(remoteUrl);
-    try {
-      await waitUntil(() => expect(sockets).toHaveLength(1));
-      expect(track).not.toHaveBeenCalledWith(expect.objectContaining({ outcome: "succeeded" }));
-      sockets[0]!.serveVoidRpc();
-      await waitUntil(() => expect(transport.getState()).toBe("open"));
-      expect(track).toHaveBeenCalledWith({
-        event: "remote.connection-succeeded",
-        outcome: "succeeded",
-      });
-    } finally {
-      await transport.dispose();
-    }
-  });
-
   it.each(["revoked", "needs-sign-in", "incompatible", "stopped"] as const)(
     "pauses %s without replaying failed work when the controller resumes the same transport",
     async (state) => {
       vi.useFakeTimers();
       bindWindowTimersToCurrentGlobals();
       const fetch = vi.fn().mockResolvedValue(unavailable(state));
-      const track = vi.fn();
-      Object.assign(window, { desktopBridge: { productAnalytics: { track } } });
       vi.stubGlobal("fetch", fetch);
       const transport = new WsTransport(remoteUrl);
       try {
         await waitUntil(() => expect(transport.getState()).toBe("closed"));
         await vi.advanceTimersByTimeAsync(60_000);
         expect(fetch).toHaveBeenCalledTimes(1);
-        expect(track).toHaveBeenCalledWith(
-          expect.objectContaining({
-            event: "connection.connect",
-            outcome: "failed",
-            reason:
-              state === "incompatible"
-                ? "incompatible"
-                : state === "stopped"
-                  ? "not_accepting"
-                  : "pairing_required",
-          }),
-        );
         expect(sockets).toHaveLength(0);
         const failure = await transport
           .request(WS_METHODS.terminalClose, { threadId: "expired", terminalId: "terminal-1" })
@@ -4252,8 +4219,6 @@ describe("terminal remote recovery", () => {
   it("preserves the normal environment-read deadline on a connected but silent host", async () => {
     vi.useFakeTimers();
     bindWindowTimersToCurrentGlobals();
-    const track = vi.fn();
-    Object.assign(window, { desktopBridge: { productAnalytics: { track } } });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ready()));
     const transport = new WsTransport(remoteUrl);
     try {
@@ -4271,10 +4236,6 @@ describe("terminal remote recovery", () => {
       await vi.advanceTimersByTimeAsync(1);
       const failure = await pending;
       expect(failure).toMatchObject({ code: "WS_REQUEST_TIMEOUT" });
-      expect(track).toHaveBeenCalledWith({
-        event: "remote.connection-timeout",
-        outcome: "failed",
-      });
       await expect(transport.waitForRemoteConnectionRecovery(failure)).resolves.toBe(false);
       expect(transport.getState()).toBe("open");
     } finally {

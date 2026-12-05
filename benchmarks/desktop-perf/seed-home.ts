@@ -1,4 +1,4 @@
-// Fills an isolated Synara data home through the server's own orchestration engine
+// Fills an isolated Fhra data home through the server's own orchestration engine
 // (decider -> event store -> projection pipeline), so the rows are the ones the app
 // itself writes. The harness copies this file into `<build>/apps/server/.bench/` and
 // runs it with Bun, which is why the server imports are relative to that location.
@@ -21,7 +21,7 @@ import {
   ProjectId,
   ThreadId,
   TurnId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Effect, Layer, ManagedRuntime } from "effect";
 
 import { ServerConfig } from "../src/config.ts";
@@ -61,10 +61,10 @@ const shape: SeedShape = { ...DEFAULT_SHAPE, ...JSON.parse(process.env.BENCH_SEE
 if (!process.env.BENCH_SEED_HOME || !process.env.BENCH_SEED_WORKSPACES) {
   throw new Error("BENCH_SEED_HOME and BENCH_SEED_WORKSPACES are required");
 }
-for (const name of [".synara", ".synara-beta", ".synara-dev", ".synara-canary", ".synara-remote"]) {
+for (const name of [".fhra", ".fhra-beta", ".fhra-dev", ".fhra-canary", ".fhra-remote"]) {
   const real = resolve(homedir(), name);
   if (home === real || home.startsWith(real + sep)) {
-    throw new Error(`Refusing to seed a real Synara data home: ${home}`);
+    throw new Error(`Refusing to seed a real Fhra data home: ${home}`);
   }
 }
 

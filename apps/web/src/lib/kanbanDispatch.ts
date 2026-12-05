@@ -10,7 +10,7 @@ import type {
   ProjectId,
   ProviderStartOptions,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   resolveKanbanDraftOpenThreadReason,
   resolveDraftDropAction,

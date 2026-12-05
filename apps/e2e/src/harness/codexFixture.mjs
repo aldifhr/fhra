@@ -42,8 +42,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     });
   if (request.method.startsWith("thread/")) {
     if (request.method === "thread/start" || request.method === "thread/resume") {
-      gatewayAuthorization =
-        request.params?.config?.mcp_servers?.synara?.http_headers?.Authorization;
+      gatewayAuthorization = request.params?.config?.mcp_servers?.fhra?.http_headers?.Authorization;
     }
     threadId = request.params?.threadId ?? threadId;
     return reply({ thread: { id: threadId, cwd: request.params?.cwd, turns: [] } });
@@ -55,7 +54,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       .map((item) => (typeof item.text === "string" ? item.text : ""))
       .join("\n");
     const routing =
-      /<synara_canvas_context>[\s\S]*?workId="([a-zA-Z0-9_-]+)", pageId="([a-zA-Z0-9_-]+)"/.exec(
+      /<fhra_canvas_context>[\s\S]*?workId="([a-zA-Z0-9_-]+)", pageId="([a-zA-Z0-9_-]+)"/.exec(
         inputText,
       );
     record({

@@ -1,6 +1,6 @@
 import type { FileDiffMetadata } from "@pierre/diffs/react";
-import { isWorkspaceRelativePathSafe } from "@synara/shared/path";
-import type { ProjectId, ResolvedKeybindingsConfig, ThreadId, TurnId } from "@synara/contracts";
+import { isWorkspaceRelativePathSafe } from "@fhra/shared/path";
+import type { ProjectId, ResolvedKeybindingsConfig, ThreadId, TurnId } from "@fhra/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { flushWorkspaceEditors } from "~/lib/workspaceEditorSession";
 import { useNavigate } from "@tanstack/react-router";
@@ -45,8 +45,6 @@ import { gitBranchesQueryOptions } from "../../lib/gitReactQuery";
 import { canComposerHandlePanelWidth } from "../../lib/panelResize";
 import { projectListDirectoriesQueryOptions } from "../../lib/projectReactQuery";
 import { serverConfigQueryOptions } from "../../lib/serverReactQuery";
-import { useSidechatShortcut } from "./useSidechatShortcut";
-import { waitForSidechatCreator } from "../../lib/sidechatCreatorRegistry";
 import { requestComposerFocus } from "../../composerFocusRequestStore";
 import {
   prefetchWorkspaceFile,
@@ -74,7 +72,6 @@ import { useWorkspacePathsStore } from "../../workspacePathsStore";
 import {
   createProjectSelector,
   createSidebarThreadSummariesSelector,
-  createSidechatSummariesForSourceSelector,
   createThreadWorkspaceMetadataSelector,
 } from "../../storeSelectors";
 import { sortThreadsForSidebar } from "../Sidebar.logic";
@@ -90,7 +87,6 @@ import { FloatingBrowserPanel } from "./FloatingBrowserPanel";
 import { shouldRenderFloatingBrowserPanel } from "./floatingBrowserPanel.logic";
 import { PanelStateMessage } from "./PanelStateMessage";
 import { RightDock } from "./RightDock";
-import { SidechatDockPane, useSidechatDockPanePruning } from "./SidechatDockPane";
 import { SubagentsDockPane } from "./SubagentsDockPane";
 import { BackgroundTasksDockPane } from "./BackgroundTasksDockPane";
 import {
@@ -110,8 +106,6 @@ import {
   openCanvasPaneForAgent,
   useCanvasPaneOpenRequests,
 } from "../canvas/canvasPane";
-import { CanvasDockPaneLocked } from "../canvas/CanvasProLocked";
-import { useDesignCanvasAccess } from "../canvas/designCanvasAccess";
 import {
   selectFloatingBrowserRequested,
   useFloatingBrowserRequestStore,
@@ -169,9 +163,9 @@ function shouldAcceptDockWidth({
   const previousSidebarWidth = wrapper.style.getPropertyValue("--sidebar-width");
   return canComposerHandlePanelWidth({
     nextWidth,
-    // The dock coexists only with the single-pane chat, but dock sidechat
-    // panes mount their own composer forms — scope the probe so it always
-    // measures the main composer instead of "first form in the document".
+    // The dock coexists only with the single-pane chat, but dock panes can mount
+    // their own composer forms — scope the probe so it always measures the main
+    // composer instead of "first form in the document".
     paneScopeId: SINGLE_CHAT_PANE_SCOPE_ID,
     applyWidth: (width) => {
       wrapper.style.setProperty("--sidebar-width", `${width}px`);
@@ -763,38 +757,20 @@ export function SingleChatSurface(props: {
           }
         : null,
   });
-  // An agent's canvas work opens the canvas beside its chat, like its browser and device work;
-  // never without Synara Pro (the host sends no canvas activity then either).
-  const canvasAccess = useDesignCanvasAccess();
   useCanvasPaneOpenRequests({
-    onOpenPaneRequested:
-      canvasAccess === "granted"
-        ? (request) =>
-            openCanvasPaneForAgent({
-              currentThreadId: props.threadId,
-              request,
-              requestImmediateHydration: () => requestImmediateDockHydration("canvas"),
-            })
-        : null,
+    onOpenPaneRequested: (request) =>
+      openCanvasPaneForAgent({
+        currentThreadId: props.threadId,
+        request,
+        requestImmediateHydration: () => requestImmediateDockHydration("canvas"),
+      }),
   });
   const excludedThreadIds = new Set<ThreadId>([props.threadId]);
 
-  // Sidechat tab labels only need thread titles, so subscribe to the coarse
-  // sidebar-summary selector (turn-level changes) instead of the full thread
-  // selector, which re-emits on every streaming token of any thread and would
-  // otherwise re-render the entire chat surface + right dock + active pane.
+  // Tab labels and the editor project picker only need thread titles, so subscribe
+  // to the coarse sidebar-summary selector (turn-level changes) instead of the
+  // full thread selector, which re-emits on every streaming token of any thread.
   const threadSummaries = useStore(useMemo(() => createSidebarThreadSummariesSelector(), []));
-  const existingThreadIds = useMemo(
-    () => new Set(threadSummaries.map((thread) => thread.id)),
-    [threadSummaries],
-  );
-  useSidechatDockPanePruning({
-    hostId: props.threadId,
-    dockState,
-    existingThreadIds,
-    threadsHydrated,
-    closePane,
-  });
   const editorProjectOptions = projects.flatMap((project) =>
     project.kind === "project" ? [{ id: project.id, name: project.name }] : [],
   );
@@ -845,57 +821,13 @@ export function SingleChatSurface(props: {
   const pullRequestPaneStateIcon = usePullRequestPaneStateIcon(
     pullRequestPane ? pullRequestDetailInputFromPane(pullRequestPane) : null,
   );
-  // The canvas tab shows when an agent is working on its work, even from behind another tab.
-  const canvasPaneIcons = useMemo(
-    () => (canvasAccess === "granted" ? canvasDockPaneIcons(dockState.panes) : undefined),
-    [canvasAccess, dockState.panes],
-  );
+  const canvasPaneIcons = useMemo(() => canvasDockPaneIcons(dockState.panes), [dockState.panes]);
   const paneIconOverrides =
     pullRequestPane && pullRequestPaneStateIcon
       ? { ...canvasPaneIcons, [pullRequestPane.id]: pullRequestPaneStateIcon }
       : canvasPaneIcons;
 
-  const createDockSidechat = async () => {
-    // Reuse /side so the current model, permissions and workspace stay inherited.
-    requestImmediateDockHydration("sidechat");
-    try {
-      const createSidechat = await waitForSidechatCreator(props.threadId);
-      if (!createSidechat) {
-        toastManager.add({
-          type: "warning",
-          title: t("chat:sideChatIsUnavailable"),
-          description: t("chat:openAServerBackedMainThreadBeforeStartingA"),
-        });
-        return;
-      }
-      await createSidechat();
-    } catch (error) {
-      toastManager.add({
-        type: "error",
-        title: t("chat:couldNotStartSideChat"),
-        description:
-          error instanceof Error ? error.message : t("chat:anErrorOccurredWhileCreatingSideChat"),
-      });
-    }
-  };
-  const sourceSidechats = useStore(
-    useMemo(() => createSidechatSummariesForSourceSelector(props.threadId), [props.threadId]),
-  );
-  useSidechatShortcut({
-    threadId: props.threadId,
-    enabled: props.search.view !== "editor",
-    keybindings: shortcutConfig.data?.keybindings ?? [],
-    sidechats: sourceSidechats,
-    createSidechat: createDockSidechat,
-    revealSidechat: () => requestImmediateDockHydration("sidechat"),
-    onHidden: () => requestComposerFocus(props.threadId),
-  });
-
   const handleAddDockPane = (kind: RightDockPaneKind) => {
-    if (kind === "sidechat") {
-      void createDockSidechat();
-      return;
-    }
     requestImmediateDockHydration(kind);
     openPane(props.threadId, { kind });
   };
@@ -939,7 +871,6 @@ export function SingleChatSurface(props: {
           >
             <PullRequestDockPane
               pane={pane}
-              hostThreadId={props.threadId}
               pollingEnabled={context.isVisible}
               onClose={() => closePane(props.threadId, pane.id)}
               onSelectPullRequest={(number) =>
@@ -1038,15 +969,6 @@ export function SingleChatSurface(props: {
       case "subagents":
         return <SubagentsDockPane hostThreadId={props.threadId} />;
       case "canvas":
-        // Without Synara Pro the pane shows the locked view; the canvas itself never mounts.
-        if (canvasAccess !== "granted")
-          return (
-            <CanvasDockPaneLocked
-              hostThreadId={props.threadId}
-              paneId={pane.id}
-              pending={canvasAccess === "pending"}
-            />
-          );
         return pane.canvasWorkId ? (
           <Suspense
             fallback={<PanelStateMessage>{t("workspace:designLoading")}</PanelStateMessage>}
@@ -1062,14 +984,6 @@ export function SingleChatSurface(props: {
         );
       case "backgroundTasks":
         return <BackgroundTasksDockPane hostThreadId={props.threadId} />;
-      case "sidechat":
-        return (
-          <SidechatDockPane
-            pane={pane}
-            runtimeMode={context.runtimeMode}
-            threadExists={pane.threadId !== null && existingThreadIds.has(pane.threadId)}
-          />
-        );
       default:
         return <RightDockPanePlaceholder kind={pane.kind} />;
     }

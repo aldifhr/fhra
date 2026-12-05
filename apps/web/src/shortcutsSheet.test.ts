@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { STATIC_KEYBINDING_COMMANDS } from "@synara/contracts";
+import { STATIC_KEYBINDING_COMMANDS } from "@fhra/contracts";
 
 import { buildShortcutSheetSections, listShortcutEditorDefinitions } from "./shortcutsSheet";
 import type { ProjectScript } from "./types";
@@ -279,13 +279,12 @@ describe("buildShortcutSheetSections", () => {
   });
 });
 
-const build = (canvas: boolean, platform: string) =>
+const build = (platform: string) =>
   buildShortcutSheetSections({
     keybindings: [],
     projectScripts: [],
     platform,
     context: { terminalFocus: false, terminalOpen: false, terminalWorkspaceOpen: false },
-    canvas,
   });
 
 describe("listShortcutEditorDefinitions", () => {
@@ -327,20 +326,9 @@ describe("listShortcutEditorDefinitions", () => {
     }
   });
 
-  it("adds a Canvas section built from the canvas key rules, only when the canvas is on", () => {
-    expect(build(false, "MacIntel").some((section) => section.id === "canvas")).toBe(false);
-    // Unless the caller knows the host serves the canvas (Synara Pro), its keys stay out.
-    expect(
-      buildShortcutSheetSections({
-        keybindings: [],
-        projectScripts: [],
-        platform: "MacIntel",
-        context: { terminalFocus: false, terminalOpen: false, terminalWorkspaceOpen: false },
-      }).some((section) => section.id === "canvas"),
-    ).toBe(false);
-
-    const mac = build(true, "MacIntel").find((section) => section.id === "canvas");
-    expect(mac).toMatchObject({ title: "Synara Design", tone: "muted" });
+  it("adds a Canvas section built from the canvas key rules", () => {
+    const mac = build("MacIntel").find((section) => section.id === "canvas");
+    expect(mac).toMatchObject({ title: "Canvas", tone: "muted" });
     const macLabels = new Map(mac!.entries.map((entry) => [entry.label, entry.shortcutLabel]));
     expect(macLabels.get("Strikethrough")).toBe("⇧⌘X");
     expect(macLabels.get("Deselect")).toBe("⇧Esc");
@@ -352,7 +340,7 @@ describe("listShortcutEditorDefinitions", () => {
     expect(new Set(mac!.entries.map((entry) => entry.id)).size).toBe(mac!.entries.length);
 
     // Elsewhere Ctrl is the command key, so the ⌃⌥ distribute keys do not exist there.
-    const windows = build(true, "Win32").find((section) => section.id === "canvas")!;
+    const windows = build("Win32").find((section) => section.id === "canvas")!;
     const windowsLabels = new Map(
       windows.entries.map((entry) => [entry.label, entry.shortcutLabel]),
     );

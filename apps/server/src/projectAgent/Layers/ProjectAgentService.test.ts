@@ -17,6 +17,7 @@ import {
   ProjectTaskId,
   ThreadId,
   TurnId,
+  type HubRole,
   type HubWorkRecord,
   type OrchestrationCommand,
   type OrchestrationEvent,
@@ -24,8 +25,8 @@ import {
   type ProjectAgentStreamEvent,
   type ServerProviderStatus,
   type ServerSettings,
-} from "@synara/contracts";
-import { MEMORY_AUTO_DOCUMENT_PATH, memoryThreadDocumentPath } from "@synara/shared/projectAgent";
+} from "@fhra/contracts";
+import { MEMORY_AUTO_DOCUMENT_PATH, memoryThreadDocumentPath } from "@fhra/shared/projectAgent";
 import { vi } from "vitest";
 import { PersistenceSqlError } from "../../persistence/Errors.ts";
 import { Cause, Clock, Deferred, Effect, Fiber, Layer, Option, Stream } from "effect";
@@ -73,7 +74,7 @@ import { ServerSettingsService } from "../../serverSettings.ts";
 import { ProviderHealth } from "../../provider/Services/ProviderHealth.ts";
 import { ProviderService } from "../../provider/Services/ProviderService.ts";
 import { ProjectionThreadSessionRepository } from "../../persistence/Services/ProjectionThreadSessions.ts";
-import type { ProviderSession } from "@synara/contracts";
+import type { ProviderSession } from "@fhra/contracts";
 import { ProjectAgentService } from "../Services/ProjectAgentService.ts";
 import { ProjectAgentReactorLive } from "./ProjectAgentReactor.ts";
 import { ProjectAgentServiceLive } from "./ProjectAgentService.ts";
@@ -147,7 +148,7 @@ function makeTestLayer(options?: {
       worktreePath?: string | null;
       workingDirectory?: string | null;
       envMode?: string;
-      creationSource?: "synara_mcp";
+      creationSource?: "fhra_mcp";
       sourceThreadId?: ThreadId;
     }
   > = {
@@ -381,7 +382,7 @@ function makeTestLayer(options?: {
       Effect.gen(function* () {
         if (
           command.type === "thread.activity.append" &&
-          command.activity.kind === "synara.workers.settled" &&
+          command.activity.kind === "fhra.workers.settled" &&
           options?.failRollupPost?.()
         ) {
           return yield* Effect.fail(new Error("roll-up posting unavailable"));
@@ -556,6 +557,7 @@ const configureTestGroup = (
     readonly projectId?: ProjectId;
     readonly libraryPath?: string;
     readonly goal?: string;
+    readonly roles?: ReadonlyArray<HubRole>;
   } = {},
 ) =>
   service.configure(
@@ -565,6 +567,7 @@ const configureTestGroup = (
       coordinatorModelSelection: modelSelection,
       ...(overrides.libraryPath === undefined ? {} : { libraryPath: overrides.libraryPath }),
       ...(overrides.goal === undefined ? {} : { goal: overrides.goal }),
+      ...(overrides.roles === undefined ? {} : { workerRouting: { roles: overrides.roles } }),
     },
     { kind: "user" },
   );
@@ -1491,7 +1494,7 @@ it.effect("wakes the coordinator once for a manual Hub member's confirmed Git fa
       ["worker.error"],
     );
     assert.isTrue(Option.isNone(yield* repository.findManagedWorkerByThread(groupMemberThreadId)));
-    assert.equal(activityRows(harness, "synara.worker.settled").length, 0);
+    assert.equal(activityRows(harness, "fhra.worker.settled").length, 0);
     assert.equal(harness.runNowCalls.length, 1);
   }).pipe(Effect.provide(harness.layer));
 });
@@ -1537,7 +1540,7 @@ it.effect("wakes the coordinator once for a manual Hub member's confirmed interr
       ["worker.interrupted"],
     );
     assert.equal(wakeEvents[0]?.sourceThreadId, groupMemberThreadId);
-    assert.equal(activityRows(harness, "synara.worker.settled").length, 0);
+    assert.equal(activityRows(harness, "fhra.worker.settled").length, 0);
     assert.equal(harness.runNowCalls.length, 1);
   }).pipe(Effect.provide(harness.layer));
 });
@@ -2574,7 +2577,7 @@ it.effect("libraryAdd copies in-workspace files and rejects escapes", () => {
 
     // The group folder is the coordinator's workspace; the member thread gets
     // its own working directory — both under the tmp state dir, never the
-    // real ~/Documents/Synara workspace roots.
+    // real ~/Documents/Fhra workspace roots.
     const groupFolder = path.join(serverConfig.stateDir, "group-folder");
     const memberWorkspace = path.join(serverConfig.stateDir, "member-workspace");
     yield* Effect.promise(() => fs.mkdir(path.join(groupFolder, "docs"), { recursive: true }));
@@ -2724,7 +2727,7 @@ it.effect("listGroupThreads reports derived states to the coordinator", () => {
       title: "Opened a PR",
       session: { status: "ready", updatedAt: now, lastError: null },
       lastKnownPr: {
-        url: "https://github.com/diliprt/synara/pull/7",
+        url: "https://github.com/diliprt/fhra/pull/7",
         state: "open",
         isDraft: false,
       },
@@ -2735,10 +2738,7 @@ it.effect("listGroupThreads reports derived states to the coordinator", () => {
     assert.equal(byThread.get(runningThread)?.state, "working");
     assert.equal(byThread.get(approvalThread)?.state, "waiting");
     assert.equal(byThread.get(prThread)?.state, "review");
-    assert.equal(
-      byThread.get(prThread)?.pullRequestUrl,
-      "https://github.com/diliprt/synara/pull/7",
-    );
+    assert.equal(byThread.get(prThread)?.pullRequestUrl, "https://github.com/diliprt/fhra/pull/7");
     assert.equal(byThread.get(prThread)?.projectTitle, "Alpha");
     // waiting sorts ahead of working ahead of review.
     const states = result.threads.map((row) => row.state);
@@ -2923,7 +2923,7 @@ it.effect("delete removes hub data, keeps custom libraries and linked repos", ()
       libraryPath: customLibrary,
     });
     const coordinator = coordinatorPrincipal(overview.config!.coordinatorThreadId!);
-    // Listing initializes the Synara marker so the custom root counts as
+    // Listing initializes the Fhra marker so the custom root counts as
     // managed — a markerless non-empty folder is never treated as a library.
     yield* service.libraryList({ projectId: groupId }, { kind: "user" });
     yield* Effect.promise(() => fs.writeFile(path.join(customLibrary, "seed.txt"), "keep me"));
@@ -3810,6 +3810,43 @@ it.effect("gives the coordinator thread its playbook packet on every turn", () =
   }).pipe(Effect.provide(harness.layer));
 });
 
+it.effect("turns a coordinator-chat @role mention into a routing directive", () => {
+  const harness = makeTestLayer();
+  return Effect.gen(function* () {
+    const service = yield* ProjectAgentService;
+    const overview = yield* configureTestGroup(service, "req-role-mention", {
+      roles: [
+        { id: "cto", label: "CTO", kind: "coordinator", brief: "Routes work." },
+        { id: "frontend", label: "Frontend", kind: "worker", brief: "Builds UI." },
+      ],
+    });
+    const coordinatorThreadId = overview.config!.coordinatorThreadId!;
+
+    const mentioned = yield* service.formatContextPacketForTurn(
+      coordinatorThreadId,
+      "@Frontend build the login form",
+    );
+    assert.include(mentioned, sectionHeading("Role mentions", "host-policy"));
+    assert.include(mentioned, 'roleId "frontend"');
+    assert.include(mentioned, "fhra_create_thread");
+
+    // Mentions are coordinator routing. A member turn never sees the directive.
+    const memberPacket = yield* service.formatContextPacketForTurn(
+      groupMemberThreadId,
+      "@Frontend build the login form",
+    );
+    assert.notInclude(memberPacket, sectionHeading("Role mentions", "host-policy"));
+
+    // The composer autocompletes the same roster the router uses.
+    const listed = yield* service.listSummaries({}, { kind: "user" });
+    const summary = listed.summaries.find((row) => row.projectId === groupId);
+    assert.deepEqual(
+      summary?.hubRoles?.map((role) => role.id),
+      ["cto", "frontend"],
+    );
+  }).pipe(Effect.provide(harness.layer));
+});
+
 it.effect("isolates coordinator instructions from member and worker packets", () => {
   const harness = makeTestLayer();
   return Effect.gen(function* () {
@@ -3919,7 +3956,7 @@ it.effect("isolates coordinator instructions from member and worker packets", ()
     assert.include(workerPacket, sectionHeading("Assigned Hub task", "server-state"));
     assert.include(workerPacket, "Work item: hub-work-packet");
     assert.include(workerPacket, "Progress revision: 3");
-    assert.include(workerPacket, "synara_hub_update_progress");
+    assert.include(workerPacket, "fhra_hub_update_progress");
     assert.notInclude(memberPacket, "## Assigned Hub task");
     assert.notInclude(customCoordinatorPacket, "## Assigned Hub task");
     for (const packet of [memberPacket, workerPacket]) {
@@ -4127,7 +4164,7 @@ it.effect("posts a settle row into the coordinator thread and wakes it", () => {
     const inbox = yield* repository.listInboxAfter({ projectId: groupId, limit: 10 });
     const event = inbox.find((row) => row.sourceEventId === "settle-worker-done");
     assert.equal(event?.eligibleWake, true);
-    const rows = activityRows(harness, "synara.worker.settled");
+    const rows = activityRows(harness, "fhra.worker.settled");
     assert.equal(rows.length, 1);
     const row = rows[0]!;
     assert.equal(row.type === "thread.activity.append" ? row.threadId : null, coordinatorThreadId);
@@ -4266,7 +4303,7 @@ it.effect("posts one roll-up when every worker in the creation batch settles", (
       titles: ["Alpha research", "Beta survey", "Gamma page"],
     });
     harness.dispatched.length = 0;
-    const rollups = () => activityRows(harness, "synara.workers.settled");
+    const rollups = () => activityRows(harness, "fhra.workers.settled");
 
     yield* service.ingestSettledThreadEvent({
       threadId: threadA,
@@ -4335,7 +4372,7 @@ it.effect("posts one roll-up when every worker in the creation batch settles", (
       createdAt: "2026-09-20T00:08:00.000Z",
     });
     assert.equal(rollups().length, 1);
-    const settledRows = activityRows(harness, "synara.worker.settled");
+    const settledRows = activityRows(harness, "fhra.worker.settled");
     // Alpha done, Beta done, Gamma waiting, Gamma done.
     assert.equal(settledRows.length, 4);
     // Correcting a terminal classification changes the worker row, not the wave.
@@ -4384,8 +4421,8 @@ it.effect("recovers an idle Git batch after the peer activity lookup fails", () 
     yield* Effect.flip(settle(last, lastSettledAt));
     const worker = yield* repository.findManagedWorkerByThread(last);
     assert.equal(Option.getOrThrow(worker).settleOutcome, "completed");
-    assert.equal(activityRows(harness, "synara.worker.settled").length, 2);
-    assert.equal(activityRows(harness, "synara.workers.settled").length, 0);
+    assert.equal(activityRows(harness, "fhra.worker.settled").length, 2);
+    assert.equal(activityRows(harness, "fhra.workers.settled").length, 0);
     assert.equal((yield* repository.listWorkerBatchRollupRetries(groupId)).length, 1);
 
     // Consume the individual wake first. The persisted retry survives it and
@@ -4400,7 +4437,7 @@ it.effect("recovers an idle Git batch after the peer activity lookup fails", () 
     assert.deepEqual(yield* repository.getCursor(groupId), cursorBeforeRetry);
     const beforeDelivery = yield* repository.listInboxAfter({ projectId: groupId, limit: 20 });
     assert.equal(beforeDelivery.filter((event) => event.eventType === "workers.settled").length, 1);
-    assert.equal(activityRows(harness, "synara.workers.settled").length, 0);
+    assert.equal(activityRows(harness, "fhra.workers.settled").length, 0);
 
     rollupPostingUnavailable = false;
     const sql = yield* SqlClient.SqlClient;
@@ -4410,7 +4447,7 @@ it.effect("recovers an idle Git batch after the peer activity lookup fails", () 
       BEGIN SELECT RAISE(ABORT, 'retry receipt cleanup unavailable'); END`;
     yield* service.inspectWorkerHealth();
     assert.equal((yield* repository.listWorkerBatchRollupRetries(groupId)).length, 1);
-    const posted = activityRows(harness, "synara.workers.settled");
+    const posted = activityRows(harness, "fhra.workers.settled");
     assert.equal(posted.length, 1);
     const publication = posted[0];
     assert.isTrue(publication?.type === "thread.activity.append");
@@ -4449,8 +4486,8 @@ it.effect("recovers an idle Git batch after the peer activity lookup fails", () 
     assert.isTrue(rollupEvents[0]!.eligibleWake);
     const cursorAfterRetry = yield* repository.getCursor(groupId);
     assert.equal(cursorAfterRetry.processedThroughInboxId, laterWake.event.id);
-    assert.equal(activityRows(harness, "synara.worker.settled").length, 2);
-    assert.equal(activityRows(harness, "synara.workers.settled").length, 1);
+    assert.equal(activityRows(harness, "fhra.worker.settled").length, 2);
+    assert.equal(activityRows(harness, "fhra.workers.settled").length, 1);
     assert.deepEqual(yield* repository.listWorkerBatchRollupRetries(groupId), []);
   }).pipe(Effect.provide(harness.layer));
 });
@@ -4486,7 +4523,7 @@ it.effect("rolls up a confirmed disconnection while preserving live or newer att
       eventType: "worker.disconnected",
       createdAt: now,
     });
-    const rollups = () => activityRows(harness, "synara.workers.settled");
+    const rollups = () => activityRows(harness, "fhra.workers.settled");
     assert.equal(
       Option.getOrThrow(yield* repository.findManagedWorkerByThread(last)).settleOutcome,
       "failed",
@@ -4542,7 +4579,7 @@ it.effect("reports follow-ups individually after a 23-worker batch has rolled up
       });
     yield* record(batchId, threads);
     for (const id of threads) yield* settle(id, `initial-${id}`);
-    const rollups = () => activityRows(harness, "synara.workers.settled");
+    const rollups = () => activityRows(harness, "fhra.workers.settled");
     assert.equal(rollups().length, 1);
     const d = threads[22]!;
     for (const round of [5, 6]) {
@@ -4558,7 +4595,7 @@ it.effect("reports follow-ups individually after a 23-worker batch has rolled up
       yield* settle(d, `handback-${round}`);
     }
     assert.equal(rollups().length, 1);
-    assert.equal(activityRows(harness, "synara.worker.settled").length, 25);
+    assert.equal(activityRows(harness, "fhra.worker.settled").length, 25);
     const inbox = yield* repo.listInboxAfter({ projectId: groupId, limit: 100 });
     assert.equal(inbox.filter((event) => event.eventType === "workers.settled").length, 1);
     const other = [ThreadId.makeUnsafe("other-a"), ThreadId.makeUnsafe("other-b")];
@@ -4587,7 +4624,7 @@ it.effect("recognizes an already published legacy batch summary after upgrade", 
     yield* sql`INSERT INTO projection_thread_activities
       (activity_id, thread_id, tone, kind, summary, payload_json, created_at)
       VALUES ('agent-monitor:rollup:old-outcome-key', ${coordinator}, 'info',
-       'synara.workers.settled', 'All done', ${JSON.stringify({ source: "worker_monitor", batchId })}, ${now})`;
+       'fhra.workers.settled', 'All done', ${JSON.stringify({ source: "worker_monitor", batchId })}, ${now})`;
     yield* sql`CREATE TRIGGER reject_redundant_rollup_retry
       BEFORE INSERT ON project_agent_receipts
       WHEN NEW.operation = 'worker-batch-rollup-retry'
@@ -4600,8 +4637,8 @@ it.effect("recognizes an already published legacy batch summary after upgrade", 
         checkpointStatus: "ready",
         createdAt: now,
       });
-    assert.equal(activityRows(harness, "synara.worker.settled").length, 2);
-    assert.equal(activityRows(harness, "synara.workers.settled").length, 0);
+    assert.equal(activityRows(harness, "fhra.worker.settled").length, 2);
+    assert.equal(activityRows(harness, "fhra.workers.settled").length, 0);
   }).pipe(Effect.provide(harness.layer));
 });
 
@@ -4679,7 +4716,7 @@ it.effect("rolls up one created worker only after its unstarted Hub peers fail o
       ],
     });
     harness.dispatched.length = 0;
-    const rollups = () => activityRows(harness, "synara.workers.settled");
+    const rollups = () => activityRows(harness, "fhra.workers.settled");
     for (const [threadId, sourceEventId] of [[threadA, "hub-roll-a-done"]] as const)
       yield* service.ingestSettledThreadEvent({
         threadId,
@@ -4775,7 +4812,7 @@ it.effect("flags quiet and overdue workers once per episode", () => {
     });
     harness.dispatched.length = 0;
 
-    const stuckRows = () => activityRows(harness, "synara.worker.stuck");
+    const stuckRows = () => activityRows(harness, "fhra.worker.stuck");
     yield* TestClock.adjust("11 minutes");
     yield* service.inspectWorkerHealth();
     // The quiet worker reports silent and takes the ladder's first step (an
@@ -4821,7 +4858,7 @@ it.effect("reports a missing worker shell once", () => {
       harness.dispatched.filter(
         (command) =>
           command.type === "thread.activity.append" &&
-          command.activity.kind === "synara.worker.settled" &&
+          command.activity.kind === "fhra.worker.settled" &&
           command.activity.summary === "✗ Lost worker went missing",
       );
     yield* service.inspectWorkerHealth();
@@ -4846,8 +4883,7 @@ const stuckRowSummaries = (harness: ReturnType<typeof makeTestLayer>) =>
   harness.dispatched
     .filter(
       (command) =>
-        command.type === "thread.activity.append" &&
-        command.activity.kind === "synara.worker.stuck",
+        command.type === "thread.activity.append" && command.activity.kind === "fhra.worker.stuck",
     )
     .map((command) => (command.type === "thread.activity.append" ? command.activity.summary : ""));
 
@@ -5025,7 +5061,7 @@ it.effect("flags the worker Waiting on you once the recovery cap is exhausted", 
     assert.equal(Option.isSome(workerAfterFirst) ? workerAfterFirst.value.recoveriesUsed : null, 2);
 
     // The next full quiet window finds the re-dispatch produced nothing —
-    // the spent cap latches "Waiting on you" — a Synara-native needs-you row
+    // the spent cap latches "Waiting on you" — a Fhra-native needs-you row
     // on the coordinator thread (with real actions, not a fake provider
     // request) and one wake for the coordinator to tell the user.
     yield* TestClock.adjust("11 minutes");
@@ -5035,7 +5071,7 @@ it.effect("flags the worker Waiting on you once the recovery cap is exhausted", 
       Option.isSome(workerAfterSecond) ? workerAfterSecond.value.recoveriesUsed : null,
       2,
     );
-    const needsYouRows = activityRows(harness, "synara.worker.needs-you");
+    const needsYouRows = activityRows(harness, "fhra.worker.needs-you");
     assert.equal(needsYouRows.length, 1);
     const needsYouRow = needsYouRows[0]!;
     if (needsYouRow.type === "thread.activity.append") {
@@ -5101,7 +5137,7 @@ it.effect("settles a running worker whose live session disappeared", () => {
 
     yield* TestClock.adjust("60 seconds");
     yield* service.inspectWorkerHealth();
-    const settled = activityRows(harness, "synara.worker.settled");
+    const settled = activityRows(harness, "fhra.worker.settled");
     assert.equal(settled.length, 1);
     const settleRow = settled[0]!;
     if (settleRow.type === "thread.activity.append") {
@@ -5182,14 +5218,14 @@ it.effect("re-dispatches a worker that never starts once, then waits on you", ()
       harness.dispatched.some(
         (command) =>
           command.type === "thread.activity.append" &&
-          command.activity.kind === "synara.worker.needs-you",
+          command.activity.kind === "fhra.worker.needs-you",
       ),
       true,
     );
   }).pipe(Effect.provide(Layer.merge(harness.layer, TestClock.layer())));
 });
 
-// synara_project_report_result drives the settle row and the roll-up instead
+// fhra_project_report_result drives the settle row and the roll-up instead
 // of generic text; a finished worker without one gets "no result filed".
 it.effect("quotes report_result in the settle row and roll-up", () => {
   const harness = makeTestLayer();
@@ -5249,7 +5285,7 @@ it.effect("quotes report_result in the settle row and roll-up", () => {
       createdAt: "2026-09-20T00:06:00.000Z",
     });
 
-    const settledRows = activityRows(harness, "synara.worker.settled");
+    const settledRows = activityRows(harness, "fhra.worker.settled");
     assert.equal(settledRows.length, 2);
     const summaryOf = (row: OrchestrationCommand) =>
       row.type === "thread.activity.append" ? row.activity.summary : "";
@@ -5260,7 +5296,7 @@ it.effect("quotes report_result in the settle row and roll-up", () => {
     );
     // No result filed: the gap is noted inline so nobody opens the thread.
     assert.equal(summaryOf(settledRows[1]!), "\u2713 Beta work finished — no result filed");
-    const rollups = activityRows(harness, "synara.workers.settled");
+    const rollups = activityRows(harness, "fhra.workers.settled");
     assert.equal(rollups.length, 1);
     if (rollups[0]!.type === "thread.activity.append") {
       assert.equal(
@@ -5293,7 +5329,7 @@ it.effect("adds the tracked PR link to finished rows and the roll-up", () => {
       title: "Linked work",
       session: { status: "ready", updatedAt: now, lastError: null },
       lastKnownPr: {
-        url: "https://github.com/diliprt/synara/pull/42",
+        url: "https://github.com/diliprt/fhra/pull/42",
         state: "open",
         isDraft: false,
       },
@@ -5318,20 +5354,20 @@ it.effect("adds the tracked PR link to finished rows and the roll-up", () => {
       createdAt: "2026-09-20T00:06:00.000Z",
     });
 
-    const settledRows = activityRows(harness, "synara.worker.settled");
+    const settledRows = activityRows(harness, "fhra.worker.settled");
     const summaryOf = (row: OrchestrationCommand) =>
       row.type === "thread.activity.append" ? row.activity.summary : "";
     assert.equal(
       summaryOf(settledRows[0]!),
-      "\u2713 Linked work finished — no result filed — https://github.com/diliprt/synara/pull/42",
+      "\u2713 Linked work finished — no result filed — https://github.com/diliprt/fhra/pull/42",
     );
     assert.equal(summaryOf(settledRows[1]!), "\u2713 Plain work finished — no result filed");
-    const rollups = activityRows(harness, "synara.workers.settled");
+    const rollups = activityRows(harness, "fhra.workers.settled");
     assert.equal(rollups.length, 1);
     if (rollups[0]!.type === "thread.activity.append") {
       assert.equal(
         rollups[0]!.activity.summary,
-        "All 2 threads finished: Linked work \u2713 — no result filed — https://github.com/diliprt/synara/pull/42, Plain work \u2713 — no result filed",
+        "All 2 threads finished: Linked work \u2713 — no result filed — https://github.com/diliprt/fhra/pull/42, Plain work \u2713 — no result filed",
       );
     }
   }).pipe(Effect.provide(harness.layer));
@@ -5674,7 +5710,7 @@ it.effect("suppresses monitor rows while the hub is paused", () => {
     const monitorRows = harness.dispatched.filter(
       (command) =>
         command.type === "thread.activity.append" &&
-        String(command.activity.kind).startsWith("synara.worker"),
+        String(command.activity.kind).startsWith("fhra.worker"),
     );
     assert.equal(monitorRows.length, 0);
   }).pipe(Effect.provide(harness.layer));
@@ -5868,7 +5904,7 @@ it.effect("ignores provisional diffs and reports the confirmed interruption once
     }
     const running = yield* repository.findManagedWorkerByThread(workerThreadId);
     assert.equal(Option.getOrThrow(running).settleOutcome, null);
-    assert.equal(activityRows(harness, "synara.worker.settled").length, 0);
+    assert.equal(activityRows(harness, "fhra.worker.settled").length, 0);
     assert.equal(harness.runNowCalls.length, wakesBeforeDiffs);
 
     const stoppedAt = "1970-01-01T00:18:01.000Z";
@@ -5893,7 +5929,7 @@ it.effect("ignores provisional diffs and reports the confirmed interruption once
     yield* service.inspectWorkerHealth();
     // The ladder's own interrupt never refunds the attempts it spent.
     assert.equal(Option.isSome(worker) ? worker.value.recoveriesUsed : null, 2);
-    assert.equal(activityRows(harness, "synara.worker.settled").length, 1);
+    assert.equal(activityRows(harness, "fhra.worker.settled").length, 1);
 
     // A re-armed worker whose next turn genuinely finishes still settles
     // completed — and refunds the recovery count.
@@ -5924,7 +5960,7 @@ it.effect("ignores provisional diffs and reports the confirmed interruption once
     });
     const followUp = yield* repository.findManagedWorkerByThread(workerThreadId);
     assert.equal(Option.getOrThrow(followUp).settleOutcome, null);
-    assert.equal(activityRows(harness, "synara.worker.settled").length, 1);
+    assert.equal(activityRows(harness, "fhra.worker.settled").length, 1);
     harness.threadShells[workerThreadId] = {
       projectId: groupId,
       title: "Stalled worker",
@@ -5940,7 +5976,7 @@ it.effect("ignores provisional diffs and reports the confirmed interruption once
     const finished = yield* repository.findManagedWorkerByThread(workerThreadId);
     assert.equal(Option.isSome(finished) ? finished.value.settleOutcome : null, "completed");
     assert.equal(Option.isSome(finished) ? finished.value.recoveriesUsed : null, 0);
-    assert.equal(activityRows(harness, "synara.worker.settled").length, 2);
+    assert.equal(activityRows(harness, "fhra.worker.settled").length, 2);
   }).pipe(Effect.provide(Layer.merge(harness.layer, TestClock.layer())));
 });
 
@@ -6047,7 +6083,7 @@ it.effect("settles a completed Git turn whose final checkpoint has no baseline",
     });
     const worker = Option.getOrThrow(yield* repository.findManagedWorkerByThread(threadId));
     assert.equal(worker.settleOutcome, "completed");
-    assert.equal(activityRows(harness, "synara.worker.settled").length, 1);
+    assert.equal(activityRows(harness, "fhra.worker.settled").length, 1);
     assert.equal(harness.runNowCalls.length, 1);
   }).pipe(Effect.provide(harness.layer));
 });
@@ -6754,8 +6790,8 @@ it.effect("replays a confirmed interruption after monitor row delivery fails", (
       },
       createdAt: "2026-09-20T00:00:01.000Z",
     });
-    assert.equal(activityRows(harness, "synara.worker.settled").length, 1);
-    assert.equal(activityRows(harness, "synara.workers.settled").length, 1);
+    assert.equal(activityRows(harness, "fhra.worker.settled").length, 1);
+    assert.equal(activityRows(harness, "fhra.workers.settled").length, 1);
     const inbox = yield* repository.listInboxAfter({ projectId: groupId, limit: 20 });
     const rollup = inbox.find((row) => row.eventType === "workers.settled");
     assert.isDefined(rollup);
@@ -7033,7 +7069,7 @@ it.effect("keeps taskless and settled managed workers from delegating further th
     const overview = yield* configureTestGroup(service, "worker-role-setup");
     harness.threadShells[groupMemberThreadId] = {
       ...harness.threadShells[groupMemberThreadId]!,
-      creationSource: "synara_mcp",
+      creationSource: "fhra_mcp",
       sourceThreadId: overview.config!.coordinatorThreadId,
     };
     const beforeTracking = yield* service.resolvePrincipalForThread(groupMemberThreadId);
@@ -7165,7 +7201,7 @@ it.effect("does not report a settlement after both real monitor CAS writes lose"
         Option.getOrThrow(yield* repository.findManagedWorkerByThread(workerId)).settleOutcome,
         null,
       );
-      assert.equal(activityRows(harness, "synara.worker.settled").length, 0);
+      assert.equal(activityRows(harness, "fhra.worker.settled").length, 0);
     } finally {
       competing.mockRestore();
     }

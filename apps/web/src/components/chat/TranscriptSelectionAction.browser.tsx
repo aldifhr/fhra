@@ -21,10 +21,8 @@ function props() {
     action,
     defaultEnvMode: "local" as const,
     canUseWorktree: true,
-    canAddToSide: true,
     onDismiss: vi.fn(),
     onAddToChat: vi.fn(),
-    onAddToSide: vi.fn().mockResolvedValue(undefined),
     onNewChat: vi.fn().mockResolvedValue(undefined),
   };
 }
@@ -33,13 +31,13 @@ afterEach(() => {
   window.getSelection()?.removeAllRanges();
 });
 
-it("shows the three segmented actions and routes the quote to Side", async () => {
+it("shows the segmented actions", async () => {
   const callbacks = props();
   const screen = await render(<TranscriptSelectionActionLayer {...callbacks} />);
   try {
     const toolbar = page.getByRole("toolbar", { name: "Selection actions" });
     await expect.element(toolbar).toBeVisible();
-    expect(toolbar.element().textContent).toBe("Add to ChatAdd to SideAdd to new Chat");
+    expect(toolbar.element().textContent).toBe("Add to ChatAdd to new Chat");
     expect(toolbar.element().querySelectorAll("svg")).toHaveLength(0);
     // Labels must never clip, and the rendered height must match the height the
     // layout reserves when placing the toolbar above the selection.
@@ -48,8 +46,6 @@ it("shows the three segmented actions and routes the quote to Side", async () =>
     }
     const bar = toolbar.element().firstElementChild!;
     expect(bar.getBoundingClientRect().height).toBe(TRANSCRIPT_SELECTION_ACTION_HEIGHT_PX);
-    await page.getByRole("button", { name: "Add to Side", exact: true }).click();
-    expect(callbacks.onAddToSide).toHaveBeenCalledExactlyOnceWith(action.selection);
   } finally {
     await screen.unmount();
   }

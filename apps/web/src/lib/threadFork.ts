@@ -10,10 +10,9 @@ import type {
   ProviderInteractionMode,
   RuntimeMode,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import type { Thread } from "../types";
 import { resolveForkThreadEnvironment, type ForkThreadTarget } from "./threadEnvironment";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
 import {
   buildThreadHandoffImportedMessages,
   hasImportableThreadMessages,
@@ -31,16 +30,15 @@ export const FORK_THREAD_TARGET_LABELS: Record<ForkThreadTarget, string> = {
  * Whether a thread menu may offer Fork. A fork copies the settled transcript into a new
  * checkout-backed thread, so it needs at least one finished message (a first turn still
  * streaming would fork empty) and a thread that owns a workspace: hub and coordinator
- * threads have no checkout, and subagents and sidechats live under a parent thread.
+ * threads have no checkout, and subagents live under a parent thread.
  */
 export function canForkThread(input: {
-  thread: Parameters<typeof isSidechatThread>[0] & Pick<Thread, "messages" | "parentThreadId">;
+  thread: Pick<Thread, "messages" | "parentThreadId">;
   handoffAvailability: ThreadHandoffAvailability;
 }): boolean {
   return (
     input.handoffAvailability.workspaceHandoff &&
     !input.thread.parentThreadId &&
-    !isSidechatThread(input.thread) &&
     hasImportableThreadMessages(input.thread)
   );
 }

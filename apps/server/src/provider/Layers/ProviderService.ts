@@ -36,7 +36,7 @@ import {
   ProviderInstanceId,
   type ProviderRuntimeEvent,
   type ProviderSession,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { reportReliabilityIssue } from "../../reliability";
 import {
   mergeProviderStartOptions,
@@ -44,11 +44,11 @@ import {
   type ResolvedProviderInstance,
   resolveModelSelectionInstanceId,
   resolveProviderInstance,
-} from "@synara/shared/providerInstances";
+} from "@fhra/shared/providerInstances";
 import {
   providerSupportsAutoRuntimeMode,
   unsupportedAutoRuntimeModeMessage,
-} from "@synara/shared/runtimeMode";
+} from "@fhra/shared/runtimeMode";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
@@ -67,7 +67,7 @@ import {
   Scope,
   Stream,
 } from "effect";
-import { nonEmptyTrimmed } from "@synara/shared/text";
+import { nonEmptyTrimmed } from "@fhra/shared/text";
 import { computerApprovalGate } from "../../computer/ComputerApprovalGate.ts";
 
 import {
@@ -179,11 +179,11 @@ const DEFAULT_MAX_IDLE_PROVIDER_RUNTIMES = 2;
 const DEFAULT_PROVIDER_RUNTIME_IDLE_STARTUP_GRACE_MS = 30_000;
 export const PROVIDER_RUNTIME_EVENT_BUFFER_CAPACITY = 2_048;
 export const PROVIDER_RUNTIME_QUARANTINE_CAUSE_MAX_BYTES = 16 * 1024;
-const configuredProviderRuntimeIdleStopMs = process.env.SYNARA_PROVIDER_RUNTIME_IDLE_STOP_MS;
+const configuredProviderRuntimeIdleStopMs = process.env.FHRA_PROVIDER_RUNTIME_IDLE_STOP_MS;
 const PROVIDER_RUNTIME_IDLE_STOP_MS = Number.isFinite(Number(configuredProviderRuntimeIdleStopMs))
   ? Math.max(0, Number(configuredProviderRuntimeIdleStopMs))
   : DEFAULT_PROVIDER_RUNTIME_IDLE_STOP_MS;
-const configuredMaxIdleProviderRuntimes = process.env.SYNARA_MAX_IDLE_PROVIDER_RUNTIMES;
+const configuredMaxIdleProviderRuntimes = process.env.FHRA_MAX_IDLE_PROVIDER_RUNTIMES;
 const MAX_IDLE_PROVIDER_RUNTIMES =
   configuredMaxIdleProviderRuntimes !== undefined &&
   configuredMaxIdleProviderRuntimes.trim() !== "" &&
@@ -333,7 +333,7 @@ function toRuntimePayloadFromSession(
     readonly providerOptions?: unknown;
     readonly codexImportHome?: string;
     readonly enableComputerControl?: boolean;
-    readonly autoApproveSynaraTools?: boolean;
+    readonly autoApproveFhraTools?: boolean;
     /** Extra folders of a multi-folder project, so recovery restarts with the same grant. */
     readonly additionalDirectories?: ReadonlyArray<string>;
     readonly providerInstanceId?: string;
@@ -402,8 +402,8 @@ function toRuntimePayloadFromSession(
     ...(extra?.enableComputerControl !== undefined
       ? { enableComputerControl: extra.enableComputerControl }
       : {}),
-    ...(extra?.autoApproveSynaraTools !== undefined
-      ? { autoApproveSynaraTools: extra.autoApproveSynaraTools }
+    ...(extra?.autoApproveFhraTools !== undefined
+      ? { autoApproveFhraTools: extra.autoApproveFhraTools }
       : {}),
     ...(extra?.additionalDirectories !== undefined
       ? { additionalDirectories: [...extra.additionalDirectories] }
@@ -477,10 +477,10 @@ function readPersistedComputerControl(
   return runtimePayloadRecord(runtimePayload).enableComputerControl === true;
 }
 
-function readPersistedAutoApproveSynaraTools(
+function readPersistedAutoApproveFhraTools(
   runtimePayload: ProviderRuntimeBinding["runtimePayload"],
 ): boolean {
-  return runtimePayloadRecord(runtimePayload).autoApproveSynaraTools === true;
+  return runtimePayloadRecord(runtimePayload).autoApproveFhraTools === true;
 }
 
 function readPersistedAdditionalDirectories(
@@ -1726,7 +1726,7 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
         readonly providerOptions?: unknown;
         readonly codexImportHome?: string;
         readonly enableComputerControl?: boolean;
-        readonly autoApproveSynaraTools?: boolean;
+        readonly autoApproveFhraTools?: boolean;
         readonly additionalDirectories?: ReadonlyArray<string>;
         readonly providerInstanceId?: string;
         readonly lastRuntimeEvent?: string;
@@ -2770,7 +2770,7 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
             }
 
             const persistedComputerControl = readPersistedComputerControl(binding.runtimePayload);
-            const persistedAutoApproveSynaraTools = readPersistedAutoApproveSynaraTools(
+            const persistedAutoApproveFhraTools = readPersistedAutoApproveFhraTools(
               binding.runtimePayload,
             );
             const persistedAdditionalDirectories = readPersistedAdditionalDirectories(
@@ -2792,7 +2792,7 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
               ...(resolved.modelSelection ? { modelSelection: resolved.modelSelection } : {}),
               ...(resolved.providerOptions ? { providerOptions: resolved.providerOptions } : {}),
               ...(persistedComputerControl ? { enableComputerControl: true } : {}),
-              ...(persistedAutoApproveSynaraTools ? { autoApproveSynaraTools: true } : {}),
+              ...(persistedAutoApproveFhraTools ? { autoApproveFhraTools: true } : {}),
               ...(persistedAdditionalDirectories.length > 0
                 ? { additionalDirectories: persistedAdditionalDirectories }
                 : {}),
@@ -2831,7 +2831,7 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
                 ...(resolved.modelSelection ? { modelSelection: resolved.modelSelection } : {}),
                 ...(resolved.providerOptions ? { providerOptions: resolved.providerOptions } : {}),
                 ...(persistedComputerControl ? { enableComputerControl: true } : {}),
-                ...(persistedAutoApproveSynaraTools ? { autoApproveSynaraTools: true } : {}),
+                ...(persistedAutoApproveFhraTools ? { autoApproveFhraTools: true } : {}),
                 additionalDirectories: persistedAdditionalDirectories,
                 launchOptionsAuthoritative: true,
                 ...(codexImportHome ? { codexImportHome } : {}),
@@ -2845,9 +2845,7 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
                         runtimePayload: {
                           [AGENT_GATEWAY_CREDENTIAL_ROTATION_REQUIRED]: false,
                           ...(persistedComputerControl ? { enableComputerControl: true } : {}),
-                          ...(persistedAutoApproveSynaraTools
-                            ? { autoApproveSynaraTools: true }
-                            : {}),
+                          ...(persistedAutoApproveFhraTools ? { autoApproveFhraTools: true } : {}),
                         },
                       })
                     : Effect.void,
@@ -3465,10 +3463,10 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
                 (persistedBinding !== undefined && bindingMatchesResolvedInstance
                   ? readPersistedComputerControl(persistedBinding.runtimePayload)
                   : false);
-              const effectiveAutoApproveSynaraTools =
-                input.autoApproveSynaraTools ??
+              const effectiveAutoApproveFhraTools =
+                input.autoApproveFhraTools ??
                 (persistedBinding?.provider === input.provider
-                  ? readPersistedAutoApproveSynaraTools(persistedBinding.runtimePayload)
+                  ? readPersistedAutoApproveFhraTools(persistedBinding.runtimePayload)
                   : false);
               let replacementStarted = false;
               const startupLifecycle = new ProviderStartupLifecycle();
@@ -3487,7 +3485,7 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
                   provider: resolved.instance.driver,
                   providerInstanceId: resolved.instance.instanceId,
                   enableComputerControl: effectiveComputerControl,
-                  autoApproveSynaraTools: effectiveAutoApproveSynaraTools,
+                  autoApproveFhraTools: effectiveAutoApproveFhraTools,
                   lifecycleGeneration: lease.generation,
                   ...(resolved.modelSelection !== undefined
                     ? { modelSelection: resolved.modelSelection }
@@ -3598,7 +3596,7 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
                     providerOptions: effectiveProviderOptions,
                     providerInstanceId: resolved.instance.instanceId,
                     enableComputerControl: effectiveComputerControl,
-                    autoApproveSynaraTools: effectiveAutoApproveSynaraTools,
+                    autoApproveFhraTools: effectiveAutoApproveFhraTools,
                     additionalDirectories: input.additionalDirectories ?? [],
                     lifecycleGeneration: lease.generation,
                     launchOptionsAuthoritative: true,
@@ -3710,7 +3708,7 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
               const previousComputerControl = readPersistedComputerControl(
                 persistedBinding.runtimePayload,
               );
-              const previousAutoApproveSynaraTools = readPersistedAutoApproveSynaraTools(
+              const previousAutoApproveFhraTools = readPersistedAutoApproveFhraTools(
                 persistedBinding.runtimePayload,
               );
               const previousAdditionalDirectories = readPersistedAdditionalDirectories(
@@ -3724,8 +3722,8 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
               // previous binding's value is recycled with its generation.
               const restoredComputerControl =
                 input.enableComputerControl ?? previousComputerControl;
-              const restoredAutoApproveSynaraTools =
-                input.autoApproveSynaraTools ?? previousAutoApproveSynaraTools;
+              const restoredAutoApproveFhraTools =
+                input.autoApproveFhraTools ?? previousAutoApproveFhraTools;
               const previousCwd = readPersistedCwd(persistedBinding.runtimePayload);
               yield* previousAdapter.stopSession(threadId);
 
@@ -3761,9 +3759,7 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
                             ? { providerOptions: previousProviderOptions }
                             : {}),
                           ...(restoredComputerControl ? { enableComputerControl: true } : {}),
-                          ...(restoredAutoApproveSynaraTools
-                            ? { autoApproveSynaraTools: true }
-                            : {}),
+                          ...(restoredAutoApproveFhraTools ? { autoApproveFhraTools: true } : {}),
                           ...(previousAdditionalDirectories.length > 0
                             ? { additionalDirectories: previousAdditionalDirectories }
                             : {}),
@@ -3791,7 +3787,7 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
                             providerOptions: previousProviderOptions,
                             ...(previousImportHome ? { codexImportHome: previousImportHome } : {}),
                             enableComputerControl: restoredComputerControl,
-                            autoApproveSynaraTools: restoredAutoApproveSynaraTools,
+                            autoApproveFhraTools: restoredAutoApproveFhraTools,
                             additionalDirectories: previousAdditionalDirectories,
                             runtimePayload: {
                               // Keep the storage identity from before the switch even when
@@ -4114,7 +4110,7 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
                 // The fork writes the thread's first binding row, so the flag
                 // must land here or resumeSession re-leases without it.
                 ...(input.enableComputerControl ? { enableComputerControl: true } : {}),
-                ...(input.autoApproveSynaraTools ? { autoApproveSynaraTools: true } : {}),
+                ...(input.autoApproveFhraTools ? { autoApproveFhraTools: true } : {}),
                 additionalDirectories: input.additionalDirectories ?? [],
                 lastRuntimeEvent: "provider.thread.forked",
                 lastRuntimeEventAt: new Date().toISOString(),
@@ -4233,7 +4229,7 @@ const makeProviderService = (options?: ProviderServiceLiveOptions) =>
             if (input.provider === "codex" && (!codexImportHome || !input.codexImportSource)) {
               return yield* toValidationError(
                 operation,
-                "Synara's Codex import storage or the selected rollout is unavailable.",
+                "Fhra's Codex import storage or the selected rollout is unavailable.",
               );
             }
             const resolved = yield* resolveLaunchProviderInstance({

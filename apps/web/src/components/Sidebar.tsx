@@ -41,18 +41,16 @@ import { useProjectImportDialogStore } from "~/projectImport/projectImportDialog
 import {
   AddPlusIcon,
   ArchiveIcon,
-  BookIcon,
   BotIcon,
   CircleQuestionIcon,
   ClockIcon,
   CodeReviewIcon,
   CopyIcon,
-  CustomizeIcon,
   FeedbackIcon,
   GitBranchIcon,
   ExternalLinkIcon,
   FolderOpenIcon,
-  GiftIcon,
+  HomeIcon,
   InboxIcon,
   KanbanIcon,
   TasksIcon,
@@ -64,6 +62,7 @@ import {
   PinIcon,
   PlayIcon,
   SearchIcon,
+  SettingsIcon,
   StopFilledIcon,
   TemporaryThreadIcon,
   TerminalIcon,
@@ -84,7 +83,6 @@ import {
   getActiveComposerSendThreadIds,
   subscribeComposerSends,
 } from "~/lib/composerSendOwnership";
-import { autoAnimate } from "@formkit/auto-animate";
 import {
   useCallback,
   useEffect,
@@ -104,26 +102,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import {
-  DndContext,
-  type DragCancelEvent,
-  type CollisionDetection,
-  PointerSensor,
-  type DragStartEvent,
-  closestCorners,
-  pointerWithin,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  arrayMove,
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { CSS } from "@dnd-kit/utilities";
+import { useSortable } from "@dnd-kit/sortable";
 import {
   type AutomationDefinition,
   MAX_PINNED_PROJECTS,
@@ -136,16 +115,14 @@ import {
   ThreadId,
   type ResolvedKeybindingsConfig,
   WS_GITHUB_PROJECT_PROVISIONING_CAPABILITY,
-} from "@synara/contracts";
-import { isGenericChatThreadTitle } from "@synara/shared/chatThreads";
-import { parseGitHubRepositoryNameWithOwnerFromPullRequestUrl } from "@synara/shared/githubRepository";
-import { getDefaultModel } from "@synara/shared/model";
+} from "@fhra/contracts";
+import { parseGitHubRepositoryNameWithOwnerFromPullRequestUrl } from "@fhra/shared/githubRepository";
+import { getDefaultModel } from "@fhra/shared/model";
 import { pluralize } from "~/i18n/pluralize";
-import { resolveThreadWorkspaceCwd } from "@synara/shared/threadEnvironment";
+import { resolveThreadWorkspaceCwd } from "@fhra/shared/threadEnvironment";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
-  type SidebarProjectSortOrder,
   type SidebarThreadSortOrder,
   getProviderInstanceOptions,
   type ProviderInstanceOption,
@@ -156,17 +133,22 @@ import { resolveTasksSurfaceSlot, type SidebarNavItemId } from "../sidebarNavOrd
 import { useTasksSurfaceEnabled } from "../tasksSurface";
 import {
   buildRailItemOrder,
+  buildWorkspaceSectionOrder,
   isRailItemAvailable,
+  isProjectScopedWorkspaceSurface,
+  isWorkspaceSurfaceAvailable,
   buildRailSpacesSections,
   normalizeHiddenRailItems,
+  normalizeHiddenWorkspaceSurfaces,
   normalizeRailItemOrder,
-  railItemCanHide,
+  normalizeWorkspaceSectionOrder,
   type RailOrderableItemId,
   railProjectShortcutKey,
-  railSpaceShortcutKey,
   resolveActiveRailShortcutKey,
   resolveRailShortcuts,
-  toggleRailShortcutKey,
+  workspaceSectionForProject,
+  workspaceSurfaceForPathname,
+  type WorkspaceSurfaceId,
 } from "../appRail.logic";
 import { useRailShellStore } from "../railShellStore";
 import { isElectron } from "../env";
@@ -263,6 +245,8 @@ import { resolveComposerSlashRootBranch } from "../composerSlashCommands";
 import { dispatchThreadRename } from "../lib/threadRename";
 import { quotePosixShellArgument } from "../lib/shellQuote";
 import { useStableValue } from "~/hooks/useStableValue";
+import { useHasDesktopLeadingWindowControls } from "~/hooks/useDesktopTopBarGutter";
+import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { type SidebarThreadSummary, type Thread } from "../types";
 import {
   useAutomationList,
@@ -281,14 +265,7 @@ import {
   railItemGlyphs,
   railProjectGlyphs,
   type AppRailItem,
-  useAppRailSlot,
 } from "./AppRail";
-import {
-  type SidebarCustomizeItem,
-  SidebarCustomizeHeader,
-  SidebarCustomizeList,
-} from "./SidebarCustomizeList";
-import { AppRailMoreMenu } from "./AppRailMoreMenu";
 import { AppRailUsage } from "./AppRailUsage";
 import { ProjectDisclosureChevron, ProjectSidebarIcon } from "./ProjectSidebarIcon";
 import { ThreadHoverCardContent } from "./ThreadHoverCardContent";
@@ -327,6 +304,7 @@ import {
   TASKS_COACHMARK,
 } from "./OneTimeCoachmark";
 import { SidebarLeadingIcon } from "./SidebarLeadingIcon";
+import { SidebarSectionLabel } from "./SidebarListSection";
 import { SidebarPrimaryAction } from "./SidebarPrimaryAction";
 import { SIDEBAR_PANEL_TITLE_CLASS_NAME, SidebarPanelTitle } from "./SidebarPanelTitle";
 import { SidebarMetaChipStack } from "./SidebarMetaChip";
@@ -351,10 +329,8 @@ import { useProjectAgentSummaries } from "./chat/project/useProjectAgentSummarie
 import type { EditProjectValue } from "./EditProjectDialog";
 import { RenameThreadDialog } from "./RenameThreadDialog";
 import { SNOOZE_PRESETS } from "../lib/threadSnooze";
-import { GROUPS_ON, INBOX_ON, isBetaFeatureOn } from "../betaFeatures";
-import { sortEntriesByVersionDesc, type WhatsNewEntry } from "../whatsNew/logic";
+import { GROUPS_ON, INBOX_ON, isBetaFeatureOn, RAIL_WORKSPACE_SECTION_ON } from "../betaFeatures";
 
-const LazyReleaseHistoryDialog = lazy(() => import("./ReleaseHistoryDialog"));
 // Panels and dialogs that stay closed at startup load on demand; `warmSidebarChunks`
 // fetches them once the workspace has hydrated so a first open does not wait on them.
 const loadRailAutomationsPanel = () => import("./RailAutomationsPanel");
@@ -400,7 +376,7 @@ import { summarizeProviderAccounts } from "../lib/providerAccountSummary";
 import { useThreadHandoff } from "../hooks/useThreadHandoff";
 import { useCreateProjectDialogStore } from "../createProjectDialogStore";
 import { useFeedbackDialogStore } from "../feedbackDialogStore";
-import { openExternalLink } from "~/lib/linkChips";
+import { useSettingsDialogStore } from "../settingsDialogStore";
 import { selectThreadTerminalState, useTerminalStateStore } from "../terminalStateStore";
 import { toastManager } from "./ui/toast";
 import {
@@ -424,7 +400,6 @@ import {
 } from "./desktopUpdate.logic";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "./ui/alert";
 import { Button } from "./ui/button";
-import { Popover, PopoverPopup } from "./ui/popover";
 import { StatusDot } from "./ui/status-chip";
 import { DisclosureChevron } from "./ui/DisclosureChevron";
 import { SidebarChildThreadsChip } from "./SidebarChildThreadsChip";
@@ -460,7 +435,9 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "./ui/sidebar";
+import { SidebarLeadingControlsSlot } from "./SidebarHeaderNavigationControls";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import {
   excludeHiddenProjectAgentCoordinatorThreads,
@@ -490,7 +467,6 @@ import {
   resolveSidebarRootThreadId,
   resolveSidebarThreadListPaging,
   DEBUG_FEATURE_FLAGS_MENU_STORAGE_KEY,
-  resolveProjectEmptyState,
   resolveProjectStatusIndicator,
   resolveSettingsBackTarget,
   type SettingsBackTarget,
@@ -536,11 +512,7 @@ import {
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { beginThreadDrag, endThreadDrag } from "../lib/threadDrag";
 import { useDiffRouteSearch } from "../hooks/useDiffRouteSearch";
-import {
-  normalizeSettingsSection,
-  settingsPageSearch,
-  type SettingsSectionId,
-} from "../settingsNavigation";
+import { normalizeSettingsSection, type SettingsSectionId } from "../settingsNavigation";
 import {
   sidebarHoverRevealHideClassName,
   SIDEBAR_CHILD_CHIP_GAP_PX,
@@ -565,7 +537,6 @@ import {
   SIDEBAR_SECTION_LABEL_CLASS_NAME,
   SIDEBAR_EMPTY_STATE_CLASS_NAME,
 } from "../sidebarRowStyles";
-import { AccountFooterControl } from "./account/AccountFooterControl";
 import { SettingsSidebarNav } from "./SettingsSidebarNav";
 import { ComposerPickerMenuPopup } from "./chat/ComposerPickerMenuPopup";
 import { selectSplitView, useSplitViewStore } from "../splitViewStore";
@@ -624,12 +595,9 @@ import {
   SidebarContextMenuIcon,
 } from "./sidebarContextMenuStyles";
 import { spaceDisplayIcon, spaceDisplayName, resolveActiveSpaceId } from "../lib/spaceGrouping";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
 import { t, useTranslation } from "~/i18n";
 
 // Central glyphs for the sidebar section-header buttons (expand/collapse, sort, add).
-const ExpandAllIcon = createCentralIconComponent("expand-45");
-const CollapseAllIcon = createCentralIconComponent("minimize-45");
 const SortFilterIcon = createCentralIconComponent("filter-2");
 const BackArrowIcon = createCentralIconComponent("arrow-left");
 
@@ -647,19 +615,10 @@ const THREAD_PREVIEW_PAGE_SIZE = 5;
 const preventFocusOnMouseDown = (event: React.MouseEvent) => {
   event.preventDefault();
 };
-const SIDEBAR_SORT_LABELS: Record<SidebarProjectSortOrder, string> = {
-  updated_at: "Last user message",
-  created_at: "Created at",
-  manual: "Manual",
-};
 const SIDEBAR_THREAD_SORT_LABELS: Record<SidebarThreadSortOrder, string> = {
   updated_at: "Last user message",
   created_at: "Created at",
 };
-const SIDEBAR_LIST_ANIMATION_OPTIONS = {
-  duration: 180,
-  easing: "ease-out",
-} as const;
 const EMPTY_THREAD_JUMP_LABELS = new Map<string, string>();
 const ADD_PROJECT_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS = 6;
 const ADD_PROJECT_SNAPSHOT_CATCH_UP_DELAY_MS = 50;
@@ -708,8 +667,8 @@ function ProjectContextMenuIcon({ icon }: { icon: LucideIcon }) {
 }
 
 type DebugFeatureFlagsWindow = Window & {
-  synaraShowFeatureFlags?: () => void;
-  synaraHideFeatureFlags?: () => void;
+  fhraShowFeatureFlags?: () => void;
+  fhraHideFeatureFlags?: () => void;
 };
 
 function readDebugFeatureFlagsMenuVisibility(): boolean {
@@ -822,7 +781,7 @@ function resolveWorktreeBadgeLabel(
 
 /** User message the coordinator receives when a thread is handed to a group. */
 function groupPickupMessageText(sourceThread: Pick<Thread, "id" | "title">): string {
-  return `A thread was handed to this hub for you to pick up: "${sourceThread.title ?? "Untitled thread"}" (thread id ${sourceThread.id}). Use synara_read_thread to read it and continue the work it was doing.`;
+  return `A thread was handed to this hub for you to pick up: "${sourceThread.title ?? "Untitled thread"}" (thread id ${sourceThread.id}). Use fhra_read_thread to read it and continue the work it was doing.`;
 }
 
 type ThreadMetaChip = {
@@ -838,11 +797,6 @@ type ThreadMetaChip = {
 function resolveThreadRowMetaChips(input: {
   thread: Pick<Thread, "forkSourceThreadId" | "envMode" | "worktreePath" | "handoff">;
   includeHandoffBadge: boolean;
-  /**
-   * When the leading provider avatar already renders the source → target handoff
-   * pair, the trailing handoff chip is a redundant double icon and is dropped.
-   */
-  handoffShownInAvatar?: boolean;
   /** Heartbeat automations targeting this thread; surfaced as an at-a-glance clock chip. */
   threadAutomations?: readonly AutomationDefinition[] | undefined;
 }): ThreadMetaChip[] {
@@ -878,7 +832,7 @@ function resolveThreadRowMetaChips(input: {
   }
 
   const handoffBadgeLabel = resolveThreadHandoffBadgeLabel(input.thread);
-  if (input.includeHandoffBadge && !input.handoffShownInAvatar && handoffBadgeLabel) {
+  if (input.includeHandoffBadge && handoffBadgeLabel) {
     chips.push({
       id: "handoff",
       tooltip: handoffBadgeLabel,
@@ -973,199 +927,54 @@ type SortableProjectHandleProps = Pick<
   "attributes" | "listeners" | "setActivatorNodeRef"
 >;
 
-function ProjectSortMenu({
-  projectSortOrder,
-  onProjectSortOrderChange,
-  ...threadSortMenuProps
-}: ThreadSortMenuProps & {
-  projectSortOrder: SidebarProjectSortOrder;
-  onProjectSortOrderChange: (sortOrder: SidebarProjectSortOrder) => void;
-}) {
-  const { t } = useTranslation();
-
-  return (
-    <Menu>
-      <SidebarIconButton
-        render={<MenuTrigger />}
-        icon={SortFilterIcon}
-        label={t("workspace:sort_sortProjects")}
-        tooltip={t("workspace:sort_sortProjects")}
-        tooltipSide="right"
-      />
-      <ComposerPickerMenuPopup align="end" side="bottom" className="min-w-44">
-        <MenuGroup>
-          <div className="px-2 py-1 sm:text-ui leading-snug font-medium text-muted-foreground">
-            {t("workspace:sort_sortProjects")}
-          </div>
-          <MenuRadioGroup
-            value={projectSortOrder}
-            onValueChange={(value) => {
-              onProjectSortOrderChange(value as SidebarProjectSortOrder);
-            }}
-          >
-            {(Object.entries(SIDEBAR_SORT_LABELS) as Array<[SidebarProjectSortOrder, string]>).map(
-              ([value, label]) => (
-                <MenuRadioItem
-                  key={value}
-                  value={value}
-                  className="min-h-7 py-1 sm:text-ui leading-snug"
-                >
-                  {label}
-                </MenuRadioItem>
-              ),
-            )}
-          </MenuRadioGroup>
-        </MenuGroup>
-        <MenuGroup>
-          <div className="px-2 pt-2 pb-1 sm:text-ui leading-snug font-medium text-muted-foreground">
-            {t("workspace:sort_sortThreads")}
-          </div>
-          <ThreadSortMenuItems {...threadSortMenuProps} />
-        </MenuGroup>
-      </ComposerPickerMenuPopup>
-    </Menu>
-  );
-}
-
-const SYNARA_DOCS_URL = "https://trysynara.com/docs";
-
-// Cached once the user opens the Help menu; keeps the 365 KB changelog out of initial boot.
-let cachedHelpMenuReleaseEntries: readonly WhatsNewEntry[] | null = null;
-function loadHelpMenuReleaseEntries(): Promise<readonly WhatsNewEntry[]> {
-  if (cachedHelpMenuReleaseEntries) return Promise.resolve(cachedHelpMenuReleaseEntries);
-  return import("../whatsNew/entries").then(({ WHATS_NEW_ENTRIES }) => {
-    cachedHelpMenuReleaseEntries = sortEntriesByVersionDesc(WHATS_NEW_ENTRIES).slice(0, 3);
-    return cachedHelpMenuReleaseEntries;
-  });
-}
-
 // Footer help menu; swapped out for the desktop-update pill while an update is
 // available (see SidebarFooter).
 function SidebarHelpMenu({
   onOpenShortcuts,
   onOpenFeedback,
-  onCustomizeSidebar,
   inRail: inRailProp,
 }: {
   onOpenShortcuts: () => void;
   onOpenFeedback: () => void;
-  /** Null hides the entry (e.g. on surfaces without the primary nav block). */
-  onCustomizeSidebar: (() => void) | null;
   /** Rail layout: the trigger takes the rail button look and the menu opens to the side. */
   inRail?: boolean;
 }) {
   const { t } = useTranslation();
 
   const inRail = inRailProp ?? false;
-  const [releaseEntries, setReleaseEntries] = useState<readonly WhatsNewEntry[]>(
-    () => cachedHelpMenuReleaseEntries ?? [],
-  );
-  // `openCount` keys the dialog so each open remounts the accordion — its rows
-  // capture `defaultOpen` in mount state, so a stale mount would ignore a
-  // newly selected version.
-  const [releaseHistory, setReleaseHistory] = useState<{
-    readonly open: boolean;
-    readonly version: string | null;
-    readonly openCount: number;
-  }>({ open: false, version: null, openCount: 0 });
-
-  const openReleaseHistory = (version: string | null) => {
-    setReleaseHistory((prev) => ({ open: true, version, openCount: prev.openCount + 1 }));
-  };
 
   return (
-    <>
-      <Menu
-        onOpenChange={(open) => {
-          if (open && releaseEntries.length === 0) {
-            void loadHelpMenuReleaseEntries().then(setReleaseEntries);
-          }
-        }}
+    <Menu>
+      <SidebarIconButton
+        render={<MenuTrigger />}
+        icon={CircleQuestionIcon}
+        label={t("workspace:help")}
+        tooltip={t("workspace:help")}
+        {...(inRail
+          ? {
+              tooltipSide: "right" as const,
+              iconClassName: APP_RAIL_GLYPH_CLASS_NAME,
+              className: appRailButtonClassName(false),
+            }
+          : {})}
+      />
+      <ComposerPickerMenuPopup
+        align="end"
+        side={inRail ? "right" : "top"}
+        className="w-64 min-w-64"
       >
-        <SidebarIconButton
-          render={<MenuTrigger />}
-          icon={CircleQuestionIcon}
-          label={t("workspace:help")}
-          tooltip={t("workspace:help")}
-          {...(inRail
-            ? {
-                tooltipSide: "right" as const,
-                iconClassName: APP_RAIL_GLYPH_CLASS_NAME,
-                className: appRailButtonClassName(false),
-              }
-            : {})}
-        />
-        <ComposerPickerMenuPopup
-          align="end"
-          side={inRail ? "right" : "top"}
-          className="w-64 min-w-64"
-        >
-          <MenuGroup>
-            <div className="px-2 py-1 sm:text-ui leading-snug font-medium text-muted-foreground">
-              {t("workspace:whatSNew")}
-            </div>
-            {releaseEntries.map((entry) => (
-              <MenuItem
-                key={entry.version}
-                className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME}
-                onClick={() => openReleaseHistory(entry.version)}
-              >
-                <span className="min-w-0 flex-1 truncate">
-                  {entry.features[0]?.title ?? t("workspace:version", { value0: entry.version })}
-                </span>
-                <span className="shrink-0 text-muted-foreground tabular-nums">{entry.date}</span>
-              </MenuItem>
-            ))}
-            <MenuItem
-              className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME}
-              onClick={() => openReleaseHistory(null)}
-            >
-              <SidebarContextMenuIcon icon={GiftIcon} />
-              <span>{t("workspace:fullChangelog")}</span>
-            </MenuItem>
-          </MenuGroup>
-          <MenuSeparator />
-          <MenuGroup>
-            {onCustomizeSidebar ? (
-              <MenuItem
-                className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME}
-                onClick={onCustomizeSidebar}
-              >
-                <SidebarContextMenuIcon icon={CustomizeIcon} />
-                <span>{t("workspace:customizeSidebar")}</span>
-              </MenuItem>
-            ) : null}
-            <MenuItem className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME} onClick={onOpenShortcuts}>
-              <SidebarContextMenuIcon icon={KeyboardIcon} />
-              <span>{t("common:advanced_keybindings")}</span>
-            </MenuItem>
-            <MenuItem className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME} onClick={onOpenFeedback}>
-              <SidebarContextMenuIcon icon={FeedbackIcon} />
-              <span>{t("workspace:sendFeedback")}</span>
-            </MenuItem>
-            <MenuItem
-              className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME}
-              onClick={() => openExternalLink(SYNARA_DOCS_URL)}
-            >
-              <SidebarContextMenuIcon icon={BookIcon} />
-              <span>{t("workspace:docs")}</span>
-            </MenuItem>
-          </MenuGroup>
-        </ComposerPickerMenuPopup>
-      </Menu>
-      {releaseHistory.open ? (
-        <Suspense fallback={null}>
-          <LazyReleaseHistoryDialog
-            key={releaseHistory.openCount}
-            open={releaseHistory.open}
-            onOpenChange={(open) => {
-              setReleaseHistory((prev) => ({ ...prev, open }));
-            }}
-            defaultExpandedVersion={releaseHistory.version}
-          />
-        </Suspense>
-      ) : null}
-    </>
+        <MenuGroup>
+          <MenuItem className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME} onClick={onOpenShortcuts}>
+            <SidebarContextMenuIcon icon={KeyboardIcon} />
+            <span>{t("common:advanced_keybindings")}</span>
+          </MenuItem>
+          <MenuItem className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME} onClick={onOpenFeedback}>
+            <SidebarContextMenuIcon icon={FeedbackIcon} />
+            <span>{t("workspace:sendFeedback")}</span>
+          </MenuItem>
+        </MenuGroup>
+      </ComposerPickerMenuPopup>
+    </Menu>
   );
 }
 
@@ -1241,7 +1050,7 @@ export function ChatSortMenu(props: ThreadSortMenuProps) {
 }
 
 /** Everything a primary nav row needs, keyed by `SidebarNavItemId` so persisted
- *  order/visibility settings can drive both the live rows and the customize card. */
+ *  order/visibility settings can drive the live rows. */
 type SidebarNavItemDescriptor = {
   readonly icon: ComponentType<{ className?: string }>;
   readonly iconClassName?: string;
@@ -1252,45 +1061,6 @@ type SidebarNavItemDescriptor = {
   readonly onMouseEnter?: () => void;
   readonly onFocus?: () => void;
 };
-
-function SortableProjectItem({
-  projectId,
-  disabled: disabledProp,
-  children,
-}: {
-  projectId: string;
-  disabled?: boolean;
-  children: (handleProps: SortableProjectHandleProps) => React.ReactNode;
-}) {
-  // Default resolved in the body — see SidebarPrimaryAction.
-  const disabled = disabledProp ?? false;
-  const {
-    attributes,
-    listeners,
-    setActivatorNodeRef,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-    isOver,
-  } = useSortable({ id: projectId, disabled });
-  return (
-    <li
-      ref={setNodeRef}
-      style={{
-        transform: CSS.Translate.toString(transform),
-        transition,
-      }}
-      className={`group/menu-item relative rounded-md ${
-        isDragging ? "z-20 opacity-80" : ""
-      } ${isOver && !isDragging ? "ring-1 ring-primary/40" : ""}`}
-      data-sidebar="menu-item"
-      data-slot="sidebar-menu-item"
-    >
-      {children({ attributes, listeners, setActivatorNodeRef })}
-    </li>
-  );
-}
 
 /**
  * Header Activity toggle: a bell that lights up in the accent tone while the
@@ -1347,29 +1117,57 @@ export function SidebarActivityBellButton({
 }
 
 const SIDEBAR_SURFACE_PICKER_COPY: Record<SidebarView, { title: string; description: string }> = {
-  threads: { title: "Synara", description: "workspace:buildDebugShip" },
+  threads: { title: "Fhra", description: "workspace:buildDebugShip" },
   groups: { title: "common:hubs", description: "workspace:coordinatedAcrossRepos" },
 };
 
 /**
  * App-switcher style surface picker: a compact pill with the active surface
  * name that opens a menu of surfaces, each with a one-line description and a
- * check on the active entry.
+ * check on the active entry. On Home the same pill switches Hubs instead.
  */
+type SurfacePickerEntry = {
+  id: ProjectId;
+  label: string;
+  /** Row glyph, built by the panel: a folder for projects, a Hub's own mark. */
+  icon: ReactNode;
+};
+
+/**
+ * What the pill switches when it is not switching surfaces: Home lists the Hubs
+ * you can open, every other panel lists its projects. Home is the null row,
+ * kept out of the `ProjectId` namespace.
+ */
+type SurfacePickerSwitcher = {
+  /** Accessible name of the pill: "Switch project", "Switch Hub". */
+  readonly label: string;
+  readonly entries: ReadonlyArray<SurfacePickerEntry>;
+  readonly activeId: ProjectId | null;
+  readonly onSelect: (id: ProjectId | null) => void;
+};
+
+const SURFACE_PICKER_HOME_VALUE = "__home__";
+
 export function SidebarSurfacePicker({
   views,
   activeView,
   onSelectView,
   onPrewarmView,
+  switcher,
 }: {
   views: ReadonlyArray<SidebarView>;
   activeView: SidebarView;
   onSelectView: (view: SidebarView) => void;
   onPrewarmView?: (view: SidebarView) => void;
+  /** When set, the pill switches these rows instead of the sidebar surfaces. */
+  switcher?: SurfacePickerSwitcher | undefined;
 }) {
   const { t } = useTranslation();
 
   const activeCopy = SIDEBAR_SURFACE_PICKER_COPY[activeView];
+  const activeSwitcher = activeView === "threads" ? (switcher ?? null) : null;
+  const activeEntry =
+    activeSwitcher?.entries.find((entry) => entry.id === activeSwitcher.activeId) ?? null;
 
   return (
     <Menu>
@@ -1377,7 +1175,7 @@ export function SidebarSurfacePicker({
         render={
           <button
             type="button"
-            aria-label={t("workspace:switchSidebarSurface")}
+            aria-label={activeSwitcher ? activeSwitcher.label : t("workspace:switchSidebarSurface")}
             className={cn(
               "flex h-8 min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5",
               SIDEBAR_ROW_FOCUS_CLASS_NAME,
@@ -1386,7 +1184,9 @@ export function SidebarSurfacePicker({
           />
         }
       >
-        <span className={SIDEBAR_PANEL_TITLE_CLASS_NAME}>{t(activeCopy.title)}</span>
+        <span className={SIDEBAR_PANEL_TITLE_CLASS_NAME}>
+          {activeEntry ? activeEntry.label : t(activeCopy.title)}
+        </span>
         <DisclosureChevron open className="text-[var(--color-text-foreground-tertiary)]" />
       </MenuTrigger>
       <ComposerPickerMenuPopup
@@ -1394,38 +1194,74 @@ export function SidebarSurfacePicker({
         side="bottom"
         className="sidebar-surface-picker-menu min-w-64"
       >
-        <MenuRadioGroup
-          className="flex flex-col gap-0.5"
-          value={activeView}
-          onValueChange={(value) => {
-            const view = value as SidebarView;
-            onPrewarmView?.(view);
-            onSelectView(view);
-          }}
-        >
-          {views.map((view) => {
-            const copy = SIDEBAR_SURFACE_PICKER_COPY[view];
-            return (
+        {activeSwitcher ? (
+          <MenuRadioGroup
+            className="flex flex-col gap-0.5"
+            value={activeEntry?.id ?? SURFACE_PICKER_HOME_VALUE}
+            onValueChange={(value) => {
+              activeSwitcher.onSelect(
+                value === SURFACE_PICKER_HOME_VALUE ? null : (value as ProjectId),
+              );
+            }}
+          >
+            <MenuRadioItem
+              value={SURFACE_PICKER_HOME_VALUE}
+              closeOnClick
+              className="items-center rounded-[10px] data-checked:bg-[var(--color-background-button-secondary-hover)]"
+            >
+              <HomeIcon className="size-4 shrink-0 text-[var(--color-text-foreground-tertiary)]" />
+              <span className="min-w-0 truncate text-ui-lg font-medium leading-none text-foreground">
+                {t("common:home")}
+              </span>
+            </MenuRadioItem>
+            {activeSwitcher.entries.map((entry) => (
               <MenuRadioItem
-                key={view}
-                value={view}
-                // Base UI radio items keep the menu open by default; this picker is a
-                // one-shot surface switch, so selecting an entry should dismiss it.
+                key={entry.id}
+                value={entry.id}
                 closeOnClick
                 className="items-center rounded-[10px] data-checked:bg-[var(--color-background-button-secondary-hover)]"
               >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-ui-lg font-medium leading-none text-foreground">
-                    {t(copy.title)}
-                  </span>
-                  <span className="text-ui-sm leading-snug text-muted-foreground">
-                    {t(copy.description)}
-                  </span>
+                {entry.icon}
+                <span className="min-w-0 flex-1 truncate text-ui-lg font-medium leading-none text-foreground">
+                  {entry.label}
                 </span>
               </MenuRadioItem>
-            );
-          })}
-        </MenuRadioGroup>
+            ))}
+          </MenuRadioGroup>
+        ) : (
+          <MenuRadioGroup
+            className="flex flex-col gap-0.5"
+            value={activeView}
+            onValueChange={(value) => {
+              const view = value as SidebarView;
+              onPrewarmView?.(view);
+              onSelectView(view);
+            }}
+          >
+            {views.map((view) => {
+              const copy = SIDEBAR_SURFACE_PICKER_COPY[view];
+              return (
+                <MenuRadioItem
+                  key={view}
+                  value={view}
+                  // Base UI radio items keep the menu open by default; this picker is a
+                  // one-shot surface switch, so selecting an entry should dismiss it.
+                  closeOnClick
+                  className="items-center rounded-[10px] data-checked:bg-[var(--color-background-button-secondary-hover)]"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-ui-lg font-medium leading-none text-foreground">
+                      {t(copy.title)}
+                    </span>
+                    <span className="text-ui-sm leading-snug text-muted-foreground">
+                      {t(copy.description)}
+                    </span>
+                  </span>
+                </MenuRadioItem>
+              );
+            })}
+          </MenuRadioGroup>
+        )}
       </ComposerPickerMenuPopup>
     </Menu>
   );
@@ -1539,6 +1375,15 @@ export default function Sidebar() {
   // Nav destinations live in the rail (portaled next to this panel) and the panel shows
   // Home or Spaces.
   const isMobile = useIsMobile();
+  // The panel owns the leading chrome now that the shell has no strip over rail + panel.
+  // Its 44px header clears the macOS traffic lights / Linux leading caption buttons.
+  // It unmounts with the panel so the dock hands the controls to the route header.
+  const { open: panelOpen } = useSidebar();
+  const hasLeadingWindowControls = useHasDesktopLeadingWindowControls();
+  const panelChromeGutterClassName =
+    isDesktopPresentation && hasLeadingWindowControls
+      ? "desktop-top-bar-traffic-light-gutter"
+      : null;
   const railActiveItem = useRailShellStore((store) => store.activeItem);
   const railPanelView = useRailShellStore((store) => store.panelView);
   const railSpacesProjectId = useRailShellStore((store) => store.spacesProjectId);
@@ -1553,9 +1398,6 @@ export default function Sidebar() {
   const markThreadUnread = useStore((store) => store.markThreadUnread);
   const toggleProject = useStore((store) => store.toggleProject);
   const setProjectExpanded = useStore((store) => store.setProjectExpanded);
-  const setAllProjectsExpanded = useStore((store) => store.setAllProjectsExpanded);
-  const collapseProjectsExcept = useStore((store) => store.collapseProjectsExcept);
-  const reorderProjects = useStore((store) => store.reorderProjects);
   const renameProjectLocally = useStore((store) => store.renameProjectLocally);
   const setProjectAppearanceLocally = useStore((store) => store.setProjectAppearanceLocally);
   const removeDeletedProjectFromClientState = useStore(
@@ -1598,6 +1440,8 @@ export default function Sidebar() {
   const workspaceSurfacePath =
     workspaceSurfaceHref === null ? pathname : workspaceSurfaceHref.split("?")[0]!;
   const isOnSettings = workspaceSurfacePath === "/settings";
+  const isOnSkills = workspaceSurfacePath === "/skills";
+  const isOnPlugins = workspaceSurfacePath === "/plugins";
   const isOnKanban = workspaceSurfacePath.startsWith("/kanban");
   const isOnTasks = workspaceSurfacePath.startsWith("/tasks");
   const isOnAutomations = workspaceSurfacePath.startsWith("/automations");
@@ -1763,18 +1607,18 @@ export default function Sidebar() {
       updateVisibility();
     };
 
-    debugWindow.synaraShowFeatureFlags = showFeatureFlags;
-    debugWindow.synaraHideFeatureFlags = hideFeatureFlags;
+    debugWindow.fhraShowFeatureFlags = showFeatureFlags;
+    debugWindow.fhraHideFeatureFlags = hideFeatureFlags;
     window.addEventListener("storage", updateVisibility);
     updateVisibility();
 
     return () => {
       window.removeEventListener("storage", updateVisibility);
-      if (debugWindow.synaraShowFeatureFlags === showFeatureFlags) {
-        delete debugWindow.synaraShowFeatureFlags;
+      if (debugWindow.fhraShowFeatureFlags === showFeatureFlags) {
+        delete debugWindow.fhraShowFeatureFlags;
       }
-      if (debugWindow.synaraHideFeatureFlags === hideFeatureFlags) {
-        delete debugWindow.synaraHideFeatureFlags;
+      if (debugWindow.fhraHideFeatureFlags === hideFeatureFlags) {
+        delete debugWindow.fhraHideFeatureFlags;
       }
     };
   }, []);
@@ -1820,6 +1664,19 @@ export default function Sidebar() {
     (isMacNavigatorPlatform() ? t("workspace:o") : t("workspace:ctrlShiftO"));
   const usageSettingsShortcutLabel = shortcutLabelForCommand(keybindings, "settings.usage");
   const { activeProjectId: focusedProjectId } = useFocusedChatContext();
+  // Project-scoped surfaces keep the project in the URL, so a deep link (or a reload) stays
+  // in that project's panel after leaving the chat route. Chat routes are authoritative:
+  // a stale `projectId` left in the search string must not keep a project selected.
+  const workspaceRouteSurface =
+    focusedProjectId === null ? workspaceSurfaceForPathname(pathname) : null;
+  const workspaceSearchProjectId =
+    workspaceRouteSurface !== null && isProjectScopedWorkspaceSurface(workspaceRouteSurface)
+      ? (routeProjectId ??
+        (typeof settingsSectionSearch.projectId === "string"
+          ? ProjectId.makeUnsafe(settingsSectionSearch.projectId)
+          : null))
+      : null;
+  const workspaceContextProjectId = focusedProjectId ?? workspaceSearchProjectId;
   const latestProjectId = useLatestProjectStore((state) => state.latestProjectId);
   // Shared with the composer project picker, which opens this same dialog.
   const createProjectDialogOpen = useCreateProjectDialogStore((state) => state.isOpen);
@@ -1838,6 +1695,7 @@ export default function Sidebar() {
   // Match the dialog's previous panel-local lifetime when leaving Automations.
   if (!isOnAutomations && automationCreateOpen) setAutomationCreateOpen(false);
   const openFeedbackDialog = useFeedbackDialogStore((state) => state.openDialog);
+  const openSettings = useSettingsDialogStore((state) => state.openSettings);
   const [searchPaletteMode, setSearchPaletteMode] = useState<SidebarSearchPaletteMode>("search");
   const projectAdditionLockRef = useRef(false);
   const [renameDialogThreadId, setRenameDialogThreadId] = useState<ThreadId | null>(null);
@@ -2122,13 +1980,7 @@ export default function Sidebar() {
     (
       thread: Pick<
         SidebarThreadSummary,
-        | "id"
-        | "projectId"
-        | "creationSource"
-        | "sourceThreadId"
-        | "parentThreadId"
-        | "sidechatSourceThreadId"
-        | "sidechatContext"
+        "id" | "projectId" | "creationSource" | "sourceThreadId" | "parentThreadId"
       >,
     ) =>
       canSnoozeSidebarThread({
@@ -2394,11 +2246,12 @@ export default function Sidebar() {
     });
   useEffect(() => {
     reconcileRailShell({
-      pathname,
+      pathname: workspaceSurfacePath,
       onStudioSurface: isOnGroups,
       projectIds: threadsHydrated ? new Set(projects.map((project) => project.id)) : null,
+      workspaceMode: RAIL_WORKSPACE_SECTION_ON,
     });
-  }, [isOnGroups, pathname, projects, reconcileRailShell, threadsHydrated]);
+  }, [isOnGroups, projects, reconcileRailShell, threadsHydrated, workspaceSurfacePath]);
   const ordinarySpaceProjects = useMemo(
     () =>
       projects.filter((project) =>
@@ -2703,8 +2556,7 @@ export default function Sidebar() {
               thread.projectId === projectId &&
               !thread.parentThreadId &&
               (thread.archivedAt ?? null) === null &&
-              thread.snoozedUntil == null &&
-              !isSidechatThread(thread),
+              thread.snoozedUntil == null,
           ),
         appSettings.sidebarThreadSortOrder,
         { attentionFirst: appSettings.sidebarThreadAttentionFirst },
@@ -4374,11 +4226,6 @@ export default function Sidebar() {
     clearSelection,
     navigate,
     openChatThreadPage,
-    openSidechatDock: ({ sourceThreadId, sidechatThreadId }) =>
-      openRightDockPane(sourceThreadId, {
-        kind: "sidechat",
-        threadId: sidechatThreadId,
-      }),
     openTerminalThreadPage,
     prewarmThreadDetailForIntent,
     rememberLastThreadRouteNow,
@@ -4443,7 +4290,6 @@ export default function Sidebar() {
     [setProjectContextMenuState],
   );
   const {
-    activeSpace,
     voidSpace,
     spaceEditorOpen,
     spaceEditorMode,
@@ -4775,59 +4621,6 @@ export default function Sidebar() {
     [projectById, setProjectContextMenuState],
   );
 
-  const projectDnDSensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { distance: 6 },
-    }),
-  );
-  const projectCollisionDetection = useCallback<CollisionDetection>((args) => {
-    const pointerCollisions = pointerWithin(args);
-    if (pointerCollisions.length > 0) {
-      return pointerCollisions;
-    }
-
-    return closestCorners(args);
-  }, []);
-
-  const handleProjectDragStart = useCallback(
-    (_event: DragStartEvent) => {
-      if (appSettings.sidebarProjectSortOrder !== "manual") {
-        return;
-      }
-      dragInProgressRef.current = true;
-      suppressProjectClickAfterDragRef.current = true;
-    },
-    [appSettings.sidebarProjectSortOrder],
-  );
-
-  const handleProjectDragCancel = useCallback((_event: DragCancelEvent) => {
-    dragInProgressRef.current = false;
-  }, []);
-
-  const animatedProjectListsRef = useRef(new WeakSet<HTMLElement>());
-  const attachProjectListAutoAnimateRef = useCallback((node: HTMLElement | null) => {
-    if (!node || animatedProjectListsRef.current.has(node)) {
-      return;
-    }
-    autoAnimate(node, SIDEBAR_LIST_ANIMATION_OPTIONS);
-    animatedProjectListsRef.current.add(node);
-  }, []);
-
-  // --- Rail customization: the editor opens as a popover beside the rail. ---
-  const [isCustomizingNav, setIsCustomizingNav] = useState(false);
-  const railSlot = useAppRailSlot();
-  // Phones have no shell slot: the rail rides inside the sidebar sheet, so its own wrapper
-  // anchors the editor there.
-  const [mobileRailElement, setMobileRailElement] = useState<HTMLDivElement | null>(null);
-  const railCustomizeAnchor = railSlot ?? mobileRailElement;
-  const [navCustomizeMenuPosition, setNavCustomizeMenuPosition] = useState<{
-    x: number;
-    y: number;
-  } | null>(null);
-  const navCustomizeMenuAnchor = useMemo(
-    () => (navCustomizeMenuPosition ? createClientPointMenuAnchor(navCustomizeMenuPosition) : null),
-    [navCustomizeMenuPosition],
-  );
   const sidebarNavDescriptors = useMemo<Record<SidebarNavItemId, SidebarNavItemDescriptor>>(
     () => ({
       newThread: {
@@ -4915,23 +4708,6 @@ export default function Sidebar() {
       t,
     ],
   );
-  const handleNavContextMenu = useCallback(
-    (event: MouseEvent) => {
-      if (!readNativeApi()) return;
-      event.preventDefault();
-      setNavCustomizeMenuPosition({ x: event.clientX, y: event.clientY });
-    },
-    [setNavCustomizeMenuPosition],
-  );
-  useEffect(() => {
-    if (!isCustomizingNav) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsCustomizingNav(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isCustomizingNav]);
-
   const sidebarThreadsByProjectId = useMemo(
     () => groupSidebarThreadsByProjectId(displaySidebarTreeThreads),
     [displaySidebarTreeThreads],
@@ -5059,7 +4835,7 @@ export default function Sidebar() {
     });
   }, [activeSpaceId, isOnGroups, remoteProjectSpaces, workspaceSessions]);
   const localEnvironmentId = readExecutionContext()?.controller.environmentId ?? "local";
-  const [workspaceProjectOrder, setWorkspaceProjectOrder] = useLocalStorage(
+  const [workspaceProjectOrder] = useLocalStorage(
     executionKey("sidebar-project-order:v1"),
     [] as readonly string[],
     Schema.Array(Schema.String),
@@ -5347,6 +5123,19 @@ export default function Sidebar() {
       ),
     [chatWorkspaceRoot, groupsWorkspaceRoot, homeDir, sortedProjects, studioWorkspaceRoot],
   );
+  // Only ordinary projects drive the switcher: the home/chat project never scopes surfaces.
+  const activeRailProjectId =
+    workspaceContextProjectId !== null &&
+    allStandardProjectsBase.some((project) => project.id === workspaceContextProjectId)
+      ? workspaceContextProjectId
+      : null;
+  // The panel shows the selected project's threads, so a deep link into its tasks or
+  // canvas opens that list instead of a collapsed folder with no rows.
+  useEffect(() => {
+    if (RAIL_WORKSPACE_SECTION_ON && activeRailProjectId !== null) {
+      setProjectExpanded(activeRailProjectId, true);
+    }
+  }, [activeRailProjectId, setProjectExpanded]);
   // Hidden subagents still contribute approval/running status to their project and Space.
   const statusThreadsByProjectId = useMemo(() => {
     const snoozedIds = collectSnoozedThreadIds(displaySidebarThreads);
@@ -5434,42 +5223,10 @@ export default function Sidebar() {
       workspaceProjectOrder,
     ],
   );
-  const handleProjectDragEnd = useCallback(
-    (event: DragEndEvent) => {
-      dragInProgressRef.current = false;
-      if (
-        appSettings.sidebarProjectSortOrder !== "manual" ||
-        !event.over ||
-        event.active.id === event.over.id
-      )
-        return;
-      const keys = workspaceProjects.map((entry) => entry.key);
-      const from = keys.indexOf(String(event.active.id));
-      const to = keys.indexOf(String(event.over.id));
-      if (from < 0 || to < 0) return;
-      const [key] = keys.splice(from, 1);
-      keys.splice(to, 0, key!);
-      setWorkspaceProjectOrder(keys);
-      const source = workspaceProjects[from]!;
-      const target = workspaceProjects[to]!;
-      if (!source.session && !target.session) reorderProjects(source.project.id, target.project.id);
-    },
-    [
-      appSettings.sidebarProjectSortOrder,
-      workspaceProjects,
-      setWorkspaceProjectOrder,
-      reorderProjects,
-    ],
-  );
   const toggleWorkspaceProject = (key: string) =>
     setCollapsedWorkspaceProjects((previous) =>
       previous.includes(key) ? previous.filter((item) => item !== key) : [...previous, key],
     );
-  const projectEmptyState = resolveProjectEmptyState({
-    projectCount: workspaceProjects.length,
-    shouldShowProjectPathEntry: createProjectDialogOpen,
-    threadsHydrated,
-  });
   const standardProjectSidebarDataById = useMemo<ReadonlyMap<ProjectId, SidebarDerivedProjectData>>(
     () =>
       deriveSidebarProjectData({
@@ -5616,16 +5373,6 @@ export default function Sidebar() {
   const surfaceProjectSidebarDataById = isOnGroups
     ? groupProjectSidebarDataById
     : standardProjectSidebarDataById;
-  const allProjectsExpanded = useMemo(
-    () =>
-      workspaceProjects.length > 0 &&
-      workspaceProjects.every((entry) =>
-        entry.session
-          ? !collapsedWorkspaceProjectKeys.has(entry.key)
-          : projectById.get(entry.project.id)?.expanded,
-      ),
-    [workspaceProjects, collapsedWorkspaceProjectKeys, projectById],
-  );
   // Rail layout Spaces panel: every ordinary project grouped by Space (level 1), and the
   // drill-in project's rows (level 2). The drill-in always lists the project's threads,
   // whatever its folder state in the Home tree, so it derives as expanded.
@@ -5669,6 +5416,8 @@ export default function Sidebar() {
   );
   const railSpacesProject =
     railSpacesProjectId !== null ? (projectById.get(railSpacesProjectId) ?? null) : null;
+  // The rail's Spaces drill-in lists one project's threads as if the project were open,
+  // whatever its folder state in the Home tree.
   const railSpacesProjectSidebarData = useMemo(() => {
     if (!railSpacesProject) {
       return null;
@@ -5696,6 +5445,12 @@ export default function Sidebar() {
     sortedSidebarThreadsByProjectId,
     threadListExtraPagesByProjectCwd,
   ]);
+  const focusedRailProject =
+    activeRailProjectId === null ? null : (projectById.get(activeRailProjectId) ?? null);
+  const focusedRailProjectSidebarData =
+    activeRailProjectId === null
+      ? null
+      : (surfaceProjectSidebarDataById.get(activeRailProjectId) ?? null);
   const railSpacesPagedProjectId = railSpacesProject?.id ?? null;
 
   // Reset per-project preview paging when a folder closes so reopening starts at five rows again.
@@ -5819,8 +5574,14 @@ export default function Sidebar() {
   );
 
   const showRailAutomationsPanel = isOnAutomations;
+  // The project panel belongs to project and thread routes only; a global surface route
+  // (Inbox, Code review, …) shows the Home panel with the Workspace section instead.
   const showRailSpacesPanel =
-    railPanelView === "spaces" && !isOnGroups && !isOnSettings && !activityViewEnabled;
+    railPanelView === "spaces" &&
+    !isOnGroups &&
+    !isOnSettings &&
+    !activityViewEnabled &&
+    workspaceSurfaceForPathname(workspaceSurfacePath) === null;
   const workspaceProjectThreadData = useMemo(
     () =>
       new Map(
@@ -6105,7 +5866,7 @@ export default function Sidebar() {
   }, [activeSidebarThreadId, visibleSidebarThreadIds]);
 
   // Pinned rows share the thread-container label rule (project name, or
-  // "Synara" for project-less chats) with the hover cards and Activity rows.
+  // "Fhra" for project-less chats) with the hover cards and Activity rows.
   function resolvePinnedThreadProjectLabel(projectId: ProjectId): string {
     return resolveThreadProjectLabel(projectById.get(projectId));
   }
@@ -6383,10 +6144,6 @@ export default function Sidebar() {
     const rightMetaChips = resolveThreadRowMetaChips({
       thread,
       includeHandoffBadge: true,
-      handoffShownInAvatar:
-        threadEntryPoint !== "terminal" &&
-        !isGenericChatThreadTitle(thread.title) &&
-        Boolean(thread.handoff?.sourceProvider),
       threadAutomations: automationsByThreadId.get(thread.id),
     });
     const threadStatus = resolveThreadStatusForSidebar(thread);
@@ -6587,10 +6344,6 @@ export default function Sidebar() {
     const rightMetaChips = resolveThreadRowMetaChips({
       thread,
       includeHandoffBadge: !isTemporaryThread,
-      handoffShownInAvatar:
-        threadEntryPoint !== "terminal" &&
-        !isGenericChatThreadTitle(thread.title) &&
-        Boolean(thread.handoff?.sourceProvider),
       threadAutomations: automationsByThreadId.get(thread.id),
     });
     const prChip = !thread.forkSourceThreadId && pr ? resolveThreadRowPrChip(pr) : null;
@@ -6860,8 +6613,8 @@ export default function Sidebar() {
     );
   }
 
-  // A project reads as "running" when Synara tracks a run for it or when a local server
-  // (possibly started outside Synara) is attributed by cwd. Shared by the tree's project
+  // A project reads as "running" when Fhra tracks a run for it or when a local server
+  // (possibly started outside Fhra) is attributed by cwd. Shared by the tree's project
   // header and the rail layout's Spaces rows.
   function isSidebarProjectRunning(projectId: ProjectId): boolean {
     return (
@@ -7149,10 +6902,13 @@ export default function Sidebar() {
           <div className="my-1 flex h-7 min-w-0 items-center gap-1.5 ps-1 pe-1.5">
             <SidebarIconButton
               icon={BackArrowIcon}
-              label={t("workspace:backToSpaces")}
-              tooltip={t("workspace:backToSpaces")}
+              label={RAIL_WORKSPACE_SECTION_ON ? t("common:home") : t("workspace:backToSpaces")}
+              tooltip={RAIL_WORKSPACE_SECTION_ON ? t("common:home") : t("workspace:backToSpaces")}
               tooltipSide="bottom"
-              onClick={closeRailSpacesProject}
+              onClick={() => {
+                closeRailSpacesProject();
+                if (RAIL_WORKSPACE_SECTION_ON) selectRailPanelItem("home");
+              }}
             />
             <span className={SIDEBAR_PROJECT_NAME_CLASS_NAME}>
               {resolveSidebarProjectRowLabel(railSpacesProject)}
@@ -7372,10 +7128,7 @@ export default function Sidebar() {
       if (command === "settings.usage") {
         event.preventDefault();
         event.stopPropagation();
-        void navigate({
-          to: "/settings",
-          search: { section: "usage", computer: "local" },
-        });
+        openSettings({ section: "usage", computer: "local" });
         return;
       }
       if (command === "space.previous" || command === "space.next") {
@@ -7494,6 +7247,7 @@ export default function Sidebar() {
     isOnSettings,
     isOnGroups,
     navigate,
+    openSettings,
     searchPaletteMode,
     setActivityViewEnabledSmoothly,
     setCreateProjectDialogOpen,
@@ -7697,9 +7451,9 @@ export default function Sidebar() {
       },
       {
         id: "feedback",
-        label: t("workspace:feedbackSynara"),
-        description: t("workspace:sendFeedbackOrReportAnIssueToTheSynara"),
-        keywords: ["feedback", "bug", "issue", "problem", "report", "support", "synara"],
+        label: t("workspace:feedbackFhra"),
+        description: t("workspace:sendFeedbackOrReportAnIssueToTheFhra"),
+        keywords: ["feedback", "bug", "issue", "problem", "report", "support", "fhra"],
       },
       {
         id: "settings",
@@ -7787,7 +7541,7 @@ export default function Sidebar() {
             toastManager.add({
               type: "info",
               title: t("workspace:desktopUpdate_preparingUpdate"),
-              description: t("workspace:synaraIsPreparingVersionInTheBackground", {
+              description: t("workspace:fhraIsPreparingVersionInTheBackground", {
                 value0: nextState.availableVersion ?? t("chat:available2"),
               }),
             });
@@ -7816,7 +7570,7 @@ export default function Sidebar() {
             toastManager.add({
               type: "info",
               title: t("workspace:youReUpToDate"),
-              description: t("workspace:synaraIsAlreadyTheNewestVersion", {
+              description: t("workspace:fhraIsAlreadyTheNewestVersion", {
                 value0: nextState.currentVersion,
               }),
             });
@@ -7975,26 +7729,9 @@ export default function Sidebar() {
     [setThreadListExtraPagesForProject],
   );
 
-  const handleToggleProjects = useCallback(() => {
-    if (allProjectsExpanded) {
-      collapseProjectsExcept(focusedProjectId);
-      setCollapsedWorkspaceProjects(remoteProjects.map((entry) => entry.key));
-      return;
-    }
-    setAllProjectsExpanded(true);
-    setCollapsedWorkspaceProjects([]);
-  }, [
-    allProjectsExpanded,
-    collapseProjectsExcept,
-    focusedProjectId,
-    setAllProjectsExpanded,
-    remoteProjects,
-    setCollapsedWorkspaceProjects,
-  ]);
-
   const betaBadge = isBetaDesktopFlavor ? (
     <span
-      aria-label="Synara Beta"
+      aria-label="Fhra Beta"
       className="inline-flex shrink-0 items-center rounded-full bg-[var(--beta-pill)] px-1.5 py-0.5 text-ui-xs font-semibold leading-none text-[var(--beta-pill-ink)]"
     >
       {t("workspace:beta")}
@@ -8005,6 +7742,8 @@ export default function Sidebar() {
   // active item keeps one item selected.
   const isOnThreadsSection =
     !isOnSettings &&
+    !isOnSkills &&
+    !isOnPlugins &&
     !isOnGroups &&
     !isOnKanban &&
     !isOnTasks &&
@@ -8013,31 +7752,53 @@ export default function Sidebar() {
     !isOnInbox &&
     !isOnCanvas;
   const sidebarHelpMenuProps = {
-    onOpenShortcuts: () => void navigate({ to: "/settings", search: { section: "shortcuts" } }),
+    onOpenShortcuts: () => openSettings({ section: "shortcuts" }),
     onOpenFeedback: () => openFeedbackDialog(),
-    // The rail customizes from its "…" menu.
-    onCustomizeSidebar: null,
   };
   // A pinned Space or project stands for what the panel shows, so Home/Spaces step back.
-  const activeRailShortcutKey = resolveActiveRailShortcutKey({
-    activeItem: railActiveItem,
-    activeSpaceId,
-    spacesProjectId: railSpacesProjectId,
-    shortcuts: railShortcuts,
-  });
-  // Groups sits in the "…" menu and, when the user adds it from Customize, in the rail too.
+  // The Workspace rail lists every project itself, so saved shortcuts no longer drive it.
+  const activeRailShortcutKey = RAIL_WORKSPACE_SECTION_ON
+    ? null
+    : resolveActiveRailShortcutKey({
+        activeItem: railActiveItem,
+        activeSpaceId,
+        spacesProjectId: railSpacesProjectId,
+        shortcuts: railShortcuts,
+      });
+  // Groups sits in the "…" menu and, when the saved rail layout shows it, in the rail too.
   // The rail item keeps its stored id "studio" so saved rail orders stay valid.
   const openRailStudio = groupsSectionVisible
     ? () => {
-        selectRailRouteItem("studio");
+        // With the Workspace section on, Hubs is a row, not a rail item: the route alone
+        // drives its active state.
+        if (!RAIL_WORKSPACE_SECTION_ON) selectRailRouteItem("studio");
         handleSidebarViewChange("groups");
       }
     : null;
+  const railAvailability = { studioAvailable: openRailStudio !== null, inboxAvailable };
+  const activeWorkspaceSurface: WorkspaceSurfaceId | null =
+    workspaceSurfaceForPathname(workspaceSurfacePath) ?? (isOnGroups ? "studio" : null);
   // Where Tasks takes Kanban's slot it also stands for the board it switches to, so the
   // Kanban route selects (and keeps visible, even if hidden) the Tasks item.
   const railSlotActiveItem =
     tasksSurfaceEnabled && railActiveItem === "kanban" ? "tasks" : railActiveItem;
-  // The rail's top items, in the user's Customize order (hidden ones drop out unless active).
+  // The rail is a switcher: the selected project lights its icon, and Home owns every
+  // global surface and chat with no project.
+  const focusedRailProjectActive = activeRailProjectId !== null;
+  const railProjectPanelActive = RAIL_WORKSPACE_SECTION_ON && activeRailProjectId !== null;
+  const workspaceProjectRailActive =
+    !showRailSpacesPanel &&
+    !isOnGroups &&
+    !isOnSettings &&
+    !showRailAutomationsPanel &&
+    !activityViewEnabled;
+  const workspaceHomeActive =
+    !showRailSpacesPanel &&
+    !isOnGroups &&
+    !isOnSettings &&
+    !showRailAutomationsPanel &&
+    !focusedRailProjectActive;
+  // The rail's top items, in the saved rail order (hidden ones drop out unless active).
   const railItemOrder = resolveTasksSurfaceSlot(
     normalizeRailItemOrder(appSettings.railItemOrder),
     tasksSurfaceEnabled,
@@ -8048,6 +7809,28 @@ export default function Sidebar() {
       tasksSurfaceEnabled,
     ),
   );
+  // The panel's Workspace rows. Order and visibility live in their own settings keys so a
+  // rollback to the legacy rail still reads the layout it wrote.
+  const workspaceSurfaceOrder = RAIL_WORKSPACE_SECTION_ON
+    ? (resolveTasksSurfaceSlot(
+        normalizeWorkspaceSectionOrder(appSettings.workspaceSectionOrder),
+        tasksSurfaceEnabled,
+      ) as WorkspaceSurfaceId[])
+    : [];
+  const hiddenWorkspaceSurfaces = new Set(
+    normalizeHiddenWorkspaceSurfaces(appSettings.hiddenWorkspaceSurfaces),
+  );
+  const workspaceSurfaceIds = RAIL_WORKSPACE_SECTION_ON
+    ? workspaceSectionForProject(
+        buildWorkspaceSectionOrder({
+          order: workspaceSurfaceOrder,
+          hidden: hiddenWorkspaceSurfaces,
+          activeSurface: activeWorkspaceSurface,
+          ...railAvailability,
+        }),
+        focusedRailProjectActive ? activeRailProjectId : null,
+      )
+    : [];
   const railItemLabel = (id: RailOrderableItemId): string => t(APP_RAIL_LABEL_KEYS[id]);
   const railItemFor = (id: RailOrderableItemId): AppRailItem => {
     const base = { id, glyphs: railItemGlyphs(id), label: railItemLabel(id) };
@@ -8055,10 +7838,19 @@ export default function Sidebar() {
       return {
         ...base,
         badge: null,
-        active: railActiveItem === id && activeRailShortcutKey === null,
+        active: RAIL_WORKSPACE_SECTION_ON
+          ? id === "home" && workspaceHomeActive
+          : railActiveItem === id && activeRailShortcutKey === null,
         onSelect: () => {
           // Home is the threads panel, so it keeps the Activity view the user chose;
-          // only the Spaces drill-in replaces it.
+          // only the Spaces drill-in replaces it. With the Workspace rail, Home is the
+          // global destination and the project icons switch between projects.
+          if (RAIL_WORKSPACE_SECTION_ON && id === "home") {
+            setActivityViewEnabledSmoothly(false);
+            selectRailPanelItem("home");
+            void handleCreateHomeChat();
+            return;
+          }
           if (id === "spaces") setActivityViewEnabledSmoothly(false);
           selectRailPanelItem(id);
           // Projects live next to the threads only: from another section, Home and
@@ -8075,42 +7867,123 @@ export default function Sidebar() {
         onSelect: () => openRailStudio?.(),
       };
     }
+    if (id === "skills") {
+      return {
+        ...base,
+        badge: null,
+        active: railActiveItem === "skills",
+        onSelect: () => {
+          if (!RAIL_WORKSPACE_SECTION_ON) selectRailRouteItem("skills");
+          void navigate({ to: "/skills" });
+        },
+      };
+    }
+    if (id === "plugins") {
+      return {
+        ...base,
+        badge: null,
+        active: railActiveItem === "plugins",
+        onSelect: () => {
+          if (!RAIL_WORKSPACE_SECTION_ON) selectRailRouteItem("plugins");
+          void navigate({ to: "/plugins" });
+        },
+      };
+    }
     const item = sidebarNavDescriptors[id];
     return {
       ...base,
       badge: item.badge,
       active: railSlotActiveItem === id,
       onSelect: () => {
-        selectRailRouteItem(id);
+        if (!RAIL_WORKSPACE_SECTION_ON) selectRailRouteItem(id);
         item.onClick();
       },
       onMouseEnter: item.onMouseEnter,
       onFocus: item.onFocus,
     };
   };
-  const railAvailability = { studioAvailable: openRailStudio !== null, inboxAvailable };
-  const railVisibleItemIds = buildRailItemOrder({
-    order: railItemOrder,
-    hidden: hiddenRailItems,
-    activeItem: railSlotActiveItem,
-    ...railAvailability,
-  });
-  const railItems: AppRailItem[] = railVisibleItemIds.map(railItemFor);
-  const searchPaletteNavigationActions: SidebarSearchAction[] = (
-    ["inbox", "kanban", "studio", "automations"] as const
-  )
-    .filter((id) => isRailItemAvailable(id, railAvailability))
-    .map((id) => {
-      const item = railItemFor(id);
+  // A project-scoped surface carries the project in the URL, so Inbox and Tasks show that
+  // project's work instead of the whole app.
+  const openProjectScopedSurface = (id: WorkspaceSurfaceId, projectId: ProjectId) => {
+    if (id === "inbox") {
+      void navigate({ to: "/inbox", search: { projectId } });
+      return;
+    }
+    if (id === "kanban" || appSettings.tasksViewMode === "kanban") {
+      void navigate({ to: "/kanban/$projectId", params: { projectId } });
+      return;
+    }
+    void navigate({ to: "/tasks", search: { projectId } });
+  };
+  // The Workspace section's rows reuse the panel's primary-action descriptor shape. Skills,
+  // Plugins, and Hubs have no `sidebarNavDescriptor`, so they mirror the rail's old entries.
+  const workspaceSurfaceDescriptor = (id: WorkspaceSurfaceId): SidebarNavItemDescriptor => {
+    if (id === "skills" || id === "plugins") {
       return {
-        id: `go-${id}`,
-        label: t("workspace:goTo", { value0: item.label }),
-        description: t("workspace:open2", { value0: item.label }),
-        keywords: [item.label, "go", "navigate"],
-        run: item.onSelect,
-        icon: item.glyphs.idle,
+        icon: railItemGlyphs(id).idle,
+        label: t(APP_RAIL_LABEL_KEYS[id]),
+        active: id === "skills" ? isOnSkills : isOnPlugins,
+        badge: null,
+        onClick: () => {
+          void navigate({ to: id === "skills" ? "/skills" : "/plugins" });
+        },
       };
-    });
+    }
+    if (id === "studio") {
+      return {
+        icon: railItemGlyphs("studio").idle,
+        label: t(APP_RAIL_LABEL_KEYS.studio),
+        active: isOnGroups,
+        badge: null,
+        onClick: () => openRailStudio?.(),
+      };
+    }
+    if (activeRailProjectId !== null && isProjectScopedWorkspaceSurface(id)) {
+      const descriptor = sidebarNavDescriptors[id];
+      return {
+        ...descriptor,
+        onClick: () => openProjectScopedSurface(id, activeRailProjectId),
+      };
+    }
+    return sidebarNavDescriptors[id];
+  };
+  const railVisibleItemIds: RailOrderableItemId[] = RAIL_WORKSPACE_SECTION_ON
+    ? railItemOrder.filter((id) => id === "home")
+    : buildRailItemOrder({
+        order: railItemOrder,
+        hidden: hiddenRailItems,
+        activeItem: railSlotActiveItem,
+        ...railAvailability,
+      });
+  const railItems: AppRailItem[] = railVisibleItemIds.map(railItemFor);
+  const searchNavigationActions = RAIL_WORKSPACE_SECTION_ON
+    ? workspaceSurfaceOrder
+        .filter((id) => isWorkspaceSurfaceAvailable(id, railAvailability))
+        .map((id) => {
+          const descriptor = workspaceSurfaceDescriptor(id);
+          return {
+            id: `go-${id}`,
+            label: descriptor.label,
+            icon: descriptor.icon,
+            run: descriptor.onClick,
+          };
+        })
+    : (["inbox", "kanban", "studio", "automations", "skills", "plugins"] as const)
+        .filter((id) => isRailItemAvailable(id, railAvailability))
+        .map((id) => {
+          const item = railItemFor(id);
+          return { id: `go-${id}`, label: item.label, icon: item.glyphs.idle, run: item.onSelect };
+        });
+  const searchPaletteNavigationActions: SidebarSearchAction[] = searchNavigationActions.map(
+    ({ id, label, icon, run }) => ({
+      id,
+      label: t("workspace:goTo", { value0: label }),
+      description: t("workspace:open2", { value0: label }),
+      keywords: [label, "go", "navigate"],
+      run,
+      icon,
+    }),
+  );
   if (projects.length > 0) {
     searchPaletteNavigationActions.push({
       id: "new-automation",
@@ -8146,11 +8019,12 @@ export default function Sidebar() {
     }
     const project = projectById.get(shortcut.projectId);
     if (!project) return [];
+    const projectLabel = resolveSidebarProjectRowLabel(project);
     return [
       {
         id: shortcut.key,
-        glyphs: railProjectGlyphs(project.cwd, project.appearance ?? null),
-        label: resolveSidebarProjectRowLabel(project),
+        glyphs: railProjectGlyphs(projectLabel, project.appearance ?? null),
+        label: projectLabel,
         badge: null,
         active: activeRailShortcutKey === shortcut.key,
         onSelect: () => {
@@ -8162,75 +8036,97 @@ export default function Sidebar() {
       },
     ];
   });
-  const railMoreMenu = (
-    <AppRailMoreMenu
-      spaces={[null, ...spaces.map((space) => space.id)].map((spaceId) => ({
-        key: railSpaceShortcutKey(spaceId),
-        label: spaceDisplayName(spaceId, spaces, voidSpace, t),
-      }))}
-      projects={allStandardProjectsBase.map((project) => ({
-        key: railProjectShortcutKey(project.id),
+  // The Workspace rail's project list: every ordinary project gets its own icon, like a
+  // workspace switcher. Selecting one opens that project's panel; the global route
+  // destinations live in the panel's Workspace section on Home instead.
+  const railWorkspaceProjectItems: AppRailItem[] = RAIL_WORKSPACE_SECTION_ON
+    ? allStandardProjectsBase.map((project) => ({
+        id: railProjectShortcutKey(project.id),
+        glyphs: railProjectGlyphs(
+          resolveSidebarProjectRowLabel(project),
+          project.appearance ?? null,
+        ),
         label: resolveSidebarProjectRowLabel(project),
-      }))}
-      pinnedKeys={new Set(railShortcuts.map((shortcut) => shortcut.key))}
-      onToggleShortcut={(key) =>
-        updateSettings({
-          railShortcuts: toggleRailShortcutKey(appSettings.railShortcuts, key),
-        })
-      }
-      onOpenStudio={openRailStudio}
-      onCustomize={() => setIsCustomizingNav(true)}
-      // "…" stands for Groups while it is open, unless Groups has its own rail button.
-      active={railActiveItem === "studio" && !railVisibleItemIds.includes("studio")}
-    />
-  );
-  // Customize rows: the rail popover lists the rail's own items (Groups only while its
-  // section is enabled, Inbox only where it ships), then its Space/project shortcuts.
-  const railCustomizeItems: SidebarCustomizeItem[] = railItemOrder
-    .filter((id) => isRailItemAvailable(id, railAvailability))
-    .map((id) => ({
-      id,
-      icon: railItemGlyphs(id).idle,
-      label: railItemLabel(id),
-      visible: !hiddenRailItems.has(id),
-      locked: !railItemCanHide(id),
-    }));
-  const handleRailItemReorder = (activeId: string, overId: string) => {
-    // Same rule as the nav: an unshipped item (Inbox on Stable) stays out of the saved order.
-    // Groups keeps its slot, since it is only switched off, not missing from the build.
-    const order = railItemOrder.filter((id) => id !== "inbox" || inboxAvailable);
-    const fromIndex = order.indexOf(activeId as RailOrderableItemId);
-    const toIndex = order.indexOf(overId as RailOrderableItemId);
-    if (fromIndex < 0 || toIndex < 0) return;
-    updateSettings({ railItemOrder: arrayMove(order, fromIndex, toIndex) });
-  };
-  const handleRailItemVisibleChange = (id: string, visible: boolean) => {
-    // Ids come from the rail customize rows, which list RailOrderableItemIds only.
-    const railId = id as RailOrderableItemId;
-    const hidden = [...hiddenRailItems].filter((entry) => entry !== railId);
-    updateSettings({ hiddenRailItems: visible ? hidden : [...hidden, railId] });
-  };
-  const railShortcutCustomizeItems: SidebarCustomizeItem[] = railShortcutItems.map((item) => ({
-    id: item.id,
-    icon: item.glyphs.idle,
-    label: item.label,
-    visible: true,
-  }));
-  const handleRailShortcutReorder = (activeKey: string, overKey: string) => {
-    const keys = [...appSettings.railShortcuts];
-    const fromIndex = keys.indexOf(activeKey);
-    const toIndex = keys.indexOf(overKey);
-    if (fromIndex < 0 || toIndex < 0) return;
-    updateSettings({ railShortcuts: arrayMove(keys, fromIndex, toIndex) });
-  };
-  // Unchecking a shortcut removes it from the rail; the "…" menu adds it back.
-  const handleRailShortcutVisibleChange = (key: string, visible: boolean) => {
-    if (visible) return;
-    updateSettings({ railShortcuts: toggleRailShortcutKey(appSettings.railShortcuts, key) });
-  };
-  // The rail owns the route destinations, so the panel keeps only "New thread": always
-  // there, since the rail's Customize has no New thread row to bring it back.
+        badge: isSidebarProjectRunning(project.id)
+          ? { text: "", accessibleLabel: t("chat:runStatus_running") }
+          : null,
+        // The panel stays the normal Projects view; the focused project row is the
+        // selected one, so switching projects never replaces the sidebar with a drill-in.
+        active: showRailSpacesPanel
+          ? railSpacesProjectId === project.id
+          : workspaceProjectRailActive && activeRailProjectId === project.id,
+        onSelect: () => {
+          setProjectExpanded(project.id, true);
+          setActivityViewEnabledSmoothly(false);
+          selectRailPanelItem("home");
+          closeRailSpacesProject();
+          // A switcher selects the project's own thread, so the panel and the open
+          // thread never disagree after switching from another surface.
+          handleOpenProjectFromSearch(project.id);
+        },
+      }))
+    : [];
+  // The panel's Workspace rows: the rail keeps Home/Spaces, and every route destination
+  // lives here. Hidden while the Spaces drill-in and the Activity view own the panel.
+  const workspaceSection =
+    RAIL_WORKSPACE_SECTION_ON &&
+    !activityViewEnabled &&
+    !showRailSpacesPanel &&
+    !isOnGroups &&
+    workspaceSurfaceIds.length > 0 ? (
+      <SidebarGroup className="px-1.5 pt-1 pb-1.5">
+        <div className={cn(SIDEBAR_SECTION_LABEL_CLASS_NAME, "ps-2 pt-2.5 pb-1")}>
+          {t("workspace:sections_workspace")}
+        </div>
+        <SidebarMenu className="gap-0.5">
+          {workspaceSurfaceIds.map((id) => {
+            const item = workspaceSurfaceDescriptor(id);
+            return (
+              <SidebarPrimaryAction
+                key={id}
+                tourAnchor={id}
+                {...(id === "tasks"
+                  ? {
+                      coachmark: {
+                        ...TASKS_COACHMARK,
+                        title: t(TASKS_COACHMARK.titleKey),
+                        description: t(TASKS_COACHMARK.descriptionKey),
+                      },
+                    }
+                  : {})}
+                icon={item.icon}
+                {...(item.iconClassName ? { iconClassName: item.iconClassName } : {})}
+                label={item.label}
+                active={item.active}
+                badge={item.badge}
+                onClick={item.onClick}
+                {...(item.onMouseEnter ? { onMouseEnter: item.onMouseEnter } : {})}
+                {...(item.onFocus ? { onFocus: item.onFocus } : {})}
+              />
+            );
+          })}
+        </SidebarMenu>
+      </SidebarGroup>
+    ) : null;
+  // The panel's primary slot keeps only "New thread": the rail owns the route destinations
+  // (or, with the Workspace section on, those rows live in the section below).
   const panelSidebarNavIds: readonly SidebarNavItemId[] = ["newThread"];
+  const projectPickerEntries = useMemo(
+    () =>
+      allStandardProjectsBase.map((project) => ({
+        id: project.id,
+        label: resolveSidebarProjectRowLabel(project),
+        icon: (
+          <ProjectSidebarIcon
+            cwd={project.cwd}
+            expanded={false}
+            appearance={project.appearance ?? null}
+            glyphClassName="size-4"
+          />
+        ),
+      })),
+    [allStandardProjectsBase],
+  );
   // Switching Home/Spaces or the Spaces level replays the surface enter animation.
   const sidebarSurfaceKey = showRailSpacesPanel
     ? `spaces:${railSpacesProject?.id ?? ""}`
@@ -8285,17 +8181,20 @@ export default function Sidebar() {
 
   const appRailProps = {
     items: railItems,
-    shortcuts: railShortcutItems,
-    moreSlot: railMoreMenu,
+    shortcuts: RAIL_WORKSPACE_SECTION_ON ? railWorkspaceProjectItems : railShortcutItems,
     bottomItems: [],
     bottomSlot: (
       <>
-        <AppRailUsage
-          deferUsage={!projectRunDiscoveryReady}
-          onOpenUsageSettings={() => {
-            void navigate({ to: "/settings", search: { section: "usage", computer: "local" } });
-          }}
-        />
+        {RAIL_WORKSPACE_SECTION_ON ? (
+          <SidebarIconButton
+            icon={AddPlusIcon}
+            label={t("workspace:sections_addProject")}
+            tooltip={t("workspace:sections_addProject")}
+            tooltipSide="right"
+            className={appRailButtonClassName(false)}
+            onClick={handleStartAddProject}
+          />
+        ) : null}
         <SidebarHelpMenu inRail {...sidebarHelpMenuProps} />
         {showDesktopUpdateButton && desktopUpdateState ? (
           <DesktopUpdateRailButton
@@ -8304,57 +8203,38 @@ export default function Sidebar() {
             onClick={handleDesktopUpdateButtonClick}
           />
         ) : null}
-        <AccountFooterControl />
+        <SidebarIconButton
+          icon={SettingsIcon}
+          label="Settings"
+          tooltip="Settings"
+          className={appRailButtonClassName(false)}
+          onClick={() => openSettings()}
+        />
       </>
     ),
-    onContextMenu: handleNavContextMenu,
   };
 
   return (
     <>
       {isMobile ? null : <AppRailPortal {...appRailProps} />}
-      {railCustomizeAnchor ? (
-        <Popover
-          open={isCustomizingNav}
-          onOpenChange={(open) => {
-            if (!open) setIsCustomizingNav(false);
-          }}
-        >
-          <PopoverPopup
-            anchor={railCustomizeAnchor}
-            side="right"
-            align="start"
-            sideOffset={8}
-            alignOffset={8}
-            className="w-64 [&_[data-slot=popover-viewport]]:p-1.5"
-          >
-            <SidebarCustomizeHeader onDone={() => setIsCustomizingNav(false)} />
-            <SidebarCustomizeList
-              items={railCustomizeItems}
-              onReorder={handleRailItemReorder}
-              onVisibleChange={handleRailItemVisibleChange}
-            />
-            {railShortcutCustomizeItems.length > 0 ? (
-              <>
-                <div className={cn(SIDEBAR_SECTION_LABEL_CLASS_NAME, "ps-2 pt-2.5 pb-1")}>
-                  {t("workspace:shortcuts")}
-                </div>
-                <SidebarCustomizeList
-                  items={railShortcutCustomizeItems}
-                  onReorder={handleRailShortcutReorder}
-                  onVisibleChange={handleRailShortcutVisibleChange}
-                />
-              </>
-            ) : null}
-          </PopoverPopup>
-        </Popover>
-      ) : null}
       {/* Phones show the sidebar as a sheet over the shell, so the rail rides inside it,
           beside the panel. On desktop both wrappers vanish (`contents`) and the rail is
           portaled into the shell instead. */}
+      {isMobile || !panelOpen ? null : (
+        // The panel's window-chrome row: drag region, sidebar toggle, and route arrows.
+        // It sits above the scrolling content so it never scrolls away.
+        <div
+          className={cn(
+            "app-top-bar drag-region flex h-11 shrink-0 items-center px-4",
+            panelChromeGutterClassName,
+          )}
+        >
+          <SidebarLeadingControlsSlot />
+        </div>
+      )}
       <div className={isMobile ? "flex min-h-0 flex-1" : "contents"}>
         {isMobile ? (
-          <div ref={setMobileRailElement} className="flex shrink-0">
+          <div className="flex shrink-0">
             <AppRail {...appRailProps} />
           </div>
         ) : null}
@@ -8394,14 +8274,12 @@ export default function Sidebar() {
                   accountsNeedingSignIn={settingsAccountSummary?.needingSignIn}
                   searchContext={{ accounts: settingsAccountSummary?.searchAccounts }}
                   onSelectSection={(section, options) => {
-                    void navigate({
-                      to: "/settings",
-                      search: (previous) => ({
-                        ...(workspaceSurfaceHref === null
-                          ? previous
-                          : { computer: settingsSectionSearch.environment }),
-                        ...settingsPageSearch(section, options?.target),
-                      }),
+                    openSettings({
+                      section,
+                      target: options?.target,
+                      ...(workspaceSurfaceHref === null
+                        ? {}
+                        : { computer: settingsSectionSearch.environment as string }),
                     });
                   }}
                 />
@@ -8416,9 +8294,9 @@ export default function Sidebar() {
             ) : (
               <>
                 <div
-                  // The panel has no header above it, so the title row gets breathing room from
-                  // the panel's top edge. pt-1.5 puts the title's cap height as far from the top
-                  // edge as its first letter is from the side.
+                  // The chrome header above holds the sidebar toggle and route arrows; the
+                  // title row gets breathing room below it. pt-1.5 puts the title's cap
+                  // height as far from the row's top edge as its first letter is from the side.
                   className="flex items-center gap-1 pt-1.5 pb-1 pr-2.5 pl-1.5"
                 >
                   <SidebarSurfacePicker
@@ -8426,6 +8304,29 @@ export default function Sidebar() {
                     activeView={isOnGroups ? "groups" : "threads"}
                     onSelectView={handleSidebarViewChange}
                     onPrewarmView={prewarmSidebarViewTarget}
+                    switcher={
+                      RAIL_WORKSPACE_SECTION_ON && !isOnGroups
+                        ? {
+                            label: t("workspace:editor_switchProject"),
+                            entries: projectPickerEntries,
+                            activeId: activeRailProjectId,
+                            onSelect: (projectId) => {
+                              // Same target as the rail's project icon: the panel stays
+                              // the normal Projects view and the project's latest
+                              // thread opens.
+                              setActivityViewEnabledSmoothly(false);
+                              selectRailPanelItem("home");
+                              closeRailSpacesProject();
+                              if (projectId === null) {
+                                void handleCreateHomeChat();
+                                return;
+                              }
+                              setProjectExpanded(projectId, true);
+                              handleOpenProjectFromSearch(projectId);
+                            },
+                          }
+                        : undefined
+                    }
                   />
                   <div className="ml-auto flex items-center gap-1.5">
                     <SidebarIconButton
@@ -8459,10 +8360,7 @@ export default function Sidebar() {
                 <div key={sidebarSurfaceKey} className="sidebar-surface-enter">
                   {/* Primary sidebar actions stay limited to features we currently ship. */}
                   {!isOnGroups ? (
-                    <SidebarGroup
-                      className="px-1.5 pt-1 pb-1.5"
-                      onContextMenu={handleNavContextMenu}
-                    >
+                    <SidebarGroup className="px-1.5 pt-1 pb-1.5">
                       <SidebarMenu className="gap-0.5">
                         {panelSidebarNavIds.map((id) => {
                           const item = sidebarNavDescriptors[id];
@@ -8493,6 +8391,7 @@ export default function Sidebar() {
                       </SidebarMenu>
                     </SidebarGroup>
                   ) : null}
+                  {workspaceSection}
 
                   {isOnGroups ? (
                     <SidebarGroupsSurface
@@ -8561,6 +8460,58 @@ export default function Sidebar() {
                     </SidebarGroup>
                   ) : showRailSpacesPanel ? (
                     renderRailSpacesPanel()
+                  ) : railProjectPanelActive &&
+                    focusedRailProject &&
+                    focusedRailProjectSidebarData ? (
+                    // The rail already picks the project, so the panel is just that
+                    // project's threads — no Projects list and no folder header. The
+                    // Threads label names them the way the Workspace section above
+                    // names the route rows, and its trailing "+" starts a chat here.
+                    <SidebarGroup className="px-1.5 py-1.5">
+                      <SidebarSectionLabel
+                        label={t("workspace:sections_threads")}
+                        className="mt-1.5"
+                        action={
+                          <SidebarIconButton
+                            icon={AddPlusIcon}
+                            label={t("workspace:createNewThreadIn", {
+                              value0: resolveSidebarProjectRowLabel(focusedRailProject),
+                            })}
+                            tooltip={
+                              newThreadShortcutLabel
+                                ? t("workspace:newThread", {
+                                    value0: String(newThreadShortcutLabel),
+                                  })
+                                : t("chat:sections_newThread")
+                            }
+                            tooltipSide="top"
+                            onClick={() => {
+                              void handleNewThread(focusedRailProject.id);
+                            }}
+                          />
+                        }
+                      />
+                      <SidebarMenu>
+                        <SidebarMenuItem>
+                          <SidebarMenuSub
+                            className={cn(
+                              "mx-0 my-0 w-full translate-x-0 border-l-0 px-0 py-0",
+                              SIDEBAR_NESTED_LIST_GAP_CLASS_NAME,
+                            )}
+                          >
+                            {renderProjectThreadList(
+                              focusedRailProject,
+                              focusedRailProjectSidebarData,
+                            )}
+                          </SidebarMenuSub>
+                        </SidebarMenuItem>
+                      </SidebarMenu>
+                      {focusedRailProjectSidebarData.visibleEntries.length === 0 ? (
+                        <div className={SIDEBAR_EMPTY_STATE_CLASS_NAME}>
+                          {t("workspace:noThreadsYet")}
+                        </div>
+                      ) : null}
+                    </SidebarGroup>
                   ) : (
                     <SidebarGroup className="px-1.5 py-1.5">
                       <SpaceSwitcher
@@ -8583,112 +8534,9 @@ export default function Sidebar() {
                         jumpShortcutLabelForTab={jumpShortcutLabelForSpaceTab}
                       />
                       {renderPinnedThreadsSection()}
-                      {renderListSectionHeader(
-                        t("workspace:sections_projects"),
-                        <>
-                          {workspaceProjects.length > 0 ? (
-                            <SidebarIconButton
-                              icon={allProjectsExpanded ? CollapseAllIcon : ExpandAllIcon}
-                              label={
-                                allProjectsExpanded
-                                  ? focusedProjectId
-                                    ? t("workspace:collapseAllProjectsExceptTheActiveProject")
-                                    : t("workspace:collapse_collapseAllProjects")
-                                  : t("workspace:collapse_expandAllProjects")
-                              }
-                              className="disabled:cursor-default disabled:opacity-45"
-                              onClick={handleToggleProjects}
-                              tooltip={
-                                allProjectsExpanded
-                                  ? focusedProjectId
-                                    ? t("workspace:collapseAllProjectsExceptTheActiveChatSProject")
-                                    : t("workspace:collapse_collapseAllProjects")
-                                  : t("workspace:collapse_expandAllProjects")
-                              }
-                              tooltipSide="bottom"
-                            />
-                          ) : null}
-                          <ProjectSortMenu
-                            projectSortOrder={appSettings.sidebarProjectSortOrder}
-                            onProjectSortOrderChange={(sortOrder) => {
-                              updateSettings({ sidebarProjectSortOrder: sortOrder });
-                            }}
-                            {...threadSortMenuProps}
-                          />
-                          <SidebarIconButton
-                            icon={AddPlusIcon}
-                            label={t("workspace:sections_addProject")}
-                            onClick={handleStartAddProject}
-                            tooltip={t("workspace:sections_addProject")}
-                            tooltipSide="right"
-                          />
-                        </>,
-                      )}
-
-                      {isManualProjectSorting ? (
-                        <DndContext
-                          sensors={projectDnDSensors}
-                          collisionDetection={projectCollisionDetection}
-                          modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
-                          onDragStart={handleProjectDragStart}
-                          onDragEnd={handleProjectDragEnd}
-                          onDragCancel={handleProjectDragCancel}
-                        >
-                          <SidebarMenu data-testid="workspace-project-list" className="gap-3">
-                            <SortableContext
-                              items={workspaceProjects.map((entry) => entry.key)}
-                              strategy={verticalListSortingStrategy}
-                            >
-                              {workspaceProjects.map((entry) => (
-                                <SortableProjectItem key={entry.key} projectId={entry.key}>
-                                  {(dragHandleProps) =>
-                                    renderWorkspaceProject(entry, dragHandleProps)
-                                  }
-                                </SortableProjectItem>
-                              ))}
-                            </SortableContext>
-                          </SidebarMenu>
-                        </DndContext>
-                      ) : (
-                        <SidebarMenu
-                          data-testid="workspace-project-list"
-                          ref={attachProjectListAutoAnimateRef}
-                          className="gap-3"
-                        >
-                          {workspaceProjects.map((entry) => (
-                            <SidebarMenuItem key={entry.key} className="rounded-md">
-                              {renderWorkspaceProject(entry, null)}
-                            </SidebarMenuItem>
-                          ))}
-                        </SidebarMenu>
-                      )}
-
-                      {projectEmptyState === "loading" && (
-                        <div
-                          className="space-y-2 px-2 pt-4"
-                          aria-live="polite"
-                          aria-label={t("workspace:emptyStates_loadingProjectsAriaLabel")}
-                        >
-                          <div className="text-center text-ui text-muted-foreground">
-                            {t("workspace:emptyStates_loadingProjects")}
-                          </div>
-                          <div className="mx-auto grid w-full max-w-42 gap-1.5 opacity-70">
-                            <div className="h-2 rounded-full bg-muted/55 animate-pulse" />
-                            <div className="mx-auto h-2 w-4/5 rounded-full bg-muted/40 animate-pulse" />
-                            <div className="mx-auto h-2 w-3/5 rounded-full bg-muted/30 animate-pulse" />
-                          </div>
-                        </div>
-                      )}
-
-                      {projectEmptyState === "empty" && (
-                        <SpaceEmptyState
-                          space={activeSpace}
-                          hasProjectsElsewhere={allStandardProjectsBase.length > 0}
-                          onMoveProjects={() => {
-                            if (activeSpace) openSpaceProjectPicker(activeSpace.id);
-                          }}
-                        />
-                      )}
+                      {/* Home lists chats only: projects stay in the rail, the Spaces
+                          panel, and the Activity view, so this panel keeps its Space
+                          switcher, its pinned chats, and the Chats section below. */}
                     </SidebarGroup>
                   )}
                 </div>
@@ -8698,6 +8546,7 @@ export default function Sidebar() {
             !isOnGroups &&
             !activityViewEnabled &&
             !showRailSpacesPanel &&
+            !railProjectPanelActive &&
             !showRailAutomationsPanel &&
             snoozedSidebarThreads.length > 0 ? (
               <SidebarGroup className="px-1.5 pt-1 pb-2">
@@ -8712,8 +8561,10 @@ export default function Sidebar() {
             !isOnGroups &&
             !activityViewEnabled &&
             !showRailSpacesPanel &&
+            !railProjectPanelActive &&
             !showRailAutomationsPanel &&
-            chatsSectionVisible ? (
+            chatsSectionVisible &&
+            mergedChatRows.length > 0 ? (
               // sidebar-surface-enter: mounts on the Groups -> Projects switch, so it
               // animates in step with the keyed surface wrapper above.
               <SidebarGroup className="sidebar-surface-enter px-1.5 pt-1 pb-2">
@@ -8770,29 +8621,23 @@ export default function Sidebar() {
                       <SidebarMenu
                         className={cn("gap-1", disclosureContentClassName(chatSectionExpanded))}
                       >
-                        {mergedChatRows.length > 0 ? (
-                          renderedChatEntries.map((entry) =>
-                            entry.row.workspaceEntry.session ? (
-                              <SidebarMenuItem key={entry.rowId}>
-                                <WorkspaceThreadRow
-                                  entry={entry.row.workspaceEntry}
-                                  threadJumpLabel={
-                                    visibleThreadJumpLabelByKey.get(entry.rowId) ?? null
-                                  }
-                                  topLevel
-                                  renderHoverCard={renderRemoteThreadHoverCard(
-                                    entry.row.workspaceEntry,
-                                  )}
-                                />
-                              </SidebarMenuItem>
-                            ) : (
-                              renderThreadRow(entry.row.thread, visibleChatThreadIds, true)
-                            ),
-                          )
-                        ) : (
-                          <div className="px-2 py-2 text-ui text-[var(--color-text-foreground-tertiary)]">
-                            {t("workspace:emptyStates_noChats")}
-                          </div>
+                        {renderedChatEntries.map((entry) =>
+                          entry.row.workspaceEntry.session ? (
+                            <SidebarMenuItem key={entry.rowId}>
+                              <WorkspaceThreadRow
+                                entry={entry.row.workspaceEntry}
+                                threadJumpLabel={
+                                  visibleThreadJumpLabelByKey.get(entry.rowId) ?? null
+                                }
+                                topLevel
+                                renderHoverCard={renderRemoteThreadHoverCard(
+                                  entry.row.workspaceEntry,
+                                )}
+                              />
+                            </SidebarMenuItem>
+                          ) : (
+                            renderThreadRow(entry.row.thread, visibleChatThreadIds, true)
+                          ),
                         )}
                         {canShowMoreChatThreads || canShowLessChatThreads ? (
                           <SidebarMenuItem className="w-full">
@@ -8843,9 +8688,16 @@ export default function Sidebar() {
           </SidebarContent>
 
           <SidebarFooter
-            // Help and the update button live in the rail; the footer only carries debug tools.
+            // Help and the update button live in the rail; the footer carries the usage rings
+            // and the debug tools.
             className="gap-2 border-sidebar-border border-t-0 p-2 pt-0 font-system-ui"
           >
+            <AppRailUsage
+              deferUsage={!projectRunDiscoveryReady}
+              onOpenUsageSettings={() => {
+                openSettings({ section: "usage", computer: "local" });
+              }}
+            />
             <SidebarMenu>
               <SidebarMenuItem>
                 <div className="flex flex-col gap-1">
@@ -9133,38 +8985,6 @@ export default function Sidebar() {
         </Menu>
       ) : null}
 
-      {navCustomizeMenuPosition && navCustomizeMenuAnchor ? (
-        <Menu
-          open
-          onOpenChange={(open) => {
-            if (!open) {
-              setNavCustomizeMenuPosition(null);
-            }
-          }}
-        >
-          <ComposerPickerMenuPopup
-            anchor={navCustomizeMenuAnchor}
-            align="start"
-            side="bottom"
-            sideOffset={0}
-            className={SIDEBAR_CONTEXT_MENU_PANEL_CLASS_NAME}
-          >
-            <MenuGroup>
-              <MenuItem
-                className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME}
-                onClick={() => {
-                  setNavCustomizeMenuPosition(null);
-                  setIsCustomizingNav(true);
-                }}
-              >
-                <SidebarContextMenuIcon icon={CustomizeIcon} />
-                <span>{t("workspace:customize")}</span>
-              </MenuItem>
-            </MenuGroup>
-          </ComposerPickerMenuPopup>
-        </Menu>
-      ) : null}
-
       <Dialog
         open={projectRunDialogProjectId !== null}
         onOpenChange={(open) => {
@@ -9378,21 +9198,15 @@ export default function Sidebar() {
           onAddProjectPath={addProjectFromPath}
           homeDir={homeDir}
           onOpenSettings={(section, options) => {
-            void navigate({
-              to: "/settings",
-              search: (previous) => ({
-                ...previous,
-                ...(section === "usage" ? { computer: "local" } : {}),
-                ...settingsPageSearch(section, options?.target),
-              }),
+            openSettings({
+              section,
+              target: options?.target,
+              ...(section === "usage" ? { computer: "local" } : {}),
             });
           }}
           onOpenFeedback={() => openFeedbackDialog()}
           onOpenUsageSettings={() => {
-            void navigate({
-              to: "/settings",
-              search: { section: "usage", computer: "local" },
-            });
+            openSettings({ section: "usage", computer: "local" });
           }}
           onOpenProject={(projectId, host, session) => {
             if (!host) {
@@ -9502,8 +9316,7 @@ function SidebarSearchPaletteController(props: {
     [props.projects, remoteSearch.projects],
   );
   const selectAllThreads = useMemo(() => createAllThreadsSelector(), []);
-  // Search keeps automation-run threads as an intent-driven escape hatch, while
-  // structurally nested side chats stay out of standalone thread results.
+  // Search keeps automation-run threads as an intent-driven escape hatch.
   const selectSidebarDisplayThreads = useMemo(
     () => createSidebarDisplayThreadsSelector({ includeSnoozed: true }),
     [],

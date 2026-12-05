@@ -9,11 +9,8 @@ import {
   type OrchestrationCommand,
   type OrchestrationThreadPullRequest,
   type OrchestrationThreadShell,
-} from "@synara/contracts";
-import {
-  findPullRequestLink,
-  isPullRequestLinkVisible,
-} from "@synara/shared/threadPullRequestLinks";
+} from "@fhra/contracts";
+import { findPullRequestLink, isPullRequestLinkVisible } from "@fhra/shared/threadPullRequestLinks";
 import { Effect } from "effect";
 
 export function pullRequestFromGitActionResult(

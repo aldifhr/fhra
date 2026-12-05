@@ -6,8 +6,8 @@ import {
   EventId,
   ProjectId,
   ThreadId,
-} from "@synara/contracts";
-import type { OrchestrationReadModel } from "@synara/contracts";
+} from "@fhra/contracts";
+import type { OrchestrationReadModel } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
 
@@ -76,7 +76,7 @@ async function createThreadReadModel(now: string): Promise<OrchestrationReadMode
         subagentNickname: null,
         subagentRole: null,
         forkSourceThreadId: null,
-        sidechatSourceThreadId: null,
+
         handoff: null,
         createdAt: now,
         updatedAt: now,

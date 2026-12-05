@@ -6,7 +6,7 @@ import {
   ProjectId,
   type ProviderInstanceId,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it, vi } from "@effect/vitest";
 import { Effect, FileSystem, Option, Path } from "effect";
@@ -52,7 +52,7 @@ function makeCodexThread(): OrchestrationThread {
     subagentNickname: null,
     subagentRole: null,
     forkSourceThreadId: null,
-    sidechatSourceThreadId: null,
+
     lastKnownPr: null,
     latestTurn: null,
     createdAt: importedAt,

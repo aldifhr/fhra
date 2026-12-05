@@ -3,14 +3,8 @@
 // Layer: Route UI logic helpers.
 // Exports: thread title fallback, deep-link bootstrap replay handling, and panel toggle helpers.
 
-import type {
-  ProjectId,
-  ThreadEnvironmentMode,
-  ThreadId,
-  ThreadSidechatContext,
-  TurnId,
-} from "@synara/contracts";
-import { resolveThreadWorkspaceCwd } from "@synara/shared/threadEnvironment";
+import type { ProjectId, ThreadEnvironmentMode, ThreadId, TurnId } from "@fhra/contracts";
+import { resolveThreadWorkspaceCwd } from "@fhra/shared/threadEnvironment";
 
 import type { ChatRightPanel, DiffRouteSearch } from "../diffRouteSearch";
 
@@ -176,36 +170,13 @@ export function resolveToggledChatPanelPatch(
   };
 }
 
-// Closing a sidechat is a return-to-source action; generic pane closes can still fall back normally.
 export function resolveSplitPaneCloseDecision(input: {
   splitViewId: string;
   sourceThreadId: ThreadId;
   closingThreadId: ThreadId | null | undefined;
-  closingSidechatSourceThreadId: ThreadId | null | undefined;
-  closingSidechatContext?: ThreadSidechatContext | null | undefined;
   nextFocusedThreadId: ThreadId | null | undefined;
   nextLeafCount: number;
 }): SplitPaneCloseDecision {
-  if (input.closingSidechatSourceThreadId) {
-    return {
-      kind: "single-thread",
-      threadId: input.closingSidechatSourceThreadId,
-      splitViewIdToRemove: input.splitViewId,
-    };
-  }
-
-  if (
-    input.closingSidechatContext &&
-    input.closingThreadId &&
-    input.closingThreadId !== input.sourceThreadId
-  ) {
-    return {
-      kind: "single-thread",
-      threadId: input.sourceThreadId,
-      splitViewIdToRemove: input.splitViewId,
-    };
-  }
-
   if (input.nextFocusedThreadId) {
     if (input.nextLeafCount <= 1) {
       return {

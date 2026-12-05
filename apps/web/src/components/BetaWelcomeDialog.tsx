@@ -1,5 +1,5 @@
 // FILE: BetaWelcomeDialog.tsx
-// Purpose: First-launch welcome on Synara Beta — what beta is, that stable stays
+// Purpose: First-launch welcome on Fhra Beta — what beta is, that stable stays
 //          untouched, the diagnostics disclosure, and the stable→beta import
 //          result. The first-run tour waits for this sheet and is skipped when
 //          data was imported.
@@ -20,7 +20,7 @@ import { cn } from "../lib/utils";
 import { AnnouncementSheet } from "./AnnouncementSheet";
 import { useTranslation } from "~/i18n";
 
-const BETA_WELCOME_STORAGE_KEY = "synara:beta-welcome:v1";
+const BETA_WELCOME_STORAGE_KEY = "fhra:beta-welcome:v1";
 
 const BetaWelcomeStorageSchema = Schema.Struct({
   acknowledged: Schema.Boolean,
@@ -30,12 +30,12 @@ type BetaWelcomeStorage = typeof BetaWelcomeStorageSchema.Type;
 const INITIAL_STORAGE: BetaWelcomeStorage = { acknowledged: false };
 
 const WELCOME_POINTS = [
-  { icon: "shield-check", text: "Synara stays separate and untouched." },
+  { icon: "shield-check", text: "Fhra stays separate and untouched." },
   {
     icon: "heart",
     text: "Beta shares crash reports, app errors, and anonymous usage counts. Crash reports may include private information.",
   },
-  { icon: "arrow-left-circle", text: "Switch back to Synara any time in Settings." },
+  { icon: "arrow-left-circle", text: "Switch back to Fhra any time in Settings." },
 ] as const;
 
 export function BetaWelcomeDialog() {
@@ -104,7 +104,7 @@ export function BetaWelcomeDialog() {
     imported === true
       ? {
           icon: "circle-check",
-          text: "Your chats and settings came over from Synara.",
+          text: "Your chats and settings came over from Fhra.",
           className: "bg-[color-mix(in_srgb,var(--beta-accent)_12%,transparent)] text-foreground",
           iconClassName: "text-[var(--beta-accent)]",
         }
@@ -112,7 +112,7 @@ export function BetaWelcomeDialog() {
         ? importFailed
           ? {
               icon: "exclamation-circle",
-              text: "Your Synara data couldn't be copied, so you're starting fresh.",
+              text: "Your Fhra data couldn't be copied, so you're starting fresh.",
               className:
                 "bg-[color-mix(in_srgb,var(--destructive)_12%,transparent)] text-foreground",
               iconClassName: "text-destructive",
@@ -131,8 +131,8 @@ export function BetaWelcomeDialog() {
       open={open && !storage.acknowledged}
       waitForOnboarding={false}
       hero={<img src="/app-icons/beta.png" alt="" className="size-16 rounded-2xl" />}
-      title={t("common:welcomeToSynaraBeta")}
-      description={t("common:newFeaturesLandHereFirstBeforeTheyReachSynara")}
+      title={t("common:welcomeToFhraBeta")}
+      description={t("common:newFeaturesLandHereFirstBeforeTheyReachFhra")}
       details={
         <div className="flex flex-col gap-4 pt-4">
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">

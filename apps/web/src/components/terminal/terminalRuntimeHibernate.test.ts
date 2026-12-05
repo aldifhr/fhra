@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TerminalEvent, TerminalSessionSnapshot } from "@synara/contracts";
+import type { TerminalEvent, TerminalSessionSnapshot } from "@fhra/contracts";
 
 const hoisted = vi.hoisted(() => {
   const terminals: Array<{

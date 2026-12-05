@@ -2,8 +2,8 @@ import { FEATURE_TOUR_STORAGE_KEY } from "../featureTour/store";
 import {
   buildStalePendingRequestFailureDetail,
   pendingRequestInstanceKey,
-} from "@synara/shared/threadSummary";
-import { applyServerSettingsPatch } from "@synara/shared/serverSettings";
+} from "@fhra/shared/threadSummary";
+import { applyServerSettingsPatch } from "@fhra/shared/serverSettings";
 // Production CSS is part of the behavior under test because row height depends on it.
 import "../index.css";
 
@@ -36,11 +36,11 @@ import {
   type WsWelcomePayload,
   WS_METHODS,
   OrchestrationSessionStatus,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   ATTACHMENT_CANCEL_ROUTE_PATH,
   ATTACHMENT_UPLOAD_ROUTE_PATH,
-} from "@synara/shared/binaryTransfer";
+} from "@fhra/shared/binaryTransfer";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { HttpResponse, http, ws } from "msw";
@@ -68,6 +68,7 @@ import {
 import { useGroupPanelClosedStore } from "../groupPanelClosedStore";
 import { useLatestProjectStore } from "../latestProjectStore";
 import { useProjectEnvironmentStore } from "../projectEnvironmentStore";
+import { useSettingsDialogStore } from "../settingsDialogStore";
 import {
   INLINE_TERMINAL_CONTEXT_PLACEHOLDER,
   type TerminalContextDraft,
@@ -800,7 +801,7 @@ function withStudioProject(snapshot: OrchestrationReadModel): OrchestrationReadM
         id: STUDIO_PROJECT_ID,
         kind: "studio",
         title: "Studio",
-        workspaceRoot: "/Users/tester/Documents/Synara/Studio",
+        workspaceRoot: "/Users/tester/Documents/Fhra/Studio",
         defaultModelSelection: {
           provider: "codex",
           model: "gpt-5",
@@ -830,6 +831,10 @@ function createCoordinatorOverview(
       workerRouting: {
         modelSelection: { provider: "claudeAgent", model: "claude-opus-4-5" },
         providerOptions: { claudeAgent: { enableArtifacts: true } },
+        roles: [
+          { id: "cto", label: "CTO", kind: "coordinator", brief: "Routes work." },
+          { id: "designer", label: "Designer", kind: "worker", brief: "Owns layout options." },
+        ],
       },
       limits: {
         maxConcurrentWorkers: 8,
@@ -1458,7 +1463,7 @@ function resolveWsRpc(body: WsRequestEnvelope["body"]): unknown {
   if (tag === WS_METHODS.gitCreateDetachedWorktree) {
     return {
       worktree: {
-        path: "/repo/.codex/worktrees/generated/synara",
+        path: "/repo/.codex/worktrees/generated/fhra",
         ref: "0123456789abcdef0123456789abcdef01234567",
         branch: typeof body.newBranch === "string" ? body.newBranch : null,
       },
@@ -2555,7 +2560,7 @@ function emptyChatBackdropStyle() {
 }
 
 function readStoredAppSettings() {
-  return JSON.parse(localStorage.getItem("synara:app-settings:v1") ?? "{}");
+  return JSON.parse(localStorage.getItem("fhra:app-settings:v1") ?? "{}");
 }
 
 function appearanceRadio(name: string) {
@@ -2734,6 +2739,7 @@ describe("ChatView transcript geometry (full app)", () => {
     useProjectEnvironmentStore.setState({ envModeByProjectId: {} });
     useThreadDispatchStore.setState({ threads: {} });
     useLatestProjectStore.setState({ latestProjectId: null });
+    useSettingsDialogStore.setState(useSettingsDialogStore.getInitialState(), true);
     useWorkspacePathsStore.setState({
       homeDir: null,
       chatWorkspaceRoot: null,
@@ -2799,7 +2805,7 @@ describe("ChatView transcript geometry (full app)", () => {
       const warningsHidden = attribution === "hidden" || attribution === "editor-hidden";
       if (warningsHidden)
         localStorage.setItem(
-          "synara:app-settings:v1",
+          "fhra:app-settings:v1",
           JSON.stringify({ showRateLimitWarnings: false }),
         );
       const base = createSnapshotWithInlineToolOverflow({ active: false });
@@ -3018,7 +3024,7 @@ describe("ChatView transcript geometry (full app)", () => {
         if (surface !== "hub discovery pending") return;
         nextFixture.welcome = {
           ...nextFixture.welcome,
-          studioWorkspaceRoot: "/Users/tester/Documents/Synara/Studio",
+          studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
         };
         const overview = createCoordinatorOverview(STUDIO_PROJECT_ID, THREAD_ID);
         nextFixture.projectAgentOverviews[STUDIO_PROJECT_ID] = overview;
@@ -3295,7 +3301,7 @@ describe("ChatView transcript geometry (full app)", () => {
         }),
       );
       localStorage.setItem(
-        "synara:sidebar-ui:v1",
+        "fhra:sidebar-ui:v1",
         JSON.stringify({
           activityViewEnabled: false,
           projectThreadListExtraPagesByCwd: { [base.projects[0]!.workspaceRoot]: 10 },
@@ -3378,7 +3384,7 @@ describe("ChatView transcript geometry (full app)", () => {
       messages: [],
       session: { ...parent.session!, threadId: OTHER_THREAD_ID, updatedAt: olderIso },
     };
-    localStorage.setItem("synara:sidebar-ui:v1", JSON.stringify({ activityViewEnabled: false }));
+    localStorage.setItem("fhra:sidebar-ui:v1", JSON.stringify({ activityViewEnabled: false }));
     const mounted = await mountChatView({
       viewport: DEFAULT_VIEWPORT,
       snapshot: { ...base, threads: [parent, ...subagents, other] },
@@ -3510,199 +3516,6 @@ describe("ChatView transcript geometry (full app)", () => {
     },
   );
 
-  it("stops a background task from the embedded side chat after its turn settles", async () => {
-    const sidechatId = ThreadId.makeUnsafe("sidechat-background-task");
-    const turnId = TurnId.makeUnsafe("sidechat-background-turn");
-    const taskId = "sidechat-task";
-    const reply = createAssistantMessage({
-      id: MessageId.makeUnsafe("sidechat-background-reply"),
-      text: "The build continues in the background.",
-      offsetSeconds: 3,
-    });
-    const base = addThreadToSnapshot(
-      createSnapshotWithInlineToolOverflow({ active: false }),
-      sidechatId,
-    );
-    const snapshot: OrchestrationReadModel = {
-      ...base,
-      threads: base.threads.map((thread) =>
-        thread.id === sidechatId
-          ? {
-              ...thread,
-              sidechatSourceThreadId: THREAD_ID,
-              latestTurn: {
-                turnId,
-                state: "completed",
-                requestedAt: NOW_ISO,
-                startedAt: NOW_ISO,
-                completedAt: reply.updatedAt,
-                assistantMessageId: reply.id,
-              },
-              messages: [
-                {
-                  ...createUserMessage({
-                    id: MessageId.makeUnsafe("sidechat-background-user"),
-                    text: "Build in the background",
-                    offsetSeconds: 0,
-                  }),
-                  turnId,
-                },
-                { ...reply, turnId, completedAt: reply.updatedAt },
-              ],
-              activities: [
-                makeActivity({
-                  kind: "runtime.warning",
-                  tone: "info",
-                  createdAt: isoAt(2),
-                  turnId,
-                  summary: "Moved to background",
-                  payload: {
-                    nativeEventType: "background_tasks_changed",
-                    data: {
-                      tasks: [
-                        { task_id: taskId, task_type: "local_bash", description: "Build app" },
-                      ],
-                    },
-                  },
-                }),
-              ],
-            }
-          : thread,
-      ),
-    };
-    useRightDockStore.getState().openPane(THREAD_ID, { kind: "sidechat", threadId: sidechatId });
-    const mounted = await mountChatView({ viewport: DEFAULT_VIEWPORT, snapshot });
-    try {
-      const transcriptReply = page.getByText(reply.text, { exact: true });
-      await expect.element(transcriptReply).toBeVisible();
-      const sidechat = page.elementLocator(
-        transcriptReply.element().closest("[data-dock-pane-id]")!,
-      );
-      await sidechat.getByRole("button", { name: /^Worked for/ }).click();
-      await expect.element(sidechat.getByText("Build app", { exact: true })).toBeVisible();
-      await sidechat.getByRole("button", { name: "Stop background task Build app" }).click();
-      await expect
-        .poll(() => wsRequests.map(readDispatchedCommand))
-        .toContainEqual(
-          expect.objectContaining({ type: "thread.task.stop", threadId: sidechatId, taskId }),
-        );
-    } finally {
-      await mounted.cleanup();
-    }
-  });
-
-  it.each([
-    { kind: "forked", repository: "acme/widgets", opens: "the host chat dock" },
-    { kind: "forked", repository: "other/repo", opens: "the external browser" },
-    { kind: "standalone", repository: "acme/widgets", opens: "Code review" },
-  ] as const)(
-    "opens a $repository pull request link from a $kind side chat in $opens",
-    async ({ kind, repository: linkedRepository }) => {
-      useRightDockStore.setState({ dockStateByThreadId: {} });
-      const url = `https://github.com/${linkedRepository}/pull/41`;
-      const sidechatId = ThreadId.makeUnsafe("sidechat-pr-link");
-      const base = addThreadToSnapshot(
-        createSnapshotForTargetUser({
-          targetMessageId: MessageId.makeUnsafe("sidechat-pr-main"),
-          targetText: "Main conversation",
-        }),
-        sidechatId,
-      );
-      const snapshot = {
-        ...base,
-        threads: base.threads.map((thread) =>
-          thread.id === sidechatId
-            ? {
-                ...thread,
-                ...(kind === "forked"
-                  ? { sidechatSourceThreadId: THREAD_ID }
-                  : {
-                      sidechatContext: {
-                        kind: "github-item" as const,
-                        itemKind: "pullRequest" as const,
-                        repository: "acme/widgets",
-                        number: 1368,
-                        url: "https://github.com/acme/widgets/pull/1368",
-                      },
-                    }),
-                messages: [
-                  createAssistantMessage({
-                    id: MessageId.makeUnsafe("sidechat-pr-link"),
-                    text: `[Inspect PR](${url})`,
-                    offsetSeconds: 0,
-                  }),
-                ],
-              }
-            : thread,
-        ),
-      };
-      const dockHostId = kind === "forked" ? THREAD_ID : GITHUB_INBOX_DOCK_HOST_ID;
-      useRightDockStore.getState().openPane(dockHostId, { kind: "sidechat", threadId: sidechatId });
-      const mounted = await mountChatView({ viewport: DEFAULT_VIEWPORT, snapshot });
-      const previousNativeApi = window.nativeApi;
-      const api = readNativeApi()!;
-      const repository = { nameWithOwner: "acme/widgets", url: "https://github.com/acme/widgets" };
-      const openedExternally: string[] = [];
-      Object.defineProperty(window, "nativeApi", {
-        configurable: true,
-        value: {
-          ...api,
-          git: {
-            ...api.git,
-            githubRepository: async () => ({ repository, repositories: [repository] }),
-          },
-          shell: {
-            ...api.shell,
-            openExternal: async (href: string) => {
-              openedExternally.push(href);
-            },
-          },
-        },
-      });
-      try {
-        if (kind === "standalone") {
-          await mounted.router.navigate({
-            to: "/pull-requests",
-            search: {
-              kind: "pullRequest",
-              selectedProjectId: PROJECT_ID,
-              selectedRepo: "acme/widgets",
-              number: 1368,
-            },
-          });
-        }
-        await page.getByRole("link", { name: "Inspect PR", exact: true }).click();
-        await vi.waitFor(() => {
-          if (kind === "standalone") {
-            expect(mounted.router.state.location.pathname).toBe("/pull-requests");
-            expect(mounted.router.state.location.search).toMatchObject({
-              kind: "pullRequest",
-              selectedProjectId: PROJECT_ID,
-              selectedRepo: "acme/widgets",
-              number: 41,
-            });
-          } else if (linkedRepository === "acme/widgets") {
-            expect(pullRequestNumbers(THREAD_ID)).toEqual([41]);
-          } else {
-            expect(openedExternally).toEqual([url]);
-          }
-        });
-        // Nothing lands in the side chat's own dock, which no surface renders.
-        expect(pullRequestNumbers(sidechatId)).toEqual([]);
-      } finally {
-        if (previousNativeApi) {
-          Object.defineProperty(window, "nativeApi", {
-            configurable: true,
-            value: previousNativeApi,
-          });
-        } else {
-          Reflect.deleteProperty(window, "nativeApi");
-        }
-        await mounted.cleanup();
-      }
-    },
-  );
-
   it("offers the unseen app tour once on a configured installation and keeps chat usable after dismissal", async () => {
     localStorage.removeItem(FEATURE_TOUR_STORAGE_KEY);
     const snapshot = createSnapshotWithLongAssistantResponse();
@@ -3725,7 +3538,7 @@ describe("ChatView transcript geometry (full app)", () => {
       expect(document.querySelector("[data-feature-tour]")).toBeNull();
       await page.getByTestId("composer-editor").click();
       // The app tour lives under Settings › General › Getting started.
-      await remounted.router.navigate({ to: "/settings", search: { section: "general" } });
+      useSettingsDialogStore.getState().openSettings({ section: "general" });
       await page.getByRole("button", { name: "Replay tour" }).click();
       await expect
         .element(page.getByRole("dialog", { name: "Start a chat with any agent" }))
@@ -3777,7 +3590,7 @@ describe("ChatView transcript geometry (full app)", () => {
       const sourceChat = document.querySelector(`[data-chat-pane-scope="${sourceScope}"]`)!;
       const sourceBox = sourceChat.closest('[data-slot="sidebar-inset"]')!.parentElement!;
       const persistedRatio = () =>
-        JSON.parse(localStorage.getItem("synara:split-view-state:v1")!).state.splitViewsById[
+        JSON.parse(localStorage.getItem("fhra:split-view-state:v1")!).state.splitViewsById[
           splitViewId
         ].root.ratio;
       const dispatch = (target: EventTarget, type: string, ratio: number, buttons: number) =>
@@ -3806,10 +3619,10 @@ describe("ChatView transcript geometry (full app)", () => {
       dispatch(overlay, "pointerup", 0.65, 0);
       await vi.waitFor(() => expect(persistedRatio()).toBeCloseTo(0.65));
       expect([...document.querySelectorAll('[contenteditable="true"]')]).toEqual(editors);
-      const saved = localStorage.getItem("synara:split-view-state:v1")!;
+      const saved = localStorage.getItem("fhra:split-view-state:v1")!;
       await mounted.cleanup();
       useSplitViewStore.setState({ splitViewsById: {}, splitViewIdBySourceThreadId: {} });
-      localStorage.setItem("synara:split-view-state:v1", saved);
+      localStorage.setItem("fhra:split-view-state:v1", saved);
       await useSplitViewStore.persist.rehydrate();
       mounted = await mountChatView({ viewport: DEFAULT_VIEWPORT, snapshot });
       await openSplit();
@@ -3842,7 +3655,7 @@ describe("ChatView transcript geometry (full app)", () => {
           nextFixture.welcome = {
             ...nextFixture.welcome,
             homeDir: "/Users/tester",
-            chatWorkspaceRoot: "/Users/tester/Documents/Synara",
+            chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
           };
         },
       });
@@ -4062,296 +3875,25 @@ describe("ChatView transcript geometry (full app)", () => {
     },
   );
 
-  it.each([
-    { kind: "standalone", panes: 2, closing: "non-source" },
-    { kind: "standalone", panes: 3, closing: "source" },
-    { kind: "forked", panes: 2, closing: "non-source" },
-  ] as const)(
-    "closes a $kind Side in $panes panes ($closing)",
-    async ({ kind, panes, closing }) => {
-      const thirdId = ThreadId.makeUnsafe("third-standalone-grid-chat");
-      const closingThreadId = closing === "source" ? THREAD_ID : OTHER_THREAD_ID;
-      const base = addThreadToSnapshot(
-        addThreadToSnapshot(createSnapshotWithLongAssistantResponse(), OTHER_THREAD_ID),
-        thirdId,
-      );
-      const snapshot = {
-        ...base,
-        threads: base.threads.map((thread) =>
-          thread.id === closingThreadId
-            ? {
-                ...thread,
-                ...(kind === "forked"
-                  ? { sidechatSourceThreadId: THREAD_ID }
-                  : {
-                      sidechatContext: {
-                        kind: "github-item" as const,
-                        itemKind: "pullRequest" as const,
-                        repository: "acme/widgets",
-                        number: 1472,
-                        url: "https://github.com/acme/widgets/pull/1472",
-                      },
-                    }),
-              }
-            : thread,
-        ),
-      };
-      const mounted = await mountChatView({ viewport: DEFAULT_VIEWPORT, snapshot });
-      try {
-        const splitViewId = useSplitViewStore.getState().createFromDrop({
-          sourceThreadId: THREAD_ID,
-          ownerProjectId: PROJECT_ID,
-          droppedThreadId: OTHER_THREAD_ID,
-          direction: "horizontal",
-          side: "second",
-        });
-        const split = useSplitViewStore.getState().splitViewsById[splitViewId]!;
-        const sourcePaneId = resolveSplitViewPaneIdForThread(split, THREAD_ID)!;
-        if (panes === 3)
-          useSplitViewStore.getState().dropThreadOnPane({
-            splitViewId,
-            targetPaneId: sourcePaneId,
-            threadId: thirdId,
-            direction: "vertical",
-            side: "first",
-          });
-        await mounted.router.navigate({
-          to: "/$threadId",
-          params: { threadId: THREAD_ID },
-          search: () => ({ splitViewId }),
-        });
-        await vi.waitFor(() =>
-          expect(document.querySelectorAll('[contenteditable="true"]')).toHaveLength(panes),
-        );
-        await waitForLayout();
-        const readySplit = useSplitViewStore.getState().splitViewsById[splitViewId]!;
-        const targetThreadId = closing === "source" ? thirdId : THREAD_ID;
-        const editorForThread = (threadId: ThreadId) => {
-          const scope = splitViewPaneScopeId(
-            splitViewId,
-            resolveSplitViewPaneIdForThread(readySplit, threadId)!,
-          );
-          return document.querySelector<HTMLElement>(
-            `[data-chat-pane-scope="${scope}"] [contenteditable="true"]`,
-          )!;
-        };
-        const retainedEditor = editorForThread(targetThreadId);
-        await userEvent.click(editorForThread(closingThreadId));
-        await vi.waitFor(() =>
-          expect(mounted.router.state.location.pathname).toBe(`/${closingThreadId}`),
-        );
-        const persistedSplit = () =>
-          JSON.parse(localStorage.getItem("synara:split-view-state:v1")!).state.splitViewsById[
-            splitViewId
-          ];
-        expect(persistedSplit()).toBeDefined();
-        const closingChat = editorForThread(closingThreadId).closest(
-          '[data-slot="sidebar-inset"]',
-        )!;
-        await userEvent.click(
-          closingChat.querySelector<HTMLButtonElement>('button[aria-label="Close chat"]')!,
-        );
-        await vi.waitFor(() => {
-          expect(mounted.router.state.location.pathname).toBe(`/${targetThreadId}`);
-          expect(mounted.router.state.location.search.splitViewId).toBe(
-            closing === "source" ? splitViewId : undefined,
-          );
-          expect(document.querySelectorAll('[contenteditable="true"]')).toHaveLength(
-            closing === "source" ? 2 : 1,
-          );
-          if (closing === "source") {
-            expect(useSplitViewStore.getState().splitViewsById[splitViewId]).toBeDefined();
-            expect(persistedSplit()).toBeDefined();
-            expect(persistedSplit().sourceThreadId).toBe(thirdId);
-          } else {
-            expect(useSplitViewStore.getState().splitViewsById[splitViewId]).toBeUndefined();
-            expect(persistedSplit()).toBeUndefined();
-          }
-        });
-        await waitForLayout();
-        expect(retainedEditor.isConnected).toBe(true);
-        expect(document.querySelectorAll('[contenteditable="true"]')).toContain(retainedEditor);
-      } finally {
-        await mounted.cleanup();
-      }
-    },
-  );
-
-  it("opens one sidechat, preserves its draft on toggle, and restores composer focus", async () => {
-    useRightDockStore.setState({ dockStateByThreadId: {} });
-    const mainSnapshot = createSnapshotForTargetUser({
-      targetMessageId: MessageId.makeUnsafe("sidechat-shortcut-main"),
-      targetText: "Main conversation continues",
-      sessionStatus: "running",
-    });
-    const expiredId = ThreadId.makeUnsafe("expired-sidechat-shortcut");
-    const withExpiredSidechat = addThreadToSnapshot(mainSnapshot, expiredId);
-    const snapshot = {
-      ...withExpiredSidechat,
-      threads: withExpiredSidechat.threads.map((thread) =>
-        thread.id === expiredId
-          ? { ...thread, sidechatSourceThreadId: THREAD_ID, sidechatExpiredAt: NOW_ISO }
-          : thread,
-      ),
-    };
-    useRightDockStore.getState().openPane(THREAD_ID, { kind: "sidechat", threadId: expiredId });
-    useRightDockStore.getState().setDockOpen(THREAD_ID, false);
-    const mounted = await mountChatView({ viewport: DEFAULT_VIEWPORT, snapshot });
-    const previousNativeApi = window.nativeApi;
-    const api = readNativeApi()!;
-    const commands: Record<string, unknown>[] = [];
-    let releaseFork!: () => void;
-    const forkBarrier = new Promise<void>((resolve) => {
-      releaseFork = resolve;
-    });
-    Object.defineProperty(window, "nativeApi", {
-      configurable: true,
-      value: {
-        ...api,
-        orchestration: {
-          ...api.orchestration,
-          dispatchCommand: async (command: Record<string, unknown>) => {
-            commands.push(command);
-            if (command.type === "thread.fork.create") {
-              await forkBarrier;
-              const next = addThreadToSnapshot(fixture.snapshot, command.threadId as ThreadId);
-              fixture.snapshot = {
-                ...next,
-                threads: next.threads.map((thread) =>
-                  thread.id === command.threadId
-                    ? { ...thread, sidechatSourceThreadId: THREAD_ID }
-                    : thread,
-                ),
-              };
-            }
-            return { sequence: fixture.snapshot.snapshotSequence };
-          },
-          getShellSnapshot: async () => createShellSnapshotFromReadModel(fixture.snapshot),
-        },
-      },
-    });
-    try {
-      let mainEditor = await waitForComposerEditor();
-      const expectMainFocus = async () => {
-        await vi.waitFor(() => {
-          const current = document.querySelector<HTMLElement>(
-            '[data-chat-pane-scope="single"] [contenteditable="true"]',
-          );
-          expect(current).not.toBeNull();
-          expect(document.activeElement).toBe(current);
-          mainEditor = current!;
-        });
-      };
-      mainEditor.focus();
-      await dispatchConfiguredShortcutWhenReady(mainEditor, { key: "s", altKey: true });
-      dispatchConfiguredShortcut(mainEditor, { key: "s", altKey: true });
-      await vi.waitFor(() =>
-        expect(commands.filter((c) => c.type === "thread.fork.create")).toHaveLength(1),
-      );
-      expect(commands[0]).toMatchObject({
-        sourceThreadId: THREAD_ID,
-        sidechatSourceThreadId: THREAD_ID,
-        projectId: PROJECT_ID,
-        envMode: "local",
-        branch: "main",
-        worktreePath: null,
-        runtimeMode: "full-access",
-        modelSelection: { provider: "codex", model: "gpt-5" },
-      });
-      releaseFork();
-      let sideEditor = await waitForElement(
-        () =>
-          document.querySelector<HTMLElement>(
-            '[data-chat-pane-scope^="dock-sidechat:"] [contenteditable="true"]',
-          ),
-        "Sidechat composer missing",
-      );
-      await vi.waitFor(() => expect(document.activeElement).toBe(sideEditor));
-      const sidechatPane = sideEditor.closest("[data-chat-pane-scope]")!;
-      expect(sidechatPane.querySelector('[data-testid="empty-landing-heading"]')).toBeNull();
-      expect(sidechatPane.querySelector("[data-empty-landing-controls]")).toBeNull();
-      expect(sidechatPane.querySelector('[role="combobox"]')).toBeNull();
-      expect(sidechatPane.textContent).not.toContain("Import your Claude Code");
-      expect(sidechatPane.textContent).not.toContain("Let's build");
-      expect(sidechatPane.textContent).not.toContain("Local");
-      await userEvent.type(sideEditor, "Keep this tangent");
-      const panes = useRightDockStore.getState().dockStateByThreadId[THREAD_ID]!.panes;
-      const livePane = panes.find((pane) => pane.threadId === commands[0]!.threadId)!;
-      expect(livePane.threadId).not.toBe(expiredId);
-      const closeShortcut = dispatchConfiguredShortcut(sideEditor, { key: "s", altKey: true });
-      expect(closeShortcut.defaultPrevented).toBe(true);
-      expect(useRightDockStore.getState().dockStateByThreadId[THREAD_ID]!.open).toBe(false);
-      await expectMainFocus();
-      expect(useRightDockStore.getState().dockStateByThreadId[THREAD_ID]!.open).toBe(false);
-      dispatchConfiguredShortcut(mainEditor, { key: "s", altKey: true });
-      await vi.waitFor(() => {
-        const current = document.querySelector<HTMLElement>(
-          '[data-chat-pane-scope^="dock-sidechat:"] [contenteditable="true"]',
-        );
-        expect(current).not.toBeNull();
-        expect(document.activeElement).toBe(current);
-        sideEditor = current!;
-      });
-      expect(sideEditor.textContent).toContain("Keep this tangent");
-      expect(useRightDockStore.getState().dockStateByThreadId[THREAD_ID]!.panes).toEqual(panes);
-      expect(commands.filter((c) => c.type === "thread.fork.create")).toHaveLength(1);
-
-      // A menu closing on Escape gets the first key, even if it removes its DOM.
-      const dismissedMenu = showContextMenuFallback([{ id: "keep", label: "Keep side chat" }]);
-      sideEditor.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
-      );
-      await expect(dismissedMenu).resolves.toBeNull();
-      expect(useRightDockStore.getState().dockStateByThreadId[THREAD_ID]!.open).toBe(true);
-      sideEditor = document.querySelector<HTMLElement>(
-        '[data-chat-pane-scope^="dock-sidechat:"] [contenteditable="true"]',
-      )!;
-      const escape = new KeyboardEvent("keydown", {
-        key: "Escape",
-        bubbles: true,
-        cancelable: true,
-      });
-      sideEditor.dispatchEvent(escape);
-      expect(escape.defaultPrevented).toBe(true);
-      await expectMainFocus();
-      expect(useRightDockStore.getState().dockStateByThreadId[THREAD_ID]!.open).toBe(false);
-      // Removing the tab must not force another fork of the source conversation.
-      useRightDockStore.getState().closePane(THREAD_ID, livePane.id);
-      dispatchConfiguredShortcut(mainEditor, { key: "s", altKey: true });
-      await vi.waitFor(() => {
-        const reopened = useRightDockStore.getState().dockStateByThreadId[THREAD_ID]!;
-        expect(reopened.open).toBe(true);
-        expect(reopened.panes.find((pane) => pane.id === reopened.activePaneId)?.threadId).toBe(
-          livePane.threadId,
-        );
-      });
-      expect(commands.filter((c) => c.type === "thread.fork.create")).toHaveLength(1);
-      expect(mounted.router.state.location.pathname).toBe(`/${THREAD_ID}`);
-      expect(useStore.getState().threadSessionById?.[THREAD_ID]?.status).toBe("running");
-      expect(
-        commands.some((c) => c.type === "thread.turn.interrupt" || c.type === "thread.delete"),
-      ).toBe(false);
-    } finally {
-      releaseFork();
-      Object.defineProperty(window, "nativeApi", { configurable: true, value: previousNativeApi });
-      await mounted.cleanup();
-      useRightDockStore.setState({ dockStateByThreadId: {} });
-    }
-  });
-
   it("preserves the automatic project name when saving only its appearance", async () => {
     const snapshot = createSnapshotForTargetUser({
       targetMessageId: MessageId.makeUnsafe("project-appearance-name"),
       targetText: "Project appearance",
     });
+    // Home lists chats only, so the project block that opens this menu lives in the
+    // Activity view: group by project and right-click the block header.
+    localStorage.setItem(
+      "fhra:sidebar-ui:v1",
+      JSON.stringify({ activityViewEnabled: true, activityGroupMode: "project" }),
+    );
     const mounted = await mountChatView({ viewport: DEFAULT_VIEWPORT, snapshot });
     try {
       await waitForLayout();
-      const projectRow = document.querySelector<HTMLButtonElement>(
-        `[data-project-hover-anchor="${PROJECT_ID}"] button`,
+      const projectLabel = await waitForElement(
+        () => document.querySelector<HTMLElement>('[data-slot="activity-section-label"]'),
+        "Unable to find the Activity view's project block.",
       );
-      expect(projectRow).not.toBeNull();
-      projectRow!.dispatchEvent(
+      projectLabel.dispatchEvent(
         new MouseEvent("contextmenu", { bubbles: true, clientX: 120, clientY: 160 }),
       );
       await page.getByRole("menuitem", { name: "Edit project", exact: true }).click();
@@ -4369,7 +3911,7 @@ describe("ChatView transcript geometry (full app)", () => {
           color: "blue",
         });
       expect(project()?.localName).toBeNull();
-      const persisted = JSON.parse(localStorage.getItem("synara:renderer-state:v8") ?? "{}");
+      const persisted = JSON.parse(localStorage.getItem("fhra:renderer-state:v8") ?? "{}");
       expect(persisted.projectNamesByCwd["/repo/project"]).toBeUndefined();
 
       useStore.getState().syncServerReadModel({
@@ -4386,8 +3928,8 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
-  it("preserves the hidden board slot when Tasks replaces Kanban in the rail", async () => {
-    localStorage.setItem("synara:app-settings:v1", JSON.stringify({ hiddenRailItems: ["kanban"] }));
+  it("keeps a hidden board slot hidden when Tasks replaces Kanban in the rail", async () => {
+    localStorage.setItem("fhra:app-settings:v1", JSON.stringify({ hiddenRailItems: ["kanban"] }));
     const mounted = await mountChatView({
       viewport: DEFAULT_VIEWPORT,
       snapshot: createSnapshotForTargetUser({
@@ -4397,20 +3939,20 @@ describe("ChatView transcript geometry (full app)", () => {
     });
     try {
       await waitForLayout();
+      // The hidden board slot takes Tasks down with it: nothing brings it back.
       await expect
         .element(page.getByRole("button", { name: "Tasks", exact: true }))
         .not.toBeInTheDocument();
-      await page
-        .getByRole("navigation", { name: "Primary" })
-        .getByRole("button", { name: "More", exact: true })
-        .click();
-      await page.getByRole("menuitem", { name: "Customize…", exact: true }).click();
-      await page.getByRole("checkbox", { name: "Show Tasks in the sidebar", exact: true }).click();
-      await page.getByRole("button", { name: "Done", exact: true }).click();
-      await expect.element(page.getByRole("button", { name: "Tasks", exact: true })).toBeVisible();
+      await expect
+        .element(
+          page
+            .getByRole("navigation", { name: "Primary" })
+            .getByRole("button", { name: "Home", exact: true }),
+        )
+        .toBeVisible();
       expect(
-        JSON.parse(localStorage.getItem("synara:app-settings:v1") ?? "{}").hiddenRailItems,
-      ).toEqual([]);
+        JSON.parse(localStorage.getItem("fhra:app-settings:v1") ?? "{}").hiddenRailItems,
+      ).toEqual(["kanban"]);
     } finally {
       await mounted.cleanup();
     }
@@ -4433,45 +3975,13 @@ describe("ChatView transcript geometry (full app)", () => {
       await page.getByRole("button", { name: "Toggle thread sidebar", exact: true }).click();
       const rail = page.getByRole("navigation", { name: "Primary" });
       await expect.element(rail.getByRole("button", { name: "Home", exact: true })).toBeVisible();
-      // Customize has no shell slot to anchor to on phones; it opens beside the sheet's rail.
-      await rail.getByRole("button", { name: "More", exact: true }).click();
-      await page.getByRole("menuitem", { name: "Customize…", exact: true }).click();
-      await expect.element(page.getByRole("button", { name: "Done", exact: true })).toBeVisible();
-      await page.getByRole("button", { name: "Done", exact: true }).click();
-      // Settings remains available from the account menu while using the local-only mode.
-      await rail.getByRole("button", { name: "Sign in", exact: true }).click();
-      await page.getByRole("menuitem", { name: /^Settings\b/ }).click();
-      await expect.poll(() => mounted.router.state.location.pathname).toBe("/settings");
-    } finally {
-      await mounted.cleanup();
-    }
-  });
-
-  it("preserves absent project pins when toggling a rail Space shortcut", async () => {
-    localStorage.setItem(
-      "synara:app-settings:v1",
-      JSON.stringify({ railShortcuts: ["project:temporarily-absent"] }),
-    );
-    const mounted = await mountChatView({
-      viewport: DEFAULT_VIEWPORT,
-      snapshot: createSnapshotForTargetUser({
-        targetMessageId: MessageId.makeUnsafe("rail-pins"),
-        targetText: "Rail pins",
-      }),
-    });
-    try {
-      await mounted.router.navigate({ to: "/settings" });
-      await waitForLayout();
-      await page
-        .getByRole("navigation", { name: "Primary" })
-        .getByRole("button", { name: "More", exact: true })
-        .click();
-      await page.getByRole("menuitemcheckbox", { name: "Void", exact: true }).click();
+      // The rail gear opens the settings modal without navigating away from the chat.
+      await rail.getByRole("button", { name: "Settings", exact: true }).click();
       await expect
-        .poll(
-          () => JSON.parse(localStorage.getItem("synara:app-settings:v1") ?? "{}").railShortcuts,
-        )
-        .toEqual(["project:temporarily-absent", "space:void"]);
+        .element(page.getByRole("heading", { name: "General", exact: true }))
+        .toBeVisible();
+      expect(useSettingsDialogStore.getState().isOpen).toBe(true);
+      expect(mounted.router.state.location.pathname).not.toBe("/settings");
     } finally {
       await mounted.cleanup();
     }
@@ -4510,7 +4020,7 @@ describe("ChatView transcript geometry (full app)", () => {
   });
 
   it("restores Activity grouping on mount and adopts an external grouping change", async () => {
-    const key = "synara:sidebar-ui:v1";
+    const key = "fhra:sidebar-ui:v1";
     localStorage.setItem(
       key,
       JSON.stringify({
@@ -4567,7 +4077,7 @@ describe("ChatView transcript geometry (full app)", () => {
     "keeps Activity=$keepsActivity when selecting rail $destination",
     async ({ destination, keepsActivity }) => {
       localStorage.setItem(
-        "synara:app-settings:v1",
+        "fhra:app-settings:v1",
         JSON.stringify({ railShortcuts: ["project:project-1", "space:void"] }),
       );
       const mounted = await mountChatView({
@@ -6397,10 +5907,7 @@ describe("ChatView transcript geometry (full app)", () => {
   it.each([false, true])(
     "[geometry:linux] keeps Environment open when the chat narrows with default open set to %s",
     async (environmentPanelDefaultOpen) => {
-      localStorage.setItem(
-        "synara:app-settings:v1",
-        JSON.stringify({ environmentPanelDefaultOpen }),
-      );
+      localStorage.setItem("fhra:app-settings:v1", JSON.stringify({ environmentPanelDefaultOpen }));
       const wide = { ...DEFAULT_VIEWPORT, width: 1_400 };
       const narrow = { ...DEFAULT_VIEWPORT, width: 800 };
       const mounted = await mountChatView({
@@ -6485,7 +5992,7 @@ describe("ChatView transcript geometry (full app)", () => {
       const previousTop = scrollContainer.scrollTop;
       emitWsTransportState("connecting");
       await expect
-        .element(page.getByRole("status").filter({ hasText: "Reconnecting to Synara…" }), {
+        .element(page.getByRole("status").filter({ hasText: "Reconnecting to Fhra…" }), {
           timeout: 4000,
         })
         .toBeVisible();
@@ -6493,7 +6000,7 @@ describe("ChatView transcript geometry (full app)", () => {
       expect(Math.abs(scrollContainer.scrollTop - previousTop)).toBeLessThanOrEqual(1);
       emitWsTransportState("open");
       await expect
-        .element(page.getByRole("status").filter({ hasText: "Reconnecting to Synara…" }))
+        .element(page.getByRole("status").filter({ hasText: "Reconnecting to Fhra…" }))
         .not.toBeInTheDocument();
       await waitForLayout();
       expect(Math.abs(scrollContainer.scrollTop - previousTop)).toBeLessThanOrEqual(1);
@@ -6957,7 +6464,7 @@ describe("ChatView transcript geometry (full app)", () => {
     "keeps sent messages at the bottom with anchoring disabled when using %s, and follows streaming text",
     async (sendMethod) => {
       localStorage.setItem(
-        "synara:app-settings:v1",
+        "fhra:app-settings:v1",
         JSON.stringify({ anchorSentMessagesToTop: false }),
       );
       const restoreNativeApi = installDeterministicSendNativeApi();
@@ -7267,12 +6774,12 @@ describe("ChatView transcript geometry (full app)", () => {
 
       const anchoredScrollHeight = scrollContainer.scrollHeight;
       for (const enabled of [false, true]) {
-        const storedSettings = JSON.parse(localStorage.getItem("synara:app-settings:v1") ?? "{}");
+        const storedSettings = JSON.parse(localStorage.getItem("fhra:app-settings:v1") ?? "{}");
         localStorage.setItem(
-          "synara:app-settings:v1",
+          "fhra:app-settings:v1",
           JSON.stringify({ ...storedSettings, anchorSentMessagesToTop: enabled }),
         );
-        window.dispatchEvent(new StorageEvent("storage", { key: "synara:app-settings:v1" }));
+        window.dispatchEvent(new StorageEvent("storage", { key: "fhra:app-settings:v1" }));
         await vi.waitFor(
           () => {
             expect(
@@ -9213,8 +8720,8 @@ describe("ChatView transcript geometry (full app)", () => {
               threadId: dockTerminalThreadId(THREAD_ID),
               cwd: "/repo/worktrees/feature-draft",
               env: {
-                SYNARA_PROJECT_ROOT: "/repo/project",
-                SYNARA_WORKTREE_PATH: "/repo/worktrees/feature-draft",
+                FHRA_PROJECT_ROOT: "/repo/project",
+                FHRA_WORKTREE_PATH: "/repo/worktrees/feature-draft",
               },
             });
           },
@@ -9280,7 +8787,7 @@ describe("ChatView transcript geometry (full app)", () => {
   );
 
   it("cycles model effort with Shift+Tab in the existing model picker", async () => {
-    localStorage.setItem("synara:app-settings:v1", JSON.stringify({ composerEffortSlider: true }));
+    localStorage.setItem("fhra:app-settings:v1", JSON.stringify({ composerEffortSlider: true }));
     localStorage.setItem(
       STARRED_MODELS_STORAGE_KEY,
       JSON.stringify([
@@ -9387,7 +8894,7 @@ describe("ChatView transcript geometry (full app)", () => {
   });
 
   it("keeps the model picker open for 1500ms after the latest Shift+Tab press", async () => {
-    localStorage.setItem("synara:app-settings:v1", JSON.stringify({ composerEffortSlider: true }));
+    localStorage.setItem("fhra:app-settings:v1", JSON.stringify({ composerEffortSlider: true }));
     // A started chat's composer shows the selection stored on the thread.
     const storedSelection = {
       provider: "codex",
@@ -9447,7 +8954,7 @@ describe("ChatView transcript geometry (full app)", () => {
   });
 
   it("keeps a manually opened model picker open after the effort shortcut timer expires", async () => {
-    localStorage.setItem("synara:app-settings:v1", JSON.stringify({ composerEffortSlider: true }));
+    localStorage.setItem("fhra:app-settings:v1", JSON.stringify({ composerEffortSlider: true }));
     // A started chat's composer shows the selection stored on the thread.
     const storedSelection = {
       provider: "codex",
@@ -9496,7 +9003,7 @@ describe("ChatView transcript geometry (full app)", () => {
   });
 
   it("keeps the existing slider menu open when choosing another model after Shift+Tab", async () => {
-    localStorage.setItem("synara:app-settings:v1", JSON.stringify({ composerEffortSlider: true }));
+    localStorage.setItem("fhra:app-settings:v1", JSON.stringify({ composerEffortSlider: true }));
     // A started chat's composer shows the selection stored on the thread.
     const storedSelection = {
       provider: "codex",
@@ -9560,7 +9067,7 @@ describe("ChatView transcript geometry (full app)", () => {
   });
 
   it("opens the existing model picker effort menu when its slider setting is disabled", async () => {
-    localStorage.setItem("synara:app-settings:v1", JSON.stringify({ composerEffortSlider: false }));
+    localStorage.setItem("fhra:app-settings:v1", JSON.stringify({ composerEffortSlider: false }));
     // A started chat's composer shows the selection stored on the thread.
     const storedSelection = {
       provider: "codex",
@@ -9804,10 +9311,7 @@ describe("ChatView transcript geometry (full app)", () => {
     let mounted: MountedChatView | undefined;
     try {
       await expect.poll(() => document.hasFocus()).toBe(false);
-      localStorage.setItem(
-        "synara:app-settings:v1",
-        JSON.stringify({ composerEffortSlider: true }),
-      );
+      localStorage.setItem("fhra:app-settings:v1", JSON.stringify({ composerEffortSlider: true }));
       mounted = await mountChatView({
         viewport: DEFAULT_VIEWPORT,
         snapshot: createSnapshotForTargetUser({
@@ -10204,7 +9708,7 @@ describe("ChatView transcript geometry (full app)", () => {
   });
 
   it("steers a running turn when Follow-up behavior is set to Steer", async () => {
-    localStorage.setItem("synara:app-settings:v1", JSON.stringify({ followUpBehavior: "steer" }));
+    localStorage.setItem("fhra:app-settings:v1", JSON.stringify({ followUpBehavior: "steer" }));
     useComposerDraftStore.getState().setPrompt(THREAD_ID, "steer this running turn");
 
     const mounted = await mountChatView({
@@ -11805,9 +11309,9 @@ describe("ChatView transcript geometry (full app)", () => {
           nextFixture.welcome = {
             ...nextFixture.welcome,
             homeDir: "/Users/tester",
-            chatWorkspaceRoot: "/Users/tester/Documents/Synara",
-            studioWorkspaceRoot: "/Users/tester/Documents/Synara/Studio",
-            groupsWorkspaceRoot: "/Users/tester/Documents/Synara/Groups",
+            chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
+            studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
+            groupsWorkspaceRoot: "/Users/tester/Documents/Fhra/Groups",
           };
         },
       });
@@ -11930,7 +11434,7 @@ describe("ChatView transcript geometry (full app)", () => {
       configureFixture: (nextFixture) => {
         nextFixture.welcome = {
           ...nextFixture.welcome,
-          studioWorkspaceRoot: "/Users/tester/Documents/Synara/Studio",
+          studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
         };
         nextFixture.projectAgentOverviews[STUDIO_PROJECT_ID] = createCoordinatorOverview(
           STUDIO_PROJECT_ID,
@@ -11997,6 +11501,56 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
+  it("autocompletes a Hub worker role as a literal @Role mention", async () => {
+    const previousSummaries = useProjectAgentSummariesStore.getState();
+    const snapshot = withStudioProject(
+      createSnapshotForTargetUser({
+        targetMessageId: "msg-hub-role" as MessageId,
+        targetText: "Route this to a role",
+      }),
+    );
+    const hubSnapshot = {
+      ...snapshot,
+      threads: snapshot.threads.map((thread) =>
+        thread.id === THREAD_ID ? { ...thread, projectId: STUDIO_PROJECT_ID } : thread,
+      ),
+    };
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: hubSnapshot,
+      configureFixture: (nextFixture) => {
+        nextFixture.welcome = {
+          ...nextFixture.welcome,
+          studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
+        };
+        nextFixture.projectAgentOverviews[STUDIO_PROJECT_ID] = createCoordinatorOverview(
+          STUDIO_PROJECT_ID,
+          THREAD_ID,
+        );
+      },
+    });
+    try {
+      useProjectAgentSummariesStore
+        .getState()
+        .applyOverview(fixture.projectAgentOverviews[STUDIO_PROJECT_ID] as ProjectAgentOverview);
+      const editor = await waitForComposerEditor();
+      editor.focus();
+      await userEvent.keyboard("@des");
+      await expect.element(page.getByText("@Designer", { exact: true })).toBeVisible();
+      // The coordinator role is not a routing target.
+      await expect.element(page.getByText("@CTO", { exact: true })).not.toBeInTheDocument();
+      await page.getByText("@Designer", { exact: true }).click();
+      await vi.waitFor(() => {
+        expect(useComposerDraftStore.getState().draftsByThreadId[THREAD_ID]?.prompt).toBe(
+          "@Designer ",
+        );
+      });
+    } finally {
+      await mounted.cleanup();
+      useProjectAgentSummariesStore.setState(previousSummaries);
+    }
+  });
+
   it("seeds a fresh hub chat draft from the hub's workerRouting", async () => {
     useComposerDraftStore.setState({
       draftThreadsByThreadId: {
@@ -12031,8 +11585,8 @@ describe("ChatView transcript geometry (full app)", () => {
         nextFixture.welcome = {
           ...nextFixture.welcome,
           homeDir: "/Users/tester",
-          chatWorkspaceRoot: "/Users/tester/Documents/Synara",
-          studioWorkspaceRoot: "/Users/tester/Documents/Synara/Studio",
+          chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
+          studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
         };
         nextFixture.projectAgentOverviews[STUDIO_PROJECT_ID] = createCoordinatorOverview(
           STUDIO_PROJECT_ID,
@@ -12073,7 +11627,7 @@ describe("ChatView transcript geometry (full app)", () => {
   });
 
   it("keeps a hub thread open when the Hubs section is hidden", async () => {
-    localStorage.setItem("synara:app-settings:v1", JSON.stringify({ showGroupsSection: false }));
+    localStorage.setItem("fhra:app-settings:v1", JSON.stringify({ showGroupsSection: false }));
     const groupProjectId = "project-group-alpha" as ProjectId;
     const snapshot = createSnapshotForTargetUser({
       targetMessageId: "msg-group-thread-hidden-tab" as MessageId,
@@ -12108,8 +11662,8 @@ describe("ChatView transcript geometry (full app)", () => {
         nextFixture.welcome = {
           ...nextFixture.welcome,
           homeDir: "/Users/tester",
-          chatWorkspaceRoot: "/Users/tester/Documents/Synara",
-          studioWorkspaceRoot: "/Users/tester/Documents/Synara/Studio",
+          chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
+          studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
           groupsWorkspaceRoot: "/Users/tester/Groups",
         };
       },
@@ -12147,7 +11701,7 @@ describe("ChatView transcript geometry (full app)", () => {
         nextFixture.welcome = {
           ...nextFixture.welcome,
           homeDir: "/Users/tester",
-          chatWorkspaceRoot: "/Users/tester/Documents/Synara",
+          chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
         };
       },
     });
@@ -12232,7 +11786,7 @@ describe("ChatView transcript geometry (full app)", () => {
         nextFixture.welcome = {
           ...nextFixture.welcome,
           homeDir: "/Users/tester",
-          chatWorkspaceRoot: "/Users/tester/Documents/Synara",
+          chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
         };
         nextFixture.gitBranchByCwd = {
           "/Users/tester": "home-main",
@@ -12431,7 +11985,7 @@ describe("ChatView transcript geometry (full app)", () => {
         latestUserMessageAt: "2026-04-01T00:00:00.000Z",
       };
       localStorage.setItem(
-        "synara:app-settings:v1",
+        "fhra:app-settings:v1",
         JSON.stringify({
           sidebarThreadSortOrder: "updated_at",
           sidebarThreadAttentionFirst: attentionFirst,
@@ -12775,7 +12329,7 @@ describe("ChatView transcript geometry (full app)", () => {
     const worktreeThread = {
       ...snapshot.threads[0]!,
       envMode: "worktree" as const,
-      branch: "synara/feature-work",
+      branch: "fhra/feature-work",
       worktreePath: "/repo/project/.worktrees/feature-work",
     };
     const mounted = await mountChatView({
@@ -13399,90 +12953,14 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
-  it.each([
-    { kind: "forked", envMode: "local", started: false },
-    { kind: "forked", envMode: "worktree", started: false },
-    { kind: "forked", envMode: "local", started: true },
-    { kind: "forked", envMode: "worktree", started: true },
-    { kind: "standalone", envMode: "local", started: false },
-    { kind: "standalone", envMode: "local", started: true },
-  ] as const)(
-    "keeps $kind sidechat composer free of workspace controls ($envMode, started=$started)",
-    async ({ kind, envMode, started }) => {
-      const snapshot = addThreadToSnapshot(createDraftOnlySnapshot(), THREAD_ID);
-      const sidechat = {
-        ...snapshot.threads[0]!,
-        session: null,
-        envMode,
-        worktreePath: envMode === "worktree" ? "/repo-sidechat-worktree" : null,
-        workingDirectory: "/repo-sidechat-worktree/packages",
-        ...(kind === "forked"
-          ? { sidechatSourceThreadId: OTHER_THREAD_ID }
-          : {
-              sidechatContext: {
-                kind: "github-item" as const,
-                itemKind: "pullRequest" as const,
-                repository: "acme/widgets",
-                number: 1368,
-                url: "https://github.com/acme/widgets/pull/1368",
-              },
-            }),
-        messages: started
-          ? [
-              createUserMessage({
-                id: MessageId.makeUnsafe("sidechat-follow-up"),
-                text: "Keep discussing this context",
-                offsetSeconds: 0,
-              }),
-            ]
-          : [],
-      };
-      const mounted = await mountChatView({
-        viewport: DEFAULT_VIEWPORT,
-        snapshot: { ...snapshot, threads: [sidechat] },
-      });
-
-      try {
-        const editor = await waitForComposerEditor();
-        expect(document.querySelector('[data-testid="empty-landing-heading"]')).toBeNull();
-        expect(document.querySelector('[data-empty-landing-controls="true"]')).toBeNull();
-        expect(document.body.textContent).not.toContain("Import your Claude Code");
-        expect(document.body.textContent).not.toContain("Let's build");
-        await expect
-          .element(page.getByRole("button", { name: "Local", exact: true }))
-          .not.toBeInTheDocument();
-        await expect
-          .element(page.getByRole("button", { name: "Temporary chat", exact: true }))
-          .not.toBeInTheDocument();
-        if (kind === "standalone" && !started) {
-          expect(editor.getAttribute("aria-placeholder")).toBe("Ask about this pull request");
-        }
-        if (started) {
-          await expect
-            .element(page.getByText("Keep discussing this context", { exact: true }))
-            .toBeVisible();
-        }
-        await page.getByRole("button", { name: "Toggle environment panel" }).click();
-        await expect
-          .element(page.getByRole("button", { name: "Local", exact: true }))
-          .not.toBeInTheDocument();
-        await expect
-          .element(page.getByRole("combobox", { name: "main", exact: true }))
-          .not.toBeInTheDocument();
-      } finally {
-        await mounted.cleanup();
-      }
-    },
-  );
-
   it("counts the system-font preference and the inactive theme pack toward Restore defaults", async () => {
-    const previousTheme = localStorage.getItem("synara:theme");
+    const previousTheme = localStorage.getItem("fhra:theme");
     // Stay in System mode so only the inactive pack and the font switch differ from defaults.
     const inactiveVariant = window.matchMedia("(prefers-color-scheme: dark)").matches
       ? "light"
       : "dark";
     localStorage.setItem(
-      "synara:theme",
+      "fhra:theme",
       JSON.stringify({
         ...DEFAULT_THEME_STATE,
         systemUiFont: false,
@@ -13497,7 +12975,7 @@ describe("ChatView transcript geometry (full app)", () => {
       viewport: DEFAULT_VIEWPORT,
       snapshot: addThreadToSnapshot(createDraftOnlySnapshot(), THREAD_ID),
     });
-    window.dispatchEvent(new StorageEvent("storage", { key: "synara:theme" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "fhra:theme" }));
     const previousNativeApi = window.nativeApi;
     const api = readNativeApi()!;
     const confirm = vi.fn(async () => false);
@@ -13506,7 +12984,7 @@ describe("ChatView transcript geometry (full app)", () => {
       value: { ...api, dialogs: { ...api.dialogs, confirm } },
     });
     try {
-      await mounted.router.navigate({ to: "/settings", search: { section: "appearance" } });
+      useSettingsDialogStore.getState().openSettings({ section: "appearance" });
       await expect
         .element(page.getByRole("switch", { name: "Use system UI font", exact: true }))
         .not.toBeChecked();
@@ -13526,9 +13004,9 @@ describe("ChatView transcript geometry (full app)", () => {
         configurable: true,
         value: previousNativeApi,
       });
-      if (previousTheme === null) localStorage.removeItem("synara:theme");
-      else localStorage.setItem("synara:theme", previousTheme);
-      window.dispatchEvent(new StorageEvent("storage", { key: "synara:theme" }));
+      if (previousTheme === null) localStorage.removeItem("fhra:theme");
+      else localStorage.setItem("fhra:theme", previousTheme);
+      window.dispatchEvent(new StorageEvent("storage", { key: "fhra:theme" }));
       await mounted.cleanup();
     }
   });
@@ -13539,16 +13017,19 @@ describe("ChatView transcript geometry (full app)", () => {
       viewport: DEFAULT_VIEWPORT,
       snapshot: { ...snapshot, threads: [{ ...snapshot.threads[0]!, session: null }] },
     });
-    const goToSettings = () =>
-      mounted.router.navigate({ to: "/settings", search: { section: "appearance" } });
-    const goToChat = () =>
-      mounted.router.navigate({ to: "/$threadId", params: { threadId: THREAD_ID } });
+    const goToSettings = async () => {
+      useSettingsDialogStore.getState().openSettings({ section: "appearance" });
+    };
+    const goToChat = () => {
+      useSettingsDialogStore.getState().closeSettings();
+      return mounted.router.navigate({ to: "/$threadId", params: { threadId: THREAD_ID } });
+    };
     try {
-      await expect.poll(emptyChatBackdropStyle).toBe("temple");
+      await expect.poll(emptyChatBackdropStyle).toBe("rings");
       await expect.poll(emptyLandingTrayControls, { timeout: 3_000 }).not.toBeNull();
       expect(getComputedStyle(emptyLandingTrayControls()!).textShadow).toBe("none");
       await goToSettings();
-      await expect.element(appearanceRadio("Temple")).toHaveAttribute("aria-checked", "true");
+      await expect.element(appearanceRadio("Rings")).toHaveAttribute("aria-checked", "true");
       const intensity = page.getByRole("slider", { name: "Backdrop intensity" });
       await expect.element(intensity).toHaveAttribute("aria-valuenow", "100");
       (intensity.element() as HTMLElement).focus();
@@ -13585,9 +13066,9 @@ describe("ChatView transcript geometry (full app)", () => {
       await page.getByRole("button", { name: "Reset Backdrop intensity to default" }).click();
       await page.getByRole("button", { name: "Reset Empty chat background to default" }).click();
       await expect.element(intensity).toHaveAttribute("aria-valuenow", "100");
-      await expect.element(appearanceRadio("Temple")).toHaveAttribute("aria-checked", "true");
+      await expect.element(appearanceRadio("Rings")).toHaveAttribute("aria-checked", "true");
       await goToChat();
-      await expect.poll(emptyChatBackdropStyle).toBe("temple");
+      await expect.poll(emptyChatBackdropStyle).toBe("rings");
       useTerminalStateStore.getState().openTerminalThreadPage(THREAD_ID, { terminalOnly: false });
       await expect.poll(emptyChatBackdropElement).toBeNull();
       useTerminalStateStore.getState().setTerminalWorkspaceTab(THREAD_ID, "chat");
@@ -13978,7 +13459,7 @@ describe("ChatView transcript geometry (full app)", () => {
           expect(createWorktreeRequest).toBeTruthy();
           const temporaryBranch = createWorktreeRequest?.newBranch;
           expect(typeof temporaryBranch).toBe("string");
-          expect(temporaryBranch).toMatch(/^synara\/[0-9a-f]{8}$/);
+          expect(temporaryBranch).toMatch(/^fhra\/[0-9a-f]{8}$/);
 
           const createThreadRequest = wsRequests.find(
             (request) =>
@@ -14002,13 +13483,13 @@ describe("ChatView transcript geometry (full app)", () => {
               (command) =>
                 command?.type === "thread.meta.update" &&
                 command.threadId === newThreadId &&
-                command.worktreePath === "/repo/.codex/worktrees/generated/synara",
+                command.worktreePath === "/repo/.codex/worktrees/generated/fhra",
             );
           expect(linkedWorkspace).toMatchObject({
             envMode: "worktree",
             branch: temporaryBranch,
-            worktreePath: "/repo/.codex/worktrees/generated/synara",
-            associatedWorktreePath: "/repo/.codex/worktrees/generated/synara",
+            worktreePath: "/repo/.codex/worktrees/generated/fhra",
+            associatedWorktreePath: "/repo/.codex/worktrees/generated/fhra",
             associatedWorktreeBranch: temporaryBranch,
             associatedWorktreeRef: "0123456789abcdef0123456789abcdef01234567",
           });
@@ -14105,7 +13586,7 @@ describe("ChatView transcript geometry (full app)", () => {
             wsRequests.some(
               (candidate) =>
                 candidate._tag === WS_METHODS.gitRemoveWorktree &&
-                candidate.path === "/repo/.codex/worktrees/generated/synara" &&
+                candidate.path === "/repo/.codex/worktrees/generated/fhra" &&
                 candidate.force === true &&
                 candidate.reclaimTemporaryBranch === true,
             ),
@@ -14216,7 +13697,7 @@ describe("ChatView transcript geometry (full app)", () => {
         { timeout: 10_000, interval: 16 },
       );
       const createWorktreeIndex = wsRequests.indexOf(createWorktreeRequest);
-      const worktreePath = "/repo/.codex/worktrees/generated/synara";
+      const worktreePath = "/repo/.codex/worktrees/generated/fhra";
 
       const terminalOpenRequest = await vi.waitFor(
         () => {
@@ -14237,8 +13718,8 @@ describe("ChatView transcript geometry (full app)", () => {
         _tag: WS_METHODS.terminalOpen,
         cwd: worktreePath,
         env: {
-          SYNARA_PROJECT_ROOT: "/repo/project",
-          SYNARA_WORKTREE_PATH: worktreePath,
+          FHRA_PROJECT_ROOT: "/repo/project",
+          FHRA_WORKTREE_PATH: worktreePath,
         },
       });
 
@@ -14545,8 +14026,8 @@ describe("ChatView transcript geometry (full app)", () => {
         nextFixture.welcome = {
           ...nextFixture.welcome,
           homeDir: "/Users/tester",
-          chatWorkspaceRoot: "/Users/tester/Documents/Synara",
-          studioWorkspaceRoot: "/Users/tester/Documents/Synara/Studio",
+          chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
+          studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
         };
       },
     });
@@ -14793,7 +14274,7 @@ describe("ChatView transcript geometry (full app)", () => {
     await expect
       .element(page.getByRole("heading", { name: "Appearance", exact: true }))
       .toBeVisible();
-    expect(mounted.router.state.location.pathname).toBe("/settings");
+    expect(mounted.router.state.location.pathname).not.toBe("/settings");
   });
 
   it("creates a new thread from the global chat.new shortcut", async () => {
@@ -14963,7 +14444,7 @@ describe("ChatView transcript geometry (full app)", () => {
           ]),
         );
         expect(
-          JSON.parse(localStorage.getItem("synara:open-thread-tabs:v1")!).state.threadIds,
+          JSON.parse(localStorage.getItem("fhra:open-thread-tabs:v1")!).state.threadIds,
         ).toEqual([THREAD_ID, thirdId, OTHER_THREAD_ID]);
         await vi.waitFor(() =>
           expect(mounted.router.state.location.pathname).toBe(`/${OTHER_THREAD_ID}`),
@@ -15272,7 +14753,7 @@ describe("ChatView transcript geometry (full app)", () => {
       const pr = {
         number: 841,
         title: "Fix session recovery",
-        url: "https://github.com/acme/synara/pull/841",
+        url: "https://github.com/acme/fhra/pull/841",
         baseBranch: "main",
         headBranch: "fix/session-recovery",
         state: "open" as const,
@@ -15433,7 +14914,7 @@ describe("ChatView transcript geometry (full app)", () => {
         }
         expect(ready, "Target tab must show its own composer and transcript").toBe(true);
         tabWrites += storageWrites.mock.calls.filter(
-          ([key]) => key === "synara:open-thread-tabs:v1",
+          ([key]) => key === "fhra:open-thread-tabs:v1",
         ).length;
         await waitForLayout();
       }
@@ -15731,7 +15212,7 @@ describe("ChatView transcript geometry (full app)", () => {
           nextFixture.welcome = {
             ...nextFixture.welcome,
             homeDir: "/Users/tester",
-            chatWorkspaceRoot: "/Users/tester/Documents/Synara",
+            chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
           };
         },
       });
@@ -15938,8 +15419,8 @@ describe("ChatView transcript geometry (full app)", () => {
         nextFixture.welcome = {
           ...nextFixture.welcome,
           homeDir: "/Users/tester",
-          chatWorkspaceRoot: "/Users/tester/Documents/Synara",
-          studioWorkspaceRoot: "/Users/tester/Documents/Synara/Studio",
+          chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
+          studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
         };
         nextFixture.serverConfig = {
           ...nextFixture.serverConfig,
@@ -17288,7 +16769,7 @@ describe("ChatView transcript geometry (full app)", () => {
               {
                 ...createAssistantMessage({
                   id: MessageId.makeUnsafe("visual-answer"),
-                  text: `\`\`\`synara-visual\n${visualId}\n\`\`\``,
+                  text: `\`\`\`fhra-visual\n${visualId}\n\`\`\``,
                   offsetSeconds: 152,
                 }),
                 turnId,

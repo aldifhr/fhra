@@ -8,9 +8,9 @@ import { matchesDistinguishedName, parseDistinguishedName } from "./windowsCerti
 
 describe("windowsCertificate", () => {
   it("parses quoted and escaped distinguished-name values", () => {
-    const parsed = parseDistinguishedName('CN=Synara, O="Acme, Inc.", OU=Tools\\2C Desktop');
+    const parsed = parseDistinguishedName('CN=Fhra, O="Acme, Inc.", OU=Tools\\2C Desktop');
 
-    expect(parsed.get("CN")).toBe("Synara");
+    expect(parsed.get("CN")).toBe("Fhra");
     expect(parsed.get("O")).toBe("Acme, Inc.");
     expect(parsed.get("OU")).toBe("Tools, Desktop");
   });
@@ -18,16 +18,14 @@ describe("windowsCertificate", () => {
   it("matches expected fields independent of order and extra certificate fields", () => {
     expect(
       matchesDistinguishedName(
-        "CN=Synara, O=Acme Tools",
-        "C=US, O=Acme Tools, CN=Synara, SERIALNUMBER=1234",
+        "CN=Fhra, O=Acme Tools",
+        "C=US, O=Acme Tools, CN=Fhra, SERIALNUMBER=1234",
       ),
     ).toBe(true);
   });
 
   it("rejects incomplete pins and mismatched signer fields", () => {
-    expect(matchesDistinguishedName("CN=Synara", "CN=Synara, O=Acme Tools")).toBe(false);
-    expect(matchesDistinguishedName("CN=Synara, O=Acme Tools", "CN=Synara, O=Other Tools")).toBe(
-      false,
-    );
+    expect(matchesDistinguishedName("CN=Fhra", "CN=Fhra, O=Acme Tools")).toBe(false);
+    expect(matchesDistinguishedName("CN=Fhra, O=Acme Tools", "CN=Fhra, O=Other Tools")).toBe(false);
   });
 });

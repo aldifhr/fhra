@@ -1,13 +1,12 @@
 // FILE: betaUsageSnapshot.ts
-// Purpose: Computes the anonymous last-24h usage snapshot for Synara Beta and Remote.
+// Purpose: Computes the anonymous last-24h usage snapshot for Fhra Beta and Remote.
 // Layer: Server maintenance task — runs only on Beta and Remote desktop builds.
 //
 // The desktop main process cannot reach the projection database, so the server
 // writes counts to <betaHome>/diagnostics/usage-snapshot.json and the main
 // process relays them as one `usage.daily` diagnostics event per UTC day.
-// Only fixed health counts are written. Model/effort/token usage belongs to the
-// product-consent pipeline in hostUsageSnapshot.ts. Never thread titles,
-// paths, prompts, or provider payloads.
+// Only fixed health counts are written. Never thread titles, paths, prompts,
+// or provider payloads.
 
 import { Effect, Path } from "effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";

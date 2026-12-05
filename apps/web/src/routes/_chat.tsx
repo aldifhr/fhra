@@ -10,7 +10,7 @@ import {
   WorkspaceFrameNavigation,
   useWorkspaceSidebarControls,
 } from "../components/hosts/WorkspacePanels";
-import type { ResolvedKeybindingsConfig } from "@synara/contracts";
+import type { ResolvedKeybindingsConfig } from "@fhra/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Outlet, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -22,7 +22,6 @@ import {
   resolveAppNavigationState,
 } from "../appNavigation";
 import { AppRailSlotProvider } from "../components/AppRail";
-import { AppShellTopStrip } from "../components/AppShellTopStrip";
 import { SidebarLeadingControlsDock } from "../components/SidebarHeaderNavigationControls";
 import { resolveSelectableProviderInstanceId, useAppSettings } from "../appSettings";
 import { RecentViewSwitcher } from "../components/RecentViewSwitcher";
@@ -62,7 +61,9 @@ import { useStore } from "../store";
 import { createProjectLastActivityAtSelector } from "../storeSelectors";
 import { useSpacesUiStore } from "../spacesUiStore";
 import { railItemShowsPanel } from "../appRail.logic";
+import { RAIL_WORKSPACE_SECTION_ON } from "../betaFeatures";
 import { useRailShellStore } from "../railShellStore";
+import { useSettingsDialogStore } from "../settingsDialogStore";
 import { selectThreadTerminalState, useTerminalStateStore } from "../terminalStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { onServerMaintenanceUpdated } from "../wsNativeApi";
@@ -217,6 +218,7 @@ function isRecentViewSwitcherCommitKey(event: KeyboardEvent): boolean {
 
 function ChatRouteGlobalShortcuts() {
   const navigate = useNavigate();
+  const openSettings = useSettingsDialogStore((state) => state.openSettings);
   const href = useLocation({ select: (location) => location.href });
   const isGroupsRoute = useLocation({
     select: (location) =>
@@ -577,13 +579,13 @@ function ChatRouteGlobalShortcuts() {
         return;
       }
       if (action !== "open-settings") return;
-      void navigate({ to: "/settings" });
+      openSettings();
     });
 
     return () => {
       unsubscribe?.();
     };
-  }, [href, navigate, toggleSidebar]);
+  }, [href, navigate, openSettings, toggleSidebar]);
 
   return (
     <>
@@ -626,7 +628,9 @@ function ChatRouteLayout() {
   const railActiveItem = useRailShellStore((store) => store.activeItem);
   const railPanelView = useRailShellStore((store) => store.panelView);
   const selectRailPanelItem = useRailShellStore((store) => store.selectPanelItem);
-  const railHidesPanel = !railItemShowsPanel(railActiveItem);
+  // The workspace rail section keeps the panel beside every route so the active Workspace
+  // row stays visible; the legacy rail still gives full-width surfaces the whole window.
+  const railHidesPanel = !RAIL_WORKSPACE_SECTION_ON && !railItemShowsPanel(railActiveItem);
   const resolvedSidebarOpen = isEditorView || railHidesPanel ? false : sidebarOpen;
   // Toggling the panel open on a full-width route brings back the current panel item.
   const handleSidebarOpenChange = useCallback(
@@ -668,7 +672,6 @@ function ChatRouteLayout() {
   // `data-sidebar-side` on the provider selects the seam geometry.
   const mainContentShell = (
     <div ref={setRouteColumn} className="relative flex h-svh min-h-0 min-w-0 flex-1">
-      <div aria-hidden className="app-rail-header-divider" />
       {isEditorView ? null : (
         <SidebarInstanceProvider side="left" resizable={THREAD_SIDEBAR_RESIZABLE}>
           <SidebarRail placement="content-seam" />
@@ -691,11 +694,13 @@ function ChatRouteLayout() {
     );
   }
 
-  // The shell (Codex-style): the left column holds the window-chrome strip over the fixed
-  // rail and the off-canvas panel; the route column keeps its own header on the shell band.
-  // The panel's wrapper is its fixed container's containing block (paint containment), so
-  // the existing <Sidebar> offcanvas slide and resize run unchanged below the strip and are
-  // clipped at the rail. The strip height reaches CSS as a variable (see index.css).
+  // The shell: the fixed rail and the off-canvas panel run the full window height; the
+  // panel owns the leading chrome in its own header, and the route column keeps its own
+  // header inside the content block. The rail's top 44px is the window-chrome zone
+  // (drag region, macOS traffic lights), which the panel header clears with the gutter.
+  // The panel's wrapper is its fixed container's containing block (paint containment),
+  // so the existing <Sidebar> offcanvas slide and resize run unchanged and are clipped
+  // at the rail.
   return (
     <ChatShell defaultOpen open={resolvedSidebarOpen} onOpenChange={handleSidebarOpenChange}>
       <ThreadRetentionMaintenanceToast />
@@ -707,13 +712,10 @@ function ChatRouteLayout() {
             // so the shell keeps no left column.
             sidebarElement
           ) : (
-            <div className="flex min-h-0 shrink-0 flex-col">
-              <AppShellTopStrip />
-              <div className="flex min-h-0 flex-1">
-                <div ref={setRailSlot} className="flex shrink-0" />
-                <div className="app-rail-panel relative flex shrink-0 overflow-hidden [contain:paint]">
-                  {sidebarElement}
-                </div>
+            <div className="flex min-h-0 shrink-0">
+              <div ref={setRailSlot} className="drag-region flex shrink-0 pt-11" />
+              <div className="app-rail-panel relative flex shrink-0 overflow-hidden [contain:paint]">
+                {sidebarElement}
               </div>
             </div>
           )}

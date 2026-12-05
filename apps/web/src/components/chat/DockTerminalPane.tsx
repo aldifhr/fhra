@@ -1,7 +1,7 @@
 // A single terminal panel with an independent, chat-owned dock session.
 
-import { type ProjectId, type ThreadId } from "@synara/contracts";
-import { resolveThreadWorkspaceCwd } from "@synara/shared/threadEnvironment";
+import { type ProjectId, type ThreadId } from "@fhra/contracts";
+import { resolveThreadWorkspaceCwd } from "@fhra/shared/threadEnvironment";
 import {
   lazy,
   Suspense,

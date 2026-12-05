@@ -57,7 +57,7 @@ import type {
   ProjectTask,
   ProjectThreadIndexEntry,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { ServiceMap } from "effect";
 import type { Effect, Stream } from "effect";
 
@@ -219,6 +219,8 @@ export interface ProjectAgentServiceShape {
   ) => Effect.Effect<ProjectAgentOverview, ProjectAgentServiceError>;
   readonly formatContextPacketForTurn: (
     threadId: ThreadId,
+    /** Authored text of this turn; lets the coordinator packet see `@role` mentions. */
+    turnText?: string,
   ) => Effect.Effect<string, ProjectAgentServiceError>;
   readonly authorizeManagedGoalCreation: (input: {
     readonly callerThreadId: ThreadId;
@@ -323,4 +325,4 @@ export interface ProjectAgentServiceShape {
 export class ProjectAgentService extends ServiceMap.Service<
   ProjectAgentService,
   ProjectAgentServiceShape
->()("synara/projectAgent/Services/ProjectAgentService") {}
+>()("fhra/projectAgent/Services/ProjectAgentService") {}

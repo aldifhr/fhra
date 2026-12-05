@@ -4,7 +4,7 @@
 // Layer: Tasks UI hook
 // Exports: useTaskDelegateChat, TaskDelegateChatState
 
-import type { ThreadId, Todo } from "@synara/contracts";
+import type { ThreadId, Todo } from "@fhra/contracts";
 import { useMemo, useState } from "react";
 
 import { useStore } from "../../store";
@@ -34,10 +34,7 @@ export function useTaskDelegateChat(todoId: Todo["id"]) {
       Object.values(threadSummaryById)
         .filter(
           (thread) =>
-            !thread.archivedAt &&
-            !thread.parentThreadId &&
-            !thread.sidechatSourceThreadId &&
-            !chatIdsOwnedElsewhere.has(thread.id),
+            !thread.archivedAt && !thread.parentThreadId && !chatIdsOwnedElsewhere.has(thread.id),
         )
         .toSorted((left, right) =>
           (right.updatedAt ?? right.createdAt).localeCompare(left.updatedAt ?? left.createdAt),

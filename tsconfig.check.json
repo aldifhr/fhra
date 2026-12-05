@@ -5,12 +5,6 @@
       "path": "apps/analytics"
     },
     {
-      "path": "apps/api"
-    },
-    {
-      "path": "apps/api/cloudflare/tsconfig.json"
-    },
-    {
       "path": "apps/desktop"
     },
     {
@@ -21,9 +15,6 @@
     },
     {
       "path": "apps/marketing"
-    },
-    {
-      "path": "apps/profiles"
     },
     {
       "path": "apps/server"

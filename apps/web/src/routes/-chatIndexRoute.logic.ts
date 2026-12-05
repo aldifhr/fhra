@@ -4,20 +4,13 @@
 // Layer: Route UI logic helpers
 // Exports: home-chat restore-route resolution.
 
-import type {
-  ProjectAgentSummary,
-  ProjectId,
-  SpaceId,
-  ThreadId,
-  ThreadSidechatContext,
-} from "@synara/contracts";
+import type { ProjectAgentSummary, ProjectId, SpaceId, ThreadId } from "@fhra/contracts";
 
 import { isGroupThreadRoute } from "../components/SidebarGroupsSurface.logic";
 import { resolveRestorableThreadRoute, type LastThreadRoute } from "../chatRouteRestore";
 import type { ServerWorkspacePaths } from "../lib/serverWorkspacePaths";
 import { isThreadReachableFromSpace } from "../lib/spaceNavigation";
 import type { Project } from "../types";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
 
 /**
  * Set only when "/" was reached by *selecting* a Space. The landing then restores threads that
@@ -37,15 +30,7 @@ export function resolveChatIndexRestoreRoute(input: {
   readonly availableSplitViewIds: ReadonlySet<string>;
   readonly threadIds: readonly ThreadId[];
   readonly sidebarThreadSummaryById: Readonly<
-    Record<
-      string,
-      | {
-          readonly projectId: ProjectId;
-          readonly sidechatSourceThreadId?: ThreadId | null;
-          readonly sidechatContext?: ThreadSidechatContext | null;
-        }
-      | undefined
-    >
+    Record<string, { readonly projectId: ProjectId } | undefined>
   >;
   readonly groupProjectIds: ReadonlySet<ProjectId>;
   readonly summariesByProjectId?: ReadonlyMap<
@@ -75,7 +60,6 @@ export function resolveChatIndexRestoreRoute(input: {
     // from the same snapshot as threadIds, so this only ever excludes a thread if that invariant
     // breaks — and then a fresh draft beats restoring into the wrong segment.
     const threadSummary = sidebarThreadSummaryById[threadId];
-    if (threadSummary && isSidechatThread(threadSummary)) continue;
     const projectId = threadSummary?.projectId ?? draftProjectIdByThreadId.get(threadId);
     if (projectId === undefined) continue;
     // Hub members belong to Hubs even when their project is a linked repository;

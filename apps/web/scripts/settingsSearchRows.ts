@@ -55,6 +55,14 @@ export const SETTINGS_ROW_SOURCES: ReadonlyArray<{
     owners: { ChatsSettingsView: "behavior" },
   },
   {
+    file: "src/components/settings/views/PrivacySettingsView.tsx",
+    owners: {
+      PrivacySettingsView: "privacy",
+      SafariAccessSection: "privacy",
+      LocalDataSection: "privacy",
+    },
+  },
+  {
     file: "src/components/settings/views/WorktreeDefaultsSection.tsx",
     owners: { WorktreeDefaultsSection: "worktrees" },
   },
@@ -97,11 +105,6 @@ export const SETTINGS_ROW_SOURCES: ReadonlyArray<{
   {
     file: "src/components/settings/ModelsSettingsPanel.tsx",
     owners: { ModelsSettingsPanel: "models" },
-  },
-  {
-    file: "src/components/settings/SkillsSettingsPanel.tsx",
-    owners: { SkillsSettingsPanel: "skills" },
-    ignore: ["setting-skill-discovery-failed", "setting-no-skills-found"],
   },
   {
     file: "src/components/settings/ComputerSettingsPanel.tsx",

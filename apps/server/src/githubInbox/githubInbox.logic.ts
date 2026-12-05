@@ -8,8 +8,8 @@ import type {
   GitHubViewerInvolvement,
   OrchestrationProject,
   PullRequestActor,
-} from "@synara/contracts";
-import { coalescePullRequestListEntries } from "@synara/shared/githubRepository";
+} from "@fhra/contracts";
+import { coalescePullRequestListEntries } from "@fhra/shared/githubRepository";
 
 import type { GitHubCliError } from "../git/Errors";
 import type {

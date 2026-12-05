@@ -14,7 +14,7 @@ import {
   type ProviderModelOptions,
   type ServerProviderStatus,
   type ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   useDeferredValue,
   useEffect,
@@ -24,7 +24,6 @@ import {
   type ReactNode,
 } from "react";
 
-import { appHistory } from "../../appNavigation";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useStarredModels } from "../../hooks/useStarredModels";
 import type { ProviderModelCatalog } from "../../hooks/useProviderModelCatalog";
@@ -95,6 +94,7 @@ import {
 } from "./ProviderModelPicker";
 import { resolveRuntimeModelDescriptor } from "./runtimeModelCapabilities";
 import { useTranslation } from "~/i18n";
+import { useSettingsDialogStore } from "../../settingsDialogStore";
 
 export type ComposerModelSelectionOptions = {
   /** Provider options to commit together with the model (starred presets, row effort). */
@@ -395,7 +395,7 @@ export function ComposerModelPicker(props: ComposerModelPickerProps) {
 
   const openProviderSettings = () => {
     setMenuOpen(false);
-    appHistory.push("/settings?section=providers");
+    useSettingsDialogStore.getState().openSettings({ section: "providers" });
   };
 
   const modelOptionsFor = (

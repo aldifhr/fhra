@@ -1,16 +1,16 @@
 {
-  "name": "@synara/cli",
-  "version": "1.7.5",
+  "name": "@fhra/cli",
+  "version": "1.0.0",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Emanuele-web04/Synara.git",
+    "url": "git+https://github.com/fhra/fhra.git",
     "directory": "apps/server"
   },
   "bin": {
-    "synara": "dist/index.mjs",
-    "synara-compact-database": "dist/compactDatabase.mjs",
-    "synara-restore-migration-backup": "dist/restoreMigrationBackup.mjs"
+    "fhra": "dist/index.mjs",
+    "fhra-compact-database": "dist/compactDatabase.mjs",
+    "fhra-restore-migration-backup": "dist/restoreMigrationBackup.mjs"
   },
   "files": [
     "dist"
@@ -44,14 +44,14 @@
     "@effect/platform-node": "catalog:",
     "@effect/sql-sqlite-bun": "catalog:",
     "@effect/vitest": "catalog:",
+    "@fhra/contracts": "workspace:*",
+    "@fhra/shared": "workspace:*",
+    "@fhra/web": "workspace:*",
     "@modelcontextprotocol/sdk": "1.29.0",
     "@opencode-ai/sdk": "1.18.31",
     "@opencode/client": "2.0.25",
     "@peculiar/x509": "2.1.0",
     "@pierre/diffs": "^1.2.12",
-    "@synara/contracts": "workspace:*",
-    "@synara/shared": "workspace:*",
-    "@synara/web": "workspace:*",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "@types/ws": "^8.5.13",

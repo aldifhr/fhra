@@ -18,18 +18,18 @@ import {
   RELIABILITY_MAX_BODY_BYTES,
   RELIABILITY_MAX_EVENTS_PER_POST,
   RELIABILITY_MAX_RECORD_AGE_DAYS,
-  type ProductAnalyticsChannel,
-} from "@synara/contracts";
+  type ReliabilityChannel,
+} from "@fhra/contracts";
 
-const ENDPOINT = "https://synara-beta-diagnostics.synara-orgs.workers.dev/v1/reliability-events";
+const ENDPOINT = "https://fhra-beta-diagnostics.fhra-orgs.workers.dev/v1/reliability-events";
 const MAX_RECORDS = 500;
 const RETRY_WINDOW_MS = RELIABILITY_MAX_RECORD_AGE_DAYS * 24 * 60 * 60 * 1000;
 const decodeRecord = Schema.decodeUnknownSync(ReliabilityRecord);
 
-/** Anonymous technical receipts, owned by the existing product-sharing choice. */
+/** Anonymous technical receipts, owned by the diagnostics choice. */
 export class ReliabilityReporter {
   private readonly path: string;
-  private readonly channel: ProductAnalyticsChannel;
+  private readonly channel: ReliabilityChannel;
   private readonly appVersion: string;
   private readonly platform: ReliabilityRecord["platform"];
   private readonly fetcher: typeof fetch;
@@ -45,12 +45,12 @@ export class ReliabilityReporter {
 
   constructor(input: {
     homeDir: string;
-    channel: ProductAnalyticsChannel;
+    channel: ReliabilityChannel;
     appVersion: string;
     platform: string;
     fetcher?: typeof fetch;
   }) {
-    this.path = join(input.homeDir, "product-analytics", "reliability.json");
+    this.path = join(input.homeDir, "diagnostics", "reliability.json");
     this.channel = input.channel;
     this.appVersion = Schema.is(ReliabilityReleaseVersion)(input.appVersion)
       ? input.appVersion

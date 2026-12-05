@@ -4,7 +4,7 @@ import {
   ThreadId,
   type BrowserSetPanelBoundsInput,
   type ThreadBrowserState,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -101,7 +101,6 @@ function DockFixture({ onAdd }: { onAdd: (kind: string) => void }) {
             {
               id: "browser",
               kind: "browser",
-              threadId,
               diffTurnId: null,
               diffFilePath: null,
               filePath: null,
@@ -115,7 +114,7 @@ function DockFixture({ onAdd }: { onAdd: (kind: string) => void }) {
         minWidth={320}
         defaultWidth="50vw"
         shouldAcceptWidth={() => true}
-        addMenuKinds={["terminal", "browser", "explorer", "sidechat"]}
+        addMenuKinds={["terminal", "browser", "explorer"]}
         onClosePane={() => {}}
         onCollapse={() => {}}
         onOpenChange={() => {}}

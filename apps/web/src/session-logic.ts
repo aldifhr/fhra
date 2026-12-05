@@ -6,14 +6,14 @@ import {
   type ProviderKind,
   type ThreadId,
   type TurnId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { VISIBLE_PROVIDER_DESCRIPTORS } from "./betaFeatures";
 
 import {
   canSessionFinishBackgroundTasks,
   foldOutstandingBackgroundTaskIds,
   isBackgroundTaskActivity,
-} from "@synara/shared/backgroundTasks";
+} from "@fhra/shared/backgroundTasks";
 import { orderedActivities, parseTaskListTasks } from "./workLog";
 
 import type {
@@ -51,8 +51,8 @@ export {
   type WorkLogSubagentAction,
   type WorkLogSubagentRun,
   type WorkLogSubagentRunMember,
-  type WorkLogSynaraCreatedThread,
-  type WorkLogSynaraThreadCreation,
+  type WorkLogFhraCreatedThread,
+  type WorkLogFhraThreadCreation,
 } from "./workLog";
 
 export type ProviderPickerKind = ProviderKind;

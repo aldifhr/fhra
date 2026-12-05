@@ -8,7 +8,7 @@ import {
   type ModelSlug,
   type PendingClaudeCacheReview,
   type RuntimeMode,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import type { QueuedComposerChatTurn } from "../composerDraftStore";
@@ -33,10 +33,7 @@ import {
   WORKTREE_SETUP_STEP_ID_BY_PHASE,
   derivePromptHistoryFromMessages,
   failWorktreeSetupSnapshot,
-  filterSidechatTranscriptMessages,
-  threadHasProviderLockingActivity,
   turnNeedsProviderHandoff,
-  threadHasProviderLockingMessages,
   hasFileUndoSettled,
   type LocalDispatchSnapshot,
   promptStillMatchesActiveHistoryBrowse,
@@ -357,7 +354,7 @@ describe("file undo completion", () => {
     turnId: TurnId.makeUnsafe("turn-2"),
     checkpointTurnCount: 2,
     checkpointTurnCounts: [2],
-    checkpointRef: CheckpointRef.makeUnsafe("refs/synara/checkpoints/thread-file-undo/turn/2"),
+    checkpointRef: CheckpointRef.makeUnsafe("refs/fhra/checkpoints/thread-file-undo/turn/2"),
     status: "ready" as const,
     completedAt: "2026-07-12T17:59:00.000Z",
     files: [{ path: "src/file.ts", additions: 1, deletions: 0 }],
@@ -863,91 +860,7 @@ describe("voice helpers", () => {
     ).toBe("New Chat");
   });
 
-  it("hides fork-imported transcript rows only for sidechats", () => {
-    const messages = [
-      {
-        id: "message-imported" as never,
-        role: "assistant",
-        text: "Previous context",
-        turnId: null,
-        streaming: false,
-        source: "fork-import",
-        createdAt: "2026-05-02T10:00:00.000Z",
-        completedAt: "2026-05-02T10:00:00.000Z",
-      },
-      {
-        id: "message-native" as never,
-        role: "user",
-        text: "Fresh side question",
-        turnId: null,
-        streaming: false,
-        source: "native",
-        createdAt: "2026-05-02T10:01:00.000Z",
-        completedAt: "2026-05-02T10:01:00.000Z",
-      },
-    ] as const;
-
-    expect(filterSidechatTranscriptMessages(messages, true).map((message) => message.id)).toEqual([
-      "message-native",
-    ]);
-    expect(filterSidechatTranscriptMessages(messages, false).map((message) => message.id)).toEqual([
-      "message-imported",
-      "message-native",
-    ]);
-  });
-
-  it("does not lock Side chat providers on fork-import history alone", () => {
-    const importedOnly = {
-      sidechatSourceThreadId: ThreadId.makeUnsafe("source-thread"),
-      latestTurn: null,
-      session: null,
-      messages: [
-        {
-          id: "message-imported" as never,
-          role: "assistant" as const,
-          text: "Previous context",
-          turnId: null,
-          streaming: false,
-          source: "fork-import" as const,
-          createdAt: "2026-05-02T10:00:00.000Z",
-          completedAt: "2026-05-02T10:00:00.000Z",
-        },
-      ],
-    };
-
-    expect(threadHasProviderLockingMessages(importedOnly)).toBe(false);
-    expect(threadHasProviderLockingActivity(importedOnly)).toBe(false);
-
-    const withNative = {
-      ...importedOnly,
-      messages: [
-        ...importedOnly.messages,
-        {
-          id: "message-native" as never,
-          role: "user" as const,
-          text: "Fresh side question",
-          turnId: null,
-          streaming: false,
-          source: "native" as const,
-          createdAt: "2026-05-02T10:01:00.000Z",
-          completedAt: "2026-05-02T10:01:00.000Z",
-        },
-      ],
-    };
-
-    expect(threadHasProviderLockingMessages(withNative)).toBe(true);
-    expect(threadHasProviderLockingActivity(withNative)).toBe(true);
-
-    expect(
-      threadHasProviderLockingMessages({
-        sidechatSourceThreadId: null,
-        messages: importedOnly.messages,
-      }),
-    ).toBe(true);
-  });
-
   const codexThreadWithTurn = {
-    sidechatSourceThreadId: null,
     session: null,
     messages: [],
     modelSelection: { provider: "codex" as const, model: "gpt-5-codex" },
@@ -2060,7 +1973,7 @@ describe("runWorktreeCreationFlow", () => {
     harness.emit({
       progressId: "progress-1",
       kind: "completed",
-      result: { worktree: { path: "/wt", ref: "abc123", branch: "synara/x" } },
+      result: { worktree: { path: "/wt", ref: "abc123", branch: "fhra/x" } },
     });
     harness.emit({ progressId: "progress-1", kind: "phase_started", phase: "copy-changes" });
 

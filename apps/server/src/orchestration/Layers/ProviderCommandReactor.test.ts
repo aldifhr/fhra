@@ -8,7 +8,7 @@ import { reconcileRestartStuckTurns } from "../startupTurnReconciliation.ts";
 import { gatewayWakeMessageId } from "../../agentGateway/gatewayWake.ts";
 import * as providerUsageRecovery from "../../providerUsage/index.ts";
 import { planRestartTurnReconciliation } from "../startupTurnReconciliation.ts";
-import type { ModelSelection, OrchestrationCommand, ProviderRuntimeEvent } from "@synara/contracts";
+import type { ModelSelection, OrchestrationCommand, ProviderRuntimeEvent } from "@fhra/contracts";
 import {
   CommandId,
   EventId,
@@ -16,7 +16,7 @@ import {
   ServerSettingsError,
   ThreadId,
   TurnId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Clock, Duration, Deferred, Effect, Exit, Option, Scope } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -154,7 +154,7 @@ describe("ProviderCommandReactor", () => {
   ] as const)("bounds the operator baseline budget %s to %s ms", (raw, expected) => {
     expect(
       resolvePreTurnBaselineTimeoutMs(
-        raw === undefined ? {} : { SYNARA_PRE_TURN_BASELINE_TIMEOUT_MS: raw },
+        raw === undefined ? {} : { FHRA_PRE_TURN_BASELINE_TIMEOUT_MS: raw },
       ),
     ).toBe(expected);
   });
@@ -1406,7 +1406,7 @@ describe("ProviderCommandReactor", () => {
         requireUnarchived: true,
         activity: {
           id: EventId.makeUnsafe("passive-result"),
-          kind: "synara.task.completed",
+          kind: "fhra.task.completed",
           tone: "info",
           summary: "Delegated task completed",
           payload: { detail: "delegated result" },
@@ -1530,7 +1530,7 @@ describe("ProviderCommandReactor", () => {
           commandId: CommandId.makeUnsafe("multi-folder-worktree-mode"),
           threadId: ThreadId.makeUnsafe("thread-1"),
           envMode: "worktree",
-          branch: "synara/multi-folder",
+          branch: "fhra/multi-folder",
           worktreePath: "/tmp/provider-worktrees/multi-folder",
         }),
       );
@@ -1578,7 +1578,7 @@ describe("ProviderCommandReactor", () => {
             commandId: CommandId.makeUnsafe("multi-folder-wsl-worktree"),
             threadId: ThreadId.makeUnsafe("thread-1"),
             envMode: "worktree",
-            branch: "synara/multi-folder-wsl",
+            branch: "fhra/multi-folder-wsl",
             worktreePath: worktree,
           }),
         );

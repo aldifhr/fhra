@@ -7,7 +7,7 @@
 // Exports: GitHubItemAgentActions, SendToAgentMenuItems, GitHubItemSendTarget,
 //          TOP_BAR_NARROW_LABEL_CLASS_NAME
 
-import type { ProjectId } from "@synara/contracts";
+import type { ProjectId } from "@fhra/contracts";
 
 import { ComposerPickerMenuPopup } from "~/components/chat/ComposerPickerMenuPopup";
 import { MENU_ICON_CLASS_NAME } from "~/components/chat/composerPickerStyles";
@@ -17,8 +17,8 @@ import { BotIcon, ChevronDownIcon, LoaderIcon } from "~/lib/icons";
 import { useTranslation } from "~/i18n";
 
 /**
- * On a top bar control's words: once the page's top bar is narrow (the side chat is open) the
- * glyph carries the meaning and the words drop, so tabs and actions stay on one row.
+ * On a top bar control's words: once the page's top bar is narrow the glyph carries the
+ * meaning and the words drop, so tabs and actions stay on one row.
  */
 export const TOP_BAR_NARROW_LABEL_CLASS_NAME = "@max-[46rem]/topbar:sr-only";
 

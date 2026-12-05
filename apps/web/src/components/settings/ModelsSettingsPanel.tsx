@@ -10,8 +10,8 @@ import {
   type GitTextGenerationProvider,
   type ProviderKind,
   type SourceControlWritingStyle,
-} from "@synara/contracts";
-import { getModelOptions, normalizeModelSlug } from "@synara/shared/model";
+} from "@fhra/contracts";
+import { getModelOptions, normalizeModelSlug } from "@fhra/shared/model";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 
@@ -370,12 +370,12 @@ export function ModelsSettingsPanel({
           settings={settings}
           defaults={defaults}
           updateSettings={updateSettings}
-          id="setting-synara-attribution"
+          id="setting-fhra-attribution"
           settingKey="gitAttributionEnabled"
-          title="settings:addSynaraAttribution"
-          description="settings:addsCreatedWithSynaraToTheEndOfPullRequests"
-          resetLabel="settings:addSynaraAttribution2"
-          ariaLabel="settings:addSynaraAttributionToPullRequests"
+          title="settings:addFhraAttribution"
+          description="settings:addsCreatedWithFhraToTheEndOfPullRequests"
+          resetLabel="settings:addFhraAttribution2"
+          ariaLabel="settings:addFhraAttributionToPullRequests"
         />
         <SettingsRow
           id="setting-git-writing-model"

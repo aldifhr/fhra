@@ -14,7 +14,7 @@ import {
 const checkout = (environmentId: string, projectId: string, url: string): CatalogCheckout => ({
   environmentId,
   projectId,
-  name: "Synara",
+  name: "Fhra",
   cwd: `/code/${projectId}`,
   hostName: environmentId,
   channel: "beta",

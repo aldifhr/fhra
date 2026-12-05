@@ -1,5 +1,5 @@
-import type { Todo, TodoStreamEvent } from "@synara/contracts";
-import { applyTodoPatch } from "@synara/shared/todo";
+import type { Todo, TodoStreamEvent } from "@fhra/contracts";
+import { applyTodoPatch } from "@fhra/shared/todo";
 import { Effect, Layer, Option, PubSub, Stream } from "effect";
 
 import { TodoRepository } from "../../persistence/Services/TodoRepository.ts";

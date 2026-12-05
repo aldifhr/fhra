@@ -1,10 +1,13 @@
-import type { HubWorkItem, ThreadId } from "@synara/contracts";
+import type { HubWorkItem, ThreadId } from "@fhra/contracts";
 import { DisclosureRegion } from "~/components/ui/DisclosureRegion";
 import { DisclosureChevron } from "~/components/ui/DisclosureChevron";
 import { IconButton } from "~/components/ui/icon-button";
 import { Button } from "~/components/ui/button";
 import { useState } from "react";
 import { TaskProgressSteps } from "../TaskProgressSteps";
+import { InlineVisual } from "../InlineVisual";
+import { toastManager } from "../../ui/toast";
+import { sendHubWorkerChoice } from "./sendHubWorkerChoice";
 import { useTranslation } from "~/i18n";
 
 const STATE_LABELS: Record<HubWorkItem["state"], string> = {
@@ -29,8 +32,14 @@ export function HubWorkItemCard({
 
   const [expanded, setExpanded] = useState(true);
   const workerThreadId = item.workerThreadId;
+  // A cancelled task's slot is released and cannot be re-admitted; options stay
+  // readable but are no longer a live choice.
+  const canSendChoice = item.state !== "cancelled";
   const hasDetails = Boolean(
-    item.progress?.steps.length || item.progress?.summary || item.resultSummary,
+    item.progress?.steps.length ||
+    item.progress?.summary ||
+    item.resultSummary ||
+    (workerThreadId && item.visuals?.length),
   );
   return (
     <article
@@ -63,6 +72,11 @@ export function HubWorkItemCard({
         ) : (
           <p className="min-w-0 flex-1 truncate text-ui font-medium">{item.title}</p>
         )}
+        {(item.roleLabel ?? item.roleId) ? (
+          <span className="shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 text-ui-xs text-muted-foreground">
+            {item.roleLabel ?? item.roleId}
+          </span>
+        ) : null}
         <span className="shrink-0 text-ui-xs text-muted-foreground">
           {STATE_LABELS[item.state]}
         </span>
@@ -76,6 +90,36 @@ export function HubWorkItemCard({
         ) : null}
         {item.progress?.steps.length ? (
           <TaskProgressSteps steps={item.progress.steps} className="mt-1" />
+        ) : null}
+        {workerThreadId && item.visuals?.length ? (
+          <div className="mt-2 flex flex-col gap-2">
+            {item.visuals.map((visual) => (
+              <InlineVisual
+                key={visual.visualId}
+                threadId={workerThreadId}
+                visual={visual}
+                actions={{
+                  cwd: undefined,
+                  onSendChoice: canSendChoice
+                    ? (message) => {
+                        void sendHubWorkerChoice(workerThreadId, message).catch(
+                          (error: unknown) => {
+                            toastManager.add({
+                              type: "error",
+                              title: t("workspace:couldnTSendYourAnswer"),
+                              description:
+                                error instanceof Error
+                                  ? error.message
+                                  : t("workspace:tryAgainFromTheThread"),
+                            });
+                          },
+                        );
+                      }
+                    : undefined,
+                }}
+              />
+            ))}
+          </div>
         ) : null}
         {item.resultSummary ? (
           <p className="mt-2 whitespace-pre-wrap text-ui">{item.resultSummary}</p>

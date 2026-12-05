@@ -4,10 +4,10 @@ import {
   type ProjectId,
   type ProjectTask,
   type ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { SidePanelOverlay } from "~/components/chat/SidePanelOverlay";
-import { PROJECT_CONTEXT_PREVIEW_DOCUMENTS } from "@synara/shared/projectAgent";
-import { resolveGroupCoordinatorStatus } from "@synara/shared/groupThreadState";
+import { PROJECT_CONTEXT_PREVIEW_DOCUMENTS } from "@fhra/shared/projectAgent";
+import { resolveGroupCoordinatorStatus } from "@fhra/shared/groupThreadState";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
@@ -278,6 +278,15 @@ export function ProjectPanel({
     [agent.overview?.workers, summaryNeedsYouThreadIds],
   );
 
+  const roleLabelByThreadId = useMemo(() => {
+    const map = new Map<ThreadId, string>();
+    for (const item of agent.overview?.hubWorkItems ?? []) {
+      const label = item.roleLabel ?? item.roleId;
+      if (item.workerThreadId && label) map.set(item.workerThreadId, label);
+    }
+    return map;
+  }, [agent.overview?.hubWorkItems]);
+
   const threadRows = useMemo(
     () =>
       projectId === null
@@ -291,6 +300,7 @@ export function ProjectPanel({
             groupProjectId: projectId,
             groupProjectName: projectName,
             needsYouThreadIds,
+            roleLabelByThreadId,
           }),
     [
       projectId,
@@ -301,6 +311,7 @@ export function ProjectPanel({
       projectNameById,
       projectName,
       needsYouThreadIds,
+      roleLabelByThreadId,
     ],
   );
   const threadSections = useMemo(() => partitionGroupThreadRows(threadRows), [threadRows]);
@@ -688,7 +699,7 @@ function ProjectContextFile({
         lastSavedRef.current = read.document.content;
         setConflict(
           read.head.conflictPending
-            ? "This file changed outside Synara. Keep typing to overwrite, or reopen the panel."
+            ? "This file changed outside Fhra. Keep typing to overwrite, or reopen the panel."
             : null,
         );
       } catch (cause) {

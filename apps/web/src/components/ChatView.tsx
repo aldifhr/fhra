@@ -4,7 +4,7 @@ import { type LegendListRef } from "@legendapp/list/react";
 import {
   parseComputerInvocation,
   resolveComputerInvocationMode,
-} from "@synara/shared/computerInvocation";
+} from "@fhra/shared/computerInvocation";
 import { resolveComputerControlDefault } from "../computerControlMode";
 import {
   MessageId,
@@ -27,18 +27,18 @@ import {
   type ServerProviderStatus,
   type ThreadGoalAchievement,
   type TurnId,
-} from "@synara/contracts";
-import { resolveLatestTailUserMessageEditTarget } from "@synara/shared/conversationEdit";
-import { getModelCapabilities, resolveApiModelId } from "@synara/shared/model";
-import { isProviderDeliveryBlockDetail } from "@synara/shared/providerDeliveryBlock";
+} from "@fhra/contracts";
+import { resolveLatestTailUserMessageEditTarget } from "@fhra/shared/conversationEdit";
+import { getModelCapabilities, resolveApiModelId } from "@fhra/shared/model";
+import { isProviderDeliveryBlockDetail } from "@fhra/shared/providerDeliveryBlock";
 import {
   resolveThreadWorkspaceCwd as resolveSharedThreadWorkspaceCwd,
   resolveThreadBranchSourceCwd,
   resolveThreadWorkspaceState,
-} from "@synara/shared/threadEnvironment";
-import { threadExportBlockedReason } from "@synara/shared/threadExport";
-import { pendingRequestInstanceKey } from "@synara/shared/threadSummary";
-import { deriveAssociatedWorktreeMetadata } from "@synara/shared/threadWorkspace";
+} from "@fhra/shared/threadEnvironment";
+import { threadExportBlockedReason } from "@fhra/shared/threadExport";
+import { pendingRequestInstanceKey } from "@fhra/shared/threadSummary";
+import { deriveAssociatedWorktreeMetadata } from "@fhra/shared/threadWorkspace";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -131,10 +131,8 @@ import { composerDraftHasUnsentContent } from "../composerDraftDomain";
 import { useComposerFocusRequestStore } from "../composerFocusRequestStore";
 import {
   buildGoalSlashCommandPrompt,
-  canExecuteSideSlashCommand,
   canOfferForkSlashCommand,
   canOfferReviewSlashCommand,
-  canOfferSideSlashCommand,
   hasProviderNativeSlashCommand,
   resolveComposerSlashRootBranch,
 } from "../composerSlashCommands";
@@ -146,9 +144,8 @@ import {
   useComposerCommandMenuItems,
 } from "../hooks/useComposerCommandMenuItems";
 import { MCP_CONNECTORS_ON } from "../betaFeatures";
-import { useDesignCanvasAccess } from "./canvas/designCanvasAccess";
 import { mcpConnectorsQueryOptions } from "../lib/mcpConnectorsReactQuery";
-import { providerSupportsMcpConnectors } from "@synara/shared/mcpConnectors";
+import { providerSupportsMcpConnectors } from "@fhra/shared/mcpConnectors";
 import { useComposerThreadMentionDrop } from "../hooks/useComposerThreadMentionDrop";
 import { splitComposerDropzoneFiles, useComposerDropzone } from "../hooks/useComposerDropzone";
 import { useComposerImageIntake } from "../hooks/useComposerImageIntake";
@@ -192,8 +189,7 @@ import {
   normalizeRuntimeModeForProvider,
   providerModelSupportsAutoRuntimeMode,
 } from "../lib/runtimeMode";
-import { addSelectionToSide, startSelectionChat } from "../lib/selectionChat";
-import { waitForSidechatCreator } from "../lib/sidechatCreatorRegistry";
+import { startSelectionChat } from "../lib/selectionChat";
 import {
   formatSubagentModelLabel,
   resolveSubagentPresentationForThread,
@@ -248,6 +244,7 @@ import {
 import { useStore } from "../store";
 import { useCreateProjectDialogStore } from "../createProjectDialogStore";
 import { useLatestProjectStore } from "../latestProjectStore";
+import { useSettingsDialogStore } from "../settingsDialogStore";
 import { useSpacesUiStore } from "../spacesUiStore";
 import { isOrdinarySpaceProject } from "../lib/spaces";
 import { resolveLatestProjectTargetIdWithFallback } from "../lib/projectShortcutTargets";
@@ -255,7 +252,6 @@ import {
   createComposerThreadMentionSourcesSelector,
   createProjectLastActivityAtSelector,
   createProjectSelector,
-  createSidechatSummariesForSourceSelector,
   createThreadSelector,
 } from "../storeSelectors";
 import { useTemporaryThreadStore } from "../temporaryThreadStore";
@@ -317,8 +313,8 @@ import { PullRequestThreadDialog } from "./PullRequestThreadDialog";
 import { RenameThreadDialog } from "./RenameThreadDialog";
 import { hasUnseenSnoozeReturn, resolveThreadProjectLabel } from "./Sidebar.logic";
 import { SidebarHeaderNavigationControls } from "./SidebarHeaderNavigationControls";
-import { SynaraLogo } from "@synara/profile-ui/logo";
 import { EmptyChatBackdrop } from "./chat/EmptyChatBackdrop";
+import { FhraLoadingWordmark } from "./FhraLoadingWordmark";
 import { SponsorLandingBanner } from "./SponsorLandingBanner";
 import { ThreadWorktreeHandoffDialog } from "./ThreadWorktreeHandoffDialog";
 
@@ -390,7 +386,6 @@ import { ContextWindowMeter } from "./chat/ContextWindowMeter";
 import { ExpandedImageOverlay } from "./chat/ExpandedImageOverlay";
 import { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { useExpandedImagePreview } from "./chat/useExpandedImagePreview";
-import { ExpiredSidechatNotice } from "./chat/ExpiredSidechatNotice";
 import type { MessagesTimelineController } from "./chat/MessagesTimeline";
 import {
   buildTurnDiffSummaryByAssistantMessageId,
@@ -518,7 +513,6 @@ import { Button } from "./ui/button";
 import { SidebarHeaderTrigger } from "./ui/sidebar";
 import { Skeleton } from "./ui/skeleton";
 import { toastManager } from "./ui/toast";
-import { isSidechatThread, isStandaloneSidechatThread } from "@synara/shared/sidechatThread";
 import { useTranslation } from "~/i18n";
 import { Translation } from "~/i18n/Translation";
 
@@ -642,7 +636,7 @@ interface ChatViewProps {
    * Enables the ambient computer preview rail for this chat: when provided,
    * a live computer session renders below the Environment card and the chat
    * reserves gutter space for it so it never covers the transcript. Absent
-   * in editor-rail and dock-sidechat views, which keep no preview.
+   * in editor-rail and docked chat views, which keep no preview.
    */
 }
 
@@ -658,7 +652,7 @@ function countTaskIdsOutside(
 
 // Builds an ephemeral transcript bubble for the conversational automation-setup
 // exchange. These never reach a provider and are not persisted; they render the
-// back-and-forth (user request, Synara's clarifying questions) inline like Codex.
+// back-and-forth (user request, Fhra's clarifying questions) inline like Codex.
 
 export default function ChatView({
   threadId,
@@ -713,8 +707,6 @@ export default function ChatView({
   } = useComposerOverlayHeight();
   const composerTranscriptInsetPx = composerTranscriptBottomInsetPx(composerOverlayHeightPx);
   const navigate = useNavigate();
-  // Without Synara Pro the header's Canvas button opens the locked view instead.
-  const designCanvasAccess = useDesignCanvasAccess();
   const { handleNewThread } = useHandleNewThread();
   const { handleNewChat } = useHandleNewChat();
   const { continueThreadHandoff, createThreadHandoff } = useThreadHandoff();
@@ -820,9 +812,6 @@ export default function ChatView({
   const markWorkflowRunPaused = useWorkflowRunUiStore((store) => store.markPaused);
   const markWorkflowRunDismissed = useWorkflowRunUiStore((store) => store.markDismissed);
   const serverThread = useStore(useMemo(() => createThreadSelector(threadId), [threadId]));
-  const sourceThreadSidechats = useStore(
-    useMemo(() => createSidechatSummariesForSourceSelector(threadId), [threadId]),
-  );
   const threadDetailSyncState = useStore((state) =>
     threadId ? (state.threadDetailSyncById?.[threadId] ?? null) : null,
   );
@@ -851,9 +840,7 @@ export default function ChatView({
         : null,
     [crossTaskSourceProvider, crossTaskSourceThreadId],
   );
-  const forkSourceThreadId = serverThread?.sidechatSourceThreadId
-    ? null
-    : (serverThread?.forkSourceThreadId ?? null);
+  const forkSourceThreadId = serverThread?.forkSourceThreadId ?? null;
   const forkSourceTitle = useStore((state) =>
     forkSourceThreadId ? (state.threadShellById?.[forkSourceThreadId]?.title ?? null) : null,
   );
@@ -1972,16 +1959,11 @@ export default function ChatView({
     activeThreadId === null ? null : `${activeThreadId}:${activeLatestTurn?.turnId ?? "idle"}`;
   const activeTurnInProgress = activeTurnLayoutLive || keepSettledActiveTurnLayout;
   const isComposerApprovalState = activePendingApproval !== null;
-  const isSidechatExpired = Boolean(activeThread?.sidechatExpiredAt);
   // Embedded and editor chats have no Environment panel to reach their tasks.
-  const backgroundTaskStopThreadId =
-    !environmentEnabled && isServerThread && !isSidechatExpired ? activeThreadId : null;
+  const backgroundTaskStopThreadId = !environmentEnabled && isServerThread ? activeThreadId : null;
   const stopBackgroundTask = useStopBackgroundTask(backgroundTaskStopThreadId);
   const isComposerEditorDisabled =
-    isConnecting ||
-    isComposerApprovalState ||
-    isSidechatExpired ||
-    isNativeSubagentMessagingUnavailable;
+    isConnecting || isComposerApprovalState || isNativeSubagentMessagingUnavailable;
   const canCollapsePastedTextToDraft = shouldEnableComposerPastedTextCollapse({
     isComposerApprovalState,
     hasPendingUserInput: pendingUserInputs.length > 0,
@@ -2314,7 +2296,6 @@ export default function ChatView({
   const handleRetryThreadDetailSync = useCallback(() => {
     void retryThreadDetailSync(threadId).catch(() => undefined);
   }, [threadId]);
-  const activeThreadIsSidechat = Boolean(activeThread && isSidechatThread(activeThread));
   // Stable identity: this element is forwarded to the memoized MessagesTimeline, so
   // building it inline in JSX would defeat its `memo()` on every keystroke.
   const transcriptEmptyStateContent = useMemo((): ReactNode => {
@@ -2329,14 +2310,8 @@ export default function ChatView({
         />
       );
     }
-    return hasPendingThreadWork || activeThreadIsSidechat ? <span aria-hidden="true" /> : undefined;
-  }, [
-    activeThreadIsSidechat,
-    handleRetryThreadDetailSync,
-    hasPendingThreadWork,
-    isEditorRail,
-    threadDetailHydration,
-  ]);
+    return hasPendingThreadWork ? <span aria-hidden="true" /> : undefined;
+  }, [handleRetryThreadDetailSync, hasPendingThreadWork, isEditorRail, threadDetailHydration]);
   // Empty top-level threads render the centered landing composer instead of the transcript pane.
   // Home-scoped chats get the global "What should we work on?" copy plus the project picker,
   // while project-scoped drafts reuse the same centered layout with folder-specific copy.
@@ -2344,16 +2319,10 @@ export default function ChatView({
     timelineEntries.length === 0 &&
     !hasPendingThreadWork &&
     !activeThread?.parentThreadId &&
-    !activeThreadIsSidechat &&
     !isEditorRail &&
     threadDetailHydration === "ready";
   const isEmptyChatLanding =
     isCenteredEmptyLanding && Boolean(homeDir) && isContainerLandingProject;
-  // Code review sidechats keep an item-specific composer placeholder.
-  const standaloneSidechatContext =
-    activeThread && isStandaloneSidechatThread(activeThread) ? activeThread.sidechatContext : null;
-  const standaloneSidechatItemNoun =
-    standaloneSidechatContext?.itemKind === "issue" ? t("settings:issue") : t("chat:pullRequest");
   const { turnDiffSummaries, inferredCheckpointTurnCountByTurnId } =
     useTurnDiffSummaries(activeThread);
   const turnDiffSummaryByAssistantMessageId = useMemo(() => {
@@ -2611,25 +2580,6 @@ export default function ChatView({
       selectedMentionCount: selectedComposerMentions.length,
       interactionMode,
     });
-  const sideSlashCommandContext = {
-    imageCount: composerImages.length,
-    terminalContextCount: composerTerminalContexts.length,
-    selectedSkillCount: selectedComposerSkills.length,
-    selectedMentionCount: selectedComposerMentions.length,
-    interactionMode,
-    isSidechat: activeThread ? isSidechatThread(activeThread) : false,
-  } as const;
-  const canExecuteSideCommand =
-    isServerThread &&
-    activeThread !== undefined &&
-    canExecuteSideSlashCommand(sideSlashCommandContext);
-  const canOfferSideCommand =
-    isServerThread &&
-    activeThread !== undefined &&
-    canOfferSideSlashCommand({
-      prompt: composerPromptWithoutActiveSlashTrigger,
-      ...sideSlashCommandContext,
-    });
   // Export is hidden while the thread is running so archives cannot capture a
   // partial assistant response. Same shared predicate as the server's 409
   // guard, so the composer and the export route cannot drift.
@@ -2651,6 +2601,11 @@ export default function ChatView({
         : [],
     [connectorsMentionable, connectorsQuery.data],
   );
+  // Only a Hub coordinator routes work to roles; the roster comes from the
+  // summary of the active Hub so role edits apply without another fetch.
+  const hubRoles = isCoordinatorConversation
+    ? (summaryFor(activeThread?.projectId)?.hubRoles ?? [])
+    : [];
   const normalComposerMenuItems = useComposerCommandMenuItems({
     composerTrigger: effectiveComposerTrigger,
     provider: selectedProvider,
@@ -2667,10 +2622,10 @@ export default function ChatView({
       activeThread?.session?.status !== "closed",
     canOfferReviewCommand,
     canOfferForkCommand,
-    canOfferSideCommand,
     canOfferExportCommand,
     providerArtifacts,
     dynamicAgents,
+    hubRoles,
     threadMentionSources: {
       threads: composerThreadSummaries,
       projects: composerThreadProjects,
@@ -2781,10 +2736,6 @@ export default function ChatView({
           })
         : [],
     [activeThreadProvider, activeThreadProviderInstanceId, providerInstances, providerStatuses],
-  );
-  const sidechatTargetProviders = useMemo(
-    () => [...new Set(handoffTargets.map((target) => target.provider))],
-    [handoffTargets],
   );
 
   const handoffActionLabel = activeThread ? t("chat:handOffThread") : t("chat:createHandoffThread");
@@ -2946,12 +2897,8 @@ export default function ChatView({
   // browser. A pull request opens in the thread's PR pane, an issue in the inbox detail.
   // Left to the React Compiler to memoize: manual hooks here cannot be preserved.
   const openRightDockPane = useRightDockStore((store) => store.openPane);
-  // A side chat in a dock (the only chat without a header) has no dock or browser panel of its
-  // own on screen, so the fallbacks above change for it. A forked one selects a PR tab in its host
-  // chat's dock, a standalone one (Code review's Ask) selects the PR in Code review, and links
-  // meant for the in-app browser open externally.
-  const sidechatHostThreadId = hideHeader ? (activeThread?.sidechatSourceThreadId ?? null) : null;
-  const opensPullRequestInCodeReview = hideHeader && standaloneSidechatContext !== null;
+  // A chat without a header (an embedded pane) has no browser panel of its own on screen,
+  // so links meant for the in-app browser open externally.
   const openLinkInBrowser = hideHeader ? openExternalLink : openBrowserUrl;
   const openGitHubItemLink = (url: string) => {
     const item = parseGitHubItemUrl(url);
@@ -2969,7 +2916,7 @@ export default function ChatView({
           openLinkInBrowser(url);
           return;
         }
-        if (kind === "issue" || opensPullRequestInCodeReview) {
+        if (kind === "issue") {
           void navigate({
             to: "/pull-requests",
             search: {
@@ -2981,7 +2928,7 @@ export default function ChatView({
           });
           return;
         }
-        openRightDockPane(sidechatHostThreadId ?? threadId, {
+        openRightDockPane(threadId, {
           kind: "pullRequest",
           pullRequestProjectId: activeProjectId,
           pullRequestRepository: repository,
@@ -3071,7 +3018,7 @@ export default function ChatView({
     }
     // A disabled editor (dispatch connecting, pending approval) cannot
     // take focus either. Never ask the renderer to focus while another app owns
-    // the desktop; on macOS that can activate Synara and switch Spaces.
+    // the desktop; on macOS that can activate Fhra and switch Spaces.
     const editor = composerEditorRef.current;
     if (
       !editor ||
@@ -3632,7 +3579,6 @@ export default function ChatView({
     enabled:
       Boolean(activeThread) &&
       !isInactiveSplitPane &&
-      !isSidechatExpired &&
       pendingUserInputs.length === 0 &&
       !isComposerApprovalState,
     composerImagesRef,
@@ -3653,8 +3599,8 @@ export default function ChatView({
     onMessagesWheelBase,
   });
 
-  // Runs for unfocused split panes too: they stay visible, and a side chat in a narrow dock is
-  // always one, so skipping the measurement left its footer clipped instead of tiered.
+  // Runs for unfocused split panes too: they stay visible, so skipping the measurement
+  // left their footer clipped instead of tiered.
   useLayoutEffect(() => {
     const composerForm = composerFormRef.current;
     if (!composerForm) return;
@@ -3747,8 +3693,7 @@ export default function ChatView({
         readExecutionContext()?.execution.capabilities.composerPredictions === true &&
         isServerThread &&
         !isEditorRail &&
-        !isInactiveSplitPane &&
-        !activeThreadIsSidechat,
+        !isInactiveSplitPane,
       hostId: executionNamespace() ?? null,
       threadId: activeThread?.id ?? null,
       // Resolved like the server routes it, so a chat without an instance id still has one.
@@ -4220,14 +4165,11 @@ export default function ChatView({
     [onProviderModelSelect, selectedModelForPickerWithCustomFallback, selectedProvider],
   );
   const openProviderAccountSettings = useCallback(() => {
-    void navigate({
-      to: "/settings",
-      search: {
-        section: "accounts",
-        target: providerAccountsSectionId(selectedProvider),
-      },
+    useSettingsDialogStore.getState().openSettings({
+      section: "accounts",
+      target: providerAccountsSectionId(selectedProvider),
     });
-  }, [navigate, selectedProvider]);
+  }, [selectedProvider]);
 
   const copyThreadIdToClipboard = useCopyThreadIdToClipboard();
 
@@ -4330,7 +4272,7 @@ export default function ChatView({
   // --- Composer attachment entry points -------------------------------------
   const addComposerImages = useCallback(
     (files: readonly File[]) => {
-      if (!activeThreadId || files.length === 0 || isSidechatExpired) return;
+      if (!activeThreadId || files.length === 0) return;
 
       if (pendingUserInputs.length > 0) {
         toastManager.add({
@@ -4342,7 +4284,7 @@ export default function ChatView({
 
       enqueueComposerImages(files);
     },
-    [activeThreadId, enqueueComposerImages, isSidechatExpired, pendingUserInputs.length, t],
+    [activeThreadId, enqueueComposerImages, pendingUserInputs.length, t],
   );
 
   const removeComposerImage = (imageId: string) => {
@@ -4351,7 +4293,7 @@ export default function ChatView({
 
   const addComposerFiles = useCallback(
     (files: readonly File[]) => {
-      if (!activeThreadId || files.length === 0 || isSidechatExpired) return;
+      if (!activeThreadId || files.length === 0) return;
 
       if (pendingUserInputs.length > 0) {
         toastManager.add({
@@ -4376,14 +4318,7 @@ export default function ChatView({
           : error,
       );
     },
-    [
-      activeThreadId,
-      addComposerFilesToDraft,
-      isSidechatExpired,
-      pendingUserInputs.length,
-      setThreadError,
-      t,
-    ],
+    [activeThreadId, addComposerFilesToDraft, pendingUserInputs.length, setThreadError, t],
   );
 
   const addComposerAttachments = useCallback(
@@ -4411,7 +4346,7 @@ export default function ChatView({
     onComposerDragLeave,
     onComposerDrop,
   } = useComposerDropzone({
-    disabled: isSidechatExpired,
+    disabled: isComposerEditorDisabled,
     addImages: addComposerImages,
     fileSupport: {
       genericFiles: "accept",
@@ -4431,7 +4366,7 @@ export default function ChatView({
   // Dropping a sidebar/activity chat row on the composer references it exactly
   // like picking it from the `@` menu: token in the prompt + mention binding.
   const { isThreadDragOverComposer, threadMentionDropzoneProps } = useComposerThreadMentionDrop({
-    disabled: isSidechatExpired,
+    disabled: isComposerEditorDisabled,
     currentThreadId: threadId,
     onDropThread: (droppedThreadId) => {
       const mention = resolveThreadMentionForThreadId({
@@ -5395,8 +5330,6 @@ export default function ChatView({
       isServerThread &&
       activeThread?.session !== null &&
       activeThread?.session?.status !== "closed",
-    canExecuteSideCommand,
-    sidechatTargetProviders: sidechatTargetProviders,
     canOfferExportCommand,
     supportsTextNativeReviewCommand,
     fastModeEnabled,
@@ -6080,7 +6013,7 @@ export default function ChatView({
       ? { onCheckoutPullRequestRequest: openPullRequestDialog }
       : {}),
   };
-  const showTrailingBranchToolbar = !activeThreadIsSidechat && isGitRepo && !environmentEnabled;
+  const showTrailingBranchToolbar = isGitRepo && !environmentEnabled;
   const showEmptyLandingBranchToolbar =
     isCenteredEmptyLanding && activeProject?.kind === "project" && !isHomeChatContainer;
   // Temporary is chosen while starting a chat. Draft metadata covers local reloads;
@@ -6242,13 +6175,6 @@ export default function ChatView({
 
   // Read from the two inputs it uses, not from the thread object, so the list keeps its
   // identity (and the Environment panel its render) while the thread streams.
-  const environmentSidechats = activeThreadIsSidechat
-    ? null
-    : sourceThreadSidechats.map((sidechat) => ({
-        id: sidechat.id,
-        title: sidechat.title,
-        expiredAt: sidechat.sidechatExpiredAt ?? null,
-      }));
   // Shared inputs for both Environment panel surfaces (the header Popover when the dock is
   // open, and the docked right column when it is closed) so the two never drift.
   const environmentPanelProps: Omit<EnvironmentPanelProps, "open" | "variant"> = {
@@ -6288,11 +6214,10 @@ export default function ChatView({
     showGitActions,
     diffOpen: resolvedDiffOpen,
     threadAutomations: threadAutomationItems,
-    sidechats: environmentSidechats,
     subagentRoster,
     diffDisabledReason,
     diffTotals: repoDiffTotals,
-    branchToolbar: activeThreadIsSidechat ? null : branchToolbarProps,
+    branchToolbar: branchToolbarProps,
     recap: threadRecap,
     pinnedMessages,
     pinnedMessageTextById,
@@ -6374,38 +6299,6 @@ export default function ChatView({
     provider: selectedProvider,
     traits: composerTraitSelection,
   });
-  const startReplacementSidechat = () => {
-    if (!activeThread) return;
-    // A forked sidechat is replaced by its source thread's creator. A standalone one has no
-    // source thread: the inbox that hosts it registers its replacement under its own id.
-    const standalone = isStandaloneSidechatThread(activeThread);
-    const creatorHostId = standalone ? activeThread.id : activeThread.sidechatSourceThreadId;
-    if (!creatorHostId) return;
-    void waitForSidechatCreator(creatorHostId)
-      .then((createSidechat) => {
-        if (!createSidechat) {
-          toastManager.add({
-            type: "warning",
-            title: t("chat:sideChatIsUnavailable"),
-            description: standalone
-              ? t("chat:openTheItemInCodeReviewBeforeStartingA")
-              : t("chat:openTheParentChatBeforeStartingAReplacementSide"),
-          });
-          return;
-        }
-        return createSidechat();
-      })
-      .catch((error) => {
-        toastManager.add({
-          type: "error",
-          title: t("chat:couldNotStartSideChat2"),
-          description:
-            error instanceof Error
-              ? error.message
-              : t("chat:anErrorOccurredWhileCreatingTheSideChat"),
-        });
-      });
-  };
   // The workflow card already lists its run and member agents, so the generic
   // "N background agents" footer only counts tasks outside the workflow.
   const composerBackgroundTaskCount = workflowRunState
@@ -6552,9 +6445,6 @@ export default function ChatView({
                 isWorking={isWorking}
               />
             </ComposerCapsuleRow>
-            {isSidechatExpired ? (
-              <ExpiredSidechatNotice onStartNew={startReplacementSidechat} />
-            ) : null}
             <ComposerQueuedHeader
               queuedTurns={queuedComposerTurns}
               onSteer={onSteerQueuedComposerTurn}
@@ -6666,10 +6556,8 @@ export default function ChatView({
               COMPOSER_INPUT_SHELL_CLASS_NAME,
               composerProviderState.composerFrameClassName,
               composerOverlayOpen && !isComposerApprovalState && "overflow-visible",
-              isSidechatExpired && "pointer-events-none opacity-60",
               isThreadDragOverComposer && "ring-1 ring-info/65",
             )}
-            aria-disabled={isSidechatExpired}
             // Soft grey tray behind the composer (new chat and started threads alike).
             data-composer-tray=""
             data-composer-layout={composerSingleRow ? "row" : undefined}
@@ -6865,9 +6753,7 @@ export default function ChatView({
                               ? t("chat:messageThisSubagent")
                               : hasLiveTurn
                                 ? t("chat:placeholder_followUp")
-                                : standaloneSidechatContext
-                                  ? t("chat:askAboutItem", { item: standaloneSidechatItemNoun })
-                                  : t("chat:doAnythingInSynara")
+                                : t("chat:doAnythingInFhra")
                   }
                   prediction={composerPrediction.ghost}
                   disabled={
@@ -6932,7 +6818,7 @@ export default function ChatView({
                       activeThread?.usageLimitRecovery != null && phase !== "running",
                     busy: isSendBusy,
                     connecting: isConnecting,
-                    expired: isSidechatExpired || isNativeSubagentMessagingUnavailable,
+                    expired: isNativeSubagentMessagingUnavailable,
                     hasPendingCacheReview: activeThread?.claudeCacheReview != null,
                     preparingImages: isPreparingComposerImages,
                     preparingWorktree: isPreparingWorktree,
@@ -6992,34 +6878,28 @@ export default function ChatView({
         )}
       >
         <ChatHeader
-          onOpenDesignCanvas={
-            designCanvasAccess === "locked"
-              ? () => void navigate({ to: "/canvas" })
-              : designCanvasAccess === "granted"
-                ? () => {
-                    const api = readNativeApi();
-                    if (!api) return;
-                    // The chat's latest canvas opens beside it; with none, pick or create one.
-                    void api.canvas
-                      .list({ threadId: activeThread.id, limit: 1 })
-                      .then(async (linked) => {
-                        const work = linked.works[0];
-                        if (!work) {
-                          await navigate({ to: "/canvas" });
-                          return;
-                        }
-                        const document = await api.canvas.get({ workId: work.id });
-                        const page = document.chats.find(
-                          (chat) => chat.threadId === activeThread.id,
-                        )?.pageId;
-                        openCanvasPane(activeThread.id, work.id, page);
-                      })
-                      .catch(() => {
-                        void navigate({ to: "/canvas" });
-                      });
-                  }
-                : undefined
-          }
+          onOpenDesignCanvas={() => {
+            const api = readNativeApi();
+            if (!api) return;
+            // The chat's latest canvas opens beside it; with none, pick or create one.
+            void api.canvas
+              .list({ threadId: activeThread.id, limit: 1 })
+              .then(async (linked) => {
+                const work = linked.works[0];
+                if (!work) {
+                  await navigate({ to: "/canvas" });
+                  return;
+                }
+                const document = await api.canvas.get({ workId: work.id });
+                const page = document.chats.find(
+                  (chat) => chat.threadId === activeThread.id,
+                )?.pageId;
+                openCanvasPane(activeThread.id, work.id, page);
+              })
+              .catch(() => {
+                void navigate({ to: "/canvas" });
+              });
+          }}
           activeThreadId={activeThread.id}
           activeThreadTitle={activeThreadDisplayTitle}
           activeThreadEntryPoint={terminalState.entryPoint}
@@ -7060,7 +6940,6 @@ export default function ChatView({
                 ),
               }
             : {})}
-          isSidechat={isSidechatThread(activeThread)}
           hideSidebarControls={isEditorRail}
           hideHandoffControls={terminalWorkspaceTerminalTabActive || isEditorRail}
           minimalChrome={isCenteredEmptyLanding}
@@ -7218,7 +7097,11 @@ export default function ChatView({
                       CHAT_COLUMN_FRAME_CLASS_NAME,
                     )}
                   >
-                    <SynaraLogo aria-label={t("chat:chat_synaraLogo")} className="size-10" />
+                    {/* The loading face draws itself above the question, slowly: the pane
+                        is where a chat starts, so the mark rests rather than spins. Sized to
+                        the question rather than to the route splash, and pulled up into one
+                        lockup with it (the column keeps a 16px gap of its own). */}
+                    <FhraLoadingWordmark className="h-9 text-foreground -mb-2" />
                     <h2
                       data-testid="empty-landing-heading"
                       // A combobox contributes its (empty) value, not its text, to the
@@ -7630,24 +7513,14 @@ export default function ChatView({
         onOpenChange={setWorktreeHandoffDialogOpen}
         onConfirm={handleConfirmWorktreeHandoff}
       />
-      {!isInactiveSplitPane && activeProject && !isSidechatExpired ? (
+      {!isInactiveSplitPane && activeProject ? (
         <TranscriptSelectionActionLayer
           key={threadId}
           action={pendingTranscriptSelectionAction}
           defaultEnvMode={selectionChatEnvMode ?? settings.defaultThreadEnvMode}
           canUseWorktree={isGitRepo && !isContainerLandingProject}
-          canAddToSide={isServerThread && !isSidechatThread(activeThread)}
           onDismiss={dismissTranscriptSelectionAction}
           onAddToChat={commitTranscriptAssistantSelection}
-          onAddToSide={(selection) =>
-            addSelectionToSide({
-              selection,
-              project: activeProject,
-              sourceThread: activeThread,
-              selectedModelSelection,
-              runtimeMode,
-            })
-          }
           onNewChat={(selection, prompt, envMode, intent) =>
             startSelectionChat({
               selection,

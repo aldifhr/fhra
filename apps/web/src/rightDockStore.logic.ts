@@ -4,7 +4,7 @@
 // Exports: dock pane types, default-state factory, and immutable open/close/activate helpers.
 
 import { arrayMove } from "@dnd-kit/sortable";
-import type { ProjectId, ThreadId, TurnId } from "@synara/contracts";
+import type { ProjectId, ThreadId, TurnId } from "@fhra/contracts";
 import { resolveTabAfterClose } from "./lib/tabStrip";
 import { isPlainObject, sanitizeStringKeyedRecord } from "./persistedRecord";
 
@@ -18,7 +18,6 @@ const RIGHT_DOCK_PANE_KINDS = [
   "explorer",
   "file",
   "terminal",
-  "sidechat",
   "git",
   "pullRequest",
   "subagents",
@@ -34,8 +33,6 @@ const RIGHT_DOCK_PANE_KIND_SET: ReadonlySet<string> = new Set(RIGHT_DOCK_PANE_KI
 export interface RightDockPane {
   id: string;
   kind: RightDockPaneKind;
-  // sidechat panes point at the embedded thread.
-  threadId: ThreadId | null;
   // diff panes remember which turn/file they were opened on.
   diffTurnId: TurnId | null;
   diffFilePath: string | null;
@@ -51,8 +48,8 @@ export interface RightDockPane {
 }
 
 /**
- * The GitHub inbox hosts a dock without a thread: standalone side chats about the selected
- * item. It is keyed by this fixed id, which can never collide with a thread id.
+ * The GitHub inbox hosts a dock without a thread, for example to show the selected item's
+ * pull request. It is keyed by this fixed id, which can never collide with a thread id.
  */
 export const GITHUB_INBOX_DOCK_HOST_ID = "github-inbox";
 /** Who owns a dock: a chat thread, the GitHub inbox page, or a full-size canvas (its chat). */
@@ -68,7 +65,7 @@ export interface RightDockThreadState {
   activePaneId: string | null;
 }
 
-// Terminals and file previews have independent tabs. Side chats share one destination.
+// Terminals and file previews have independent tabs.
 const MULTI_INSTANCE_PANE_KINDS: ReadonlySet<RightDockPaneKind> = new Set(["file", "terminal"]);
 
 // Kinds that can only ever have one instance per host thread, derived as
@@ -108,7 +105,6 @@ function sanitizePersistedPane(value: unknown): RightDockPane | null {
   return {
     id: candidate.id,
     kind: candidate.kind,
-    threadId: typeof candidate.threadId === "string" ? (candidate.threadId as ThreadId) : null,
     diffTurnId: typeof candidate.diffTurnId === "string" ? (candidate.diffTurnId as TurnId) : null,
     diffFilePath: typeof candidate.diffFilePath === "string" ? candidate.diffFilePath : null,
     filePath: typeof candidate.filePath === "string" ? candidate.filePath : null,
@@ -182,7 +178,6 @@ export function sanitizeRightDockStateByThreadId(
 export interface OpenPaneInput {
   paneId: string;
   kind: RightDockPaneKind;
-  threadId?: ThreadId | null;
   diffTurnId?: TurnId | null;
   diffFilePath?: string | null;
   filePath?: string | null;
@@ -198,7 +193,6 @@ function createPane(input: OpenPaneInput): RightDockPane {
   return {
     id: input.paneId,
     kind: input.kind,
-    threadId: input.threadId ?? null,
     diffTurnId: input.diffTurnId ?? null,
     diffFilePath: input.diffFilePath ?? null,
     filePath: input.filePath ?? null,
@@ -215,9 +209,6 @@ function createPane(input: OpenPaneInput): RightDockPane {
 // overwrite content metadata when the caller explicitly targets new content,
 // so a bare re-open/toggle keeps the pane focused on what it currently shows.
 function singletonPaneReopenPatch(input: OpenPaneInput): Partial<RightDockPane> | null {
-  if (input.kind === "sidechat" && input.threadId !== undefined) {
-    return { threadId: input.threadId ?? null };
-  }
   if (input.kind === "canvas" && input.canvasWorkId !== undefined) {
     return { canvasWorkId: input.canvasWorkId ?? null, canvasPageId: input.canvasPageId ?? null };
   }
@@ -373,7 +364,6 @@ export function updatePaneInState(
       | "diffTurnId"
       | "diffFilePath"
       | "filePath"
-      | "threadId"
       | "pullRequestProjectId"
       | "pullRequestRepository"
       | "pullRequestNumber"
@@ -391,7 +381,6 @@ export function updatePaneInState(
       nextPane.diffTurnId !== pane.diffTurnId ||
       nextPane.diffFilePath !== pane.diffFilePath ||
       nextPane.filePath !== pane.filePath ||
-      nextPane.threadId !== pane.threadId ||
       nextPane.pullRequestProjectId !== pane.pullRequestProjectId ||
       nextPane.pullRequestRepository !== pane.pullRequestRepository ||
       nextPane.pullRequestNumber !== pane.pullRequestNumber ||
@@ -403,24 +392,6 @@ export function updatePaneInState(
     return pane;
   });
   return changed ? { ...state, panes: nextPanes } : state;
-}
-
-// Points the (singleton) side chat pane at another thread, or removes it for null, without
-// opening or closing the dock. A host whose side chat follows a selection (the GitHub inbox)
-// uses it so a closed dock stays closed and an open one shows the new target.
-export function setSidechatPaneThreadInState(
-  state: RightDockThreadState,
-  input: { paneId: string; threadId: ThreadId | null },
-): RightDockThreadState {
-  const existing = findSingletonPane(state, "sidechat");
-  if (input.threadId === null) {
-    return existing ? closePaneInState(state, existing.id) : state;
-  }
-  if (existing) {
-    return updatePaneInState(state, existing.id, { threadId: input.threadId });
-  }
-  const pane = createPane({ paneId: input.paneId, kind: "sidechat", threadId: input.threadId });
-  return { open: state.open, panes: [...state.panes, pane], activePaneId: pane.id };
 }
 
 // Header toggles behave like a visibility switch for a singleton kind: if that
@@ -442,47 +413,4 @@ export function resolveActivePane(state: RightDockThreadState): RightDockPane | 
     return null;
   }
   return state.panes.find((pane) => pane.id === state.activePaneId) ?? null;
-}
-
-export function findMissingSidechatPaneIds(
-  state: RightDockThreadState,
-  existingThreadIds: ReadonlySet<ThreadId>,
-): readonly string[] {
-  return state.panes.flatMap((pane) =>
-    pane.kind === "sidechat" && pane.threadId && !existingThreadIds.has(pane.threadId)
-      ? [pane.id]
-      : [],
-  );
-}
-
-// An active sidechat embeds a full chat, so it needs a detail lease just like a
-// split-view pane. Persisted inactive or currently unrendered docks stay out of
-// the scarce live-stream budget.
-export function resolveVisibleDockSidechatThreadIds(input: {
-  dockRendered: boolean;
-  dockStateByThreadId: Record<string, RightDockThreadState | undefined>;
-  hostThreadIds: readonly RightDockHostId[];
-}): ThreadId[] {
-  if (!input.dockRendered) {
-    return [];
-  }
-
-  const sidechatThreadIds: ThreadId[] = [];
-  const seenThreadIds = new Set<string>(input.hostThreadIds);
-  for (const hostThreadId of input.hostThreadIds) {
-    const dockState = input.dockStateByThreadId[hostThreadId];
-    if (!dockState) {
-      continue;
-    }
-    const activePane = resolveActivePane(dockState);
-    if (
-      activePane?.kind === "sidechat" &&
-      activePane.threadId &&
-      !seenThreadIds.has(activePane.threadId)
-    ) {
-      seenThreadIds.add(activePane.threadId);
-      sidechatThreadIds.push(activePane.threadId);
-    }
-  }
-  return sidechatThreadIds;
 }

@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { ComputerSpaceInventory } from "@synara/contracts";
+import { ComputerSpaceInventory } from "@fhra/contracts";
 
 import { ComputerSpaceError } from "./ComputerSpaceBroker.ts";
 

@@ -1,4 +1,4 @@
-import type { ProjectDigestFocusItem } from "@synara/contracts";
+import type { ProjectDigestFocusItem } from "@fhra/contracts";
 
 export function wakeReceiptRequestId(input: {
   readonly projectId: string;

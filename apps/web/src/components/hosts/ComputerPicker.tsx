@@ -1,4 +1,4 @@
-import { describeErrorMessage } from "@synara/shared/errorMessages";
+import { describeErrorMessage } from "@fhra/shared/errorMessages";
 import { addWsTransportStateListener, type WsTransportState } from "../../wsTransportEvents";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { appHistory } from "../../appNavigation";
@@ -22,6 +22,7 @@ import { COMPOSER_TOOLBAR_CHIP_TRIGGER_CLASS_NAME } from "../chat/composerPicker
 import { Menu, MenuItem, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { toastManager } from "../ui/toast";
 import { settleAfter } from "~/lib/settle";
+import { useSettingsDialogStore } from "../../settingsDialogStore";
 
 export interface ComputerChoice {
   readonly id: string;
@@ -240,7 +241,7 @@ export function ComputerPicker({
 export function WorkspaceSurfaceComputerPicker({
   path,
 }: {
-  path: "/canvas" | "/tasks" | "/kanban" | "/inbox" | "/pull-requests";
+  path: "/canvas" | "/tasks" | "/kanban" | "/inbox" | "/pull-requests" | "/skills" | "/plugins";
 }) {
   const { computers, localId, currentId, navigate, reconnect } = useWorkspaceComputers();
   const frame = readWorkspaceFrame();
@@ -270,14 +271,14 @@ export function WorkspaceSurfaceComputerPicker({
         computers={computers}
         value={currentId}
         onChange={select}
-        onManage={() => navigate("/settings?section=connections")}
+        onManage={() => useSettingsDialogStore.getState().openSettings({ section: "computer" })}
         onReconnect={reconnect}
       />
     </div>
   );
 }
 
-/** The main window's Settings route resolves `computer` and opens host-owned sections on it. */
+/** Settings-dialog computer picker: host-owned sections can be opened on a connected computer. */
 export function SettingsComputerPicker({ section }: { section: SettingsSectionId }) {
   const { computers, sessions, localId, currentId, navigate, reconnect } = useWorkspaceComputers();
   const frame = readWorkspaceFrame();
@@ -313,11 +314,15 @@ export function SettingsComputerPicker({ section }: { section: SettingsSectionId
         return;
       }
     }
-    const search = new URLSearchParams({
-      section,
-      computer: environmentId === localId ? "local" : environmentId,
-    });
-    navigate(`/settings?${search}`);
+    const computer = environmentId === localId ? "local" : environmentId;
+    const dialog = useSettingsDialogStore.getState();
+    dialog.openSettings({ section, computer });
+    // Host-owned sections still belong on the selected computer. Opening a remote
+    // pane is a real route change; the local dialog closes so it does not sit behind it.
+    if (computer !== "local") {
+      dialog.closeSettings();
+      navigate(workspaceRoute(environmentId, `/settings?section=${section}`));
+    }
   };
   return (
     <div className="mb-4 flex min-w-0 items-center gap-1 text-ui-sm text-muted-foreground">
@@ -327,7 +332,7 @@ export function SettingsComputerPicker({ section }: { section: SettingsSectionId
         value={currentId}
         purpose="Settings for"
         onChange={select}
-        onManage={() => navigate("/settings?section=connections")}
+        onManage={() => useSettingsDialogStore.getState().openSettings({ section: "computer" })}
         onReconnect={reconnect}
       />
     </div>
@@ -402,7 +407,7 @@ export function NewChatComputerPicker() {
       disabled={busy}
       purpose="Run on"
       onChange={(id) => void select(id)}
-      onManage={() => navigate("/settings?section=connections")}
+      onManage={() => useSettingsDialogStore.getState().openSettings({ section: "computer" })}
       onReconnect={reconnect}
       // Same icon, primary text, capsule hover and no chevron as the project chip beside it.
       triggerClassName={COMPOSER_TOOLBAR_CHIP_TRIGGER_CLASS_NAME}

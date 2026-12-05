@@ -4,7 +4,6 @@
 // Exports: isBetaFeatureOn, visibleProviderDescriptors, VISIBLE_PROVIDER_DESCRIPTORS
 
 import {
-  ACCOUNT_INBOX_BETA_FEATURE,
   desktopFlavorFromProtocol,
   GROUPS_BETA_FEATURE,
   INBOX_BETA_FEATURE,
@@ -13,12 +12,13 @@ import {
   MCP_CONNECTORS_BETA_FEATURE,
   NATIVE_EDITOR_BETA_FEATURE,
   PULL_REQUEST_AUTO_FIX_BETA_FEATURE,
-} from "@synara/shared/betaFeatures";
-import { PROVIDER_DESCRIPTORS } from "@synara/shared/providerMetadata";
+  RAIL_WORKSPACE_SECTION_BETA_FEATURE,
+} from "@fhra/shared/betaFeatures";
+import { PROVIDER_DESCRIPTORS } from "@fhra/shared/providerMetadata";
 
 // The desktop serves the app from its own scheme, so the protocol names the
 // host flavor (branding.ts uses the same signal for display names). A dev
-// build serves `synara:` too, so import.meta.env.DEV disambiguates it. SSR and
+// build serves `fhra:` too, so import.meta.env.DEV disambiguates it. SSR and
 // tests have no window and resolve to "unknown", which keeps Beta-only
 // features on — the server gate is the authoritative one.
 const DESKTOP_FLAVOR = desktopFlavorFromProtocol(
@@ -40,8 +40,11 @@ export const GROUPS_ON = isBetaFeatureOn(GROUPS_BETA_FEATURE);
  */
 export const INBOX_ON = isBetaFeatureOn(INBOX_BETA_FEATURE);
 
-/** Account-saved Inbox history is available in Stable and Beta. */
-export const ACCOUNT_INBOX_ON = isBetaFeatureOn(ACCOUNT_INBOX_BETA_FEATURE);
+/**
+ * Workspace rail section: the rail keeps Home, Spaces, and Settings; the route
+ * destinations render as rows in the panel's Workspace section instead.
+ */
+export const RAIL_WORKSPACE_SECTION_ON = isBetaFeatureOn(RAIL_WORKSPACE_SECTION_BETA_FEATURE);
 
 /**
  * Auto-fix CI is available in Stable and Beta; watching a PR remains opt-in.
@@ -55,8 +58,8 @@ export const PULL_REQUEST_AUTO_FIX_ON = isBetaFeatureOn(PULL_REQUEST_AUTO_FIX_BE
 export const INLINE_VISUALS_ON = isBetaFeatureOn(INLINE_VISUALS_BETA_FEATURE);
 
 /**
- * Connectors are available in Stable and Beta, including Settings and `@`
- * mentions for provider sessions that support them.
+ * Connectors are available in Stable and Beta, including the Plugins page and
+ * `@` mentions for provider sessions that support them.
  */
 export const MCP_CONNECTORS_ON = isBetaFeatureOn(MCP_CONNECTORS_BETA_FEATURE);
 

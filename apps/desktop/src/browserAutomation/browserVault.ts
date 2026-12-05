@@ -7,7 +7,7 @@ import {
   BrowserVaultSettings,
   type BrowserVaultSavePrompt,
   type BrowserVaultSnapshot,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import type { CredentialVault } from "betterwright";
 // Narrow vault subpath avoids evaluating the full betterwright runtime during desktop startup.
 import { createLocalCredentialVault, type LocalCredentialVault } from "betterwright/vault";

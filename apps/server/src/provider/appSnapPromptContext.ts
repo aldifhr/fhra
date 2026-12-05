@@ -1,4 +1,4 @@
-import type { ChatAttachment } from "@synara/contracts";
+import type { ChatAttachment } from "@fhra/contracts";
 
 import { filterProviderPromptImageAttachments } from "./promptAttachments.ts";
 

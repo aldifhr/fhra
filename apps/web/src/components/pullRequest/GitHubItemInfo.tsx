@@ -1,27 +1,20 @@
 // FILE: GitHubItemInfo.tsx
 // Purpose: The status facts of a GitHub item's detail page, in two shapes of the same data: a
 //          right-hand column of titled sections (wide panes) and compact label/value rows under
-//          the header (narrow panes, or whenever the side chat dock takes the room). Pull
+//          the header in a narrow pane. Pull
 //          requests show Merge status, Comments, Reviews, Checks; issues show Assignees, Labels,
-//          Comments. Either can lead with Threads, the item's side chats.
+//          Comments.
 // Layer: Pull request presentation
-// Exports: PullRequestInfo, IssueInfo, GitHubItemInfoThread, GitHubItemInfoVariant
+// Exports: PullRequestInfo, IssueInfo, GitHubItemInfoVariant
 
-import type { GitHubIssueDetail, PullRequestDetail, ThreadId } from "@synara/contracts";
+import type { GitHubIssueDetail, PullRequestDetail } from "@fhra/contracts";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { DisclosureChevron } from "~/components/ui/DisclosureChevron";
 import { DisclosureRegion } from "~/components/ui/DisclosureRegion";
 import { CentralIcon } from "~/lib/central-icons";
-import {
-  BotIcon,
-  ChatBubbleIcon,
-  ChevronRightIcon,
-  CircleCheckIcon,
-  TagIcon,
-  UsersIcon,
-} from "~/lib/icons";
+import { ChatBubbleIcon, ChevronRightIcon, CircleCheckIcon, TagIcon, UsersIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { ensureNativeApi } from "~/nativeApi";
 import { withStableCheckKeys } from "~/components/chat/environment/environmentPullRequest.logic";
@@ -38,11 +31,6 @@ import { PullRequestMetaRow } from "./PullRequestMetaRow";
 import { PullRequestConflictIcon } from "./pullRequestStatePresentation";
 import { PR_META_TEXT_CLASS_NAME, PR_FINE_TEXT_CLASS_NAME } from "./pullRequestText";
 import { useTranslation } from "~/i18n";
-
-export interface GitHubItemInfoThread {
-  id: ThreadId;
-  title: string;
-}
 
 /** Checks listed before "View more". */
 const CHECKS_VISIBLE_LIMIT = 6;
@@ -97,38 +85,6 @@ function RequestChip({ url }: { url: string }) {
       {t("git:request")}
       <ChevronRightIcon aria-hidden />
     </Button>
-  );
-}
-
-function ThreadsSection({
-  variant,
-  threads,
-  onOpenThread,
-}: {
-  variant: InfoVariant;
-  threads: ReadonlyArray<GitHubItemInfoThread>;
-  onOpenThread: ((id: ThreadId) => void) | undefined;
-}) {
-  const { t } = useTranslation();
-
-  if (threads.length === 0) return null;
-  return (
-    <InfoSection
-      variant={variant}
-      label={t("chat:views_threads")}
-      icon={<BotIcon className="size-4" />}
-    >
-      {threads.map((thread) => (
-        <button
-          key={thread.id}
-          type="button"
-          onClick={() => onOpenThread?.(thread.id)}
-          className="max-w-full truncate rounded-md text-left hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        >
-          {thread.title.replace(/^Sidechat:\s*/, "")}
-        </button>
-      ))}
-    </InfoSection>
   );
 }
 
@@ -297,13 +253,9 @@ function ChecksSection({ variant, detail }: { variant: InfoVariant; detail: Pull
 export function PullRequestInfo({
   detail,
   variant,
-  threads,
-  onOpenThread,
 }: {
   detail: PullRequestDetail;
   variant: InfoVariant;
-  threads: ReadonlyArray<GitHubItemInfoThread>;
-  onOpenThread?: ((id: ThreadId) => void) | undefined;
 }) {
   return (
     <div
@@ -311,7 +263,6 @@ export function PullRequestInfo({
       data-info-variant={variant}
     >
       {variant === "column" ? <MergeStatusSection detail={detail} /> : null}
-      <ThreadsSection variant={variant} threads={threads} onOpenThread={onOpenThread} />
       <CommentsSection variant={variant} count={detail.comments.length} />
       <ReviewsSection variant={variant} detail={detail} />
       <ChecksSection variant={variant} detail={detail} />
@@ -322,13 +273,9 @@ export function PullRequestInfo({
 export function IssueInfo({
   detail,
   variant,
-  threads,
-  onOpenThread,
 }: {
   detail: GitHubIssueDetail;
   variant: InfoVariant;
-  threads: ReadonlyArray<GitHubItemInfoThread>;
-  onOpenThread?: ((id: ThreadId) => void) | undefined;
 }) {
   const { t } = useTranslation();
 
@@ -337,7 +284,6 @@ export function IssueInfo({
       className={cn(variant === "column" ? "flex flex-col gap-7" : "flex flex-col")}
       data-info-variant={variant}
     >
-      <ThreadsSection variant={variant} threads={threads} onOpenThread={onOpenThread} />
       <InfoSection
         variant={variant}
         label={t("git:assignees")}

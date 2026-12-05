@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ThreadId, TurnId, WS_STREAM_LIMITS } from "@synara/contracts";
+import { ThreadId, TurnId, WS_STREAM_LIMITS } from "@fhra/contracts";
 import { useStore } from "./store";
 import {
   MAX_CACHED_THREAD_DETAIL_SUBSCRIPTIONS,
@@ -424,20 +424,6 @@ describe("threadDetailSubscriptionRetention", () => {
         serverThreadIds: new Set(retained),
       }),
     ).toEqual([backgrounded, ...ready.slice(0, WS_STREAM_LIMITS.threadPerClient - 1)]);
-  });
-
-  it("does not keep hidden side chats subscribed through cache retention", () => {
-    const visibleSidechat = ThreadId.makeUnsafe("sidechat-visible");
-    const hiddenSidechat = ThreadId.makeUnsafe("sidechat-hidden");
-
-    expect(
-      resolveThreadDetailSubscriptionLeaseIds({
-        visibleThreadIds: [visibleSidechat],
-        retainedThreadIds: [visibleSidechat, hiddenSidechat],
-        serverThreadIds: new Set([visibleSidechat, hiddenSidechat]),
-        retentionExcludedThreadIds: new Set([visibleSidechat, hiddenSidechat]),
-      }),
-    ).toEqual([visibleSidechat]);
   });
 
   it("notifies eviction subscribers so lease owners can refresh wiped detail", () => {

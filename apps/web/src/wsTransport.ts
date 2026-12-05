@@ -1,17 +1,12 @@
-import { type CanvasStreamEvent, WS_CANVAS_LIBRARY_CAPABILITY } from "@synara/contracts";
+import { type CanvasStreamEvent, WS_CANVAS_LIBRARY_CAPABILITY } from "@fhra/contracts";
 import { readWorkspaceFrame } from "./lib/hosts/workspaceFrame";
 // FILE: wsTransport.ts
-// Purpose: Browser-side Effect RPC transport over the Synara WebSocket endpoint.
+// Purpose: Browser-side Effect RPC transport over the Fhra WebSocket endpoint.
 // Layer: Web transport
 // Exports: WsTransport plus stream-selection helpers used by tests.
 
-import {
-  ProductTurnObserver,
-  productRpcActivity,
-  trackProductAnalytics,
-  trackReliabilityIssue,
-} from "./lib/productAnalytics";
 import { recordRendererActivity, rendererRpcActivity } from "./lib/rendererErrorDiagnostics";
+import { reportDiagnosticsIssue } from "./lib/diagnosticsConsent";
 
 import {
   ORCHESTRATION_STREAM_OVERFLOW_CODE,
@@ -77,7 +72,7 @@ import {
   type WsPushMessage,
   TASKS_UNAVAILABLE_ERROR_CODE,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   Cause,
   Data,
@@ -106,7 +101,7 @@ import {
   makeWsRequestCapacityError,
   WS_REQUEST_CLASS_LIMITS,
   type WsRequestClass,
-} from "@synara/shared/wsRequestClass";
+} from "@fhra/shared/wsRequestClass";
 import {
   classifyRpcTransportFailure,
   describeTransportFailureForDiagnostics,
@@ -398,7 +393,7 @@ const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]"]);
  * this machine's loopback skips compression like the desktop does. It can only remove
  * compression from this browser's own socket.
  */
-export const LOCAL_BACKEND_UNCOMPRESSED_STORAGE_KEY = "synara:local-backend-uncompressed";
+export const LOCAL_BACKEND_UNCOMPRESSED_STORAGE_KEY = "fhra:local-backend-uncompressed";
 
 function readLocalBackendUncompressedOverride(): boolean {
   try {
@@ -1111,7 +1106,6 @@ export class WsTransport {
   // transport never sends a request the server would reject for capacity.
   private readonly unaryRequestQueue = new RpcRequestQueue<WsRequestClass>(WS_REQUEST_CLASS_LIMITS);
   private readonly explicitUrl: string | null;
-  private readonly productTurns = new ProductTurnObserver();
   private readonly analyticsMode: "local" | "remote";
   private readonly listeners = new Map<string, Set<(message: WsPush) => void>>();
   private readonly stateListeners = new Set<(state: WsTransportState) => void>();
@@ -1357,54 +1351,13 @@ export class WsTransport {
     options?: WsRequestOptions,
   ): Promise<T> {
     const activity = rendererRpcActivity(method, params);
-    const productActivity = productRpcActivity(method, params);
-    const startedAt = performance.now();
     if (activity) recordRendererActivity(activity, "started");
     try {
       const result = await this.requestInternal<T>(method, params, options);
       if (activity) recordRendererActivity(activity, "succeeded");
-      if (productActivity)
-        trackProductAnalytics({
-          ...productActivity,
-          outcome: "succeeded",
-          mode: this.analyticsMode,
-          ...(productActivity.event === "feature.used"
-            ? {}
-            : { durationMs: Math.round(performance.now() - startedAt) }),
-        });
       return result;
     } catch (error) {
       if (activity) recordRendererActivity(activity, "failed");
-      if (
-        this.analyticsMode === "remote" &&
-        method === WS_METHODS.serverGetEnvironment &&
-        error instanceof WsTransportRequestInterruptedError &&
-        error.code === "WS_REQUEST_TIMEOUT"
-      ) {
-        trackProductAnalytics({ event: "remote.connection-timeout", outcome: "failed" });
-      }
-      if (productActivity) {
-        const cancelled = options?.signal?.aborted === true;
-        trackProductAnalytics({
-          ...productActivity,
-          outcome: cancelled ? "cancelled" : "failed",
-          mode: this.analyticsMode,
-          ...(productActivity.event === "feature.used"
-            ? {}
-            : { durationMs: Math.round(performance.now() - startedAt) }),
-          ...(cancelled || productActivity.event === "feature.used"
-            ? {}
-            : {
-                // Timed out, dropped before the host answered, or refused by the host.
-                reason:
-                  error instanceof WsTransportRequestInterruptedError
-                    ? error.code === "WS_REQUEST_TIMEOUT"
-                      ? "timeout"
-                      : "unreachable"
-                    : "other",
-              }),
-        });
-      }
       throw error;
     }
   }
@@ -1534,7 +1487,7 @@ export class WsTransport {
           !this.compatibility?.capabilities.includes(WS_PROJECT_IMPORT_LOOKUP_CAPABILITY)
         ) {
           throw new WsTransportRpcError({
-            message: "Update the Synara host to search its importable conversations.",
+            message: "Update the Fhra host to search its importable conversations.",
           });
         }
 
@@ -1656,7 +1609,7 @@ export class WsTransport {
           return (await this.settleTurnDispatch(uncertainTurn, requestOptions.signal)) as T;
         } catch (settlementError) {
           if (!(settlementError instanceof WsTransportRpcError))
-            trackReliabilityIssue("chat.settlement_unavailable");
+            reportDiagnosticsIssue("chat.settlement_unavailable");
           if (
             !(settlementError instanceof WsTransportRpcError) &&
             (this.lifetime.signal.aborted || requestOptions.signal?.aborted)
@@ -2004,8 +1957,6 @@ export class WsTransport {
     this.resolveInitialServerSettingsWaiters(null);
     const sessionVersion = ++this.sessionVersion;
     const remoteRecoveryVersion = this.remoteRecoveryVersion;
-    const analyticsEvent = sessionVersion === 1 ? "connection.connect" : "connection.reconnect";
-    const startedAt = performance.now();
     // Reconnects reuse the cached negotiation while the server generation is
     // unchanged, so a reconnect costs exactly one WebSocket handshake.
     const cachedCompatibility = this.compatibility?.remoteAttachmentId ? null : this.compatibility;
@@ -2057,22 +2008,6 @@ export class WsTransport {
         this.adoptNegotiation(compatibility);
         this.noteFeatureSessionAdopted();
         this.setState("open");
-        if (this.analyticsMode === "remote") {
-          trackProductAnalytics({
-            event:
-              sessionVersion === 1
-                ? "remote.connection-succeeded"
-                : "remote.reconnection-succeeded",
-            outcome: "succeeded",
-          });
-        } else {
-          trackProductAnalytics({
-            event: analyticsEvent,
-            outcome: "succeeded",
-            mode: this.analyticsMode,
-            durationMs: Math.round(performance.now() - startedAt),
-          });
-        }
       }
       return client;
     })().catch((error) => {
@@ -2100,20 +2035,6 @@ export class WsTransport {
           this.remoteConnectionPause = { error, resumed, resume };
           this.clearRecoveryEscalationTimer();
         }
-        trackProductAnalytics({
-          event: analyticsEvent,
-          outcome: "failed",
-          mode: this.analyticsMode,
-          durationMs: Math.round(performance.now() - startedAt),
-          reason:
-            compatibilityError || terminalState === "incompatible"
-              ? "incompatible"
-              : terminalState === "stopped"
-                ? "not_accepting"
-                : terminalState !== null
-                  ? "pairing_required"
-                  : "unreachable",
-        });
         this.setCompatibility(null);
         if (compatibilityError) {
           this.setCompatibilityIssue(compatibilityError);
@@ -2653,16 +2574,6 @@ export class WsTransport {
   }
 
   private emit<C extends WsPushChannel>(channel: C, data: WsPushMessage<C>["data"]): void {
-    try {
-      if (channel === ORCHESTRATION_WS_CHANNELS.domainEvent) {
-        this.productTurns.observe(data as OrchestrationEvent, this.analyticsMode);
-      } else if (channel === ORCHESTRATION_WS_CHANNELS.threadEvent) {
-        const item = data as OrchestrationThreadStreamItem;
-        if (item.kind === "event") this.productTurns.observe(item.event, this.analyticsMode);
-      }
-    } catch {
-      // Optional analytics must not interrupt delivery of a valid stream item.
-    }
     const message = {
       type: "push" as const,
       sequence: ++this.sequence,

@@ -1,6 +1,6 @@
 import { realpath } from "node:fs/promises";
 import path from "node:path";
-import type { CanvasAssetUpload, CanvasImportImageInput } from "@synara/contracts";
+import type { CanvasAssetUpload, CanvasImportImageInput } from "@fhra/contracts";
 import { pngDimensions } from "./pngHeader";
 import { jpegDimensions } from "./jpegHeader";
 import { readAuthorizedFileBytes } from "./workspace/readAuthorizedFileBytes";

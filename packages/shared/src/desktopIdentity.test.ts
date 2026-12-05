@@ -3,184 +3,180 @@ import { describe, expect, it } from "vitest";
 
 import {
   desktopUpdateChannel,
-  resolveSynaraDesktopFlavor,
-  resolveSynaraDesktopRuntimeFlavor,
+  resolveFhraDesktopFlavor,
+  resolveFhraDesktopRuntimeFlavor,
   canOverrideDesktopSmokeUserData,
-  SYNARA_SOURCE_DESKTOP_BUILD_MARKER,
-  SYNARA_BETA_BUNDLE_ID,
-  SYNARA_BETA_DESKTOP_ENTRY_URL,
-  SYNARA_BETA_DESKTOP_ORIGIN,
-  SYNARA_CANARY_BUNDLE_ID,
-  SYNARA_CANARY_DESKTOP_ENTRY_URL,
-  SYNARA_CANARY_DESKTOP_ORIGIN,
-  SYNARA_CUA_BUNDLE_ID,
-  SYNARA_CUA_DESKTOP_ENTRY_URL,
-  SYNARA_CUA_DESKTOP_ORIGIN,
-  SYNARA_DESKTOP_ENTRY_URL,
-  SYNARA_DESKTOP_ORIGIN,
-  SYNARA_DESKTOP_UPDATE_CHANNEL,
-  SYNARA_DEVELOPMENT_BUNDLE_ID,
-  SYNARA_PRODUCTION_BUNDLE_ID,
-  SYNARA_REMOTE_BUNDLE_ID,
-  synaraDesktopIdentity,
-  synaraSourceDesktopIdentity,
+  FHRA_SOURCE_DESKTOP_BUILD_MARKER,
+  FHRA_BETA_BUNDLE_ID,
+  FHRA_BETA_DESKTOP_ENTRY_URL,
+  FHRA_BETA_DESKTOP_ORIGIN,
+  FHRA_CANARY_BUNDLE_ID,
+  FHRA_CANARY_DESKTOP_ENTRY_URL,
+  FHRA_CANARY_DESKTOP_ORIGIN,
+  FHRA_CUA_BUNDLE_ID,
+  FHRA_CUA_DESKTOP_ENTRY_URL,
+  FHRA_CUA_DESKTOP_ORIGIN,
+  FHRA_DESKTOP_ENTRY_URL,
+  FHRA_DESKTOP_ORIGIN,
+  FHRA_DESKTOP_UPDATE_CHANNEL,
+  FHRA_DEVELOPMENT_BUNDLE_ID,
+  FHRA_PRODUCTION_BUNDLE_ID,
+  FHRA_REMOTE_BUNDLE_ID,
+  fhraDesktopIdentity,
+  fhraSourceDesktopIdentity,
 } from "./desktopIdentity";
 
 describe("desktopIdentity", () => {
   it("uses the exact canonical production and development bundle IDs", () => {
-    expect(SYNARA_PRODUCTION_BUNDLE_ID).toBe("com.emanueledipietro.synara");
-    expect(SYNARA_DEVELOPMENT_BUNDLE_ID).toBe("com.emanueledipietro.synara.dev");
-    expect(synaraDesktopIdentity("production").bundleId).toBe(SYNARA_PRODUCTION_BUNDLE_ID);
-    expect(synaraDesktopIdentity("development").bundleId).toBe(SYNARA_DEVELOPMENT_BUNDLE_ID);
+    expect(FHRA_PRODUCTION_BUNDLE_ID).toBe("com.fhra.app");
+    expect(FHRA_DEVELOPMENT_BUNDLE_ID).toBe("com.fhra.app.dev");
+    expect(fhraDesktopIdentity("production").bundleId).toBe(FHRA_PRODUCTION_BUNDLE_ID);
+    expect(fhraDesktopIdentity("development").bundleId).toBe(FHRA_DEVELOPMENT_BUNDLE_ID);
   });
 
   it("keeps source Beta and Remote launches off the installed apps' privacy identity", () => {
-    const remote = synaraSourceDesktopIdentity(synaraDesktopIdentity("remote"));
+    const remote = fhraSourceDesktopIdentity(fhraDesktopIdentity("remote"));
     expect(remote).toEqual({
-      ...synaraDesktopIdentity("remote"),
-      displayName: "Synara Remote (Source)",
-      bundleId: `${SYNARA_REMOTE_BUNDLE_ID}.source`,
+      ...fhraDesktopIdentity("remote"),
+      displayName: "Fhra Remote (Source)",
+      bundleId: `${FHRA_REMOTE_BUNDLE_ID}.source`,
     });
-    expect(synaraSourceDesktopIdentity(synaraDesktopIdentity("beta")).bundleId).toBe(
-      `${SYNARA_BETA_BUNDLE_ID}.source`,
+    expect(fhraSourceDesktopIdentity(fhraDesktopIdentity("beta")).bundleId).toBe(
+      `${FHRA_BETA_BUNDLE_ID}.source`,
     );
     for (const flavor of ["development", "canary", "cua"] as const) {
-      expect(synaraSourceDesktopIdentity(synaraDesktopIdentity(flavor))).toEqual(
-        synaraDesktopIdentity(flavor),
+      expect(fhraSourceDesktopIdentity(fhraDesktopIdentity(flavor))).toEqual(
+        fhraDesktopIdentity(flavor),
       );
     }
   });
 
   it("uses the exact packaged renderer origin and entry URL", () => {
-    expect(SYNARA_DESKTOP_ORIGIN).toBe("synara://app");
-    expect(SYNARA_DESKTOP_ENTRY_URL).toBe("synara://app/index.html");
+    expect(FHRA_DESKTOP_ORIGIN).toBe("fhra://app");
+    expect(FHRA_DESKTOP_ENTRY_URL).toBe("fhra://app/index.html");
   });
 
-  it("matches the beta update channel to prerelease tags and keeps synara otherwise", () => {
+  it("matches the beta update channel to prerelease tags and keeps fhra otherwise", () => {
     expect(desktopUpdateChannel("beta")).toBe("beta");
     expect(desktopUpdateChannel("remote")).toBe("remote");
-    expect(desktopUpdateChannel("production")).toBe(SYNARA_DESKTOP_UPDATE_CHANNEL);
-    expect(desktopUpdateChannel("canary")).toBe(SYNARA_DESKTOP_UPDATE_CHANNEL);
-    expect(desktopUpdateChannel("development")).toBe(SYNARA_DESKTOP_UPDATE_CHANNEL);
+    expect(desktopUpdateChannel("production")).toBe(FHRA_DESKTOP_UPDATE_CHANNEL);
+    expect(desktopUpdateChannel("canary")).toBe(FHRA_DESKTOP_UPDATE_CHANNEL);
+    expect(desktopUpdateChannel("development")).toBe(FHRA_DESKTOP_UPDATE_CHANNEL);
   });
 
   it("gives Canary a fully separate desktop identity and storage profile", () => {
-    expect(SYNARA_CANARY_BUNDLE_ID).toBe("com.emanueledipietro.synara.canary");
-    expect(SYNARA_CANARY_DESKTOP_ORIGIN).toBe("synara-canary://app");
-    expect(SYNARA_CANARY_DESKTOP_ENTRY_URL).toBe("synara-canary://app/index.html");
-    expect(synaraDesktopIdentity("canary")).toEqual({
+    expect(FHRA_CANARY_BUNDLE_ID).toBe("com.fhra.app.canary");
+    expect(FHRA_CANARY_DESKTOP_ORIGIN).toBe("fhra-canary://app");
+    expect(FHRA_CANARY_DESKTOP_ENTRY_URL).toBe("fhra-canary://app/index.html");
+    expect(fhraDesktopIdentity("canary")).toEqual({
       flavor: "canary",
-      displayName: "Synara Canary",
-      bundleId: SYNARA_CANARY_BUNDLE_ID,
-      scheme: "synara-canary",
-      origin: SYNARA_CANARY_DESKTOP_ORIGIN,
-      entryUrl: SYNARA_CANARY_DESKTOP_ENTRY_URL,
-      userDataDirectoryName: "synara-canary",
-      defaultHomeDirectoryName: ".synara-canary",
+      displayName: "Fhra Canary",
+      bundleId: FHRA_CANARY_BUNDLE_ID,
+      scheme: "fhra-canary",
+      origin: FHRA_CANARY_DESKTOP_ORIGIN,
+      entryUrl: FHRA_CANARY_DESKTOP_ENTRY_URL,
+      userDataDirectoryName: "fhra-canary",
+      defaultHomeDirectoryName: ".fhra-canary",
       usesScriptedUpdates: true,
     });
   });
 
   it("gives Cua a fully separate desktop identity and storage profile", () => {
-    expect(SYNARA_CUA_BUNDLE_ID).toBe("com.emanueledipietro.synara.cua");
-    expect(SYNARA_CUA_DESKTOP_ORIGIN).toBe("synara-cua://app");
-    expect(SYNARA_CUA_DESKTOP_ENTRY_URL).toBe("synara-cua://app/index.html");
-    expect(synaraDesktopIdentity("cua")).toEqual({
+    expect(FHRA_CUA_BUNDLE_ID).toBe("com.fhra.app.cua");
+    expect(FHRA_CUA_DESKTOP_ORIGIN).toBe("fhra-cua://app");
+    expect(FHRA_CUA_DESKTOP_ENTRY_URL).toBe("fhra-cua://app/index.html");
+    expect(fhraDesktopIdentity("cua")).toEqual({
       flavor: "cua",
-      displayName: "Synara Cua",
-      bundleId: SYNARA_CUA_BUNDLE_ID,
-      scheme: "synara-cua",
-      origin: SYNARA_CUA_DESKTOP_ORIGIN,
-      entryUrl: SYNARA_CUA_DESKTOP_ENTRY_URL,
-      userDataDirectoryName: "synara-cua",
-      defaultHomeDirectoryName: ".synara-cua",
+      displayName: "Fhra Cua",
+      bundleId: FHRA_CUA_BUNDLE_ID,
+      scheme: "fhra-cua",
+      origin: FHRA_CUA_DESKTOP_ORIGIN,
+      entryUrl: FHRA_CUA_DESKTOP_ENTRY_URL,
+      userDataDirectoryName: "fhra-cua",
+      defaultHomeDirectoryName: ".fhra-cua",
       usesScriptedUpdates: true,
     });
   });
 
   it("gives Beta a fully separate desktop identity and storage profile", () => {
-    expect(SYNARA_BETA_BUNDLE_ID).toBe("com.emanueledipietro.synara.beta");
-    expect(SYNARA_BETA_DESKTOP_ORIGIN).toBe("synara-beta://app");
-    expect(SYNARA_BETA_DESKTOP_ENTRY_URL).toBe("synara-beta://app/index.html");
-    expect(synaraDesktopIdentity("beta")).toEqual({
+    expect(FHRA_BETA_BUNDLE_ID).toBe("com.fhra.app.beta");
+    expect(FHRA_BETA_DESKTOP_ORIGIN).toBe("fhra-beta://app");
+    expect(FHRA_BETA_DESKTOP_ENTRY_URL).toBe("fhra-beta://app/index.html");
+    expect(fhraDesktopIdentity("beta")).toEqual({
       flavor: "beta",
-      displayName: "Synara Beta",
-      bundleId: SYNARA_BETA_BUNDLE_ID,
-      scheme: "synara-beta",
-      origin: SYNARA_BETA_DESKTOP_ORIGIN,
-      entryUrl: SYNARA_BETA_DESKTOP_ENTRY_URL,
-      userDataDirectoryName: "synara-beta",
-      defaultHomeDirectoryName: ".synara-beta",
+      displayName: "Fhra Beta",
+      bundleId: FHRA_BETA_BUNDLE_ID,
+      scheme: "fhra-beta",
+      origin: FHRA_BETA_DESKTOP_ORIGIN,
+      entryUrl: FHRA_BETA_DESKTOP_ENTRY_URL,
+      userDataDirectoryName: "fhra-beta",
+      defaultHomeDirectoryName: ".fhra-beta",
       usesScriptedUpdates: false,
     });
   });
 
   it("gives Remote its own app, account service, protocol, storage and updater identity", () => {
-    expect(synaraDesktopIdentity("remote")).toEqual({
+    expect(fhraDesktopIdentity("remote")).toEqual({
       flavor: "remote",
-      displayName: "Synara Remote",
-      bundleId: "com.emanueledipietro.synara.remote",
-      scheme: "synara-remote",
-      origin: "synara-remote://app",
-      entryUrl: "synara-remote://app/index.html",
-      userDataDirectoryName: "synara-remote",
-      defaultHomeDirectoryName: ".synara-remote",
-      defaultAccountUrl: "https://synara-account-api-trial.synara-orgs.workers.dev",
+      displayName: "Fhra Remote",
+      bundleId: "com.fhra.app.remote",
+      scheme: "fhra-remote",
+      origin: "fhra-remote://app",
+      entryUrl: "fhra-remote://app/index.html",
+      userDataDirectoryName: "fhra-remote",
+      defaultHomeDirectoryName: ".fhra-remote",
+      defaultAccountUrl: "https://fhra-account-api-trial.fhra-orgs.workers.dev",
       usesScriptedUpdates: false,
     });
-    expect(SYNARA_REMOTE_BUNDLE_ID).toBe("com.emanueledipietro.synara.remote");
-    expect(resolveSynaraDesktopFlavor({ isDevelopment: false, requestedFlavor: "remote" })).toBe(
+    expect(FHRA_REMOTE_BUNDLE_ID).toBe("com.fhra.app.remote");
+    expect(resolveFhraDesktopFlavor({ isDevelopment: false, requestedFlavor: "remote" })).toBe(
       "remote",
     );
   });
 
   it("selects explicit source flavors without changing packaged Stable", () => {
-    expect(resolveSynaraDesktopFlavor({ isDevelopment: false })).toBe("production");
-    expect(resolveSynaraDesktopFlavor({ isDevelopment: true })).toBe("development");
+    expect(resolveFhraDesktopFlavor({ isDevelopment: false })).toBe("production");
+    expect(resolveFhraDesktopFlavor({ isDevelopment: true })).toBe("development");
+    expect(resolveFhraDesktopFlavor({ isDevelopment: false, requestedFlavor: "development" })).toBe(
+      "production",
+    );
     expect(
-      resolveSynaraDesktopFlavor({ isDevelopment: false, requestedFlavor: "development" }),
-    ).toBe("production");
-    expect(
-      resolveSynaraDesktopFlavor({
+      resolveFhraDesktopFlavor({
         isDevelopment: false,
         requestedFlavor: "development",
         allowDevelopmentOverride: true,
       }),
     ).toBe("development");
-    expect(resolveSynaraDesktopFlavor({ isDevelopment: false, requestedFlavor: " canary " })).toBe(
+    expect(resolveFhraDesktopFlavor({ isDevelopment: false, requestedFlavor: " canary " })).toBe(
       "canary",
     );
-    expect(resolveSynaraDesktopFlavor({ isDevelopment: true, requestedFlavor: "canary" })).toBe(
+    expect(resolveFhraDesktopFlavor({ isDevelopment: true, requestedFlavor: "canary" })).toBe(
       "canary",
     );
-    expect(resolveSynaraDesktopFlavor({ isDevelopment: false, requestedFlavor: "cua" })).toBe(
-      "cua",
-    );
-    expect(resolveSynaraDesktopFlavor({ isDevelopment: true, requestedFlavor: "CUA" })).toBe("cua");
-    expect(resolveSynaraDesktopFlavor({ isDevelopment: false, requestedFlavor: "beta" })).toBe(
+    expect(resolveFhraDesktopFlavor({ isDevelopment: false, requestedFlavor: "cua" })).toBe("cua");
+    expect(resolveFhraDesktopFlavor({ isDevelopment: true, requestedFlavor: "CUA" })).toBe("cua");
+    expect(resolveFhraDesktopFlavor({ isDevelopment: false, requestedFlavor: "beta" })).toBe(
       "beta",
     );
-    expect(resolveSynaraDesktopFlavor({ isDevelopment: false, requestedFlavor: " beta " })).toBe(
+    expect(resolveFhraDesktopFlavor({ isDevelopment: false, requestedFlavor: " beta " })).toBe(
       "beta",
     );
-    expect(resolveSynaraDesktopFlavor({ isDevelopment: true, requestedFlavor: "beta" })).toBe(
-      "beta",
-    );
+    expect(resolveFhraDesktopFlavor({ isDevelopment: true, requestedFlavor: "beta" })).toBe("beta");
   });
 
   it("isolates development and Canary homes from packaged Stable", () => {
-    expect(synaraDesktopIdentity("development").defaultHomeDirectoryName).toBe(".synara-dev");
-    expect(synaraDesktopIdentity("canary").defaultHomeDirectoryName).toBe(".synara-canary");
-    expect(synaraDesktopIdentity("cua").defaultHomeDirectoryName).toBe(".synara-cua");
-    expect(synaraDesktopIdentity("beta").defaultHomeDirectoryName).toBe(".synara-beta");
-    expect(synaraDesktopIdentity("production").defaultHomeDirectoryName).toBe(".synara");
+    expect(fhraDesktopIdentity("development").defaultHomeDirectoryName).toBe(".fhra-dev");
+    expect(fhraDesktopIdentity("canary").defaultHomeDirectoryName).toBe(".fhra-canary");
+    expect(fhraDesktopIdentity("cua").defaultHomeDirectoryName).toBe(".fhra-cua");
+    expect(fhraDesktopIdentity("beta").defaultHomeDirectoryName).toBe(".fhra-beta");
+    expect(fhraDesktopIdentity("production").defaultHomeDirectoryName).toBe(".fhra");
   });
 
   it.each(["production", "canary", "cua", "beta", "remote"] as const)(
     "uses the immutable %s package flavor despite inherited source settings",
     (packagedFlavor) => {
       expect(
-        resolveSynaraDesktopRuntimeFlavor({
+        resolveFhraDesktopRuntimeFlavor({
           isPackaged: true,
           isDevelopment: true,
           packagedFlavor,
@@ -193,7 +189,7 @@ describe("desktopIdentity", () => {
 
   it("keeps legacy packaged Stable independent from a source shell's flavor", () => {
     expect(
-      resolveSynaraDesktopRuntimeFlavor({
+      resolveFhraDesktopRuntimeFlavor({
         isPackaged: true,
         isDevelopment: false,
         requestedFlavor: "cua",
@@ -203,7 +199,7 @@ describe("desktopIdentity", () => {
 
   it("preserves source launcher routing, including its bundled macOS bootstrap", () => {
     expect(
-      resolveSynaraDesktopRuntimeFlavor({
+      resolveFhraDesktopRuntimeFlavor({
         isPackaged: true,
         isDevelopment: false,
         requestedFlavor: "development",
@@ -211,7 +207,7 @@ describe("desktopIdentity", () => {
       }),
     ).toBe("development");
     expect(
-      resolveSynaraDesktopRuntimeFlavor({
+      resolveFhraDesktopRuntimeFlavor({
         isPackaged: false,
         isDevelopment: true,
         requestedFlavor: "canary",
@@ -223,12 +219,12 @@ describe("desktopIdentity", () => {
     "rejects malformed packaged identity %j before opening any profile",
     (packagedFlavor) => {
       expect(() =>
-        resolveSynaraDesktopRuntimeFlavor({
+        resolveFhraDesktopRuntimeFlavor({
           isPackaged: true,
           isDevelopment: false,
           packagedFlavor,
         }),
-      ).toThrow("packaged Synara desktop flavor is invalid");
+      ).toThrow("packaged Fhra desktop flavor is invalid");
     },
   );
 
@@ -238,14 +234,14 @@ describe("desktopIdentity", () => {
     expect(canOverrideDesktopSmokeUserData({ packagedFlavor: "remote" })).toBe(true);
     expect(
       canOverrideDesktopSmokeUserData({
-        sourceBuildMarker: SYNARA_SOURCE_DESKTOP_BUILD_MARKER,
+        sourceBuildMarker: FHRA_SOURCE_DESKTOP_BUILD_MARKER,
       }),
     ).toBe(true);
     for (const packagedFlavor of ["production", "canary", "development", null]) {
       expect(
         canOverrideDesktopSmokeUserData({
           packagedFlavor,
-          sourceBuildMarker: SYNARA_SOURCE_DESKTOP_BUILD_MARKER,
+          sourceBuildMarker: FHRA_SOURCE_DESKTOP_BUILD_MARKER,
         }),
       ).toBe(false);
     }

@@ -27,10 +27,7 @@ describe("pre-push check", () => {
       "scripts",
       "scripts/tsconfig.computer-measurement.json",
     ]);
-    expect(affectedProjects(["apps/api/src/routes/v1.ts"])).toEqual([
-      "apps/api",
-      "apps/api/cloudflare/tsconfig.json",
-    ]);
+    expect(affectedProjects(["apps/e2e/src/designCanvas.e2e.test.ts"])).toEqual(["apps/e2e"]);
     expect(affectedProjects(["docs/release.md", "apps/web/public/logo.png"])).toEqual([]);
   });
 

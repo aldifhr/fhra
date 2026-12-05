@@ -10,7 +10,7 @@ describe("listSshAliases", () => {
   let home: string;
 
   beforeEach(async () => {
-    home = await mkdtemp(join(tmpdir(), "synara-ssh-config-"));
+    home = await mkdtemp(join(tmpdir(), "fhra-ssh-config-"));
     await mkdir(join(home, ".ssh", "config.d"), { recursive: true });
     vi.stubEnv("HOME", home);
   });

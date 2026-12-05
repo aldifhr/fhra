@@ -16,7 +16,7 @@ vi.mock("node:fs", async (importOriginal) => {
   return {
     ...actual,
     existsSync: (path: Parameters<typeof actual.existsSync>[0]) =>
-      String(path) === "/Applications/Synara Beta.app" ? false : actual.existsSync(path),
+      String(path) === "/Applications/Fhra Beta.app" ? false : actual.existsSync(path),
   };
 });
 
@@ -52,12 +52,12 @@ vi.mock("node:child_process", async (importOriginal) => {
 import {
   BETA_IMPORT_REQUEST_FILE_NAME,
   BETA_IMPORT_RESULT_FILE_NAME,
-  SYNARA_BETA_HOME_ENV,
-  SYNARA_BETA_INSTALL_DIR_ENV,
-  SYNARA_STABLE_EXECUTABLE_ENV,
-  SYNARA_STABLE_HOME_ENV,
-} from "@synara/shared/betaChannel";
-import { SYNARA_DESKTOP_SMOKE_USER_DATA_ENV } from "@synara/shared/desktopIdentity";
+  FHRA_BETA_HOME_ENV,
+  FHRA_BETA_INSTALL_DIR_ENV,
+  FHRA_STABLE_EXECUTABLE_ENV,
+  FHRA_STABLE_HOME_ENV,
+} from "@fhra/shared/betaChannel";
+import { FHRA_DESKTOP_SMOKE_USER_DATA_ENV } from "@fhra/shared/desktopIdentity";
 import {
   BETA_WINDOWS_UNINSTALL_GUID,
   DesktopBetaChannel,
@@ -74,7 +74,7 @@ import {
 const roots: string[] = [];
 
 function makeRoot(): string {
-  const root = mkdtempSync(join(tmpdir(), "synara-beta-channel-test-"));
+  const root = mkdtempSync(join(tmpdir(), "fhra-beta-channel-test-"));
   roots.push(root);
   return root;
 }
@@ -93,7 +93,7 @@ const makeChannel = (
   new DesktopBetaChannel({
     platform: "linux",
     homeDir: root,
-    betaHomeDir: join(root, ".synara-beta"),
+    betaHomeDir: join(root, ".fhra-beta"),
     flavor,
     ...extra,
   });
@@ -113,8 +113,8 @@ describe("DesktopBetaChannel", () => {
 
   it("keeps Remote's Beta handoff inert even with a running Beta install and import history", async () => {
     const root = makeRoot();
-    const betaHome = join(root, ".synara-beta");
-    mkdirSync(join(root, "Applications", "Synara Beta.app"), { recursive: true });
+    const betaHome = join(root, ".fhra-beta");
+    mkdirSync(join(root, "Applications", "Fhra Beta.app"), { recursive: true });
     mkdirSync(join(betaHome, "userdata"), { recursive: true });
     writeFileSync(
       join(betaHome, "userdata", "server-runtime.json"),
@@ -162,7 +162,7 @@ describe("DesktopBetaChannel", () => {
 
   it("refuses the import while the beta server is running", async () => {
     const root = makeRoot();
-    const betaHome = join(root, ".synara-beta");
+    const betaHome = join(root, ".fhra-beta");
     mkdirSync(join(betaHome, "userdata"), { recursive: true });
     writeFileSync(
       join(betaHome, "userdata", "server-runtime.json"),
@@ -181,14 +181,14 @@ describe("DesktopBetaChannel", () => {
 
   it("removes the import marker when launching beta throws", async () => {
     const root = makeRoot();
-    const betaHome = join(root, ".synara-beta");
+    const betaHome = join(root, ".fhra-beta");
     // Fake a linux install through its desktop file so detection resolves a
     // (failing) executable path.
     const desktopDir = join(root, ".local", "share", "applications");
     mkdirSync(desktopDir, { recursive: true });
-    writeFileSync(join(desktopDir, "synara-beta.desktop"), "Exec=/opt/failing-beta\n");
+    writeFileSync(join(desktopDir, "fhra-beta.desktop"), "Exec=/opt/failing-beta\n");
 
-    const result = await makeChannel(root).importAndLaunch(join(root, ".synara"));
+    const result = await makeChannel(root).importAndLaunch(join(root, ".fhra"));
     expect(result.ok).toBe(false);
     expect(result.error).toBe("internal");
     // The marker must not outlive the failed launch; a leftover would import
@@ -198,7 +198,7 @@ describe("DesktopBetaChannel", () => {
 
   it("installs via the feed, then launches the new app on macOS", async () => {
     const root = makeRoot();
-    const betaHome = join(root, ".synara-beta");
+    const betaHome = join(root, ".fhra-beta");
     const installDir = join(root, "Applications");
     const channel = new DesktopBetaChannel({
       platform: "darwin",
@@ -209,22 +209,20 @@ describe("DesktopBetaChannel", () => {
       betaUserDataDir: join(root, "beta-userdata"),
       install: async (onProgress) => {
         onProgress({ phase: "downloading", percent: 42 });
-        mkdirSync(join(installDir, "Synara Beta.app"), { recursive: true });
-        return join(installDir, "Synara Beta.app");
+        mkdirSync(join(installDir, "Fhra Beta.app"), { recursive: true });
+        return join(installDir, "Fhra Beta.app");
       },
     });
 
-    const result = await channel.importAndLaunch(join(root, ".synara"));
+    const result = await channel.importAndLaunch(join(root, ".fhra"));
     expect(result.ok).toBe(true);
     expect(existsSync(join(betaHome, BETA_IMPORT_REQUEST_FILE_NAME))).toBe(true);
     const last = spawnCalls.at(-1);
-    expect(last?.command).toBe(
-      join(installDir, "Synara Beta.app", "Contents", "MacOS", "Synara Beta"),
-    );
+    expect(last?.command).toBe(join(installDir, "Fhra Beta.app", "Contents", "MacOS", "Fhra Beta"));
     // Beta gets its own home; stable's overrides must not leak through.
-    expect(last?.env?.[SYNARA_BETA_HOME_ENV]).toBe(betaHome);
-    expect(last?.env?.SYNARA_HOME).toBeUndefined();
-    expect(last?.env?.[SYNARA_DESKTOP_SMOKE_USER_DATA_ENV]).toBe(join(root, "beta-userdata"));
+    expect(last?.env?.[FHRA_BETA_HOME_ENV]).toBe(betaHome);
+    expect(last?.env?.FHRA_HOME).toBeUndefined();
+    expect(last?.env?.[FHRA_DESKTOP_SMOKE_USER_DATA_ENV]).toBe(join(root, "beta-userdata"));
     // The flow is finished: no stale progress is reported.
     expect(channel.getState().install).toBeNull();
     expect(channel.getState().installed).toBe(true);
@@ -235,7 +233,7 @@ describe("DesktopBetaChannel", () => {
     const channel = new DesktopBetaChannel({
       platform: "darwin",
       homeDir: root,
-      betaHomeDir: join(root, ".synara-beta"),
+      betaHomeDir: join(root, ".fhra-beta"),
       flavor: "production",
       installDirOverride: join(root, "Applications"),
       install: async () => {
@@ -253,12 +251,12 @@ describe("DesktopBetaChannel", () => {
 describe("isBetaServerRunning", () => {
   it("is false without a runtime file", () => {
     const root = makeRoot();
-    expect(isBetaServerRunning(join(root, ".synara-beta"))).toBe(false);
+    expect(isBetaServerRunning(join(root, ".fhra-beta"))).toBe(false);
   });
 
   it("is false when the recorded pid is stale", () => {
     const root = makeRoot();
-    const betaHome = join(root, ".synara-beta");
+    const betaHome = join(root, ".fhra-beta");
     mkdirSync(join(betaHome, "userdata"), { recursive: true });
     writeFileSync(
       join(betaHome, "userdata", "server-runtime.json"),
@@ -269,7 +267,7 @@ describe("isBetaServerRunning", () => {
 
   it("is false for a malformed runtime file", () => {
     const root = makeRoot();
-    const betaHome = join(root, ".synara-beta");
+    const betaHome = join(root, ".fhra-beta");
     mkdirSync(join(betaHome, "userdata"), { recursive: true });
     writeFileSync(join(betaHome, "userdata", "server-runtime.json"), "not json");
     expect(isBetaServerRunning(betaHome)).toBe(false);
@@ -279,17 +277,17 @@ describe("isBetaServerRunning", () => {
 describe("import marker files", () => {
   it("round-trips the request marker atomically", () => {
     const root = makeRoot();
-    const betaHome = join(root, ".synara-beta");
-    writeBetaImportRequest({ betaHomeDir: betaHome, sourceHomeDir: join(root, ".synara") });
+    const betaHome = join(root, ".fhra-beta");
+    writeBetaImportRequest({ betaHomeDir: betaHome, sourceHomeDir: join(root, ".fhra") });
     const request = JSON.parse(readFileSync(join(betaHome, BETA_IMPORT_REQUEST_FILE_NAME), "utf8"));
     expect(request.version).toBe(1);
-    expect(request.sourceHomeDir).toBe(join(root, ".synara"));
+    expect(request.sourceHomeDir).toBe(join(root, ".fhra"));
     expect(typeof request.requestedAt).toBe("string");
   });
 
   it("reads a success result back for the settings card", () => {
     const root = makeRoot();
-    const betaHome = join(root, ".synara-beta");
+    const betaHome = join(root, ".fhra-beta");
     mkdirSync(betaHome, { recursive: true });
     const completedAt = new Date().toISOString();
     writeFileSync(
@@ -301,7 +299,7 @@ describe("import marker files", () => {
 
   it("surfaces a failed import error", () => {
     const root = makeRoot();
-    const betaHome = join(root, ".synara-beta");
+    const betaHome = join(root, ".fhra-beta");
     mkdirSync(betaHome, { recursive: true });
     writeFileSync(
       join(betaHome, BETA_IMPORT_RESULT_FILE_NAME),
@@ -325,58 +323,58 @@ describe("detection constants", () => {
 });
 
 describe("environment overrides", () => {
-  it("resolveBetaHomeDir honors SYNARA_BETA_HOME", () => {
+  it("resolveBetaHomeDir honors FHRA_BETA_HOME", () => {
     const root = makeRoot();
     const custom = join(root, "custom-beta-home");
-    expect(resolveBetaHomeDir(root, { [SYNARA_BETA_HOME_ENV]: custom })).toBe(custom);
-    expect(resolveBetaHomeDir(root, {})).toBe(join(root, ".synara-beta"));
+    expect(resolveBetaHomeDir(root, { [FHRA_BETA_HOME_ENV]: custom })).toBe(custom);
+    expect(resolveBetaHomeDir(root, {})).toBe(join(root, ".fhra-beta"));
   });
 
-  it("detectBetaInstall finds the app in SYNARA_BETA_INSTALL_DIR", () => {
+  it("detectBetaInstall finds the app in FHRA_BETA_INSTALL_DIR", () => {
     const root = makeRoot();
     const installDir = join(root, "DemoApps");
-    mkdirSync(join(installDir, "Synara Beta.app"), { recursive: true });
+    mkdirSync(join(installDir, "Fhra Beta.app"), { recursive: true });
     const detection = detectBetaInstall("darwin", root, {
-      [SYNARA_BETA_INSTALL_DIR_ENV]: installDir,
+      [FHRA_BETA_INSTALL_DIR_ENV]: installDir,
     });
     expect(detection.installed).toBe(true);
-    expect(detection.installPath).toBe(join(installDir, "Synara Beta.app"));
+    expect(detection.installPath).toBe(join(installDir, "Fhra Beta.app"));
   });
 
   it("betaLaunchEnvironment strips stable's data overrides and sets beta's own", () => {
     const env = betaLaunchEnvironment({
       env: {
         HOME: "/home/test",
-        SYNARA_HOME: "/stable-home",
-        [SYNARA_DESKTOP_SMOKE_USER_DATA_ENV]: "/stable-userdata",
-        SYNARA_PORT: "3737",
-        SYNARA_AUTH_TOKEN: "secret",
+        FHRA_HOME: "/stable-home",
+        [FHRA_DESKTOP_SMOKE_USER_DATA_ENV]: "/stable-userdata",
+        FHRA_PORT: "3737",
+        FHRA_AUTH_TOKEN: "secret",
         ELECTRON_RUN_AS_NODE: "1",
       },
       betaHomeDir: "/beta-home",
       betaUserDataDir: "/beta-userdata",
     });
     expect(env.HOME).toBe("/home/test");
-    expect(env.SYNARA_HOME).toBeUndefined();
-    expect(env.SYNARA_PORT).toBeUndefined();
-    expect(env.SYNARA_AUTH_TOKEN).toBeUndefined();
+    expect(env.FHRA_HOME).toBeUndefined();
+    expect(env.FHRA_PORT).toBeUndefined();
+    expect(env.FHRA_AUTH_TOKEN).toBeUndefined();
     expect(env.ELECTRON_RUN_AS_NODE).toBeUndefined();
-    expect(env[SYNARA_BETA_HOME_ENV]).toBe("/beta-home");
-    expect(env[SYNARA_DESKTOP_SMOKE_USER_DATA_ENV]).toBe("/beta-userdata");
+    expect(env[FHRA_BETA_HOME_ENV]).toBe("/beta-home");
+    expect(env[FHRA_DESKTOP_SMOKE_USER_DATA_ENV]).toBe("/beta-userdata");
   });
 
   it("betaLaunchEnvironment leaves the smoke override unset without a beta userData", () => {
     const env = betaLaunchEnvironment({
-      env: { [SYNARA_DESKTOP_SMOKE_USER_DATA_ENV]: "/stable-userdata" },
+      env: { [FHRA_DESKTOP_SMOKE_USER_DATA_ENV]: "/stable-userdata" },
       betaHomeDir: "/beta-home",
     });
-    expect(env[SYNARA_DESKTOP_SMOKE_USER_DATA_ENV]).toBeUndefined();
+    expect(env[FHRA_DESKTOP_SMOKE_USER_DATA_ENV]).toBeUndefined();
   });
 });
 
 describe("switching back to stable", () => {
   function fakeStableExecutable(root: string): string {
-    const executable = join(root, "DemoApps", "Synara.app", "Contents", "MacOS", "Synara");
+    const executable = join(root, "DemoApps", "Fhra.app", "Contents", "MacOS", "Fhra");
     mkdirSync(join(executable, ".."), { recursive: true });
     writeFileSync(executable, "");
     return executable;
@@ -386,41 +384,41 @@ describe("switching back to stable", () => {
     const env = betaLaunchEnvironment({
       env: {},
       betaHomeDir: "/beta-home",
-      stableExecutablePath: "/Apps/Synara.app/Contents/MacOS/Synara",
+      stableExecutablePath: "/Apps/Fhra.app/Contents/MacOS/Fhra",
       stableHomeDir: "/stable-home",
     });
-    expect(env[SYNARA_STABLE_EXECUTABLE_ENV]).toBe("/Apps/Synara.app/Contents/MacOS/Synara");
-    expect(env[SYNARA_STABLE_HOME_ENV]).toBe("/stable-home");
-    expect(env.SYNARA_HOME).toBeUndefined();
+    expect(env[FHRA_STABLE_EXECUTABLE_ENV]).toBe("/Apps/Fhra.app/Contents/MacOS/Fhra");
+    expect(env[FHRA_STABLE_HOME_ENV]).toBe("/stable-home");
+    expect(env.FHRA_HOME).toBeUndefined();
   });
 
   it("stableLaunchEnvironment restores stable's home and drops beta's overrides", () => {
     const env = stableLaunchEnvironment({
       HOME: "/home/test",
-      [SYNARA_BETA_HOME_ENV]: "/beta-home",
-      [SYNARA_STABLE_HOME_ENV]: "/stable-home",
-      [SYNARA_DESKTOP_SMOKE_USER_DATA_ENV]: "/beta-userdata",
-      SYNARA_PORT: "3773",
-      SYNARA_AUTH_TOKEN: "secret",
+      [FHRA_BETA_HOME_ENV]: "/beta-home",
+      [FHRA_STABLE_HOME_ENV]: "/stable-home",
+      [FHRA_DESKTOP_SMOKE_USER_DATA_ENV]: "/beta-userdata",
+      FHRA_PORT: "3773",
+      FHRA_AUTH_TOKEN: "secret",
     });
     expect(env.HOME).toBe("/home/test");
-    expect(env.SYNARA_HOME).toBe("/stable-home");
-    expect(env[SYNARA_DESKTOP_SMOKE_USER_DATA_ENV]).toBeUndefined();
-    expect(env.SYNARA_PORT).toBeUndefined();
-    expect(env.SYNARA_AUTH_TOKEN).toBeUndefined();
+    expect(env.FHRA_HOME).toBe("/stable-home");
+    expect(env[FHRA_DESKTOP_SMOKE_USER_DATA_ENV]).toBeUndefined();
+    expect(env.FHRA_PORT).toBeUndefined();
+    expect(env.FHRA_AUTH_TOKEN).toBeUndefined();
     // Stable's beta card keeps working after the round trip.
-    expect(env[SYNARA_BETA_HOME_ENV]).toBe("/beta-home");
+    expect(env[FHRA_BETA_HOME_ENV]).toBe("/beta-home");
   });
 
-  it("stableLaunchEnvironment leaves SYNARA_HOME unset without a handed-over home", () => {
-    expect(stableLaunchEnvironment({ SYNARA_HOME: "/beta-leak" }).SYNARA_HOME).toBeUndefined();
+  it("stableLaunchEnvironment leaves FHRA_HOME unset without a handed-over home", () => {
+    expect(stableLaunchEnvironment({ FHRA_HOME: "/beta-leak" }).FHRA_HOME).toBeUndefined();
   });
 
   it("detectStableExecutable prefers the executable stable handed over", () => {
     const root = makeRoot();
     const executable = fakeStableExecutable(root);
     expect(
-      detectStableExecutable("darwin", root, { [SYNARA_STABLE_EXECUTABLE_ENV]: executable }),
+      detectStableExecutable("darwin", root, { [FHRA_STABLE_EXECUTABLE_ENV]: executable }),
     ).toBe(executable);
   });
 
@@ -428,31 +426,31 @@ describe("switching back to stable", () => {
     const root = makeRoot();
     expect(
       detectStableExecutable("linux", root, {
-        [SYNARA_STABLE_EXECUTABLE_ENV]: join(root, "gone", "Synara"),
+        [FHRA_STABLE_EXECUTABLE_ENV]: join(root, "gone", "Fhra"),
       }),
     ).toBeNull();
     expect(
-      detectStableExecutable("linux", root, { [SYNARA_STABLE_EXECUTABLE_ENV]: "Synara" }),
+      detectStableExecutable("linux", root, { [FHRA_STABLE_EXECUTABLE_ENV]: "Fhra" }),
     ).toBeNull();
   });
 
-  it("detectStableExecutable finds ~/Applications/Synara.app on macOS", () => {
+  it("detectStableExecutable finds ~/Applications/Fhra.app on macOS", () => {
     const root = makeRoot();
-    const executable = join(root, "Applications", "Synara.app", "Contents", "MacOS", "Synara");
+    const executable = join(root, "Applications", "Fhra.app", "Contents", "MacOS", "Fhra");
     mkdirSync(join(executable, ".."), { recursive: true });
     writeFileSync(executable, "");
     const found = detectStableExecutable("darwin", root, {});
-    // /Applications/Synara.app wins when the machine running the test has it.
-    expect([executable, "/Applications/Synara.app/Contents/MacOS/Synara"]).toContain(found);
+    // /Applications/Fhra.app wins when the machine running the test has it.
+    expect([executable, "/Applications/Fhra.app/Contents/MacOS/Fhra"]).toContain(found);
   });
 
   it("leave opens stable with its own home and reports it in state", async () => {
     const root = makeRoot();
     const executable = fakeStableExecutable(root);
     const env = {
-      [SYNARA_STABLE_EXECUTABLE_ENV]: executable,
-      [SYNARA_STABLE_HOME_ENV]: join(root, "stable-home"),
-      [SYNARA_DESKTOP_SMOKE_USER_DATA_ENV]: join(root, "beta-userdata"),
+      [FHRA_STABLE_EXECUTABLE_ENV]: executable,
+      [FHRA_STABLE_HOME_ENV]: join(root, "stable-home"),
+      [FHRA_DESKTOP_SMOKE_USER_DATA_ENV]: join(root, "beta-userdata"),
     };
     const channel = makeChannel(root, "beta", { platform: "darwin", env, canTrashOwnBundle: true });
     const state = channel.getState();
@@ -463,8 +461,8 @@ describe("switching back to stable", () => {
     expect(await channel.leave()).toEqual({ ok: true });
     const last = spawnCalls.at(-1);
     expect(last?.command).toBe(executable);
-    expect(last?.env?.SYNARA_HOME).toBe(join(root, "stable-home"));
-    expect(last?.env?.[SYNARA_DESKTOP_SMOKE_USER_DATA_ENV]).toBeUndefined();
+    expect(last?.env?.FHRA_HOME).toBe(join(root, "stable-home"));
+    expect(last?.env?.[FHRA_DESKTOP_SMOKE_USER_DATA_ENV]).toBeUndefined();
   });
 
   it("leave reports not-installed when stable cannot be found", async () => {
@@ -478,7 +476,7 @@ describe("switching back to stable", () => {
     const root = makeRoot();
     const executable = fakeStableExecutable(root);
     const channel = makeChannel(root, flavor, {
-      env: { [SYNARA_STABLE_EXECUTABLE_ENV]: executable },
+      env: { [FHRA_STABLE_EXECUTABLE_ENV]: executable },
     });
     expect((await channel.leave()).error).toBe("not-supported");
     expect(channel.getState().stableInstalled).toBe(false);
@@ -495,7 +493,7 @@ describe("switching back to stable", () => {
   it("detectStableExecutable rejects a handed-over directory", () => {
     const root = makeRoot();
     expect(
-      detectStableExecutable("linux", root, { [SYNARA_STABLE_EXECUTABLE_ENV]: root }),
+      detectStableExecutable("linux", root, { [FHRA_STABLE_EXECUTABLE_ENV]: root }),
     ).toBeNull();
   });
 
@@ -504,7 +502,7 @@ describe("switching back to stable", () => {
     const executable = join(root, "async-fail-stable");
     writeFileSync(executable, "");
     const channel = makeChannel(root, "beta", {
-      env: { [SYNARA_STABLE_EXECUTABLE_ENV]: executable },
+      env: { [FHRA_STABLE_EXECUTABLE_ENV]: executable },
     });
     const result = await channel.leave();
     expect(result.ok).toBe(false);

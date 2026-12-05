@@ -10,14 +10,14 @@
 // Exports: PullRequestPrimaryAction, resolvePullRequestPrimaryAction, PullRequestPrimaryButton,
 //          PullRequestDraftStateItems, PullRequestActionMenuItems
 
-import type { PullRequestDetail, PullRequestMergeMethod, ProjectId } from "@synara/contracts";
+import type { PullRequestDetail, PullRequestMergeMethod, ProjectId } from "@fhra/contracts";
 import type { ComponentProps } from "react";
 
 import { MENU_ICON_CLASS_NAME } from "~/components/chat/composerPickerStyles";
 import { Button } from "~/components/ui/button";
 import { MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "~/components/ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
-import { ChatBubbleIcon, HammerIcon, LinkIcon, LoaderIcon } from "~/lib/icons";
+import { HammerIcon, LinkIcon, LoaderIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { SendToAgentMenuItems, type GitHubItemSendTarget } from "./GitHubItemAgentActions";
 import { copyPullRequestLink } from "./PullRequestConfirmActionDialog";
@@ -192,8 +192,7 @@ export type PreparingThreadAction = "send" | "findings" | "conflicts" | null;
 
 /**
  * What the actions menu holds: the dock's "…" menu, or the page's Merge chevron. The page shows
- * Copy link, Send to agent, and Ask as top bar controls and its floating composer, so only the
- * dock lists them here.
+ * Copy link and Send to agent as top bar controls, so only the dock lists them here.
  */
 export function PullRequestActionMenuItems({
   detail,
@@ -204,11 +203,9 @@ export function PullRequestActionMenuItems({
   mergeBlocker,
   preparingThread,
   sendTargets,
-  askPending,
   onStateChange,
   onMergeMethodChange,
   onSendToAgent,
-  onAsk,
   onFixFindings,
   onResolveConflicts,
   onClose,
@@ -222,12 +219,9 @@ export function PullRequestActionMenuItems({
   mergeBlocker: string | null;
   preparingThread: PreparingThreadAction;
   sendTargets: ReadonlyArray<GitHubItemSendTarget>;
-  askPending: boolean;
   onStateChange: (next: "draft" | "ready") => void;
   onMergeMethodChange: (method: PullRequestMergeMethod) => void;
   onSendToAgent: (projectId: ProjectId) => void;
-  /** The host's side chat; absent hides Ask. */
-  onAsk: (() => void) | undefined;
   onFixFindings: () => void;
   onResolveConflicts: () => void;
   onClose: () => void;
@@ -278,12 +272,6 @@ export function PullRequestActionMenuItems({
             disabled={preparingThread !== null}
             onSendToAgent={onSendToAgent}
           />
-          {onAsk ? (
-            <MenuItem onClick={onAsk} disabled={askPending}>
-              <ChatBubbleIcon className={MENU_ICON_CLASS_NAME} />
-              <span>{t("git:askInASideChat")}</span>
-            </MenuItem>
-          ) : null}
         </>
       ) : null}
       <MenuItem onClick={onFixFindings} disabled={preparingThread !== null}>

@@ -5,9 +5,8 @@
 // Layer: UI state logic
 // Exports: open-list transitions, persisted-list normalization, tab derivation, close flow
 
-import type { ProjectId, ProviderKind, ThreadId } from "@synara/contracts";
+import type { ProjectId, ProviderKind, ThreadId } from "@fhra/contracts";
 import { arrayMove } from "@dnd-kit/sortable";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
 
 import { resolveThreadStatusPill } from "./components/Sidebar.logic";
 import { resolveSubagentPresentationForThread } from "./lib/subagentPresentation";
@@ -96,16 +95,16 @@ export function normalizeOpenThreadTabIds(input: unknown): ThreadId[] {
 
 /**
  * Whether an open thread can keep a tab while it is not being viewed. Archived threads
- * and Side chats (which live in their host's dock) keep one only while they
- * are the thread on screen; anything that no longer exists loses it. Draft IDs stay
- * registered through promotion, but do not render until a server summary exists.
+ * keep one only while they are the thread on screen; anything that no longer exists
+ * loses it. Draft IDs stay registered through promotion, but do not render until a
+ * server summary exists.
  */
 export function canKeepOpenThreadTab(
   summary: SidebarThreadSummary | undefined,
   hasDraft: boolean,
 ): boolean {
   if (summary) {
-    return summary.archivedAt == null && !isSidechatThread(summary);
+    return summary.archivedAt == null;
   }
   return hasDraft;
 }
@@ -141,7 +140,7 @@ function resolveOpenThreadTab(source: OpenThreadTabSource): OpenThreadTab | null
 /**
  * Tabs in open order. `projectId` scopes the list (the editor view only shows its own
  * project's threads); unsent drafts never render. An active saved thread renders even when it is
- * a thread that could not keep a tab in the background (archived, Side chat).
+ * a thread that could not keep a tab in the background (archived).
  */
 export function buildOpenThreadTabs(input: {
   sources: readonly OpenThreadTabSource[];

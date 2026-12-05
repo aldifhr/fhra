@@ -11,14 +11,14 @@ import type {
   CanvasResourceUpdateInput,
   CanvasWorkSummary,
   ProjectId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   keepPreviousData,
   useQuery,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { getFormatLocale, useTranslation } from "~/i18n";
 import { createClientPointMenuAnchor } from "~/lib/clientPointMenuAnchor";
@@ -72,7 +72,7 @@ import { canvasFolderRowIndent, canvasFolderTree } from "./canvasFolderTree";
 import { CANVAS_SURFACE_CLASS_NAME } from "./CanvasFrameStrip";
 
 const PAGE_SIZE = 50;
-const VIEW_KEY = "synara:canvas-library-view";
+const VIEW_KEY = "fhra:canvas-library-view";
 type Section = "recent" | "files" | "archive";
 type View = "grid" | "list";
 type Resource = CanvasWorkSummary | CanvasFolder;
@@ -217,6 +217,9 @@ export default function CanvasLibraryView() {
   const client = useQueryClient();
   const connection = useCanvasLibrary();
   const projects = useStore((state) => state.projects).filter((project) => project.kind !== "chat");
+  // A route from a project's panel carries its id: list only that project's works.
+  const routeSearch = useSearch({ strict: false }) as { projectId?: ProjectId };
+  const projectId = routeSearch.projectId ?? null;
   const [section, setSection] = useState<Section>("recent");
   const [view, setView] = useState<View>(readView);
   const [folderId, setFolderId] = useState<string | null>(null);
@@ -257,6 +260,7 @@ export default function CanvasLibraryView() {
     search: debouncedSearch,
     offset,
     limit: PAGE_SIZE,
+    ...(projectId ? { projectId } : {}),
     ...(section === "files" && !searching ? { folderId } : {}),
     ...(section === "archive" && folderId ? { folderId } : {}),
   };
@@ -821,7 +825,7 @@ export default function CanvasLibraryView() {
             initial={{
               title: "",
               folderId: section === "files" && !searching ? folderId : null,
-              projectId: null,
+              projectId,
             }}
             folders={folders.filter((folder) => !folder.archivedAt)}
             work={dialog.kind === "work"}

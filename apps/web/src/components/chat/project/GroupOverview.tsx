@@ -5,9 +5,9 @@
 //          scoping) so each row's count and its expanded body read the same data.
 // Layer: Group panel UI
 // Why: Claude Code's Projects Overview lists every thread by live state; this is
-//      Synara's version, derived from the same helpers the sidebar uses.
+//      Fhra's version, derived from the same helpers the sidebar uses.
 
-import type { AutomationDefinition, ThreadId } from "@synara/contracts";
+import type { AutomationDefinition, ThreadId } from "@fhra/contracts";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { renderStaticMarkup } from "~/lib/renderStaticMarkup";
 
@@ -254,6 +254,11 @@ export function GroupThreadRow({
           aria-hidden
         />
         <span className={GROUP_OVERVIEW_ROW_TITLE_CLASS_NAME}>{threadTitle}</span>
+        {row.roleLabel ? (
+          <span className="shrink-0 rounded-full border border-border bg-muted px-1.5 text-ui-xs text-muted-foreground">
+            {row.roleLabel}
+          </span>
+        ) : null}
         {row.pullRequest ? <PrStateChip pr={row.pullRequest} /> : null}
       </button>
       <span className="max-w-24 shrink-0 truncate text-ui-xs text-muted-foreground group-focus-within/grouprow:hidden group-hover/grouprow:hidden">

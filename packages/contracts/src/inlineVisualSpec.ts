@@ -1,5 +1,5 @@
 // FILE: inlineVisualSpec.ts
-// Purpose: The component spec an agent sends to `synara_show_visual` instead of raw HTML:
+// Purpose: The component spec an agent sends to `fhra_show_visual` instead of raw HTML:
 //          a list of typed blocks (stats, charts, tables, lists, calculators, choices, tabs)
 //          that clients draw with their own components.
 // Layer: Cross-process contract (validated by the gateway tool, decoded by the web renderer)
@@ -213,6 +213,36 @@ const ChoicesBlock = Schema.Struct({
   ),
 });
 
+/** Landing-page archetypes a design option preview draws, so options read as different designs. */
+export const InlineVisualDesignLayout = Schema.Literals([
+  "centered",
+  "split",
+  "editorial",
+  "bento",
+]);
+export type InlineVisualDesignLayout = typeof InlineVisualDesignLayout.Type;
+
+const DesignOptionsBlock = Schema.Struct({
+  type: Schema.Literal("design-options"),
+  prompt: OptionalText(200),
+  options: List(
+    Schema.Struct({
+      /** Short label the reader sees and sends, such as "A". */
+      label: Text(8),
+      title: Text(60),
+      description: OptionalText(160),
+      /** Which landing-page wireframe to draw for this option. */
+      layout: InlineVisualDesignLayout,
+      /** The recommended option; at most one should set it. */
+      highlight: Schema.optional(Schema.Boolean),
+      /** What is sent as the reader's next message; defaults to the label. */
+      message: OptionalText(1_000),
+    }),
+    2,
+    4,
+  ),
+});
+
 export const InlineVisualLeafBlock = Schema.Union([
   MarkdownBlock,
   StatsBlock,
@@ -224,6 +254,7 @@ export const InlineVisualLeafBlock = Schema.Union([
   CompareBlock,
   CalculatorBlock,
   ChoicesBlock,
+  DesignOptionsBlock,
 ]);
 export type InlineVisualLeafBlock = typeof InlineVisualLeafBlock.Type;
 
@@ -259,5 +290,6 @@ export const INLINE_VISUAL_BLOCK_TYPES = [
   "compare",
   "calculator",
   "choices",
+  "design-options",
   "tabs",
 ] as const satisfies ReadonlyArray<InlineVisualBlock["type"]>;

@@ -7,7 +7,7 @@ import {
   ThreadId,
   type OrchestrationEvent,
   type OrchestrationThread,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   Effect,
   Exit,
@@ -55,7 +55,6 @@ import { ServerSettingsService } from "../src/serverSettings.ts";
 import { ServerSecretStore } from "../src/auth/Services/ServerSecretStore.ts";
 import { CheckpointReactorLive } from "../src/orchestration/Layers/CheckpointReactor.ts";
 import { HubOutputReactorLive } from "../src/orchestration/Layers/HubOutputReactor.ts";
-import { SidechatExpiryReactorLive } from "../src/orchestration/Layers/SidechatExpiryReactor.ts";
 import { OrchestrationEngineLive } from "../src/orchestration/Layers/OrchestrationEngine.ts";
 import { OrchestrationProjectionPipelineLive } from "../src/orchestration/Layers/ProjectionPipeline.ts";
 import { OrchestrationProjectionSnapshotQueryLive } from "../src/orchestration/Layers/ProjectionSnapshotQuery.ts";
@@ -256,7 +255,7 @@ export const makeOrchestrationIntegrationHarness = (
         } as typeof ProviderAdapterRegistry.Service)
       : null;
     const rootDir = yield* fileSystem.makeTempDirectoryScoped({
-      prefix: "synara-orchestration-integration-",
+      prefix: "fhra-orchestration-integration-",
     });
     const workspaceDir = path.join(rootDir, "workspace");
     const { stateDir, dbPath } = yield* deriveServerPaths(rootDir, undefined).pipe(
@@ -361,9 +360,6 @@ export const makeOrchestrationIntegrationHarness = (
     const checkpointReactorLayer = CheckpointReactorLive.pipe(
       Layer.provideMerge(runtimeServicesLayer),
     );
-    const sidechatExpiryReactorLayer = SidechatExpiryReactorLive.pipe(
-      Layer.provideMerge(runtimeServicesLayer),
-    );
     const threadGitMetadataReactorLayer = Layer.succeed(ThreadGitMetadataReactor, {
       start: Effect.void,
       drain: Effect.void,
@@ -374,7 +370,6 @@ export const makeOrchestrationIntegrationHarness = (
       Layer.provideMerge(checkpointReactorLayer),
       Layer.provideMerge(hubOutputReactorLayer),
       Layer.provideMerge(threadGitMetadataReactorLayer),
-      Layer.provideMerge(sidechatExpiryReactorLayer),
     );
     const layer = makeProviderRuntimeReconcilerLive(options?.runtimeReconcilerOptions).pipe(
       Layer.provideMerge(orchestrationReactorLayer),

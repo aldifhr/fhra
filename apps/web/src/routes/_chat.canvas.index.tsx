@@ -1,16 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ProjectId } from "@fhra/contracts";
+
 import CanvasLibraryView from "~/components/canvas/CanvasLibraryView";
-import { CanvasRouteGate } from "~/components/canvas/CanvasProLocked";
 
 export const Route = createFileRoute("/_chat/canvas/")({
-  component: CanvasLibraryRoute,
+  validateSearch: (raw: Record<string, unknown>): { projectId?: ProjectId } => {
+    const projectId =
+      typeof raw.projectId === "string" && raw.projectId.length > 0
+        ? ProjectId.makeUnsafe(raw.projectId)
+        : null;
+    return projectId === null ? {} : { projectId };
+  },
+  component: CanvasLibraryView,
 });
-
-/** Without Synara Pro the library is not mounted: the host refuses it, so it shows locked. */
-function CanvasLibraryRoute() {
-  return (
-    <CanvasRouteGate>
-      <CanvasLibraryView />
-    </CanvasRouteGate>
-  );
-}

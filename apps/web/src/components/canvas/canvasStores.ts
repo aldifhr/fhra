@@ -1,4 +1,4 @@
-import type { CanvasStreamEvent, ThreadId } from "@synara/contracts";
+import type { CanvasStreamEvent, ThreadId } from "@fhra/contracts";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 

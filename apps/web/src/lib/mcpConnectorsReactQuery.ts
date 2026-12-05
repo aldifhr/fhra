@@ -1,6 +1,6 @@
 // FILE: mcpConnectorsReactQuery.ts
-// Purpose: The one react-query definition of the Connectors list, shared by Settings and
-//   the composer's `@` menu so a connect or disconnect refreshes both.
+// Purpose: The one react-query definition of the Connectors list, shared by the Plugins
+//   page and the composer's `@` menu so a connect or disconnect refreshes both.
 // Layer: Web data access
 // Exports: MCP_CONNECTORS_QUERY_KEY, mcpConnectorsQueryOptions
 

@@ -7,23 +7,22 @@ import {
   CommandId,
   type OrchestrationEvent,
   type ProjectionPendingInteractionStatus,
-} from "@synara/contracts";
-import { resolveHumanMessageAt } from "@synara/shared/threadSummary";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
-import { clearRemovedAsyncUserInputResponses } from "@synara/shared/asyncUserInput";
-import { isGroupContainerKind } from "@synara/shared/projectContainers";
-import { pullRequestLinksFromEventPayload } from "@synara/shared/threadPullRequestLinks";
+} from "@fhra/contracts";
+import { resolveHumanMessageAt } from "@fhra/shared/threadSummary";
+import { clearRemovedAsyncUserInputResponses } from "@fhra/shared/asyncUserInput";
+import { isGroupContainerKind } from "@fhra/shared/projectContainers";
+import { pullRequestLinksFromEventPayload } from "@fhra/shared/threadPullRequestLinks";
 import {
   addPinnedMessage,
   removePinnedMessage,
   setPinnedMessageDone,
   setPinnedMessageLabel,
-} from "@synara/shared/pinnedMessages";
+} from "@fhra/shared/pinnedMessages";
 import {
   createStalePendingInteractionMatcher,
   isPendingInteractionAwaitingResponse,
-} from "@synara/shared/pendingInteractions";
-import { resolveModelSelectionInstanceId } from "@synara/shared/providerInstances";
+} from "@fhra/shared/pendingInteractions";
+import { resolveModelSelectionInstanceId } from "@fhra/shared/providerInstances";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, FileSystem, Layer, Option, Path, Stream } from "effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
@@ -69,7 +68,7 @@ import { ProjectionTurnRepositoryLive } from "../../persistence/Layers/Projectio
 import { ProjectionThreadRepositoryLive } from "../../persistence/Layers/ProjectionThreads.ts";
 import { ManagedAttachmentRepositoryLive } from "../../persistence/Layers/ManagedAttachments.ts";
 import { ServerConfig } from "../../config.ts";
-import { deriveTurnStopActivity } from "@synara/shared/turnStopActivity";
+import { deriveTurnStopActivity } from "@fhra/shared/turnStopActivity";
 import {
   OrchestrationProjectionPipeline,
   type OrchestrationProjectionPipelineShape,
@@ -621,10 +620,6 @@ const makeOrchestrationProjectionPipeline = Effect.gen(function* () {
             subagentRole: event.payload.subagentRole ?? null,
             forkSourceThreadId: event.payload.forkSourceThreadId,
             forkSourceMessageId: event.payload.forkSourceMessageId ?? null,
-            sidechatSourceThreadId: event.payload.sidechatSourceThreadId,
-            sidechatContext: event.payload.sidechatContext,
-            sidechatLastActivityAt: event.payload.sidechatLastActivityAt,
-            sidechatExpiredAt: event.payload.sidechatExpiredAt,
             lastKnownPr: event.payload.lastKnownPr ?? null,
             pullRequests:
               pullRequestLinksFromEventPayload(event.payload, event.payload.createdAt) ?? [],
@@ -845,20 +840,6 @@ const makeOrchestrationProjectionPipeline = Effect.gen(function* () {
             updatedAt: event.payload.updatedAt,
           }));
 
-        case "thread.sidechat-activity-recorded":
-          return yield* updateThreadProjection(event.payload.threadId, (thread) => ({
-            ...thread,
-            sidechatLastActivityAt: event.payload.lastActivityAt,
-            updatedAt: event.payload.lastActivityAt,
-          }));
-
-        case "thread.sidechat-expired":
-          return yield* updateThreadProjection(event.payload.threadId, (thread) => ({
-            ...thread,
-            sidechatExpiredAt: event.payload.expiredAt,
-            updatedAt: event.payload.expiredAt,
-          }));
-
         case "thread.turn-start-requested": {
           const existingRow = yield* projectionThreadRepository.getById({
             threadId: event.payload.threadId,
@@ -927,9 +908,6 @@ const makeOrchestrationProjectionPipeline = Effect.gen(function* () {
                   runtimeMode: event.payload.runtimeMode,
                   interactionMode: event.payload.interactionMode,
                 }
-              : {}),
-            ...(isSidechatThread(existingRow.value)
-              ? { sidechatLastActivityAt: event.payload.createdAt }
               : {}),
             updatedAt: event.payload.createdAt,
           });
@@ -1057,16 +1035,6 @@ const makeOrchestrationProjectionPipeline = Effect.gen(function* () {
           const nextRow = yield* withRefreshedActionablePlanSummary({
             thread: {
               ...existingRow.value,
-              ...(event.type === "thread.session-set" &&
-              isSidechatThread(existingRow.value) &&
-              !existingRow.value.sidechatExpiredAt
-                ? {
-                    sidechatLastActivityAt: maxIso(
-                      existingRow.value.sidechatLastActivityAt ?? null,
-                      event.payload.session.updatedAt,
-                    ),
-                  }
-                : {}),
               latestTurnId:
                 event.type === "thread.session-set"
                   ? (event.payload.session.activeTurnId ?? existingRow.value.latestTurnId)

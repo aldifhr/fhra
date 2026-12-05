@@ -27,10 +27,10 @@ export const WS_STREAM_LIMITS = {
 } as const;
 
 export const WS_COMPATIBILITY_QUERY = {
-  clientBuild: "x-synara-client-build",
-  protocolEpoch: "x-synara-protocol-epoch",
-  protocolRevision: "x-synara-protocol-revision",
-  serverInstanceId: "x-synara-server-instance",
+  clientBuild: "x-fhra-client-build",
+  protocolEpoch: "x-fhra-protocol-epoch",
+  protocolRevision: "x-fhra-protocol-revision",
+  serverInstanceId: "x-fhra-server-instance",
 } as const;
 
 /**
@@ -41,20 +41,19 @@ export const WS_COMPATIBILITY_QUERY = {
  * that predate it ignore it, and clients that omit it keep compression.
  */
 export const WS_FEATURE_UNCOMPRESSED_QUERY = {
-  name: "x-synara-uncompressed",
+  name: "x-fhra-uncompressed",
   value: "1",
 } as const;
 
 export const WS_NEGOTIATE_QUERY = {
-  clientBuild: "x-synara-client-build",
-  protocolEpoch: "x-synara-protocol-epoch",
-  minRevision: "x-synara-protocol-min-revision",
-  maxRevision: "x-synara-protocol-max-revision",
-  requiredCapability: "x-synara-required-capability",
+  clientBuild: "x-fhra-client-build",
+  protocolEpoch: "x-fhra-protocol-epoch",
+  minRevision: "x-fhra-protocol-min-revision",
+  maxRevision: "x-fhra-protocol-max-revision",
+  requiredCapability: "x-fhra-required-capability",
 } as const;
 
 export const MAX_WEBSOCKET_MESSAGE_BYTES = 2 * 1024 * 1024;
-export const WS_SIDECHAT_SOURCE_TRANSCRIPT_CAPABILITY = "orchestration.sidechat-source-transcript";
 export const WS_GITHUB_PROJECT_PROVISIONING_CAPABILITY = "projects.github-provisioning";
 export const WS_FILESYSTEM_CREATE_FOLDER_CAPABILITY = "filesystem.create-folder";
 export const WS_PROJECT_FILE_WATCH_CAPABILITY = "projects.file-watch";
@@ -85,9 +84,6 @@ export const WS_CLIENT_REQUIRED_CAPABILITIES = [
 export const WS_SERVER_CAPABILITIES = [
   REMOTE_AGENT_GATEWAY_CAPABILITY,
   ...WS_CLIENT_REQUIRED_CAPABILITIES,
-  // Optional feature capability: older servers may omit it without making the
-  // rest of a newer client unusable during a staggered rollout.
-  WS_SIDECHAT_SOURCE_TRANSCRIPT_CAPABILITY,
   WS_GITHUB_PROJECT_PROVISIONING_CAPABILITY,
   WS_FILESYSTEM_CREATE_FOLDER_CAPABILITY,
   WS_PROJECT_FILE_WATCH_CAPABILITY,

@@ -3,7 +3,7 @@
 // Layer: Web browser tests
 // Depends on: useDockPaneRuntimeActivation and a real React/browser event loop.
 
-import { ThreadId } from "@synara/contracts";
+import { ThreadId } from "@fhra/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
 
@@ -15,7 +15,6 @@ const THREAD_B = ThreadId.makeUnsafe("thread-b");
 const BROWSER_PANE: RightDockPane = {
   id: "browser-pane",
   kind: "browser",
-  threadId: null,
   diffTurnId: null,
   diffFilePath: null,
   filePath: null,

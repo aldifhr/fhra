@@ -1,5 +1,5 @@
-import type { OrchestrationEvent } from "@synara/contracts";
-import { isBackgroundTaskActivity } from "@synara/shared/backgroundTasks";
+import type { OrchestrationEvent } from "@fhra/contracts";
+import { isBackgroundTaskActivity } from "@fhra/shared/backgroundTasks";
 
 const THREAD_SHELL_SUMMARY_ACTIVITY_KINDS = new Set([
   "approval.requested",
@@ -28,8 +28,6 @@ export const THREAD_PROJECTION_EVENT_TYPES = new Set<OrchestrationEvent["type"]>
   "thread.deleted",
   "thread.archived",
   "thread.unarchived",
-  "thread.sidechat-activity-recorded",
-  "thread.sidechat-expired",
 ]);
 
 const OTHER_THREAD_SHELL_EVENT_TYPES = new Set<OrchestrationEvent["type"]>([

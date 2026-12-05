@@ -3,8 +3,8 @@
 // Layer: Web chat presentation component
 // Exports: TimelineWorkEntryRow, EditedFileRowContent
 
-import type { ModelSelection, TurnId } from "@synara/contracts";
-import { PROVIDER_DESCRIPTORS } from "@synara/shared/providerMetadata";
+import type { ModelSelection, TurnId } from "@fhra/contracts";
+import { PROVIDER_DESCRIPTORS } from "@fhra/shared/providerMetadata";
 import {
   createElement,
   memo,
@@ -75,7 +75,7 @@ import { type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { LinkChipIcon } from "../LinkChipIcon";
 import { McpServerIcon } from "./McpServerIcon";
 import { normalizeCompactToolLabel } from "./MessagesTimeline.logic";
-import { SynaraLogo } from "@synara/profile-ui/logo";
+import { FhraLogo } from "@fhra/profile-ui/logo";
 import { ToolCallDetailsContent } from "./ToolCallDetailsDialog";
 import { DisclosureChevron } from "../ui/DisclosureChevron";
 import { DisclosureRegion } from "../ui/DisclosureRegion";
@@ -89,14 +89,14 @@ import {
   deriveCommandReadTargets,
   deriveFriendlyCommandTarget,
   deriveLiteralCommand,
-  deriveSynaraMcpToolTitle,
+  deriveFhraMcpToolTitle,
   extractWebFetchUrl,
   isGenericToolTitle,
-  isSynaraBrowserToolCall,
+  isFhraBrowserToolCall,
   normalizeToolTextForComparison,
   resolveCommandVisualKind,
-  sanitizeSynaraMcpToolPreview,
-  type SynaraMcpToolStatus,
+  sanitizeFhraMcpToolPreview,
+  type FhraMcpToolStatus,
 } from "../../lib/toolCallLabel";
 import {
   formatLiveActivityMeta,
@@ -123,8 +123,8 @@ type TimelineWorkEntry = WorkLogEntry;
 
 const AgentTaskIcon: LucideIcon = (props) => <BotIcon {...props} />;
 
-const SynaraToolIcon: LucideIcon = ({ className, ...props }) => (
-  <SynaraLogo {...props} className={cn("text-current", className)} />
+const FhraToolIcon: LucideIcon = ({ className, ...props }) => (
+  <FhraLogo {...props} className={cn("text-current", className)} />
 );
 
 function workToneIcon(tone: TimelineWorkEntry["tone"]): {
@@ -392,8 +392,8 @@ export function renderWorkEntryIcon(Icon: LucideIcon, className: string): ReactE
 export function workEntryLeftIcon(workEntry: TimelineWorkEntry): LucideIcon {
   if (isComputerWorkEntry(workEntry)) return ComputerUseIcon;
   if (isGitHubMcpToolCall(workEntry)) return GitHubIcon;
-  if (isSynaraBrowserWorkEntry(workEntry)) return GlobeIcon;
-  if (isSynaraToolCall(workEntry)) return SynaraToolIcon;
+  if (isFhraBrowserWorkEntry(workEntry)) return GlobeIcon;
+  if (isFhraToolCall(workEntry)) return FhraToolIcon;
   if (workEntry.itemType === "mcp_tool_call") return McpIcon;
   return workEntryIcon(workEntry);
 }
@@ -410,12 +410,12 @@ function isGitHubMcpToolCall(workEntry: TimelineWorkEntry): boolean {
   return Boolean(toolName?.startsWith("mcp__codex_apps__github"));
 }
 
-// Synara's own agent-gateway tools (synara_list_threads, synara_create_thread,
-// ...) get the Synara mark instead of the generic MCP glyph. Providers report
-// the call differently: Claude prefixes the MCP server (mcp__synara__*), ACP
-// agents surface the bare tool name (synara_*), and Codex reports server/tool
-// pairs that the label humanizer renders as "Synara: ...".
-function toolWorkEntryStatus(workEntry: TimelineWorkEntry): SynaraMcpToolStatus {
+// Fhra's own agent-gateway tools (fhra_list_threads, fhra_create_thread,
+// ...) get the Fhra mark instead of the generic MCP glyph. Providers report
+// the call differently: Claude prefixes the MCP server (mcp__fhra__*), ACP
+// agents surface the bare tool name (fhra_*), and Codex reports server/tool
+// pairs that the label humanizer renders as "Fhra: ...".
+function toolWorkEntryStatus(workEntry: TimelineWorkEntry): FhraMcpToolStatus {
   if (workEntry.toolStatus) return workEntry.toolStatus;
   if (workEntry.liveActivity && isLiveActivityInProgress(workEntry.liveActivity)) return "running";
   return workEntry.activityKind !== undefined && workEntry.activityKind !== "tool.completed"
@@ -423,8 +423,8 @@ function toolWorkEntryStatus(workEntry: TimelineWorkEntry): SynaraMcpToolStatus 
     : "completed";
 }
 
-function isSynaraBrowserWorkEntry(workEntry: TimelineWorkEntry): boolean {
-  return isSynaraBrowserToolCall({
+function isFhraBrowserWorkEntry(workEntry: TimelineWorkEntry): boolean {
+  return isFhraBrowserToolCall({
     toolName: workEntry.toolName,
     title: workEntry.toolTitle,
     fallbackLabel: workEntry.label,
@@ -432,9 +432,9 @@ function isSynaraBrowserWorkEntry(workEntry: TimelineWorkEntry): boolean {
   });
 }
 
-function isSynaraToolCall(workEntry: TimelineWorkEntry): boolean {
+function isFhraToolCall(workEntry: TimelineWorkEntry): boolean {
   return (
-    deriveSynaraMcpToolTitle({
+    deriveFhraMcpToolTitle({
       toolName: workEntry.toolName,
       title: workEntry.toolTitle,
       fallbackLabel: workEntry.label,
@@ -455,7 +455,7 @@ function toolWorkEntryHeading(workEntry: TimelineWorkEntry, translate: typeof t)
   if (workEntry.displayToolTitle) return capitalizePhrase(workEntry.displayToolTitle);
   if (computerToolName(workEntry.toolName)) {
     // Work-log projection already resolves the action and target. The generic
-    // MCP presentation would replace that with "Synara clicked the desktop".
+    // MCP presentation would replace that with "Fhra clicked the desktop".
     const title = normalizeCompactToolLabel(workEntry.toolTitle ?? "");
     if (title && !isGenericToolTitle(title) && !computerToolName(title))
       return capitalizePhrase(title);
@@ -468,7 +468,7 @@ function toolWorkEntryHeading(workEntry: TimelineWorkEntry, translate: typeof t)
   if (workEntry.activityKind === "turn.tasks.updated" || workEntry.monitorNotification) {
     return capitalizePhrase(workEntry.label);
   }
-  const synaraTitle = deriveSynaraMcpToolTitle(
+  const fhraTitle = deriveFhraMcpToolTitle(
     {
       toolName: workEntry.toolName,
       title: workEntry.toolTitle,
@@ -477,8 +477,8 @@ function toolWorkEntryHeading(workEntry: TimelineWorkEntry, translate: typeof t)
     },
     translate,
   );
-  if (synaraTitle) {
-    return synaraTitle;
+  if (fhraTitle) {
+    return fhraTitle;
   }
   if (!workEntry.toolTitle) {
     return capitalizePhrase(normalizeCompactToolLabel(workEntry.label));
@@ -590,8 +590,8 @@ export function workEntryDisplayParts(
   const rawPreview = workEntryPreview(workEntry);
   const preview =
     !isGitHubMcpToolCall(workEntry) &&
-    (isSynaraBrowserWorkEntry(workEntry) || isSynaraToolCall(workEntry))
-      ? sanitizeSynaraMcpToolPreview(
+    (isFhraBrowserWorkEntry(workEntry) || isFhraToolCall(workEntry))
+      ? sanitizeFhraMcpToolPreview(
           {
             preview: rawPreview,
             heading,
@@ -739,14 +739,13 @@ export const TimelineWorkEntryRow = memo(function TimelineWorkEntryRow(props: {
   // deliberately skip it and reuse only the shared tool-label typography.
   const isGitHubToolRow = isGitHubMcpToolCall(workEntry);
   const isComputerToolRow = isComputerWorkEntry(workEntry);
-  const isSynaraBrowserToolRow = !isGitHubToolRow && isSynaraBrowserWorkEntry(workEntry);
-  const isSynaraToolRow =
-    !isGitHubToolRow && !isSynaraBrowserToolRow && isSynaraToolCall(workEntry);
+  const isFhraBrowserToolRow = !isGitHubToolRow && isFhraBrowserWorkEntry(workEntry);
+  const isFhraToolRow = !isGitHubToolRow && !isFhraBrowserToolRow && isFhraToolCall(workEntry);
   const isMcpToolRow =
     workEntry.itemType === "mcp_tool_call" &&
     !isGitHubToolRow &&
-    !isSynaraBrowserToolRow &&
-    !isSynaraToolRow;
+    !isFhraBrowserToolRow &&
+    !isFhraToolRow;
   const LeftIcon = workEntryLeftIcon(workEntry);
   const leftIconKind = webFetchUrl
     ? "web-fetch"
@@ -754,10 +753,10 @@ export const TimelineWorkEntryRow = memo(function TimelineWorkEntryRow(props: {
       ? "computer"
       : isGitHubToolRow || EntryIcon === GitHubIcon
         ? "github"
-        : isSynaraBrowserToolRow
+        : isFhraBrowserToolRow
           ? "browser"
-          : isSynaraToolRow
-            ? "synara"
+          : isFhraToolRow
+            ? "fhra"
             : isMcpToolRow
               ? "mcp"
               : undefined;

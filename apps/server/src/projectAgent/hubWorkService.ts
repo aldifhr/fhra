@@ -1,17 +1,20 @@
 import {
   CommandId,
   DEFAULT_PROJECT_AGENT_LIMITS,
+  HUB_WORK_VISUALS_MAX,
   HubWorkProgress,
   HubWorkRecord,
   hubWorkItem,
+  type HubRoleCapability,
   type HubWorkItem,
   type HubWorkProgressStep,
   type HubWorkSourceMessage,
   type HubWorkState,
+  type InlineVisualActivityPayload,
   type ProjectId,
   type ThreadId,
   type TurnId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Effect, Option, Schema } from "effect";
 
 import { stableGatewayDigest } from "../agentGateway/creationUtils";
@@ -34,6 +37,7 @@ import {
 import type { ProjectAgentRepositoryShape } from "../persistence/Services/ProjectAgentRepository";
 import { ProjectAgentServiceError } from "./Errors";
 import { resolveHubWorkLifecycle } from "./hubWorkLifecycle";
+import { hubRoleCapabilityCeiling, resolveHubRoleForTask } from "./hubRoleRouting";
 import { GROUPS_BETA_ONLY_MESSAGE, isServerGroupsEnabled } from "./groupsBetaGate";
 import type { ProjectAgentPrincipal } from "./principal";
 import type { ProjectAgentServiceShape } from "./Services/ProjectAgentService";
@@ -103,6 +107,14 @@ export interface HubWorkService {
     readonly steps: readonly HubWorkProgressStep[];
     readonly summary?: string;
   }) => Effect.Effect<HubWorkRecord, ProjectAgentServiceError>;
+  /**
+   * Mirrors a visual a task's worker published onto its durable card. Called by
+   * the worker's own gateway after the visual is recorded on its thread.
+   */
+  readonly recordVisual: (input: {
+    readonly callerThreadId: ThreadId;
+    readonly visual: InlineVisualActivityPayload;
+  }) => Effect.Effect<void, ProjectAgentServiceError>;
   readonly cancel: (
     input: { readonly workItemId: string },
     principal: ProjectAgentPrincipal,
@@ -250,6 +262,9 @@ export function makeHubWorkService(dependencies: HubWorkDependencies): HubWorkSe
           readonly taskSources: readonly HubWorkSourceMessage[];
           readonly targetProjectId: ProjectId;
           readonly routingReason: string | undefined;
+          readonly roleId: string | undefined;
+          readonly roleLabel: string | undefined;
+          readonly roleCapabilities: readonly HubRoleCapability[] | undefined;
         }> = [];
         const claimedKeys = new Set<string>();
         for (const [position, task] of input.tasks.entries()) {
@@ -314,6 +329,25 @@ export function makeHubWorkService(dependencies: HubWorkDependencies): HubWorkSe
               ),
             );
           }
+          // A frozen task replays even if its role was removed from the roster.
+          // Only a genuinely new decision is validated against today's config.
+          const roleId = task.spec.roleId;
+          let roleLabel: string | undefined;
+          let roleCapabilities: readonly HubRoleCapability[] | undefined;
+          if (!existing) {
+            const resolution = resolveHubRoleForTask({
+              roles: config.workerRouting?.roles,
+              roleId,
+              targetProjectId,
+            });
+            if (resolution.kind === "invalid")
+              return yield* Effect.fail(fail(resolution.message, "invalid"));
+            if (resolution.kind === "role") {
+              roleLabel = resolution.role.label;
+              const ceiling = hubRoleCapabilityCeiling(resolution.role);
+              if (ceiling !== null) roleCapabilities = ceiling;
+            }
+          }
           decisions.push({
             taskKey,
             fingerprint,
@@ -322,6 +356,9 @@ export function makeHubWorkService(dependencies: HubWorkDependencies): HubWorkSe
             taskSources,
             targetProjectId,
             routingReason: routingReason?.trim().slice(0, 500) || undefined,
+            roleId,
+            roleLabel,
+            roleCapabilities,
           });
         }
         const fresh = decisions.filter((decision) => !frozenByKey.has(decision.taskKey));
@@ -366,6 +403,11 @@ export function makeHubWorkService(dependencies: HubWorkDependencies): HubWorkSe
             ...(decision.routingReason === undefined
               ? {}
               : { routingReason: decision.routingReason }),
+            ...(decision.roleId === undefined ? {} : { roleId: decision.roleId }),
+            ...(decision.roleLabel === undefined ? {} : { roleLabel: decision.roleLabel }),
+            ...(decision.roleCapabilities === undefined
+              ? {}
+              : { roleCapabilities: decision.roleCapabilities }),
             sourceThreadId: config.coordinatorThreadId,
             sourceMessageId: decision.taskSources[0]!.messageId,
             sourceMessages: decision.taskSources,
@@ -628,6 +670,33 @@ export function makeHubWorkService(dependencies: HubWorkDependencies): HubWorkSe
           ...(input.summary !== undefined ? { summary: input.summary } : {}),
         }).pipe(Effect.mapError(serviceError));
         return yield* save(record, { progress });
+      }),
+
+    recordVisual: (input) =>
+      Effect.gen(function* () {
+        // Best effort: the visual already lives on the worker's thread, so a
+        // card that misses it is stale, not broken. Retry a concurrent card
+        // save (progress, lifecycle) instead of dropping the visual.
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          const record = yield* repository
+            .findByWorker(input.callerThreadId)
+            .pipe(Effect.mapError(serviceError));
+          if (!record) return;
+          if (record.visuals?.some((visual) => visual.visualId === input.visual.visualId) === true)
+            return;
+          const visuals = [...(record.visuals ?? []), input.visual].slice(-HUB_WORK_VISUALS_MAX);
+          const failure = yield* save(record, { visuals }).pipe(
+            Effect.match({ onFailure: (error) => error, onSuccess: () => null }),
+          );
+          if (failure === null) return;
+          if (failure.code !== "conflict") {
+            yield* Effect.logWarning("Hub visual mirror failed", {
+              workItemId: record.id,
+              error: failure.message,
+            });
+            return;
+          }
+        }
       }),
 
     cancel: (input, principal) =>

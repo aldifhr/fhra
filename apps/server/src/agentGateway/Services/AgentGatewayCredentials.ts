@@ -1,5 +1,5 @@
 /**
- * AgentGatewayCredentials - Per-session credentials for the Synara agent
+ * AgentGatewayCredentials - Per-session credentials for the Fhra agent
  * gateway.
  *
  * Small service split out from the gateway itself so provider adapters can
@@ -8,7 +8,7 @@
  *
  * @module agentGateway/Services/AgentGatewayCredentials
  */
-import type { ProviderKind, ThreadId } from "@synara/contracts";
+import type { ProviderKind, ThreadId } from "@fhra/contracts";
 import { ServiceMap } from "effect";
 import type {
   AgentGatewaySessionIdentity,
@@ -54,7 +54,7 @@ export interface AgentGatewayStdioProxySpawn {
 }
 
 export interface AgentGatewayCredentialsShape {
-  /** Streamable-HTTP MCP endpoint served by this Synara instance. */
+  /** Streamable-HTTP MCP endpoint served by this Fhra instance. */
   readonly mcpEndpointUrl: string;
   /** Update the endpoint after the HTTP server resolves a dynamic listen port. */
   readonly setListeningPort: (port: number) => void;
@@ -130,4 +130,4 @@ export interface AgentGatewayCredentialsShape {
 export class AgentGatewayCredentials extends ServiceMap.Service<
   AgentGatewayCredentials,
   AgentGatewayCredentialsShape
->()("synara/agentGateway/Services/AgentGatewayCredentials") {}
+>()("fhra/agentGateway/Services/AgentGatewayCredentials") {}

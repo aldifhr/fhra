@@ -1,4 +1,4 @@
-import { ThreadId, type OrchestrationThreadShell } from "@synara/contracts";
+import { ThreadId, type OrchestrationThreadShell } from "@fhra/contracts";
 import { Cause, Deferred, Effect, Exit, Fiber, Option } from "effect";
 
 import type { ProjectionSnapshotQueryShape } from "../orchestration/Services/ProjectionSnapshotQuery.ts";
@@ -129,6 +129,16 @@ export function makeAgentGatewayMcpTransport(input: {
    */
   readonly isComputerToolName?: (toolName: string) => boolean;
   readonly computerControlCapability?: AgentGatewayCapability;
+  /**
+   * Optional hard ceiling for one caller thread's gateway capabilities (for
+   * example a frozen Hub role). Resolved per request and intersected with the
+   * credential's own capabilities, so it can only remove, never add. A
+   * resolution failure is treated as "no ceiling" rather than locking the
+   * caller out, matching the credential check that already passed.
+   */
+  readonly resolveCallerCapabilityCeiling?: (
+    threadId: string,
+  ) => Effect.Effect<ReadonlySet<AgentGatewayCapability> | null>;
 }): AgentGatewayShape["handleMcpPost"] {
   const toolsByName = new Map(input.tools.map((tool) => [tool.definition.name, tool]));
   // The catalog is immutable after construction, so the sanitized `tools/list`
@@ -174,7 +184,7 @@ export function makeAgentGatewayMcpTransport(input: {
     return tools.length > 0
       ? mcpToolResultJson({ tools })
       : mcpToolResultError(
-          `No Synara tool matches "${query}". Call ${FIND_TOOLS_TOOL_NAME} without a query to list every name.`,
+          `No Fhra tool matches "${query}". Call ${FIND_TOOLS_TOOL_NAME} without a query to list every name.`,
         );
   };
   const handleRequest = (
@@ -391,13 +401,29 @@ export function makeAgentGatewayMcpTransport(input: {
         callerThread.value.latestTurn?.state === "running"
           ? input.credentials.bindWriteAuthority(token, callerThread.value.latestTurn.turnId)
           : null;
+      // A frozen role can only narrow the capability set this worker already
+      // holds. The ceiling is resolved per request so a changed role applies to
+      // the next tool call without re-leasing the provider session.
+      const capabilityCeiling = input.resolveCallerCapabilityCeiling
+        ? yield* input
+            .resolveCallerCapabilityCeiling(callerThreadId)
+            .pipe(Effect.catch(() => Effect.succeed(null)))
+        : null;
+      const callerCapabilities =
+        capabilityCeiling === null
+          ? callerSession.capabilities
+          : new Set(
+              [...callerSession.capabilities].filter((capability) =>
+                capabilityCeiling.has(capability),
+              ),
+            );
       const assertCallerTurnActive = () =>
         Effect.gen(function* () {
           if (callerWriteAuthority === null) {
             return yield* Effect.fail(
               new GatewayToolError(
                 "caller_turn_inactive",
-                "This Synara write was rejected because this credential had no write authority for the exact active turn when the MCP request arrived.",
+                "This Fhra write was rejected because this credential had no write authority for the exact active turn when the MCP request arrived.",
                 {
                   callerThreadId,
                   latestTurnId: callerThread.value.latestTurn?.turnId ?? null,
@@ -409,7 +435,7 @@ export function makeAgentGatewayMcpTransport(input: {
             return yield* Effect.fail(
               new GatewayToolError(
                 "caller_session_inactive",
-                "This Synara write was rejected because its provider-session authority is no longer active.",
+                "This Fhra write was rejected because its provider-session authority is no longer active.",
                 { callerThreadId },
               ),
             );
@@ -421,7 +447,7 @@ export function makeAgentGatewayMcpTransport(input: {
                 (error) =>
                   new GatewayToolError(
                     "caller_turn_inactive",
-                    "This Synara write was rejected because the caller thread could no longer be verified.",
+                    "This Fhra write was rejected because the caller thread could no longer be verified.",
                     { callerThreadId, error: errorText(error) },
                   ),
               ),
@@ -433,7 +459,7 @@ export function makeAgentGatewayMcpTransport(input: {
             return yield* Effect.fail(
               new GatewayToolError(
                 "caller_turn_inactive",
-                "This Synara write was rejected because the turn that received this MCP request is no longer active. In-flight requests cannot inherit authority from a later turn.",
+                "This Fhra write was rejected because the turn that received this MCP request is no longer active. In-flight requests cannot inherit authority from a later turn.",
                 {
                   callerThreadId,
                   authorizedTurnId: callerWriteAuthority.turnId,
@@ -458,7 +484,7 @@ export function makeAgentGatewayMcpTransport(input: {
         callerThreadLabel: callerThread.value.subagentNickname ?? callerThread.value.title ?? null,
         callerSessionKey: callerSession.sessionKey,
         callerProvider: callerSession.provider,
-        callerCapabilities: callerSession.capabilities,
+        callerCapabilities,
         callerTurnId: callerWriteAuthority?.turnId ?? null,
         assertCallerTurnActive,
       };

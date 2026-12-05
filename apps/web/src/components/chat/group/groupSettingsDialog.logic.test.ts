@@ -1,5 +1,5 @@
-import { ProjectId, ThreadId } from "@synara/contracts";
-import type { ModelSelection, ProjectAgentConfig } from "@synara/contracts";
+import { DEFAULT_HUB_ROLES, ProjectId, ThreadId } from "@fhra/contracts";
+import type { HubRole, ModelSelection, ProjectAgentConfig } from "@fhra/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -20,6 +20,7 @@ import {
   resolveSaveAttemptRequestId,
   saveAttemptFingerprint,
   saveGroupSettings,
+  validateHubRoleRoster,
   type GroupSettingsBaseline,
   type GroupSettingsDraft,
 } from "./groupSettingsDialog.logic";
@@ -62,6 +63,7 @@ function makeDraft(overrides: Partial<GroupSettingsDraft> = {}): GroupSettingsDr
     coordinatorModelSelection: codexSelection,
     workerModelSelection: codexSelection,
     workerEnvironment: "local",
+    roles: [],
     maxConcurrentWorkers: 4,
     autoMemoryEnabled: true,
     libraryPath: "",
@@ -85,7 +87,11 @@ describe("buildGroupSettingsDraft", () => {
         ...baseConfig,
         icon: "🌊",
         goal: "keep it tidy",
-        workerRouting: { modelSelection: claudeSelection, environment: "worktree" },
+        workerRouting: {
+          modelSelection: claudeSelection,
+          environment: "worktree",
+          roles: DEFAULT_HUB_ROLES,
+        },
         autoMemoryEnabled: false,
         libraryPath: "/tmp/lib",
         libraryRemoteUrl: "https://example.com/lib.git",
@@ -99,6 +105,7 @@ describe("buildGroupSettingsDraft", () => {
     expect(draft.coordinatorModelSelection).toEqual(codexSelection);
     expect(draft.workerModelSelection).toEqual(claudeSelection);
     expect(draft.workerEnvironment).toBe("worktree");
+    expect(draft.roles).toEqual(DEFAULT_HUB_ROLES);
     expect(draft.maxConcurrentWorkers).toBe(4);
     expect(draft.autoMemoryEnabled).toBe(false);
     expect(draft.libraryPath).toBe("/tmp/lib");
@@ -168,6 +175,12 @@ describe("groupSettingsDirtySections", () => {
     ).toEqual(new Set(["general"]));
   });
 
+  it("marks general when the role roster changes", () => {
+    expect(groupSettingsDirtySections(makeDraft({ roles: DEFAULT_HUB_ROLES }), baseline)).toEqual(
+      new Set(["general"]),
+    );
+  });
+
   it("trims name before comparing", () => {
     expect(groupSettingsDirtySections(makeDraft({ name: "  alpha  " }), baseline).size).toBe(0);
   });
@@ -200,6 +213,30 @@ describe("groupSettingsDirtySections", () => {
     );
     expect(dirty).toEqual(new Set(["general", "memory", "environment"]));
     expect(dirty.has("plugins")).toBe(false);
+  });
+});
+
+describe("validateHubRoleRoster", () => {
+  it("accepts the default roster", () => {
+    expect(validateHubRoleRoster(DEFAULT_HUB_ROLES)).toBeNull();
+  });
+
+  it("rejects duplicate ids, multiple coordinators, and invalid ids", () => {
+    expect(
+      validateHubRoleRoster([
+        { id: "qa", label: "QA", kind: "worker", brief: "" },
+        { id: "qa", label: "QA 2", kind: "worker", brief: "" },
+      ]),
+    ).toMatch(/appears twice/);
+    expect(
+      validateHubRoleRoster([
+        { id: "cto", label: "CTO", kind: "coordinator", brief: "" },
+        { id: "lead", label: "Lead", kind: "coordinator", brief: "" },
+      ]),
+    ).toMatch(/at most one coordinator/);
+    expect(validateHubRoleRoster([{ id: "QA", label: "QA", kind: "worker", brief: "" }])).toMatch(
+      /lowercase/,
+    );
   });
 });
 
@@ -360,7 +397,23 @@ describe("buildGroupConfigureInput", () => {
       runtimeMode: "full-access",
       modelSelection: codexSelection,
       environment: "worktree",
+      roles: [],
     });
+  });
+
+  it("submits the edited role roster", () => {
+    const roles: HubRole[] = [
+      { id: "cto", label: "CTO", kind: "coordinator", brief: "Routes work." },
+      { id: "qa", label: "QA", kind: "worker", brief: "Verifies.", readOnly: true },
+    ];
+    const input = buildGroupConfigureInput({
+      projectId,
+      requestId: "req",
+      mode: "edit",
+      draft: makeDraft({ roles }),
+      baseline: makeBaseline(),
+    });
+    expect(input.workerRouting?.roles).toEqual(roles);
   });
 
   it("passes through coordinatorProviderOptions, limits, and captureEnabled from the snapshot", () => {

@@ -40,17 +40,16 @@ import {
   type CanvasWorkSummary,
   type DesignFrame,
   type ThreadId,
-} from "@synara/contracts";
-import { designFontFamily, serializeDesignLayers } from "@synara/shared/designCanvasLayers";
+} from "@fhra/contracts";
+import { designFontFamily, serializeDesignLayers } from "@fhra/shared/designCanvasLayers";
 import {
   canvasPageList,
   canvasPageListParts,
   moveCanvasPageListItem,
   type CanvasPageListItem,
-} from "@synara/shared/designCanvasPages";
+} from "@fhra/shared/designCanvasPages";
 import { createFileStringExclusively, writeFileStringAtomically } from "./atomicWrite";
 import { makeCanvasTurnHistory, type CanvasTurnCaller } from "./canvasTurnHistory";
-import { requireDesignCanvas } from "./designCanvasAccess";
 import type { DesignLayerEditOptions } from "./designCanvasLayers";
 import { readAuthorizedFileBytes } from "./workspace/readAuthorizedFileBytes";
 
@@ -194,7 +193,7 @@ function previewFrame(work: CanvasWork): DesignFrame | undefined {
 }
 
 /**
- * The assets a preview's markup refers to: images by their `synara-asset:` id, fonts by the
+ * The assets a preview's markup refers to: images by their `fhra-asset:` id, fonts by the
  * family they provide. Only these load in the library, not every asset of every work.
  */
 function previewAssetsOf(assets: readonly CanvasAsset[] | undefined, markup: string) {
@@ -202,7 +201,7 @@ function previewAssetsOf(assets: readonly CanvasAsset[] | undefined, markup: str
   return (assets ?? []).filter((asset) =>
     asset.mimeType === "font/woff2"
       ? asset.font !== undefined && lower.includes(asset.font.family.toLowerCase())
-      : markup.includes(`synara-asset:${asset.id}`),
+      : markup.includes(`fhra-asset:${asset.id}`),
   );
 }
 
@@ -451,8 +450,6 @@ export function makeCanvasLibraryStore(stateDir: string) {
     return decoded;
   };
   const enqueue = async <A>(run: () => Promise<A>): Promise<A> => {
-    // Every write goes through this queue: without Synara Pro the library stays as it is.
-    requireDesignCanvas();
     const pending = (writes.get(directory) ?? Promise.resolve()).catch(() => {}).then(run);
     writes.set(directory, pending);
     try {
@@ -926,79 +923,75 @@ export function makeCanvasLibraryStore(stateDir: string) {
         if (!bytes) throw new Error("Copied canvas asset is unavailable.");
         bytesByHash.set(asset.sha256, bytes);
       }
-      const { work, result } = await mutate(
-        input.workId,
-        (work) => {
-          const assets = new Map(work.assets?.map((asset) => [asset.id, asset]));
-          const imported = new Map<string, Buffer>();
-          const fontFamilies = new Map<string, string>();
-          for (const sourceAsset of wanted) {
-            if (sourceAsset.mimeType !== "font/woff2") continue;
-            const family = designFontFamily(sourceAsset);
-            const name = family.toLowerCase();
-            if (fontFamilies.has(name)) continue;
-            const hashes = wanted
-              .filter(
-                (asset) =>
-                  asset.mimeType === "font/woff2" && designFontFamily(asset).toLowerCase() === name,
-              )
-              .map((asset) => asset.sha256)
-              .toSorted();
-            const occupied = [...assets.values()].some(
+      const { work, result } = await mutate(input.workId, (work) => {
+        const assets = new Map(work.assets?.map((asset) => [asset.id, asset]));
+        const imported = new Map<string, Buffer>();
+        const fontFamilies = new Map<string, string>();
+        for (const sourceAsset of wanted) {
+          if (sourceAsset.mimeType !== "font/woff2") continue;
+          const family = designFontFamily(sourceAsset);
+          const name = family.toLowerCase();
+          if (fontFamilies.has(name)) continue;
+          const hashes = wanted
+            .filter(
               (asset) =>
-                asset.mimeType === "font/woff2" &&
-                designFontFamily(asset).toLowerCase() === name &&
-                !hashes.includes(asset.sha256),
-            );
-            const alias = sha256(Buffer.from(JSON.stringify([name, hashes]))).slice(0, 20);
-            fontFamilies.set(name, occupied ? `Canvas ${alias}` : family);
-          }
-          const mapped = wanted.map((sourceAsset) => {
-            const fontName = designFontFamily(sourceAsset);
-            const family =
-              sourceAsset.mimeType === "font/woff2"
-                ? fontFamilies.get(fontName.toLowerCase())
-                : undefined;
-            const occupied = assets.get(sourceAsset.id);
-            const compatible = (asset: CanvasAsset) =>
-              asset.sha256 === sourceAsset.sha256 &&
-              asset.mimeType === sourceAsset.mimeType &&
-              (sourceAsset.mimeType !== "font/woff2" ||
-                (designFontFamily(asset) === family &&
-                  (asset.font?.weight ?? "100 900") === (sourceAsset.font?.weight ?? "100 900") &&
-                  (asset.font?.style ?? "normal") === (sourceAsset.font?.style ?? "normal") &&
-                  asset.font?.unicodeRange === sourceAsset.font?.unicodeRange));
-            const key = sha256(
-              Buffer.from(JSON.stringify([sourceAsset.id, sourceAsset.sha256, family])),
-            );
-            const id = occupied && !compatible(occupied) ? `copy_${key}` : sourceAsset.id;
-            const existing = assets.get(id);
-            if (existing && !compatible(existing))
-              throw new Error("Copied canvas asset ID is occupied.");
-            const destination: CanvasAsset = existing ?? {
-              ...sourceAsset,
-              id,
-              ...(family &&
-              sourceAsset.mimeType === "font/woff2" &&
-              (sourceAsset.font || id !== sourceAsset.id || family !== fontName)
-                ? { font: { weight: "100 900", style: "normal", ...sourceAsset.font, family } }
-                : {}),
-            };
-            if (!existing) {
-              assets.set(id, destination);
-              imported.set(destination.sha256, bytesByHash.get(destination.sha256)!);
-            }
-            return { source: sourceAsset, destination };
-          });
-          if (assets.size > MAX_ASSETS) throw new Error("A canvas holds at most 192 assets.");
-          return {
-            work: { ...work, assets: [...assets.values()] },
-            result: mapped,
-            assets: imported,
+                asset.mimeType === "font/woff2" && designFontFamily(asset).toLowerCase() === name,
+            )
+            .map((asset) => asset.sha256)
+            .toSorted();
+          const occupied = [...assets.values()].some(
+            (asset) =>
+              asset.mimeType === "font/woff2" &&
+              designFontFamily(asset).toLowerCase() === name &&
+              !hashes.includes(asset.sha256),
+          );
+          const alias = sha256(Buffer.from(JSON.stringify([name, hashes]))).slice(0, 20);
+          fontFamilies.set(name, occupied ? `Canvas ${alias}` : family);
+        }
+        const mapped = wanted.map((sourceAsset) => {
+          const fontName = designFontFamily(sourceAsset);
+          const family =
+            sourceAsset.mimeType === "font/woff2"
+              ? fontFamilies.get(fontName.toLowerCase())
+              : undefined;
+          const occupied = assets.get(sourceAsset.id);
+          const compatible = (asset: CanvasAsset) =>
+            asset.sha256 === sourceAsset.sha256 &&
+            asset.mimeType === sourceAsset.mimeType &&
+            (sourceAsset.mimeType !== "font/woff2" ||
+              (designFontFamily(asset) === family &&
+                (asset.font?.weight ?? "100 900") === (sourceAsset.font?.weight ?? "100 900") &&
+                (asset.font?.style ?? "normal") === (sourceAsset.font?.style ?? "normal") &&
+                asset.font?.unicodeRange === sourceAsset.font?.unicodeRange));
+          const key = sha256(
+            Buffer.from(JSON.stringify([sourceAsset.id, sourceAsset.sha256, family])),
+          );
+          const id = occupied && !compatible(occupied) ? `copy_${key}` : sourceAsset.id;
+          const existing = assets.get(id);
+          if (existing && !compatible(existing))
+            throw new Error("Copied canvas asset ID is occupied.");
+          const destination: CanvasAsset = existing ?? {
+            ...sourceAsset,
+            id,
+            ...(family &&
+            sourceAsset.mimeType === "font/woff2" &&
+            (sourceAsset.font || id !== sourceAsset.id || family !== fontName)
+              ? { font: { weight: "100 900", style: "normal", ...sourceAsset.font, family } }
+              : {}),
           };
-        },
-        async () => requireDesignCanvas(),
-      );
+          if (!existing) {
+            assets.set(id, destination);
+            imported.set(destination.sha256, bytesByHash.get(destination.sha256)!);
+          }
+          return { source: sourceAsset, destination };
+        });
+        if (assets.size > MAX_ASSETS) throw new Error("A canvas holds at most 192 assets.");
+        return {
+          work: { ...work, assets: [...assets.values()] },
+          result: mapped,
+          assets: imported,
+        };
+      });
       return { work, mapped: result };
     },
     bindChat: async (input: CanvasBindChatInput, authorize?: () => Promise<void>) =>

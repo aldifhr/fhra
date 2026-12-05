@@ -12,10 +12,9 @@ import type {
   RemotePairingDevice,
   RemotePairingStatus,
   RemoteTrustedDevice,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 
 import { formatRelativeTime } from "~/lib/relativeTime";
-import { trackProductAnalytics } from "~/lib/productAnalytics";
 import { readHostsApi } from "./api";
 
 export type RemoteHostState = Extract<RemoteAccessResult, { kind: "host-state" }>;
@@ -29,9 +28,6 @@ export async function callRemoteAccess(
   const access = readHostsApi()?.remoteAccess;
   if (!access) throw new Error("Update the local controller to manage device pairing.");
   const result = await (options ? access(request, options) : access(request));
-  if (request.operation === "approve" && result.kind === "done") {
-    trackProductAnalytics({ event: "remote.pairing-approved", outcome: "succeeded" });
-  }
   return result;
 }
 

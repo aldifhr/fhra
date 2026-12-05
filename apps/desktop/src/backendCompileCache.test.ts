@@ -19,11 +19,11 @@ afterEach(async () => {
 
 describe("backend compile cache", () => {
   it("keeps one directory per app version under the data home's state dir", () => {
-    expect(resolveBackendCompileCacheDir("/home/.synara-beta/userdata", "1.6.0-beta.2")).toBe(
-      "/home/.synara-beta/userdata/cache/backend-compile/1.6.0-beta.2",
+    expect(resolveBackendCompileCacheDir("/home/.fhra-beta/userdata", "1.6.0-beta.2")).toBe(
+      "/home/.fhra-beta/userdata/cache/backend-compile/1.6.0-beta.2",
     );
-    expect(resolveBackendCompileCacheDir("/home/.synara/userdata", "1.5.4 / dev")).toBe(
-      "/home/.synara/userdata/cache/backend-compile/1.5.4-dev",
+    expect(resolveBackendCompileCacheDir("/home/.fhra/userdata", "1.5.4 / dev")).toBe(
+      "/home/.fhra/userdata/cache/backend-compile/1.5.4-dev",
     );
   });
 
@@ -41,7 +41,7 @@ describe("backend compile cache", () => {
   });
 
   it("removes other versions' caches and keeps the current one", async () => {
-    const stateDir = await mkdtemp(join(tmpdir(), "synara-compile-cache-"));
+    const stateDir = await mkdtemp(join(tmpdir(), "fhra-compile-cache-"));
     tempDirs.push(stateDir);
     const current = resolveBackendCompileCacheDir(stateDir, "1.5.4");
     const previous = resolveBackendCompileCacheDir(stateDir, "1.5.3");

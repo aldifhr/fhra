@@ -14,7 +14,7 @@ import {
   type AutomationDefinition,
   type AutomationRun,
   type ProviderStartOptions,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
@@ -87,16 +87,12 @@ const commandId = (value: string) => CommandId.makeUnsafe(value);
 const messageId = (value: string) => MessageId.makeUnsafe(value);
 
 describe("automationTargetThreads", () => {
-  it("excludes parent-linked side chats from heartbeat target choices", () => {
+  it("keeps only the target project's threads", () => {
     const project = projectId("project-1");
-    const parent = { projectId: project, sidechatSourceThreadId: null, title: "Parent" };
-    const sidechat = {
-      projectId: project,
-      sidechatSourceThreadId: threadId("thread-parent"),
-      title: "Side chat",
-    };
+    const target = { projectId: project, title: "Target" };
+    const elsewhere = { projectId: projectId("project-2"), title: "Elsewhere" };
 
-    expect(automationTargetThreads([sidechat, parent], project)).toEqual([parent]);
+    expect(automationTargetThreads([elsewhere, target], project)).toEqual([target]);
   });
 });
 

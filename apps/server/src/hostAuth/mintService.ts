@@ -8,11 +8,11 @@ import {
   MINT_REQUEST_MAX_AGE_SECONDS,
   SESSION_CREDENTIAL_JWT_TYP,
   SESSION_CREDENTIAL_MAX_AGE_SECONDS,
-  SYNARA_DEVICE_ISSUER,
-  SYNARA_SESSION_AUDIENCE,
+  FHRA_DEVICE_ISSUER,
+  FHRA_SESSION_AUDIENCE,
   type DevicePublicKeyJwk,
   type GrantClaims,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Schema } from "effect";
 import type { JWK, JWTHeaderParameters } from "jose";
 
@@ -26,7 +26,7 @@ import {
 } from "./grantVerifier";
 
 function hostIssuer(environmentId: string): string {
-  return `synara-host:${environmentId}`;
+  return `fhra-host:${environmentId}`;
 }
 
 async function deviceVerificationKey(jwk: DevicePublicKeyJwk): Promise<CryptoKey> {
@@ -92,7 +92,7 @@ export class HostMintService {
         {
           algorithms: [publicKeyJwk.kty === "EC" ? "ES256" : "EdDSA"],
           audience: hostIssuer(this.options.environmentId),
-          issuer: SYNARA_DEVICE_ISSUER,
+          issuer: FHRA_DEVICE_ISSUER,
           clockTolerance: JWT_CLOCK_TOLERANCE_SECONDS,
         },
       );
@@ -135,7 +135,7 @@ export class HostMintService {
       .setProtectedHeader({ alg: "EdDSA", typ: SESSION_CREDENTIAL_JWT_TYP })
       .setIssuer(hostIssuer(this.options.environmentId))
       .setSubject(grant.sub)
-      .setAudience(SYNARA_SESSION_AUDIENCE)
+      .setAudience(FHRA_SESSION_AUDIENCE)
       .setIssuedAt(now)
       .setExpirationTime(expiresAtSeconds)
       .setJti(randomUUID())

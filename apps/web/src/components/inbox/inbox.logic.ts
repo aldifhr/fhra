@@ -1,12 +1,12 @@
-import type { InboxDayRange, InboxSlotId, InboxTimeRange } from "@synara/shared/inboxDay";
-export { resolveInboxDay, recapInputForRange } from "@synara/shared/inboxDay";
+import type { InboxDayRange, InboxSlotId, InboxTimeRange } from "@fhra/shared/inboxDay";
+export { resolveInboxDay, recapInputForRange } from "@fhra/shared/inboxDay";
 export type {
   InboxDay,
   InboxDayRange,
   InboxSlot,
   InboxSlotId,
   InboxTimeRange,
-} from "@synara/shared/inboxDay";
+} from "@fhra/shared/inboxDay";
 // FILE: inbox.logic.ts
 // Purpose: Pure rules for the Inbox page: the working day, its hours and its morning/
 //          afternoon/evening slots, the recap per slot, and the threads that need the user.
@@ -15,7 +15,7 @@ export type {
 //          compareWithYesterday, modelIconProvider, collectNeedsYouItems,
 //          countNeedsYouActions, groupInboxThreads, selectInboxTasks
 
-import type { ProviderKind, StatsGetRecapResult, ThreadId } from "@synara/contracts";
+import type { ProviderKind, StatsGetRecapResult, ThreadId } from "@fhra/contracts";
 
 import type { SidebarThreadSummary } from "../../types";
 import { hasUnseenCompletion, resolveThreadStatusPill } from "../Sidebar.logic";
@@ -23,6 +23,14 @@ import { isActivityThread, isThreadRunningForActivity } from "../SidebarActivity
 import { buildTaskSections, toLocalDueDate, type TaskRowModel } from "../tasks/tasks.logic";
 
 type RecapBucket = StatsGetRecapResult["slots"][number];
+
+/** The Inbox narrowed to one project; null keeps the whole app. */
+export function filterInboxByProject<T extends { readonly projectId: string | null }>(
+  items: readonly T[],
+  projectId: string | null,
+): readonly T[] {
+  return projectId === null ? items : items.filter((item) => item.projectId === projectId);
+}
 
 export function recapTokens(bucket: Pick<RecapBucket, "tokens">): number {
   return bucket.tokens.user + bucket.tokens.automation + bucket.tokens.agent;

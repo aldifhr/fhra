@@ -1,5 +1,4 @@
 import {
-  PROVIDER_DISPLAY_NAMES,
   THREAD_GOAL_MAX_CHARS,
   type MessageId,
   type ModelSelection,
@@ -11,8 +10,8 @@ import {
   type RuntimeMode,
   type ThreadGoalStartBehavior,
   type ThreadId,
-} from "@synara/contracts";
-import { deriveAssociatedWorktreeMetadata } from "@synara/shared/threadWorkspace";
+} from "@fhra/contracts";
+import { deriveAssociatedWorktreeMetadata } from "@fhra/shared/threadWorkspace";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { newCommandId, newMessageId, newThreadId } from "../lib/utils";
 import { readNativeApi } from "../nativeApi";
@@ -29,26 +28,14 @@ import {
   parseFastSlashCommandAction,
   parseForkSlashCommandArgs,
   parseGoalSlashCommandArgs,
-  parseSideSlashCommandArgs,
   type ForkSlashCommandTarget,
 } from "../composerSlashCommands";
-import { resolveThreadHandoffModelSelection } from "../lib/threadHandoff";
 import { toastManager } from "../components/ui/toast";
-import { trackSlashCommand } from "../lib/productAnalytics";
 
-const SLASH_COMMANDS_COUNTED_ON_SEND = new Set<string>([
-  "model",
-  "goal",
-  "rename",
-  "automation",
-  "computer-use",
-]);
 import type { ComposerCommandItem } from "../components/chat/ComposerCommandMenu";
 import { buildNextProviderOptions } from "../providerModelOptions";
 import { dispatchThreadFork } from "../lib/threadFork";
 import { type SplitViewId } from "../splitViewStore";
-import { useRightDockStore } from "../rightDockStore";
-import { registerSidechatCreator } from "../lib/sidechatCreatorRegistry";
 import { downloadUrlAsBlob } from "../lib/browserDownload";
 import { resolveExecutionResource } from "../lib/wsHttpUrl";
 import { useFeedbackDialogStore } from "../feedbackDialogStore";
@@ -61,13 +48,6 @@ import {
   dispatchThreadRename,
   dispatchThreadTitleRegeneration,
 } from "../lib/threadRename";
-import {
-  createOrJoinSidechat,
-  createSidechatThread,
-  sendSidechatPrompt,
-  type SidechatCreationFlight,
-} from "../lib/sidechatCreation";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
 import { useTranslation } from "~/i18n";
 
 type ComposerSnapshot = {
@@ -90,8 +70,6 @@ export function useComposerSlashCommands(input: {
   isLocalDraftThread: boolean;
   supportsFastSlashCommand: boolean;
   canOfferCompactCommand: boolean;
-  canExecuteSideCommand: boolean;
-  sidechatTargetProviders: ReadonlyArray<ProviderKind>;
   canOfferExportCommand: boolean;
   supportsTextNativeReviewCommand: boolean;
   fastModeEnabled: boolean;
@@ -145,8 +123,6 @@ export function useComposerSlashCommands(input: {
     isLocalDraftThread,
     supportsFastSlashCommand,
     canOfferCompactCommand,
-    canExecuteSideCommand,
-    sidechatTargetProviders,
     canOfferExportCommand,
     supportsTextNativeReviewCommand,
     fastModeEnabled,
@@ -175,7 +151,6 @@ export function useComposerSlashCommands(input: {
     canOfferCompactCommand,
     canOfferReviewCommand: true,
     canOfferForkCommand: true,
-    canOfferSideCommand: true,
     canOfferExportCommand,
     providerNativeCommandNames,
   });
@@ -527,113 +502,6 @@ export function useComposerSlashCommands(input: {
     ],
   );
 
-  const sidechatCreationByKeyRef = useRef(new Map<string, SidechatCreationFlight>());
-  const createSidechatFromSlashCommand = useCallback(
-    (inputOptions?: { initialPrompt?: string; targetProvider?: ProviderKind }): Promise<true> => {
-      const api = readNativeApi();
-      if (
-        !api ||
-        !activeProject ||
-        !activeThread ||
-        !isServerThread ||
-        // No sidechat of a sidechat, forked or standalone.
-        isSidechatThread(activeThread)
-      ) {
-        toastManager.add({
-          type: "warning",
-          title: t("common:sideIsUnavailable"),
-          description: t("common:openAServerBackedMainThreadBeforeStartingSide"),
-        });
-        return Promise.resolve(true);
-      }
-
-      const targetProvider = inputOptions?.targetProvider ?? null;
-      const sidechatModelSelection =
-        targetProvider && targetProvider !== selectedModelSelection.provider
-          ? resolveThreadHandoffModelSelection({
-              sourceThread: activeThread,
-              targetProvider,
-              projectDefaultModelSelection: activeProject.defaultModelSelection,
-              stickyModelSelectionByProvider:
-                useComposerDraftStore.getState().stickyModelSelectionByProvider,
-            })
-          : selectedModelSelection;
-
-      return createOrJoinSidechat({
-        inFlightByKey: sidechatCreationByKeyRef.current,
-        flightKey: `${activeThread.id}:${sidechatModelSelection.provider}`,
-        initialPrompt: inputOptions?.initialPrompt,
-        startCreation: (initialPrompt) =>
-          createSidechatThread({
-            api,
-            project: activeProject,
-            sourceThread: activeThread,
-            selectedModelSelection: sidechatModelSelection,
-            runtimeMode,
-            initialPrompt,
-            openSidechat: (sidechatThreadId) => {
-              useRightDockStore.getState().openPane(activeThread.id, {
-                kind: "sidechat",
-                threadId: sidechatThreadId,
-              });
-            },
-            syncServerShellSnapshot,
-          }),
-        sendQueuedPrompt: (sidechatThreadId, prompt) =>
-          sendSidechatPrompt({
-            api,
-            threadId: sidechatThreadId,
-            selectedModelSelection: sidechatModelSelection,
-            runtimeMode:
-              useComposerDraftStore.getState().draftsByThreadId[sidechatThreadId]?.runtimeMode ??
-              getThreadFromState(useStore.getState(), sidechatThreadId)?.runtimeMode ??
-              runtimeMode,
-            prompt,
-          }),
-        onCreationResult: (result) => {
-          if (result.promptError) {
-            toastManager.add({
-              type: "warning",
-              title: t("common:sideChatStartedWithoutThePrompt"),
-              description: t("common:theSideChatIsOpenSendThePromptAgain"),
-            });
-          } else if (result.snapshotError) {
-            toastManager.add({
-              type: "warning",
-              title: t("git:sideChatIsStillSyncing"),
-              description: t("common:theForkSucceededAndWillAppearAsSoonAs"),
-            });
-          }
-        },
-        onQueuedPromptError: () => {
-          toastManager.add({
-            type: "warning",
-            title: t("common:sideChatPromptWasNotSent"),
-            description: t("common:theSideChatIsOpenSendThePromptAgain"),
-          });
-        },
-      });
-    },
-    [
-      activeProject,
-      activeThread,
-      isServerThread,
-      runtimeMode,
-      selectedModelSelection,
-      syncServerShellSnapshot,
-      t,
-    ],
-  );
-
-  // Publish a stable host capability. Composer drafts, attachments, and modes only
-  // affect whether `/side` is offered; they must not make the dock action disappear.
-  useEffect(() => {
-    if (!activeProject || !activeThread || !isServerThread || isSidechatThread(activeThread)) {
-      return;
-    }
-    return registerSidechatCreator(threadId, createSidechatFromSlashCommand);
-  }, [activeProject, activeThread, createSidechatFromSlashCommand, isServerThread, threadId]);
-
   const runCodexReviewStart = useCallback(
     async (target: "changes" | "base-branch") => {
       const api = readNativeApi();
@@ -856,7 +724,7 @@ export function useComposerSlashCommands(input: {
     }
     void downloadUrlAsBlob({
       url: resolveExecutionResource({ kind: "thread-export", threadId }),
-      filename: `synara-thread-${threadId}.zip`,
+      filename: `fhra-thread-${threadId}.zip`,
     }).catch((error: unknown) => {
       toastManager.add({
         type: "error",
@@ -910,7 +778,6 @@ export function useComposerSlashCommands(input: {
         trimmed,
         availableBuiltInSlashCommands,
       );
-      if (slashInvocation) trackSlashCommand(slashInvocation.command);
       if (!slashInvocation || slashInvocation.command === "model") {
         return false;
       }
@@ -1067,62 +934,14 @@ export function useComposerSlashCommands(input: {
         }
         return true;
       }
-      if (slashInvocation.command === "side") {
-        // Execute allows `/side <provider> [prompt]` even though the menu offer still
-        // requires an otherwise-empty composer (the args are meaningful prompt text).
-        if (!canExecuteSideCommand) {
-          toastManager.add({
-            type: "warning",
-            title: t("common:sideIsUnavailable"),
-            description: t("common:removeComposerAttachmentsOrContextBeforeUsingSide"),
-          });
-          return true;
-        }
-        const { targetProvider, prompt, unavailableProvider } = parseSideSlashCommandArgs(
-          slashInvocation.args,
-          {
-            currentProvider: selectedModelSelection.provider,
-            availableTargetProviders: sidechatTargetProviders,
-          },
-        );
-        if (unavailableProvider) {
-          toastManager.add({
-            type: "warning",
-            title: t("common:isUnavailableForSide", {
-              value0: PROVIDER_DISPLAY_NAMES[unavailableProvider],
-            }),
-            description: t("common:enableAndSignInToThatProviderThenRun"),
-          });
-          return true;
-        }
-        // Hoisted out of the `try` below: React Compiler cannot lower `?:` inside
-        // a try block and would bail out of compiling this whole hook.
-        const sidechatOptions = targetProvider
-          ? { initialPrompt: prompt, targetProvider }
-          : { initialPrompt: prompt };
-        try {
-          editorActions.clearComposerSlashDraft();
-          await createSidechatFromSlashCommand(sidechatOptions);
-        } catch (error) {
-          toastManager.add({
-            type: "error",
-            title: t("common:couldNotStartSide"),
-            description:
-              error instanceof Error ? error.message : t("common:anErrorOccurredWhileCreatingSide"),
-          });
-        }
-        return true;
-      }
       return false;
     },
     [
       activeThread,
       availableBuiltInSlashCommands,
-      canExecuteSideCommand,
       checkClaudeFastSlashCommandAvailability,
       compactProviderThread,
       createForkThreadFromSlashCommand,
-      createSidechatFromSlashCommand,
       editorActions,
       handleClearConversation,
       handleInteractionModeChange,
@@ -1134,7 +953,6 @@ export function useComposerSlashCommands(input: {
       persistThreadGoal,
       selectedProvider,
       selectedModelSelection.provider,
-      sidechatTargetProviders,
       supportsTextNativeReviewCommand,
       runCodexReviewStart,
       runExportSlashCommand,
@@ -1151,13 +969,6 @@ export function useComposerSlashCommands(input: {
       if (!trigger) {
         return;
       }
-      // Commands that insert `/name ` are counted when that text is sent.
-      const countedOnSend =
-        SLASH_COMMANDS_COUNTED_ON_SEND.has(item.command) ||
-        (item.command === "review" &&
-          selectedProvider !== "codex" &&
-          supportsTextNativeReviewCommand);
-      if (!countedOnSend) trackSlashCommand(item.command);
 
       if (
         item.command === "model" ||
@@ -1340,26 +1151,9 @@ export function useComposerSlashCommands(input: {
         editorActions.scheduleComposerFocus();
         return;
       }
-
-      if (item.command === "side") {
-        const applied = clearSlashCommandFromComposer();
-        if (!wasPromptReplacementApplied(applied)) {
-          return;
-        }
-        editorActions.setComposerHighlightedItemId(null);
-        void createSidechatFromSlashCommand().catch((error) => {
-          toastManager.add({
-            type: "error",
-            title: t("common:couldNotStartSide"),
-            description:
-              error instanceof Error ? error.message : t("common:anErrorOccurredWhileCreatingSide"),
-          });
-        });
-      }
     },
     [
       compactProviderThread,
-      createSidechatFromSlashCommand,
       editorActions,
       handleClearConversation,
       handleInteractionModeChange,

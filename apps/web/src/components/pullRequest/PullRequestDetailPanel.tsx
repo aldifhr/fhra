@@ -12,7 +12,7 @@ import type {
   PullRequestAction,
   PullRequestDetailInput,
   PullRequestMergeMethod,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 
@@ -54,7 +54,6 @@ import { GitHubItemHeader } from "./GitHubItemHeader";
 import { PullRequestInfo } from "./GitHubItemInfo";
 import {
   DETACHED_GITHUB_ITEM_PAGE_HOST,
-  GitHubItemAskComposer,
   GitHubItemDetailPage,
   GitHubItemPageBody,
   GitHubItemPageIconActions,
@@ -64,10 +63,7 @@ import {
   type GitHubItemPageHost,
   type GitHubItemTabOption,
 } from "./GitHubItemPageLayout";
-import {
-  githubItemCardSourceFromPullRequest,
-  type GitHubItemAgentTarget,
-} from "./githubItemAgentContext";
+import { githubItemCardSourceFromPullRequest } from "./githubItemAgentContext";
 import {
   isPullRequestPrimaryActionBlocked,
   PullRequestActionMenuItems,
@@ -133,8 +129,6 @@ export function PullRequestDetailPanel({
   onSelectPullRequest,
   pollingEnabled: pollingEnabledProp,
   sendTargets: sendTargetsProp,
-  onAsk,
-  askPending,
   pageHost,
 }: {
   input: PullRequestDetailInput;
@@ -149,10 +143,7 @@ export function PullRequestDetailPanel({
   pollingEnabled?: boolean;
   /** Projects Send to agent may open the thread in. Defaults to the pull request's project. */
   sendTargets?: ReadonlyArray<GitHubItemSendTarget>;
-  /** The host's side chat for this pull request. Absent hides Ask. */
-  onAsk?: ((target: GitHubItemAgentTarget) => void) | undefined;
-  askPending?: boolean;
-  /** Page layout: pin, side chat threads, and the floating composer, from the code review page. */
+  /** Page layout: pin from the code review page. */
   pageHost?: GitHubItemPageHost;
 }) {
   const { t } = useTranslation();
@@ -257,16 +248,6 @@ export function PullRequestDetailPanel({
       errorTitle: t("git:couldNotSendThePullRequestToAnAgent"),
     });
   };
-  const ask = onAsk
-    ? () => {
-        if (detail)
-          onAsk({
-            projectId: input.projectId,
-            source: githubItemCardSourceFromPullRequest(detail),
-          });
-      }
-    : undefined;
-
   const fixFindings = () => {
     if (!detail) return;
     const card = createPullRequestContextDraft({
@@ -366,11 +347,9 @@ export function PullRequestDetailPanel({
       mergeBlocker={mergeBlocker}
       preparingThread={preparingThread}
       sendTargets={sendTargets}
-      askPending={askPending === true}
       onStateChange={changeDraftState}
       onMergeMethodChange={setMergeMethod}
       onSendToAgent={sendToAgent}
-      onAsk={ask}
       onFixFindings={fixFindings}
       onResolveConflicts={resolveConflicts}
       onClose={() => setConfirmAction("close")}
@@ -422,19 +401,6 @@ export function PullRequestDetailPanel({
 
   if (layout === "page") {
     const host = pageHost ?? DETACHED_GITHUB_ITEM_PAGE_HOST;
-    const composer = detail ? (
-      <GitHubItemAskComposer
-        noun="pull request"
-        defaultProjectId={detail.projectId}
-        sendTargets={sendTargets}
-        buildTarget={(projectId) => ({
-          projectId,
-          source: githubItemCardSourceFromPullRequest(detail),
-        })}
-        host={host}
-        onSendToAgent={sendToAgent}
-      />
-    ) : null;
     const pageTabs: ReadonlyArray<GitHubItemTabOption<DetailTab>> = [
       { value: "summary", label: t("chat:timeline_summaryLabel") },
       {
@@ -553,15 +519,7 @@ export function PullRequestDetailPanel({
                   : {})}
               />
             }
-            info={(variant) => (
-              <PullRequestInfo
-                detail={detail}
-                variant={variant}
-                threads={host.threads}
-                onOpenThread={host.onOpenThread}
-              />
-            )}
-            composer={composer}
+            info={(variant) => <PullRequestInfo detail={detail} variant={variant} />}
           >
             <PullRequestPageSummary detail={detail} />
           </GitHubItemPageBody>
@@ -575,8 +533,6 @@ export function PullRequestDetailPanel({
               />
             }
             title={detail.title}
-            // The diff fills the pane edge to edge; the composer would cover it.
-            composer={tab === "timeline" ? composer : null}
           >
             {tab === "timeline" ? (
               <PullRequestTimelineTab detail={detail} />

@@ -16,7 +16,7 @@ import { HttpRouter } from "effect/unstable/http";
 import { execFileSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
-import type { ChatImageAttachment, ProviderKind, ProviderRuntimeEvent } from "@synara/contracts";
+import type { ChatImageAttachment, ProviderKind, ProviderRuntimeEvent } from "@fhra/contracts";
 import {
   CheckpointRef,
   CommandId,
@@ -26,8 +26,7 @@ import {
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   ThreadId,
   TurnId,
-} from "@synara/contracts";
-import { SIDECHAT_INACTIVITY_EXPIRY_MS } from "@synara/shared/sidechatExpiry";
+} from "@fhra/contracts";
 import { Effect, Exit, Layer, ManagedRuntime, Option, Scope, ServiceMap, Stream } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ComputerManager } from "../../computer/ComputerManager.ts";
@@ -185,7 +184,7 @@ describe("ProviderCommandReactor", () => {
       await harness.drain();
       expect(harness.sendTurn).toHaveBeenCalledTimes(1);
       const providerInput = harness.sendTurn.mock.calls[0]?.[0].input;
-      expect(providerInput).toContain("<synara_goal>");
+      expect(providerInput).toContain("<fhra_goal>");
       expect(providerInput).toContain(objective);
       expect(providerInput).toContain("Continue working toward the active thread goal");
       const messages = (await readHarnessThread(harness))?.messages;
@@ -496,13 +495,13 @@ describe("ProviderCommandReactor", () => {
     await runThenSettleTurn(harness, "cmd-resume-quit-session");
 
     await resumeThread(harness, "cmd-resume-quit", {
-      continuationPrompt: "Synara was closed. Continue where you left off.",
+      continuationPrompt: "Fhra was closed. Continue where you left off.",
     });
     await waitFor(() => harness.sendTurn.mock.calls.length === 2);
     await harness.drain();
 
     expect(harness.sendTurn.mock.calls[1]?.[0].input).toContain(
-      "Synara was closed. Continue where you left off.",
+      "Fhra was closed. Continue where you left off.",
     );
     expect(await userMessages(harness)).toHaveLength(1);
   });
@@ -578,7 +577,7 @@ describe("ProviderCommandReactor", () => {
         type: "thread.meta.update",
         commandId: CommandId.makeUnsafe("cmd-goal-before-reactor-restart"),
         threadId: ThreadId.makeUnsafe("thread-1"),
-        goal: "Resume after Synara restarts",
+        goal: "Resume after Fhra restarts",
         goalStartBehavior: "defer",
       }),
     );
@@ -588,166 +587,6 @@ describe("ProviderCommandReactor", () => {
     expect(harness.sendTurn.mock.calls[0]?.[0].input).toContain(
       "Continue working toward the active thread goal",
     );
-  });
-
-  it("does not replay or recover goal continuations for an expired side chat", async () => {
-    const harness = await createHarness({ startReactor: false });
-    const sidechatId = ThreadId.makeUnsafe("thread-expired-goal-sidechat");
-    const createdAt = new Date(Date.now() - SIDECHAT_INACTIVITY_EXPIRY_MS - 1_000).toISOString();
-
-    await Effect.runPromise(
-      harness.engine.dispatch({
-        type: "thread.fork.create",
-        commandId: CommandId.makeUnsafe("cmd-create-expired-goal-sidechat"),
-        threadId: sidechatId,
-        sourceThreadId: ThreadId.makeUnsafe("thread-1"),
-        sidechatSourceThreadId: ThreadId.makeUnsafe("thread-1"),
-        projectId: asProjectId("project-1"),
-        title: "Expired goal sidechat",
-        modelSelection: { provider: "codex", model: "gpt-5-codex" },
-        runtimeMode: "approval-required",
-        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-        envMode: "local",
-        branch: null,
-        worktreePath: null,
-        importedMessages: [],
-        createdAt,
-      }),
-    );
-    await Effect.runPromise(
-      harness.engine.dispatch({
-        type: "thread.meta.update",
-        commandId: CommandId.makeUnsafe("cmd-goal-before-sidechat-expiry"),
-        threadId: sidechatId,
-        goal: "This goal must not resume",
-        goalStartBehavior: "defer",
-      }),
-    );
-    const sidechatBeforeExpiry = (
-      await Effect.runPromise(harness.engine.getReadModel())
-    ).threads.find((thread) => thread.id === sidechatId);
-    expect(sidechatBeforeExpiry?.goalStartedAt).toBeTruthy();
-    await Effect.runPromise(
-      harness.engine.dispatch({
-        type: "thread.goal.continue",
-        commandId: CommandId.makeUnsafe("cmd-persist-goal-before-sidechat-expiry"),
-        threadId: sidechatId,
-        goalStartedAt: sidechatBeforeExpiry?.goalStartedAt ?? null,
-        trigger: "turn-completed",
-        createdAt,
-      }),
-    );
-    await Effect.runPromise(
-      harness.engine.dispatch({
-        type: "thread.sidechat.expire",
-        commandId: CommandId.makeUnsafe("cmd-expire-goal-sidechat"),
-        threadId: sidechatId,
-        expectedLastActivityAt:
-          sidechatBeforeExpiry?.sidechatLastActivityAt ??
-          sidechatBeforeExpiry?.createdAt ??
-          createdAt,
-        expiredAt: new Date().toISOString(),
-      }),
-    );
-
-    await harness.startReactor();
-    await harness.drain();
-
-    expect(harness.sendTurn).not.toHaveBeenCalled();
-  });
-
-  it("does not replay a persisted turn-start intent after its side chat expires", async () => {
-    const harness = await createHarness({ startReactor: false });
-    const sourceThreadId = ThreadId.makeUnsafe("thread-1");
-    const sidechatId = ThreadId.makeUnsafe("thread-expired-turn-start-sidechat");
-    const messageId = asMessageId("message-expired-turn-start-sidechat");
-    const commandId = CommandId.makeUnsafe("cmd-persist-expired-turn-start-sidechat");
-    const messageEventId = asEventId("evt-message-expired-turn-start-sidechat");
-    const createdAt = new Date(Date.now() - SIDECHAT_INACTIVITY_EXPIRY_MS - 1_000).toISOString();
-
-    await Effect.runPromise(
-      harness.engine.dispatch({
-        type: "thread.fork.create",
-        commandId: CommandId.makeUnsafe("cmd-create-expired-turn-start-sidechat"),
-        threadId: sidechatId,
-        sourceThreadId,
-        sidechatSourceThreadId: sourceThreadId,
-        projectId: asProjectId("project-1"),
-        title: "Expired turn start sidechat",
-        modelSelection: { provider: "codex", model: "gpt-5-codex" },
-        runtimeMode: "approval-required",
-        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-        envMode: "local",
-        branch: null,
-        worktreePath: null,
-        importedMessages: [],
-        createdAt,
-      }),
-    );
-    const sidechatBeforeExpiry = (
-      await Effect.runPromise(harness.engine.getReadModel())
-    ).threads.find((thread) => thread.id === sidechatId);
-    await harness.persistWithoutLivePublication([
-      {
-        eventId: messageEventId,
-        aggregateKind: "thread",
-        aggregateId: sidechatId,
-        occurredAt: createdAt,
-        commandId,
-        causationEventId: null,
-        correlationId: commandId,
-        metadata: {},
-        type: "thread.message-sent",
-        payload: {
-          threadId: sidechatId,
-          messageId,
-          role: "user",
-          text: "Do not replay after expiry",
-          dispatchMode: "queue",
-          turnId: null,
-          streaming: false,
-          source: "native",
-          createdAt,
-          updatedAt: createdAt,
-        },
-      },
-      {
-        eventId: asEventId("evt-turn-start-expired-sidechat"),
-        aggregateKind: "thread",
-        aggregateId: sidechatId,
-        occurredAt: createdAt,
-        commandId,
-        causationEventId: messageEventId,
-        correlationId: commandId,
-        metadata: {},
-        type: "thread.turn-start-requested",
-        payload: {
-          threadId: sidechatId,
-          messageId,
-          dispatchMode: "queue",
-          runtimeMode: "approval-required",
-          interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-          createdAt,
-        },
-      },
-    ]);
-    await Effect.runPromise(
-      harness.engine.dispatch({
-        type: "thread.sidechat.expire",
-        commandId: CommandId.makeUnsafe("cmd-expire-turn-start-sidechat"),
-        threadId: sidechatId,
-        expectedLastActivityAt:
-          sidechatBeforeExpiry?.sidechatLastActivityAt ??
-          sidechatBeforeExpiry?.createdAt ??
-          createdAt,
-        expiredAt: new Date().toISOString(),
-      }),
-    );
-
-    await harness.startReactor();
-    await harness.drain();
-
-    expect(harness.sendTurn).not.toHaveBeenCalled();
   });
 
   it("ignores a stale continuation request after the goal is cleared", async () => {
@@ -1115,18 +954,17 @@ describe("ProviderCommandReactor", () => {
     },
   );
 
-  it("preserves pending sidechat context when the first turn is an overlong provider review", async () => {
+  it("preserves pending fork context when the first turn is an overlong provider review", async () => {
     const harness = await createHarness();
     const now = new Date().toISOString();
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.fork.create",
-        commandId: CommandId.makeUnsafe("cmd-review-sidechat-fork-create"),
-        threadId: ThreadId.makeUnsafe("thread-review-sidechat"),
+        commandId: CommandId.makeUnsafe("cmd-review-fork-fork-create"),
+        threadId: ThreadId.makeUnsafe("thread-review-fork"),
         sourceThreadId: ThreadId.makeUnsafe("thread-1"),
-        sidechatSourceThreadId: ThreadId.makeUnsafe("thread-1"),
         projectId: asProjectId("project-1"),
-        title: "Review sidechat",
+        title: "Review fork",
         modelSelection: {
           provider: "codex",
           model: "gpt-5-codex",
@@ -1138,16 +976,16 @@ describe("ProviderCommandReactor", () => {
         worktreePath: null,
         importedMessages: [
           {
-            messageId: asMessageId("review-sidechat-imported-user"),
+            messageId: asMessageId("review-fork-imported-user"),
             role: "user",
             text: "Context that must survive the review",
             createdAt: now,
             updatedAt: now,
           },
           {
-            messageId: asMessageId("review-sidechat-imported-assistant"),
+            messageId: asMessageId("review-fork-imported-assistant"),
             role: "assistant",
-            text: "Prior sidechat answer",
+            text: "Prior fork answer",
             createdAt: now,
             updatedAt: now,
           },
@@ -1159,10 +997,10 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-review-sidechat-review-start"),
-        threadId: ThreadId.makeUnsafe("thread-review-sidechat"),
+        commandId: CommandId.makeUnsafe("cmd-review-fork-review-start"),
+        threadId: ThreadId.makeUnsafe("thread-review-fork"),
         message: {
-          messageId: asMessageId("review-sidechat-review-user"),
+          messageId: asMessageId("review-fork-review-user"),
           role: "user",
           text: "x".repeat(PROVIDER_SEND_TURN_MAX_INPUT_CHARS),
           attachments: [],
@@ -1178,19 +1016,19 @@ describe("ProviderCommandReactor", () => {
     expect(harness.sendTurn).not.toHaveBeenCalled();
 
     await dispatchHarnessUserTurn(harness, {
-      messageId: "review-sidechat-follow-up-user",
-      text: "Continue with the side question",
+      messageId: "review-fork-follow-up-user",
+      text: "Continue with the fork question",
       createdAt: now,
-      threadId: ThreadId.makeUnsafe("thread-review-sidechat"),
-      commandId: "cmd-review-sidechat-follow-up-start",
+      threadId: ThreadId.makeUnsafe("thread-review-fork"),
+      commandId: "cmd-review-fork-follow-up-start",
     });
 
     await waitFor(() => harness.sendTurn.mock.calls.length === 1);
     const input = harness.sendTurn.mock.calls[0]?.[0] as { input?: string } | undefined;
-    expect(input?.input).toContain("<sidechat_context>");
+    expect(input?.input).toContain("<thread_context>");
     expect(input?.input).toContain("Context that must survive the review");
-    expect(input?.input).toContain("Prior sidechat answer");
-    expect(input?.input).toContain("Continue with the side question");
+    expect(input?.input).toContain("Prior fork answer");
+    expect(input?.input).toContain("Continue with the fork question");
   });
 
   it("refuses an old accepted native-review image without starting a provider or blocking later sends", async () => {
@@ -1215,11 +1053,11 @@ describe("ProviderCommandReactor", () => {
         threadId,
         title: "New thread",
         envMode: "worktree",
-        branch: "synara/deadbeef",
+        branch: "fhra/deadbeef",
         worktreePath: "/tmp/provider-project/.worktrees/deadbeef",
         associatedWorktreePath: "/tmp/provider-project/.worktrees/deadbeef",
-        associatedWorktreeBranch: "synara/deadbeef",
-        associatedWorktreeRef: "synara/deadbeef",
+        associatedWorktreeBranch: "fhra/deadbeef",
+        associatedWorktreeRef: "fhra/deadbeef",
       }),
     );
     const attachmentPath = await harness.stageAttachment(image);
@@ -1291,25 +1129,24 @@ describe("ProviderCommandReactor", () => {
     expect(harness.startReview).not.toHaveBeenCalled();
   });
 
-  it("preserves full transcript bootstrap when an overlong review restarts a sidechat", async () => {
-    const threadId = ThreadId.makeUnsafe("thread-restarted-droid-sidechat");
+  it("preserves full transcript bootstrap when an overlong review restarts a fork", async () => {
+    const threadId = ThreadId.makeUnsafe("thread-restarted-droid-fork");
     const harness = await createHarness({
       sessionModelSwitch: "restart-session",
       forkThreadResult: {
         threadId,
-        resumeCursor: { sessionId: "restarted-droid-sidechat" },
+        resumeCursor: { sessionId: "restarted-droid-fork" },
       },
     });
     const now = new Date().toISOString();
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.fork.create",
-        commandId: CommandId.makeUnsafe("cmd-restarted-droid-sidechat-create"),
+        commandId: CommandId.makeUnsafe("cmd-restarted-droid-fork-create"),
         threadId,
         sourceThreadId: ThreadId.makeUnsafe("thread-1"),
-        sidechatSourceThreadId: ThreadId.makeUnsafe("thread-1"),
         projectId: asProjectId("project-1"),
-        title: "Restarted Droid sidechat",
+        title: "Restarted Droid fork",
         modelSelection: {
           provider: "droid",
           model: "claude-sonnet-4-6",
@@ -1321,16 +1158,16 @@ describe("ProviderCommandReactor", () => {
         worktreePath: null,
         importedMessages: [
           {
-            messageId: asMessageId("restarted-droid-sidechat-imported-user"),
+            messageId: asMessageId("restarted-droid-fork-imported-user"),
             role: "user",
-            text: "Retained sidechat question",
+            text: "Retained fork question",
             createdAt: now,
             updatedAt: now,
           },
           {
-            messageId: asMessageId("restarted-droid-sidechat-imported-assistant"),
+            messageId: asMessageId("restarted-droid-fork-imported-assistant"),
             role: "assistant",
-            text: "Retained sidechat answer",
+            text: "Retained fork answer",
             createdAt: now,
             updatedAt: now,
           },
@@ -1342,10 +1179,10 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-restarted-droid-sidechat-review"),
+        commandId: CommandId.makeUnsafe("cmd-restarted-droid-fork-review"),
         threadId,
         message: {
-          messageId: asMessageId("restarted-droid-sidechat-review-user"),
+          messageId: asMessageId("restarted-droid-fork-review-user"),
           role: "user",
           text: "Review before restarting",
           attachments: [],
@@ -1361,10 +1198,10 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-restarted-droid-sidechat-overlong-review"),
+        commandId: CommandId.makeUnsafe("cmd-restarted-droid-fork-overlong-review"),
         threadId,
         message: {
-          messageId: asMessageId("restarted-droid-sidechat-overlong-review-user"),
+          messageId: asMessageId("restarted-droid-fork-overlong-review-user"),
           role: "user",
           text: "x".repeat(PROVIDER_SEND_TURN_MAX_INPUT_CHARS),
           attachments: [],
@@ -1382,19 +1219,18 @@ describe("ProviderCommandReactor", () => {
     await waitFor(() => harness.startReview.mock.calls.length === 2);
 
     await dispatchHarnessUserTurn(harness, {
-      messageId: "restarted-droid-sidechat-latest-user",
+      messageId: "restarted-droid-fork-latest-user",
       text: "Continue after restarting",
       createdAt: now,
       threadId,
-      commandId: "cmd-restarted-droid-sidechat-turn",
+      commandId: "cmd-restarted-droid-fork-turn",
     });
 
     await waitFor(() => harness.sendTurn.mock.calls.length === 1);
     const input = harness.sendTurn.mock.calls[0]?.[0] as { input?: string } | undefined;
     expect(input?.input).toContain("<thread_context>");
-    expect(input?.input).not.toContain("<sidechat_context>");
-    expect(input?.input).toContain("Retained sidechat question");
-    expect(input?.input).toContain("Retained sidechat answer");
+    expect(input?.input).toContain("Retained fork question");
+    expect(input?.input).toContain("Retained fork answer");
     expect(input?.input).toContain("Continue after restarting");
   });
 
@@ -2274,8 +2110,8 @@ describe("ProviderCommandReactor", () => {
     // the shared catalog scans. Unique names keep real user skills out of the way.
     const projectRoot = "/tmp/provider-project";
     const suffix = Math.random().toString(36).slice(2, 10);
-    const claudeSkillName = `synara-test-claude-${suffix}`;
-    const codexSkillName = `synara-test-codex-${suffix}`;
+    const claudeSkillName = `fhra-test-claude-${suffix}`;
+    const codexSkillName = `fhra-test-codex-${suffix}`;
     const createdSkillDirs: string[] = [];
 
     function writeProjectSkill(root: ".claude" | ".codex", name: string, body: string): string {
@@ -2367,7 +2203,7 @@ describe("ProviderCommandReactor", () => {
     });
 
     it("sends the active Codex profile's copy of a typed skill before its default-home copy", async () => {
-      const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "synara-codex-skill-home-"));
+      const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-codex-skill-home-"));
       createdSkillDirs.push(homeDir);
       const customHome = path.join(homeDir, "work-codex");
       const skillDir = path.join("skills", codexSkillName);
@@ -2411,7 +2247,7 @@ describe("ProviderCommandReactor", () => {
     it.each(["homePath", "configDir"] as const)(
       "uses the active Claude %s for typed skills and native slash commands",
       async (configuredDir) => {
-        const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "synara-claude-skill-home-"));
+        const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-claude-skill-home-"));
         createdSkillDirs.push(homeDir);
         const customHome = path.join(homeDir, "work-claude");
         const customConfig =
@@ -3369,7 +3205,7 @@ describe("ProviderCommandReactor", () => {
   );
 
   it("retains a discoverable file recovery snapshot across edit replay and store restart", async () => {
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "synara-edit-replay-recovery-"));
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "fhra-edit-replay-recovery-"));
     createdBaseDirs.add(cwd);
     const git = (args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
     git(["init", "--initial-branch=main"]);
@@ -3382,7 +3218,7 @@ describe("ProviderCommandReactor", () => {
     const storeLayer = CheckpointStoreLive.pipe(
       Layer.provide(
         GitCoreLive.pipe(
-          Layer.provide(ServerConfig.layerTest(cwd, { prefix: "synara-edit-replay-recovery-" })),
+          Layer.provide(ServerConfig.layerTest(cwd, { prefix: "fhra-edit-replay-recovery-" })),
         ),
       ),
       Layer.provide(NodeServices.layer),
@@ -3426,11 +3262,7 @@ describe("ProviderCommandReactor", () => {
     let refsBeforeRollback = "";
     harness.rollbackConversation.mockImplementation(() =>
       Effect.sync(() => {
-        refsBeforeRollback = git([
-          "for-each-ref",
-          "--format=%(refname)",
-          "refs/synara/checkpoints",
-        ]);
+        refsBeforeRollback = git(["for-each-ref", "--format=%(refname)", "refs/fhra/checkpoints"]);
       }),
     );
     await Effect.runPromise(
@@ -3450,7 +3282,7 @@ describe("ProviderCommandReactor", () => {
     expect(refsBeforeRollback).toContain("/revert-rescue/");
     expect(fs.readFileSync(path.join(cwd, "tracked.txt"), "utf8")).toBe("baseline\n");
     expect(fs.existsSync(path.join(cwd, "untracked.txt"))).toBe(false);
-    const rescueRefs = git(["for-each-ref", "--format=%(refname)", "refs/synara/checkpoints"])
+    const rescueRefs = git(["for-each-ref", "--format=%(refname)", "refs/fhra/checkpoints"])
       .trim()
       .split("\n")
       .filter(

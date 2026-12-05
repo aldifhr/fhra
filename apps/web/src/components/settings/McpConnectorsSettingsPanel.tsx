@@ -1,10 +1,10 @@
 // FILE: McpConnectorsSettingsPanel.tsx
-// Purpose: Settings → Connectors: a searchable catalog laid out in shelves, the
+// Purpose: Plugins → Connectors: a searchable catalog laid out in shelves, the
 //   connected services with their actions, and a dialog to add a custom MCP server URL.
 // Layer: Settings UI components
 // Exports: McpConnectorsSettingsPanel
 
-import type { McpConnector } from "@synara/contracts";
+import type { McpConnector } from "@fhra/contracts";
 import {
   defaultMcpConnectorName,
   MCP_CONNECTOR_CATEGORIES,
@@ -13,7 +13,7 @@ import {
   type McpConnectorPreset,
   type McpConnectorUrlReasonCode,
   normalizeMcpConnectorUrl,
-} from "@synara/shared/mcpConnectors";
+} from "@fhra/shared/mcpConnectors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type FormEvent,
@@ -74,6 +74,7 @@ const PRESET_DESCRIPTION_KEYS: Readonly<Record<string, string>> = {
   convex: "settings:connectorConvexDescription",
   cloudflare: "settings:connectorCloudflareDescription",
   slack: "settings:connectorSlackDescription",
+  github: "settings:connectorGithubDescription",
   linear: "settings:connectorLinearDescription",
   notion: "settings:connectorNotionDescription",
   sentry: "settings:connectorSentryDescription",
@@ -324,7 +325,7 @@ function AddCustomConnectorDialog(props: {
         <DialogHeader>
           <DialogTitle>{t("settings:addCustomConnector")}</DialogTitle>
           <DialogDescription>
-            A public HTTPS or loopback HTTP MCP server. Synara signs in with OAuth when the server
+            A public HTTPS or loopback HTTP MCP server. Fhra signs in with OAuth when the server
             asks for it.
           </DialogDescription>
         </DialogHeader>

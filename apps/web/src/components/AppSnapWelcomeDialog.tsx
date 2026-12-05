@@ -6,18 +6,18 @@
 // Rendered through the shared AnnouncementSheet.
 
 import { Schema } from "effect";
-import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useOnboardingDialogStore } from "../onboarding/onboardingDialogStore";
+import { useSettingsDialogStore } from "../settingsDialogStore";
 import { cn } from "~/lib/utils";
 import { useAnnouncementSheetSlotStore } from "./announcementSheetSlot";
 import { AnnouncementSheet } from "./AnnouncementSheet";
 import { DIALOG_HERO_ITEM_SHADOW_CLASS_NAME } from "./DialogHeroBand";
 import { useTranslation } from "~/i18n";
 
-const APP_SNAP_WELCOME_STORAGE_KEY = "synara:appsnap-welcome:v1";
+const APP_SNAP_WELCOME_STORAGE_KEY = "fhra:appsnap-welcome:v1";
 
 const AppSnapWelcomeStorageSchema = Schema.Struct({
   acknowledged: Schema.Boolean,
@@ -29,7 +29,6 @@ const INITIAL_STORAGE: AppSnapWelcomeStorage = { acknowledged: false };
 export function AppSnapWelcomeDialog({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
 
-  const navigate = useNavigate();
   const [storage, setStorage] = useLocalStorage(
     APP_SNAP_WELCOME_STORAGE_KEY,
     INITIAL_STORAGE,
@@ -79,7 +78,7 @@ export function AppSnapWelcomeDialog({ children }: { children?: ReactNode }) {
 
   const openSettings = () => {
     acknowledge();
-    void navigate({ to: "/settings", search: { section: "appsnap" } });
+    useSettingsDialogStore.getState().openSettings({ section: "appsnap" });
   };
 
   // Derived instead of synced: acknowledging closes the dialog in the same
@@ -95,7 +94,7 @@ export function AppSnapWelcomeDialog({ children }: { children?: ReactNode }) {
       <AnnouncementSheet
         open={dialogOpen}
         hero={<AppSnapScene />}
-        title={t("common:synaraAppSnapsAreLive")}
+        title={t("common:fhraAppSnapsAreLive")}
         description={t("common:pressBothOptionKeysToSnapAnyAppS")}
         dismissLabel={t("common:notNow")}
         confirmLabel={t("common:setUpAppSnap")}

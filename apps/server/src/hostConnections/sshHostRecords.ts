@@ -10,7 +10,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import type { AccountHost } from "@synara/contracts";
+import type { AccountHost } from "@fhra/contracts";
 import { Schema } from "effect";
 
 import { withCredentialFileLock } from "../accountCredentialLock";

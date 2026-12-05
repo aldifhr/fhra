@@ -3,10 +3,10 @@ import type {
   RuntimeContentStreamKind,
   ThreadTokenUsageSnapshot,
   ToolLifecycleItemType,
-} from "@synara/contracts";
-import { summarizeToolRawOutput } from "@synara/shared/toolOutputSummary";
+} from "@fhra/contracts";
+import { summarizeToolRawOutput } from "@fhra/shared/toolOutputSummary";
 
-import { canonicalSynaraComputerToolName } from "../../agentGateway/computerToolPermission.ts";
+import { canonicalFhraComputerToolName } from "../../agentGateway/computerToolPermission.ts";
 import { computeUsagePercent, nonNegativeInteger, positiveInteger } from "../tokenUsage.ts";
 import { isImageGenerationToolName } from "../imageGenerationTool.ts";
 import {
@@ -210,7 +210,7 @@ function normalizeToolCallStatus(
   }
 }
 
-// Converts ACP's unstable usage updates into Synara's context-window snapshot shape.
+// Converts ACP's unstable usage updates into Fhra's context-window snapshot shape.
 function tokenUsageSnapshotFromAcpUsageUpdate(input: {
   readonly size: unknown;
   readonly used: unknown;
@@ -512,7 +512,7 @@ function makeToolCallState(
   }
   // Native name fields identify the tool; provider titles are presentation only.
   // Keep arguments intact in rawInput, never promote their values into a title.
-  const computerToolName = canonicalSynaraComputerToolName(nativeToolName);
+  const computerToolName = canonicalFhraComputerToolName(nativeToolName);
   if (computerToolName) {
     data.toolName = computerToolName;
   }

@@ -5,11 +5,11 @@
  *
  * @module provider/connectorMentionContext
  */
-import type { ProviderMentionReference } from "@synara/contracts";
+import type { ProviderMentionReference } from "@fhra/contracts";
 import {
   isMcpConnectorMentionPath,
   serverNameFromMcpConnectorMentionPath,
-} from "@synara/shared/mcpConnectors";
+} from "@fhra/shared/mcpConnectors";
 
 const MAX_CONNECTOR_MENTIONS = 20;
 const MAX_CONNECTOR_NAME_CHARS = 60;
@@ -56,7 +56,7 @@ export function projectConnectorMentions(input: {
               ...lines,
               // Grants are fixed when the session starts, and some agents get no
               // connectors at all, so the server may be missing from this session.
-              "If a server is not available in this session, do not guess its results: tell the user to start a new chat, or to reconnect it in Settings → Connectors.",
+              "If a server is not available in this session, do not guess its results: tell the user to start a new chat, or to reconnect it in Plugins → Connectors.",
               "</mentioned_connectors>",
             ].join("\n"),
           ]

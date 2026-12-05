@@ -6,7 +6,7 @@ import {
   ProjectId,
   ThreadId,
   TurnId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
@@ -162,9 +162,7 @@ it.layer(Layer.fresh(testLayer))("099_InvalidateProjectionThreadsCursor", (it) =
             subagentNickname: null,
             subagentRole: null,
             forkSourceThreadId: null,
-            sidechatSourceThreadId: null,
-            sidechatLastActivityAt: null,
-            sidechatExpiredAt: null,
+
             lastKnownPr: null,
             handoff: null,
             createdAt,

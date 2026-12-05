@@ -10,8 +10,8 @@ import {
   type ProviderInstanceConfigMap,
   type ServerProviderStatus,
   type ServerProviderUsageSnapshot,
-} from "@synara/contracts";
-import { providerCliCommandName } from "@synara/shared/providerCliProfiles";
+} from "@fhra/contracts";
+import { providerCliCommandName } from "@fhra/shared/providerCliProfiles";
 import type { ReactNode } from "react";
 
 import {

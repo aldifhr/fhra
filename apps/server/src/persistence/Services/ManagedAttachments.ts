@@ -235,4 +235,4 @@ export interface ManagedAttachmentRepositoryShape {
 export class ManagedAttachmentRepository extends ServiceMap.Service<
   ManagedAttachmentRepository,
   ManagedAttachmentRepositoryShape
->()("synara/persistence/Services/ManagedAttachments/ManagedAttachmentRepository") {}
+>()("fhra/persistence/Services/ManagedAttachments/ManagedAttachmentRepository") {}

@@ -1,5 +1,5 @@
 {
-  "name": "@synara/shared",
+  "name": "@fhra/shared",
   "version": "0.0.0-alpha.1",
   "private": true,
   "type": "module",
@@ -7,10 +7,6 @@
     "./parentBoundProcess": {
       "types": "./src/parentBoundProcess.ts",
       "import": "./src/parentBoundProcess.ts"
-    },
-    "./hostUsage": {
-      "types": "./src/hostUsage.ts",
-      "import": "./src/hostUsage.ts"
     },
     "./projectImport": {
       "types": "./src/projectImport.ts",
@@ -136,9 +132,9 @@
       "types": "./src/loginShellEnvironment.ts",
       "import": "./src/loginShellEnvironment.ts"
     },
-    "./synaraHome": {
-      "types": "./src/synaraHome.ts",
-      "import": "./src/synaraHome.ts"
+    "./fhraHome": {
+      "types": "./src/fhraHome.ts",
+      "import": "./src/fhraHome.ts"
     },
     "./staticSnapshot": {
       "types": "./src/staticSnapshot.ts",
@@ -263,14 +259,6 @@
     "./threadDetailEvents": {
       "types": "./src/threadDetailEvents.ts",
       "import": "./src/threadDetailEvents.ts"
-    },
-    "./sidechatExpiry": {
-      "types": "./src/sidechatExpiry.ts",
-      "import": "./src/sidechatExpiry.ts"
-    },
-    "./sidechatThread": {
-      "types": "./src/sidechatThread.ts",
-      "import": "./src/sidechatThread.ts"
     },
     "./threadSummary": {
       "types": "./src/threadSummary.ts",
@@ -612,7 +600,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@synara/contracts": "workspace:*",
+    "@fhra/contracts": "workspace:*",
     "effect": "catalog:",
     "jose": "^6.1.0"
   },

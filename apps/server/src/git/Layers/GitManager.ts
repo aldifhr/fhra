@@ -8,14 +8,14 @@ import type {
   GitStackedAction,
   ModelSelection,
   ProviderStartOptions,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   resolveAutoFeatureBranchName,
   sanitizeBranchFragment,
   sanitizeFeatureBranchName,
-} from "@synara/shared/git";
-import { parseGitHubRepositoryNameWithOwnerFromRemoteUrl } from "@synara/shared/githubRepository";
-import { resolveWorktreeHandoffIntent } from "@synara/shared/worktreeHandoff";
+} from "@fhra/shared/git";
+import { parseGitHubRepositoryNameWithOwnerFromRemoteUrl } from "@fhra/shared/githubRepository";
+import { resolveWorktreeHandoffIntent } from "@fhra/shared/worktreeHandoff";
 
 import { GitManagerError } from "../Errors.ts";
 import {
@@ -30,7 +30,7 @@ import { TextGeneration } from "../Services/TextGeneration.ts";
 import { detectPrTemplate } from "../PrTemplateDetection.ts";
 import { buildGitTextGenerationCallInput } from "../textGenerationSelection.ts";
 import { reportBetaOperationalIssue } from "../../betaOperationalIssue.ts";
-import { diagnosticIssueReason } from "@synara/shared/diagnosticIssue";
+import { diagnosticIssueReason } from "@fhra/shared/diagnosticIssue";
 import { ServerConfig } from "../../config.ts";
 import { ServerSettingsService } from "../../serverSettings.ts";
 import { appendPullRequestAttribution } from "../gitAttribution.ts";
@@ -161,7 +161,7 @@ function resolvePullRequestWorktreeLocalBranchName(
 
   const sanitizedHeadBranch = sanitizeBranchFragment(pullRequest.headBranch).trim();
   const suffix = sanitizedHeadBranch.length > 0 ? sanitizedHeadBranch : "head";
-  return `synara/pr-${pullRequest.number}/${suffix}`;
+  return `fhra/pr-${pullRequest.number}/${suffix}`;
 }
 
 function parseRepositoryOwnerLogin(nameWithOwner: string | null): string | null {
@@ -1324,7 +1324,7 @@ export const makeGitManager = Effect.gen(function* () {
       }
 
       const finalPrBody = attribution ? appendPullRequestAttribution(prBody) : prBody;
-      const bodyFile = path.join(tempDir, `synara-pr-body-${process.pid}-${randomUUID()}.md`);
+      const bodyFile = path.join(tempDir, `fhra-pr-body-${process.pid}-${randomUUID()}.md`);
       yield* fileSystem
         .writeFileString(bodyFile, finalPrBody)
         .pipe(
@@ -2185,11 +2185,11 @@ The local stash entry was kept for recovery.`,
 
       const preservedLocalStash = yield* stashWorkingTree(
         input.cwd,
-        `synara preserve local handoff ${randomUUID()}`,
+        `fhra preserve local handoff ${randomUUID()}`,
       );
       const sourceStash = yield* stashWorkingTree(
         input.worktreePath,
-        `synara handoff to local ${randomUUID()}`,
+        `fhra handoff to local ${randomUUID()}`,
       );
 
       yield* gitCore
@@ -2352,7 +2352,7 @@ The local stash entry was kept for recovery.`,
 
     const sourceStash = yield* stashWorkingTree(
       input.cwd,
-      `synara handoff to worktree ${randomUUID()}`,
+      `fhra handoff to worktree ${randomUUID()}`,
     );
     const sourceBranch = currentLocalStatus.branch ?? input.currentBranch ?? null;
     const sourceHeadRef = yield* readHeadRef(input.cwd);
@@ -2671,7 +2671,7 @@ The local stash entry was kept for recovery.`,
       );
     });
 
-  // The server setting decides whether a new pull request gets the "Created with Synara"
+  // The server setting decides whether a new pull request gets the "Created with Fhra"
   // footer. It never blocks a git action, so an unreadable setting is logged and treated as off.
   const resolvePullRequestAttribution = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.gitAttributionEnabled),

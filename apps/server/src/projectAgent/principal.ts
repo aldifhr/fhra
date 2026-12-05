@@ -4,11 +4,11 @@ import type {
   ProjectId,
   ProjectTaskId,
   ThreadId,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import {
   resolveGroupCoordinatorStatus,
   type GroupThreadStateThread,
-} from "@synara/shared/groupThreadState";
+} from "@fhra/shared/groupThreadState";
 
 export type ProjectAgentPrincipal =
   | { readonly kind: "user" }

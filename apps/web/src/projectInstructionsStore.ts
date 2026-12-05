@@ -4,12 +4,12 @@ import { executionStorage } from "./lib/hosts/executionStorage";
 // Layer: Web UI state store
 // Exports: useProjectInstructionsStore, mergeProjectInstructionsIntoThreadNotes
 
-import type { ProjectId } from "@synara/contracts";
-import { clampThreadNotes } from "@synara/shared/pinnedMessages";
+import type { ProjectId } from "@fhra/contracts";
+import { clampThreadNotes } from "@fhra/shared/pinnedMessages";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-const PROJECT_INSTRUCTIONS_STORAGE_KEY = "synara:project-instructions:v1";
+const PROJECT_INSTRUCTIONS_STORAGE_KEY = "fhra:project-instructions:v1";
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

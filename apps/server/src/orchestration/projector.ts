@@ -1,4 +1,4 @@
-import type { OrchestrationEvent, OrchestrationReadModel, ThreadId } from "@synara/contracts";
+import type { OrchestrationEvent, OrchestrationReadModel, ThreadId } from "@fhra/contracts";
 import {
   OrchestrationCheckpointSummary,
   OrchestrationMessage,
@@ -7,19 +7,18 @@ import {
   ThreadAsyncUserInputAnsweredPayload,
   ThreadClaudeCacheSetPayload,
   type OrchestrationMessageTextSegment,
-} from "@synara/contracts";
-import { clearRemovedAsyncUserInputResponses } from "@synara/shared/asyncUserInput";
-import { isGroupContainerKind } from "@synara/shared/projectContainers";
-import { isSidechatThread } from "@synara/shared/sidechatThread";
-import { pullRequestLinksFromEventPayload } from "@synara/shared/threadPullRequestLinks";
+} from "@fhra/contracts";
+import { clearRemovedAsyncUserInputResponses } from "@fhra/shared/asyncUserInput";
+import { isGroupContainerKind } from "@fhra/shared/projectContainers";
+import { pullRequestLinksFromEventPayload } from "@fhra/shared/threadPullRequestLinks";
 import {
   addPinnedMessage,
   removePinnedMessage,
   setPinnedMessageDone,
   setPinnedMessageLabel,
-} from "@synara/shared/pinnedMessages";
+} from "@fhra/shared/pinnedMessages";
 import { Effect, Schema } from "effect";
-import { resolveModelSelectionInstanceId } from "@synara/shared/providerInstances";
+import { resolveModelSelectionInstanceId } from "@fhra/shared/providerInstances";
 
 import { toProjectorDecodeError, type OrchestrationProjectorDecodeError } from "./Errors.ts";
 import {
@@ -47,13 +46,11 @@ import {
   ThreadUnarchivedPayload,
   ThreadRevertedPayload,
   ThreadSessionSetPayload,
-  ThreadSidechatActivityRecordedPayload,
-  ThreadSidechatExpiredPayload,
   ThreadTurnDiffCompletedPayload,
   ThreadTurnStartRequestedPayload,
 } from "./Schemas.ts";
 import { resolveStableMessageTurnId } from "./messageTurnId.ts";
-import { deriveTurnStopActivity } from "@synara/shared/turnStopActivity";
+import { deriveTurnStopActivity } from "@fhra/shared/turnStopActivity";
 import { maxIso, settleTurnStateFromSession } from "./turnLifecycle.ts";
 import {
   canAdoptFirstTurnProvider,
@@ -630,10 +627,6 @@ export function projectEvent(
             ...(payload.forkSourceMessageId
               ? { forkSourceMessageId: payload.forkSourceMessageId }
               : {}),
-            sidechatSourceThreadId: payload.sidechatSourceThreadId,
-            sidechatContext: payload.sidechatContext,
-            sidechatLastActivityAt: payload.sidechatLastActivityAt,
-            sidechatExpiredAt: payload.sidechatExpiredAt,
             lastKnownPr: payload.lastKnownPr ?? null,
             pullRequests: pullRequestLinksFromEventPayload(payload, payload.createdAt) ?? [],
             latestTurn: null,
@@ -661,38 +654,6 @@ export function projectEvent(
             : [...nextBase.threads, thread],
         };
       });
-
-    case "thread.sidechat-activity-recorded":
-      return decodeForEvent(
-        ThreadSidechatActivityRecordedPayload,
-        event.payload,
-        event.type,
-        "payload",
-      ).pipe(
-        Effect.map((payload) => ({
-          ...nextBase,
-          threads: updateThread(nextBase.threads, payload.threadId, {
-            sidechatLastActivityAt: payload.lastActivityAt,
-            updatedAt: payload.lastActivityAt,
-          }),
-        })),
-      );
-
-    case "thread.sidechat-expired":
-      return decodeForEvent(
-        ThreadSidechatExpiredPayload,
-        event.payload,
-        event.type,
-        "payload",
-      ).pipe(
-        Effect.map((payload) => ({
-          ...nextBase,
-          threads: updateThread(nextBase.threads, payload.threadId, {
-            sidechatExpiredAt: payload.expiredAt,
-            updatedAt: payload.expiredAt,
-          }),
-        })),
-      );
 
     case "thread.deleted":
       return decodeForEvent(ThreadDeletedPayload, event.payload, event.type, "payload").pipe(
@@ -1035,7 +996,6 @@ export function projectEvent(
               ...(turnStartSession !== null ? { session: turnStartSession } : {}),
               runtimeMode: payload.runtimeMode,
               interactionMode: payload.interactionMode,
-              ...(isSidechatThread(thread) ? { sidechatLastActivityAt: payload.createdAt } : {}),
               updatedAt: payload.createdAt,
             }),
           };
@@ -1269,9 +1229,6 @@ export function projectEvent(
           ...nextBase,
           threads: updateThread(nextBase.threads, payload.threadId, {
             session,
-            ...(isSidechatThread(thread) && !thread.sidechatExpiredAt
-              ? { sidechatLastActivityAt: session.updatedAt }
-              : {}),
             latestTurn:
               session.status === "running" && session.activeTurnId !== null
                 ? thread.latestTurn?.turnId === session.activeTurnId &&

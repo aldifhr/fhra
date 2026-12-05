@@ -14,7 +14,7 @@ describe("projectConnectorMentions", () => {
           "<mentioned_connectors>",
           "The user mentioned these connected services. Use the tools of the matching MCP server:",
           '- @Supabase: MCP server "supabase_connector"',
-          "If a server is not available in this session, do not guess its results: tell the user to start a new chat, or to reconnect it in Settings → Connectors.",
+          "If a server is not available in this session, do not guess its results: tell the user to start a new chat, or to reconnect it in Plugins → Connectors.",
           "</mentioned_connectors>",
         ].join("\n"),
       ],

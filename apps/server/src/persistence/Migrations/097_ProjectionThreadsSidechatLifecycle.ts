@@ -18,9 +18,13 @@ export default Effect.gen(function* () {
       ADD COLUMN sidechat_expired_at TEXT
     `;
   }
-  yield* sql`
-    UPDATE projection_threads
-    SET sidechat_last_activity_at = COALESCE(sidechat_last_activity_at, updated_at, created_at)
-    WHERE sidechat_source_thread_id IS NOT NULL
-  `;
+  // A later migration drops the side-chat columns. Keep this migration replayable after
+  // that point instead of failing on the missing source column.
+  if (yield* columnExists(sql, "projection_threads", "sidechat_source_thread_id")) {
+    yield* sql`
+      UPDATE projection_threads
+      SET sidechat_last_activity_at = COALESCE(sidechat_last_activity_at, updated_at, created_at)
+      WHERE sidechat_source_thread_id IS NOT NULL
+    `;
+  }
 });

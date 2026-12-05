@@ -5,7 +5,7 @@
 // Exports: loadCanvasAsset, loadCanvasAssets, useCanvasAssetUrls, useCanvasFonts,
 //          useCanvasPreviewContext
 
-import type { CanvasAsset } from "@synara/contracts";
+import type { CanvasAsset } from "@fhra/contracts";
 import { useEffect, useMemo, useState } from "react";
 import {
   acquireAssetUrl,

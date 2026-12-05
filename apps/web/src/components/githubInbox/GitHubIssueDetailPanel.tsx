@@ -3,14 +3,13 @@
 //          bar (Summary and Timeline tabs; pin, copy link, open on GitHub, Send to agent), the
 //          shared GitHubItemHeader, the description and comments (with the comment composer) on
 //          the left, and Assignees, Labels, and Comments in the info column (rows under the
-//          header in a narrow pane). The question composer floats over the bottom and feeds the
-//          issue's side chat. There is no close/reopen action: the app has no RPC for changing
-//          an issue's state.
+//          header in a narrow pane). There is no close/reopen action: the app has no RPC for
+//          changing an issue's state.
 // Layer: GitHub inbox presentation
 // Exports: GitHubIssueDetailPanel
 
-import type { GitHubIssueDetailInput } from "@synara/contracts";
-import { isGitLabRepositoryReference } from "@synara/shared/gitlabRepository";
+import type { GitHubIssueDetailInput } from "@fhra/contracts";
+import { isGitLabRepositoryReference } from "@fhra/shared/gitlabRepository";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -23,7 +22,6 @@ import { GitHubItemHeader } from "~/components/pullRequest/GitHubItemHeader";
 import { IssueInfo } from "~/components/pullRequest/GitHubItemInfo";
 import {
   DETACHED_GITHUB_ITEM_PAGE_HOST,
-  GitHubItemAskComposer,
   GitHubItemDetailPage,
   GitHubItemPageBody,
   GitHubItemPageIconActions,
@@ -31,10 +29,7 @@ import {
   GitHubItemTabs,
   type GitHubItemPageHost,
 } from "~/components/pullRequest/GitHubItemPageLayout";
-import {
-  githubItemCardSourceFromIssue,
-  type GitHubItemAgentTarget,
-} from "~/components/pullRequest/githubItemAgentContext";
+import { githubItemCardSourceFromIssue } from "~/components/pullRequest/githubItemAgentContext";
 import { IssueStateGlyph } from "~/components/pullRequest/PullRequestStateGlyph";
 import {
   GitHubItemComments,
@@ -70,7 +65,7 @@ export function GitHubIssueDetailPanel({
   pollingEnabled?: boolean;
   /** Projects Send to agent may open the thread in. Defaults to the issue's project. */
   sendTargets?: ReadonlyArray<GitHubItemSendTarget>;
-  /** Pin, side chat threads, and the floating composer, from the code review page. */
+  /** Pin and actions from the code review page. */
   pageHost?: GitHubItemPageHost;
 }) {
   const { t } = useTranslation();
@@ -105,20 +100,6 @@ export function GitHubIssueDetailPanel({
   };
 
   const host = pageHost ?? DETACHED_GITHUB_ITEM_PAGE_HOST;
-  const target = (projectId: GitHubItemSendTarget["projectId"]): GitHubItemAgentTarget => ({
-    projectId,
-    source: githubItemCardSourceFromIssue(detail!),
-  });
-  const composer = detail ? (
-    <GitHubItemAskComposer
-      noun="issue"
-      defaultProjectId={detail.projectId}
-      sendTargets={sendTargets}
-      buildTarget={target}
-      host={host}
-      onSendToAgent={sendToAgent}
-    />
-  ) : null;
 
   return (
     <GitHubItemDetailPage
@@ -170,15 +151,7 @@ export function GitHubIssueDetailPanel({
       {!detail ? null : tab === "summary" ? (
         <GitHubItemPageBody
           header={<GitHubItemHeader item={{ kind: "issue", ...detail }} />}
-          info={(variant) => (
-            <IssueInfo
-              detail={detail}
-              variant={variant}
-              threads={host.threads}
-              onOpenThread={host.onOpenThread}
-            />
-          )}
-          composer={composer}
+          info={(variant) => <IssueInfo detail={detail} variant={variant} />}
         >
           <GitHubItemPageSummary
             body={detail.body}
@@ -186,7 +159,7 @@ export function GitHubIssueDetailPanel({
             commentCount={detail.commentCount}
           >
             {isGitLab ? (
-              // Read-only: GitLab comments are neither loaded nor posted from Synara.
+              // Read-only: GitLab comments are neither loaded nor posted from Fhra.
               <PullRequestWarningNote>
                 {t("git:gitLabIssueCommentsInGitLab")}
               </PullRequestWarningNote>
@@ -210,7 +183,6 @@ export function GitHubIssueDetailPanel({
         <GitHubItemTabBody
           glyph={<IssueStateGlyph state={detail.state} stateReason={detail.stateReason} />}
           title={detail.title}
-          composer={composer}
         >
           <PullRequestTimelineTab detail={detail} noun="issue" />
         </GitHubItemTabBody>

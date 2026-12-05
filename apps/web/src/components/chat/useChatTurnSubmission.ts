@@ -1,8 +1,8 @@
-import type { ThreadId } from "@synara/contracts";
+import type { ThreadId } from "@fhra/contracts";
 import { flushWorkspaceEditors } from "~/lib/workspaceEditorSession";
-import { resolveComputerInvocationMode } from "@synara/shared/computerInvocation";
+import { resolveComputerInvocationMode } from "@fhra/shared/computerInvocation";
 import { resolveComputerControlDefault } from "~/computerControlMode";
-import { projectFoldersSessionIssue } from "@synara/shared/projectFolders";
+import { projectFoldersSessionIssue } from "@fhra/shared/projectFolders";
 import {
   prepareComputerPermissionGuide,
   readLocalComputerPermissionBridge,
@@ -266,13 +266,7 @@ export function useChatTurnSubmission({
       e?.preventDefault();
       const api = readNativeApi();
       const lateSendHandlers = lateComposerSendHandlersRef.current;
-      if (
-        !api ||
-        !lateSendHandlers ||
-        !activeThread ||
-        activeThread.sidechatExpiredAt ||
-        isVoiceTranscribing
-      ) {
+      if (!api || !lateSendHandlers || !activeThread || isVoiceTranscribing) {
         return false;
       }
       const sendInFlight =

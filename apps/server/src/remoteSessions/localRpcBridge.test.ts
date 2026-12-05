@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import WebSocket from "ws";
 import { describe, expect, it, vi } from "vitest";
 
-import { WS_FEATURE_PATH, WS_FEATURE_UNCOMPRESSED_QUERY } from "@synara/contracts";
+import { WS_FEATURE_PATH, WS_FEATURE_UNCOMPRESSED_QUERY } from "@fhra/contracts";
 
 import type { SessionCredentialServiceShape } from "../auth/Services/SessionCredentialService";
 import { upgradeOptsOutOfCompression, upgradePathAllowsCompression } from "../nodeHttpServer";
@@ -77,7 +77,7 @@ class TestRelaySocket extends EventEmitter {
 
 function stubSessions(revoked: string[] = []): SessionCredentialServiceShape {
   return {
-    cookieName: "synara-test",
+    cookieName: "fhra-test",
     issue: () =>
       Effect.succeed({
         sessionId: "session-1",

@@ -1,17 +1,12 @@
-import { ProjectId, ThreadId } from "@synara/contracts";
+import { ProjectId, ThreadId } from "@fhra/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useProjectEnvironmentStore } from "../projectEnvironmentStore";
-import type { Project, Thread } from "../types";
-import { createSidechatThread } from "./sidechatCreation";
-import { addSelectionToSide, startSelectionChat } from "./selectionChat";
+import { startSelectionChat } from "./selectionChat";
 
 const status = vi.fn();
-const openPane = vi.fn();
 vi.mock("../nativeApi", () => ({ ensureNativeApi: () => ({ git: { status } }) }));
-vi.mock("./sidechatCreation", () => ({ createSidechatThread: vi.fn() }));
-vi.mock("../rightDockStore", () => ({ useRightDockStore: { getState: () => ({ openPane }) } }));
 
 const projectId = ProjectId.makeUnsafe("selection-project");
 const threadId = ThreadId.makeUnsafe("selection-thread");
@@ -113,30 +108,5 @@ describe("startSelectionChat", () => {
     const options = { ...input(), selection: { ...selection, text: "x".repeat(4001) } };
     await expect(startSelectionChat(options)).rejects.toThrow("4,000");
     expect(options.createThread).not.toHaveBeenCalled();
-  });
-});
-
-describe("addSelectionToSide", () => {
-  it("attaches the quote before opening Side without sending a turn", async () => {
-    vi.mocked(createSidechatThread).mockImplementation(async (options) => {
-      expect(options.initialPrompt).toBeUndefined();
-      expect(options.runtimeMode).toBe("full-access");
-      options.openSidechat(threadId);
-      return { threadId, promptError: null, snapshotError: null };
-    });
-    const sourceThreadId = ThreadId.makeUnsafe("source-thread");
-    useComposerDraftStore.getState().setPrompt(sourceThreadId, "Keep my prompt");
-    await addSelectionToSide({
-      selection,
-      project: { id: projectId, cwd: "/repo" } as Project,
-      sourceThread: { id: sourceThreadId } as Thread,
-      selectedModelSelection: modelSelection,
-      runtimeMode: "full-access",
-    });
-    const drafts = useComposerDraftStore.getState().draftsByThreadId;
-    expect(drafts[threadId]?.assistantSelections).toEqual([expect.objectContaining(selection)]);
-    expect(drafts[threadId]?.queuedTurns).toHaveLength(0);
-    expect(drafts[sourceThreadId]?.prompt).toBe("Keep my prompt");
-    expect(openPane).toHaveBeenCalledWith(sourceThreadId, { kind: "sidechat", threadId });
   });
 });

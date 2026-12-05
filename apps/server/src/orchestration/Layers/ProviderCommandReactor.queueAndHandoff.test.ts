@@ -7,7 +7,7 @@
 //       original order, so CI can run the slices on separate workers.
 
 import { planRestartTurnReconciliation } from "../startupTurnReconciliation.ts";
-import type { ModelSelection, ProviderRuntimeEvent, ProviderSession } from "@synara/contracts";
+import type { ModelSelection, ProviderRuntimeEvent, ProviderSession } from "@fhra/contracts";
 import {
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -15,8 +15,8 @@ import {
   ProjectId,
   ThreadId,
   TurnId,
-} from "@synara/contracts";
-import { formatProviderDeliveryBlockDetail } from "@synara/shared/providerDeliveryBlock";
+} from "@fhra/contracts";
+import { formatProviderDeliveryBlockDetail } from "@fhra/shared/providerDeliveryBlock";
 import { Duration, Deferred, Effect, Exit, Option, Stream } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { makeAgentGatewaySessionRegistry } from "../../agentGateway/Layers/AgentGatewaySessionRegistry.ts";
@@ -2865,7 +2865,7 @@ describe("ProviderCommandReactor", () => {
       expected: false,
     },
   ])(
-    "pre-approves Synara group tools only for an active coordinator session ($label: $expected)",
+    "pre-approves Fhra group tools only for an active coordinator session ($label: $expected)",
     async ({ coordinatorThreadIds, coordinatorConfigState, label, expected, groupsEnabled }) => {
       vi.spyOn(groupsBetaGate, "isServerGroupsEnabled").mockReturnValue(groupsEnabled ?? true);
       const harness = await createHarness({ coordinatorThreadIds, coordinatorConfigState });
@@ -2882,9 +2882,9 @@ describe("ProviderCommandReactor", () => {
       await waitFor(() => harness.sendTurn.mock.calls.length === 1);
       const startInput = harness.startSession.mock.calls[0]?.[1];
       if (expected) {
-        expect(startInput).toMatchObject({ autoApproveSynaraTools: true });
+        expect(startInput).toMatchObject({ autoApproveFhraTools: true });
       } else {
-        expect(startInput).not.toHaveProperty("autoApproveSynaraTools");
+        expect(startInput).not.toHaveProperty("autoApproveFhraTools");
       }
       // File edits and shell still ask: the flag must never widen into
       // blanket approval, so it travels as a dedicated start option and not
@@ -2914,12 +2914,12 @@ describe("ProviderCommandReactor", () => {
     await waitFor(() => harness.startSession.mock.calls.length === 1);
     await waitFor(() => harness.sendTurn.mock.calls.length === 1);
     expect(harness.startSession.mock.calls[0]?.[1]).toMatchObject({
-      autoApproveSynaraTools: true,
+      autoApproveFhraTools: true,
     });
 
     // The group is paused between turns: the running session was provisioned
     // with the flag, so the next turn must restart it rather than keep a
-    // runtime that silently still pre-approves the Synara tools.
+    // runtime that silently still pre-approves the Fhra tools.
     coordinatorConfigState.pausedAt = new Date(0).toISOString();
     await dispatchHarnessUserTurn(harness, {
       commandId: "cmd-turn-start-flag-2",
@@ -2930,7 +2930,7 @@ describe("ProviderCommandReactor", () => {
 
     await waitFor(() => harness.startSession.mock.calls.length === 2);
     await waitFor(() => harness.sendTurn.mock.calls.length === 2);
-    expect(harness.startSession.mock.calls[1]?.[1]).not.toHaveProperty("autoApproveSynaraTools");
+    expect(harness.startSession.mock.calls[1]?.[1]).not.toHaveProperty("autoApproveFhraTools");
   });
 
   it.each([
@@ -3730,7 +3730,7 @@ describe("ProviderCommandReactor", () => {
       expect((handoffActivity?.payload as { contextText: string }).contextText).toContain(
         "first turn on grok",
       );
-      // Same Synara thread: id, transcript, project, and workspace survive.
+      // Same Fhra thread: id, transcript, project, and workspace survive.
       expect(after?.id).toBe(threadId);
       expect(after?.projectId).toBe(before?.projectId);
       expect(after?.worktreePath).toBe(before?.worktreePath);

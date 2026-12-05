@@ -6,13 +6,13 @@ import {
   type AutomationSchedule,
   type ModelSelection,
   type ProviderStartOptions,
-} from "@synara/contracts";
-import { automationRequiresTargetThread } from "@synara/shared/automationMode";
+} from "@fhra/contracts";
+import { automationRequiresTargetThread } from "@fhra/shared/automationMode";
 import {
   GENERIC_CHAT_THREAD_TITLE,
   buildPromptThreadTitleFallback,
-} from "@synara/shared/chatThreads";
-import { deriveAssociatedWorktreeMetadata } from "@synara/shared/threadWorkspace";
+} from "@fhra/shared/chatThreads";
+import { deriveAssociatedWorktreeMetadata } from "@fhra/shared/threadWorkspace";
 import type { QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { promoteThreadCreate } from "~/lib/threadCreatePromotion";
@@ -194,7 +194,7 @@ export function useChatAutomationCreation({
                 type: "warning",
                 title: "Thread note not added",
                 description:
-                  "The automation was created, but Synara could not add the activity note.",
+                  "The automation was created, but Fhra could not add the activity note.",
               });
             }
           })();
@@ -214,7 +214,7 @@ export function useChatAutomationCreation({
             type: "error",
             title: "Could not create automation",
             description:
-              error instanceof Error ? error.message : "Synara could not save the automation.",
+              error instanceof Error ? error.message : "Fhra could not save the automation.",
           });
           return false;
         })
@@ -290,7 +290,7 @@ export function useChatAutomationCreation({
           toastManager.add({
             type: "error",
             title: "Could not create chat",
-            description: "Synara could not promote this draft before saving the automation.",
+            description: "Fhra could not promote this draft before saving the automation.",
           });
           return null;
         }
@@ -317,7 +317,7 @@ export function useChatAutomationCreation({
           description:
             error instanceof Error
               ? error.message
-              : "Synara could not promote this draft before saving the automation.",
+              : "Fhra could not promote this draft before saving the automation.",
         });
         return null;
       }

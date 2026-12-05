@@ -257,9 +257,12 @@ import {
   ProviderListAgentsInput,
   ProviderReadPluginInput,
   ProviderListSkillsInput,
+  ProviderSkillSearchInput,
+  ProviderSkillSourceInput,
   ProviderSkillsCatalogInput,
 } from "./providerDiscovery";
 import { ProviderCompactThreadInput, ProviderPrewarmThreadInput } from "./provider";
+import { CustomProviderEndpointInput, CustomProviderTestConnectionInput } from "./customProviders";
 import {
   PullRequestActionInput,
   PullRequestCommentInput,
@@ -456,12 +459,17 @@ export const WS_METHODS = {
   providerListCommands: "provider.listCommands",
   providerListSkills: "provider.listSkills",
   providerListSkillsCatalog: "provider.listSkillsCatalog",
+  providerPreviewSkillInstall: "provider.previewSkillInstall",
+  providerInstallSkill: "provider.installSkill",
+  providerSearchSkills: "provider.searchSkills",
   providerListPlugins: "provider.listPlugins",
   providerReadPlugin: "provider.readPlugin",
+  providerFetchCustomProviderModels: "provider.fetchCustomProviderModels",
+  providerTestCustomProviderConnection: "provider.testCustomProviderConnection",
   providerListModels: "provider.listModels",
   providerListAgents: "provider.listAgents",
 
-  // Account (Synara account session brokered by the server)
+  // Account (Fhra account session brokered by the server)
   accountStatus: "account.status",
   accountBillingStatus: "account.billingStatus",
   accountBillingCheckout: "account.billingCheckout",
@@ -828,8 +836,16 @@ const WebSocketRequestBody = Schema.Union([
   tagRequestBody(WS_METHODS.providerListCommands, ProviderListCommandsInput),
   tagRequestBody(WS_METHODS.providerListSkills, ProviderListSkillsInput),
   tagRequestBody(WS_METHODS.providerListSkillsCatalog, ProviderSkillsCatalogInput),
+  tagRequestBody(WS_METHODS.providerPreviewSkillInstall, ProviderSkillSourceInput),
+  tagRequestBody(WS_METHODS.providerInstallSkill, ProviderSkillSourceInput),
+  tagRequestBody(WS_METHODS.providerSearchSkills, ProviderSkillSearchInput),
   tagRequestBody(WS_METHODS.providerListPlugins, ProviderListPluginsInput),
   tagRequestBody(WS_METHODS.providerReadPlugin, ProviderReadPluginInput),
+  tagRequestBody(WS_METHODS.providerFetchCustomProviderModels, CustomProviderEndpointInput),
+  tagRequestBody(
+    WS_METHODS.providerTestCustomProviderConnection,
+    CustomProviderTestConnectionInput,
+  ),
   tagRequestBody(WS_METHODS.providerListModels, ProviderListModelsInput),
   tagRequestBody(WS_METHODS.providerListAgents, ProviderListAgentsInput),
 

@@ -5,7 +5,7 @@
 //          thread needs the user's attention (drives the header + sidebar dot).
 // Layer: Group overview logic
 
-import type { AutomationDefinition, ProjectId, ProjectTask, ThreadId } from "@synara/contracts";
+import type { AutomationDefinition, ProjectId, ProjectTask, ThreadId } from "@fhra/contracts";
 
 import type { AppState } from "../../../storeState";
 import type { ThreadPullRequest } from "../../../hooks/useThreadPullRequests";
@@ -15,7 +15,7 @@ import {
   resolveGroupThreadState,
   type GroupThreadSectionId,
   type GroupThreadStateThread,
-} from "@synara/shared/groupThreadState";
+} from "@fhra/shared/groupThreadState";
 
 export type { GroupThreadSectionId };
 
@@ -68,8 +68,8 @@ export const GROUP_THREAD_SECTIONS: readonly GroupThreadSectionSpec[] = [
   },
 ];
 
-// The bucket derivation lives in @synara/shared so the web panel and the
-// server's `synara_project_list_threads` tool report the same state; this
+// The bucket derivation lives in @fhra/shared so the web panel and the
+// server's `fhra_project_list_threads` tool report the same state; this
 // alias keeps the needs-attention call sites on the group-thread vocabulary.
 export const groupThreadNeedsAttention: (thread: GroupThreadStateThread) => boolean =
   sharedGroupThreadNeedsAttention;
@@ -106,6 +106,8 @@ export interface GroupThreadRow {
   readonly projectName: string | null;
   /** First non-empty line of the task description, when the row has one. */
   readonly taskLine: string | null;
+  /** Frozen role label of the Hub task this thread executes, when known. */
+  readonly roleLabel: string | null;
 }
 
 export function firstLineOf(text: string | null | undefined): string | null {
@@ -123,6 +125,8 @@ export function buildGroupThreadRows(input: {
   readonly groupProjectName: string;
   /** Managed workers the recovery ladder flagged "Waiting on you". */
   readonly needsYouThreadIds?: ReadonlySet<ThreadId>;
+  /** Frozen role label per worker thread, from the Hub work items. */
+  readonly roleLabelByThreadId?: ReadonlyMap<ThreadId, string>;
 }): GroupThreadRow[] {
   const rows: GroupThreadRow[] = [];
   for (const thread of input.threads) {
@@ -151,6 +155,7 @@ export function buildGroupThreadRows(input: {
           ? null
           : projectName,
       taskLine: task === null ? null : firstLineOf(task.description),
+      roleLabel: input.roleLabelByThreadId?.get(thread.id) ?? null,
     });
   }
   return rows;

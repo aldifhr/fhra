@@ -7,7 +7,7 @@ import {
   type ListProjectImportsResult,
   type ProjectImportProject,
   type ProjectImportThread,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
@@ -37,7 +37,7 @@ vi.mock("../store", () => ({
   ) =>
     select({
       syncServerShellSnapshot: api.syncSnapshot,
-      projects: [{ id: "synara", name: "Synara app" }],
+      projects: [{ id: "fhra", name: "Fhra app" }],
     }),
 }));
 
@@ -53,7 +53,7 @@ function thread(key: string, overrides: Partial<ProjectImportThread> = {}): Proj
     providerInstanceId: ProviderInstanceId.makeUnsafe("codex"),
     externalId: `${key}-native`,
     title: `${key} conversation`,
-    cwd: "/code/synara",
+    cwd: "/code/fhra",
     archived: false,
     alreadyImported: false,
     createdAt: daysAgo(2),
@@ -133,8 +133,8 @@ const sources: ListProjectImportsResult["sources"] = [
   },
 ];
 
-const synara = project("synara", {
-  existingProjectId: ProjectId.makeUnsafe("synara"),
+const fhra = project("fhra", {
+  existingProjectId: ProjectId.makeUnsafe("fhra"),
   providers: ["codex", "claudeAgent"],
   threadCount: 3,
   importedCount: 1,
@@ -153,10 +153,10 @@ const synara = project("synara", {
 });
 const catalog: ListProjectImportsResult = {
   sources,
-  projects: [synara, project("old-tool", { lastActiveAt: daysAgo(90), recommended: false })],
+  projects: [fhra, project("old-tool", { lastActiveAt: daysAgo(90), recommended: false })],
 };
 const imported = {
-  projectId: ProjectId.makeUnsafe("synara"),
+  projectId: ProjectId.makeUnsafe("fhra"),
   threadId: ThreadId.makeUnsafe("copy"),
   status: "imported",
 };
@@ -177,13 +177,13 @@ describe("project import panel", () => {
   it("scans on open, preselects recommended projects and retries only failures", async () => {
     const onResult = vi.fn();
     await render(<ProjectImportPanel onBusyChange={vi.fn()} onResult={onResult} />);
-    await expect.element(page.getByRole("checkbox", { name: "Select synara" })).toBeChecked();
+    await expect.element(page.getByRole("checkbox", { name: "Select fhra" })).toBeChecked();
     expect(api.listProjectImports).toHaveBeenCalledWith({
       providers: ["codex", "claudeAgent"],
       threadLimit: 20,
     });
     await expect.element(page.getByRole("checkbox", { name: "Select old-tool" })).not.toBeChecked();
-    await expect.element(page.getByText("Adds to Synara app")).toBeVisible();
+    await expect.element(page.getByText("Adds to Fhra app")).toBeVisible();
     await expect.element(page.getByText("Older", { exact: true })).toBeVisible();
     await expect.element(page.getByText("1 project · 2 conversations")).toBeVisible();
 
@@ -254,7 +254,7 @@ describe("project import panel", () => {
 
   it("offers another account only where one exists and sends it for that store's chats", async () => {
     await render(<ProjectImportPanel onBusyChange={vi.fn()} />);
-    await expect.element(page.getByRole("checkbox", { name: "Select synara" })).toBeChecked();
+    await expect.element(page.getByRole("checkbox", { name: "Select fhra" })).toBeChecked();
     await expect
       .element(page.getByRole("button", { name: /^Continues with/ }))
       .not.toBeInTheDocument();
@@ -359,7 +359,7 @@ describe("project import panel", () => {
       });
       api.listProjectImports.mockResolvedValue({
         sources,
-        projects: [{ ...synara, recommended: false }, ...(inCatalog ? [matchedProject] : [])],
+        projects: [{ ...fhra, recommended: false }, ...(inCatalog ? [matchedProject] : [])],
       });
       api.findProjectImportSessions.mockResolvedValue({
         kind: "id",
@@ -376,11 +376,11 @@ describe("project import panel", () => {
       });
       await render(<ProjectImportPanel onBusyChange={vi.fn()} />);
       const search = page.getByRole("textbox", { name: "Search imported projects" });
-      await expect.element(page.getByRole("checkbox", { name: "Select synara" })).toBeVisible();
+      await expect.element(page.getByRole("checkbox", { name: "Select fhra" })).toBeVisible();
       await search.fill(`claude --resume ${externalId}`);
       await expect.element(page.getByRole("checkbox", { name: "Select old-tool" })).toBeVisible();
       await expect
-        .element(page.getByRole("checkbox", { name: "Select synara" }))
+        .element(page.getByRole("checkbox", { name: "Select fhra" }))
         .not.toBeInTheDocument();
       expect(api.findProjectImportSessions).toHaveBeenCalledWith({
         query: `claude --resume ${externalId}`,
@@ -446,21 +446,21 @@ describe("project import panel", () => {
     api.listProjectImports.mockResolvedValue({
       sources,
       projects: [
-        { ...synara, directoryExists: false, suggestedWorkspaceRoot: "/code/elsewhere/synara" },
+        { ...fhra, directoryExists: false, suggestedWorkspaceRoot: "/code/elsewhere/fhra" },
       ],
     });
     await render(<ProjectImportPanel onBusyChange={vi.fn()} />);
     await page.getByRole("button", { name: "Locate folder" }).click();
     await expect
-      .element(page.getByLabelText("New folder for synara"))
-      .toHaveValue("/code/elsewhere/synara");
+      .element(page.getByLabelText("New folder for fhra"))
+      .toHaveValue("/code/elsewhere/fhra");
     await page.getByRole("button", { name: "Import 1 project" }).click();
     await expect
       .element(page.getByRole("status"))
       .toHaveTextContent("2 imported or already present");
     expect(api.importProject.mock.calls.map(([input]) => input.workspaceRoot)).toEqual([
-      "/code/elsewhere/synara",
-      "/code/elsewhere/synara",
+      "/code/elsewhere/fhra",
+      "/code/elsewhere/fhra",
     ]);
   });
 });

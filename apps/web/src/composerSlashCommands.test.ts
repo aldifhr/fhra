@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { THREAD_GOAL_MAX_CHARS } from "@synara/contracts";
+import { THREAD_GOAL_MAX_CHARS } from "@fhra/contracts";
 
 import {
   buildGoalSlashCommandPrompt,
   buildReviewPrompt,
   buildSubagentsPrompt,
-  canExecuteSideSlashCommand,
   canOfferForkSlashCommand,
   canOfferReviewSlashCommand,
-  canOfferSideSlashCommand,
   filterComposerSlashCommands,
   getAvailableComposerSlashCommands,
   hasProviderNativeSlashCommand,
@@ -18,14 +16,13 @@ import {
   parseFastSlashCommandAction,
   parseForkSlashCommandArgs,
   parseGoalSlashCommandArgs,
-  parseSideSlashCommandArgs,
   providerSupportsTextNativeReviewCommand,
   shouldHideProviderNativeCommandFromComposerMenu,
 } from "./composerSlashCommands";
 
 describe("composerSlashCommands", () => {
   it.each(["codex"] as const)(
-    "offers one Synara Computer invocation for %s despite a native name collision",
+    "offers one Fhra Computer invocation for %s despite a native name collision",
     (provider) => {
       const commands = getAvailableComposerSlashCommands({
         provider,
@@ -33,7 +30,6 @@ describe("composerSlashCommands", () => {
         canOfferCompactCommand: false,
         canOfferReviewCommand: false,
         canOfferForkCommand: false,
-        canOfferSideCommand: false,
         canOfferExportCommand: false,
         providerNativeCommandNames: ["computer-use"],
       });
@@ -72,10 +68,6 @@ describe("composerSlashCommands", () => {
     expect(parseComposerSlashInvocation("/fast")).toEqual({
       command: "fast",
       args: "",
-    });
-    expect(parseComposerSlashInvocation("/side is this safe?")).toEqual({
-      command: "side",
-      args: "is this safe?",
     });
     expect(parseComposerSlashInvocation("/automation every 6h check the page")).toEqual({
       command: "automation",
@@ -215,105 +207,6 @@ describe("composerSlashCommands", () => {
     ).toBe(false);
   });
 
-  it("parses an optional leading provider token in /side args", () => {
-    const context = {
-      currentProvider: "claudeAgent",
-      availableTargetProviders: ["codex", "cursor"],
-    } as const;
-    expect(parseSideSlashCommandArgs("codex is this safe?", context)).toEqual({
-      targetProvider: "codex",
-      prompt: "is this safe?",
-      unavailableProvider: null,
-    });
-    expect(parseSideSlashCommandArgs("Codex", context)).toEqual({
-      targetProvider: "codex",
-      prompt: "",
-      unavailableProvider: null,
-    });
-    expect(parseSideSlashCommandArgs("claude compare this", context)).toEqual({
-      targetProvider: null,
-      prompt: "compare this",
-      unavailableProvider: null,
-    });
-    expect(parseSideSlashCommandArgs("is this safe?", context)).toEqual({
-      targetProvider: null,
-      prompt: "is this safe?",
-      unavailableProvider: null,
-    });
-    expect(parseSideSlashCommandArgs("", context)).toEqual({
-      targetProvider: null,
-      prompt: "",
-      unavailableProvider: null,
-    });
-    expect(parseSideSlashCommandArgs("grok compare this", context)).toEqual({
-      targetProvider: null,
-      prompt: "compare this",
-      unavailableProvider: "grok",
-    });
-  });
-
-  it("only offers /side for a main-thread empty default composer", () => {
-    expect(
-      canOfferSideSlashCommand({
-        prompt: "",
-        imageCount: 0,
-        terminalContextCount: 0,
-        selectedSkillCount: 0,
-        selectedMentionCount: 0,
-        interactionMode: "default",
-        isSidechat: false,
-      }),
-    ).toBe(true);
-
-    expect(
-      canOfferSideSlashCommand({
-        prompt: "",
-        imageCount: 0,
-        terminalContextCount: 0,
-        selectedSkillCount: 0,
-        selectedMentionCount: 0,
-        interactionMode: "default",
-        isSidechat: true,
-      }),
-    ).toBe(false);
-  });
-
-  it("still executes /side when the composer holds provider args", () => {
-    expect(
-      canExecuteSideSlashCommand({
-        imageCount: 0,
-        terminalContextCount: 0,
-        selectedSkillCount: 0,
-        selectedMentionCount: 0,
-        interactionMode: "default",
-        isSidechat: false,
-      }),
-    ).toBe(true);
-
-    expect(
-      canOfferSideSlashCommand({
-        prompt: "Codex",
-        imageCount: 0,
-        terminalContextCount: 0,
-        selectedSkillCount: 0,
-        selectedMentionCount: 0,
-        interactionMode: "default",
-        isSidechat: false,
-      }),
-    ).toBe(false);
-
-    expect(
-      canExecuteSideSlashCommand({
-        imageCount: 1,
-        terminalContextCount: 0,
-        selectedSkillCount: 0,
-        selectedMentionCount: 0,
-        interactionMode: "default",
-        isSidechat: false,
-      }),
-    ).toBe(false);
-  });
-
   it("only offers /review for an otherwise empty composer", () => {
     expect(
       canOfferReviewSlashCommand({
@@ -350,7 +243,6 @@ describe("composerSlashCommands", () => {
       canOfferCompactCommand: true,
       canOfferReviewCommand: true,
       canOfferForkCommand: true,
-      canOfferSideCommand: true,
       canOfferExportCommand: true,
       providerNativeCommandNames: ["fast", "/model", "status"],
     });
@@ -369,7 +261,6 @@ describe("composerSlashCommands", () => {
       canOfferCompactCommand: true,
       canOfferReviewCommand: true,
       canOfferForkCommand: true,
-      canOfferSideCommand: true,
       canOfferExportCommand: true,
       providerNativeCommandNames: ["review"],
     });
@@ -387,7 +278,6 @@ describe("composerSlashCommands", () => {
       canOfferCompactCommand: true,
       canOfferReviewCommand: true,
       canOfferForkCommand: true,
-      canOfferSideCommand: true,
       canOfferExportCommand: true,
       providerNativeCommandNames: ["review", "status"],
     });
@@ -400,20 +290,18 @@ describe("composerSlashCommands", () => {
     expect(providerSupportsTextNativeReviewCommand("claudeAgent", ["review"])).toBe(true);
   });
 
-  it("only exposes Synara-owned app commands for claude", () => {
+  it("only exposes Fhra-owned app commands for claude", () => {
     const commands = getAvailableComposerSlashCommands({
       provider: "claudeAgent",
       supportsFastSlashCommand: true,
       canOfferCompactCommand: true,
       canOfferReviewCommand: true,
       canOfferForkCommand: true,
-      canOfferSideCommand: true,
       canOfferExportCommand: true,
     });
 
     expect(commands).toEqual([
       "fork",
-      "side",
       "export",
       "goal",
       "rename",
@@ -433,7 +321,6 @@ describe("composerSlashCommands", () => {
         canOfferCompactCommand: true,
         canOfferReviewCommand: true,
         canOfferForkCommand: false,
-        canOfferSideCommand: true,
         canOfferExportCommand: true,
       }),
     ).not.toContain("fork");
@@ -447,7 +334,6 @@ describe("composerSlashCommands", () => {
         canOfferCompactCommand: true,
         canOfferReviewCommand: true,
         canOfferForkCommand: true,
-        canOfferSideCommand: true,
         canOfferExportCommand: false,
       }),
     ).not.toContain("export");
@@ -460,7 +346,6 @@ describe("composerSlashCommands", () => {
       canOfferCompactCommand: true,
       canOfferReviewCommand: true,
       canOfferForkCommand: true,
-      canOfferSideCommand: true,
       canOfferExportCommand: true,
       providerNativeCommandNames: ["export"],
     });
@@ -493,7 +378,6 @@ describe("composerSlashCommands", () => {
         canOfferCompactCommand: true,
         canOfferReviewCommand: true,
         canOfferForkCommand: true,
-        canOfferSideCommand: true,
         canOfferExportCommand: true,
       }),
     ).toContain("compact");
@@ -505,7 +389,6 @@ describe("composerSlashCommands", () => {
         canOfferCompactCommand: false,
         canOfferReviewCommand: true,
         canOfferForkCommand: true,
-        canOfferSideCommand: true,
         canOfferExportCommand: true,
       }),
     ).not.toContain("compact");
@@ -523,7 +406,6 @@ describe("composerSlashCommands", () => {
         canOfferCompactCommand: true,
         canOfferReviewCommand: true,
         canOfferForkCommand: true,
-        canOfferSideCommand: true,
         canOfferExportCommand: true,
         providerNativeCommandNames: ["fork", "branch"],
       });

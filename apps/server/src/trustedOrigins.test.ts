@@ -37,28 +37,28 @@ describe("trustedOrigins", () => {
     ).toBe(true);
     expect(
       isTrustedAppOrigin({
-        origin: "synara://app",
+        origin: "fhra://app",
         requestOrigin: "http://127.0.0.1:58090",
         config,
       }),
     ).toBe(true);
     expect(
       isTrustedAppOrigin({
-        origin: "synara-canary://app",
+        origin: "fhra-canary://app",
         requestOrigin: "http://127.0.0.1:58090",
         config,
       }),
     ).toBe(true);
     expect(
       isTrustedAppOrigin({
-        origin: "synara-cua://app",
+        origin: "fhra-cua://app",
         requestOrigin: "http://127.0.0.1:58090",
         config,
       }),
     ).toBe(true);
     expect(
       isTrustedAppOrigin({
-        origin: "synara-beta://app",
+        origin: "fhra-beta://app",
         requestOrigin: "http://127.0.0.1:58090",
         config,
       }),
@@ -110,12 +110,12 @@ describe("trustedOrigins", () => {
     const remoteConfig = {
       ...config,
       host: "0.0.0.0",
-      publicUrl: new URL("https://synara.example.test/"),
+      publicUrl: new URL("https://fhra.example.test/"),
     };
     expect(
       isTrustedAppOrigin({
-        origin: "https://synara.example.test",
-        requestOrigin: "http://synara.example.test",
+        origin: "https://fhra.example.test",
+        requestOrigin: "http://fhra.example.test",
         config: remoteConfig,
       }),
     ).toBe(true);
@@ -130,20 +130,20 @@ describe("trustedOrigins", () => {
 
   it("normalizes desktop origins and single Origin-header arrays", () => {
     expect(normalizeCorsOrigin(["http://localhost:5173"])).toBe("http://localhost:5173");
-    expect(normalizeCorsOrigin("synara://app/")).toBe("synara://app");
-    expect(normalizeCorsOrigin("synara-canary://app/")).toBe("synara-canary://app");
-    expect(normalizeCorsOrigin("synara-cua://app/")).toBe("synara-cua://app");
-    expect(normalizeCorsOrigin("synara-beta://app/")).toBe("synara-beta://app");
-    expect(normalizeCorsOrigin("synara-remote://app/")).toBe("synara-remote://app");
+    expect(normalizeCorsOrigin("fhra://app/")).toBe("fhra://app");
+    expect(normalizeCorsOrigin("fhra-canary://app/")).toBe("fhra-canary://app");
+    expect(normalizeCorsOrigin("fhra-cua://app/")).toBe("fhra-cua://app");
+    expect(normalizeCorsOrigin("fhra-beta://app/")).toBe("fhra-beta://app");
+    expect(normalizeCorsOrigin("fhra-remote://app/")).toBe("fhra-remote://app");
   });
 
   it("trusts every packaged desktop flavor at the request gate and rejects lookalikes", () => {
     for (const rawOrigin of [
-      "synara://app",
-      "synara-beta://app",
-      "synara-canary://app",
-      "synara-cua://app",
-      "synara-remote://app",
+      "fhra://app",
+      "fhra-beta://app",
+      "fhra-canary://app",
+      "fhra-cua://app",
+      "fhra-remote://app",
     ]) {
       expect(
         shouldRejectUntrustedRequestOrigin({
@@ -154,17 +154,17 @@ describe("trustedOrigins", () => {
       ).toBe(false);
     }
     for (const rawOrigin of [
-      "synara://evil.test",
-      "synara-beta://evil.test",
-      "synara-beta://app.evil.test",
-      "synara-betas://app",
-      "synara-canary://evil.test",
-      "synara-cua://evil.test",
-      "synara-remote://evil.test",
-      "synara-remote://app.evil.test",
-      "synara-remote://app:8080",
-      "synara-remote://user@app",
-      "synara-remotes://app",
+      "fhra://evil.test",
+      "fhra-beta://evil.test",
+      "fhra-beta://app.evil.test",
+      "fhra-betas://app",
+      "fhra-canary://evil.test",
+      "fhra-cua://evil.test",
+      "fhra-remote://evil.test",
+      "fhra-remote://app.evil.test",
+      "fhra-remote://app:8080",
+      "fhra-remote://user@app",
+      "fhra-remotes://app",
     ]) {
       expect(
         shouldRejectUntrustedRequestOrigin({
@@ -242,7 +242,7 @@ describe("trustedOrigins", () => {
       requiresWebSocketAuthentication({
         host: "127.0.0.1",
         authToken: undefined,
-        publicUrl: new URL("https://synara.example.test/"),
+        publicUrl: new URL("https://fhra.example.test/"),
       }),
     ).toBe(true);
   });

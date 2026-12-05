@@ -4,7 +4,7 @@
 //          folder offers to locate the new one, prefilled with the server's suggestion.
 // Layer: Web UI (project import)
 
-import type { ProjectImportProject, ProjectImportCatalogThread } from "@synara/contracts";
+import type { ProjectImportProject, ProjectImportCatalogThread } from "@fhra/contracts";
 import { useState } from "react";
 
 import { ProviderIcon } from "~/components/ProviderIcon";
@@ -49,7 +49,7 @@ export function ProjectImportProjectRow(props: {
   readonly selected: number;
   readonly scope: ProjectImportScope;
   readonly completed: ReadonlySet<string>;
-  /** Name of the Synara project this one adds to, when it exists. */
+  /** Name of the Fhra project this one adds to, when it exists. */
   readonly existingProjectName: string | null;
   readonly relinkedRoot: string | undefined;
   readonly disabled: boolean;

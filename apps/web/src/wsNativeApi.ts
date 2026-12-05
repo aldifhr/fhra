@@ -1,8 +1,7 @@
-import { WS_SIDECHAT_SOURCE_TRANSCRIPT_CAPABILITY } from "@synara/contracts";
 import {
   remoteMethodUnavailable,
   REMOTE_NATIVE_UNAVAILABLE,
-} from "@synara/shared/remoteCapabilities";
+} from "@fhra/shared/remoteCapabilities";
 import { readExecutionContext } from "./lib/hosts/executionContext";
 import {
   getConnectionClients,
@@ -70,7 +69,7 @@ import {
   COMPUTER_WS_CHANNELS,
   COMPUTER_WS_METHODS,
   type ComputerEvent,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { Schema } from "effect";
 
 import { showConfirmDialogFallback } from "./confirmDialogFallback";
@@ -928,16 +927,26 @@ export function createWsNativeApi(): NativeApi {
       listCommands: (input) => executionRequest(WS_METHODS.providerListCommands, input),
       listSkills: (input) => executionRequest(WS_METHODS.providerListSkills, input),
       listSkillsCatalog: (input) => executionRequest(WS_METHODS.providerListSkillsCatalog, input),
+      // GitHub listing plus the SKILL.md download can exceed the default RPC timeout on slow
+      // connections, and both operations are bounded server-side.
+      previewSkillInstall: (input) =>
+        executionRequest(WS_METHODS.providerPreviewSkillInstall, input, { timeoutMs: 60_000 }),
+      installSkill: (input) =>
+        executionRequest(WS_METHODS.providerInstallSkill, input, { timeoutMs: 60_000 }),
+      searchSkills: (input) =>
+        executionRequest(WS_METHODS.providerSearchSkills, input, { timeoutMs: 20_000 }),
       listPlugins: (input) => executionRequest(WS_METHODS.providerListPlugins, input),
       readPlugin: (input) => executionRequest(WS_METHODS.providerReadPlugin, input),
       listModels: (input) => executionRequest(WS_METHODS.providerListModels, input),
       listAgents: (input) => executionRequest(WS_METHODS.providerListAgents, input),
+      // A custom endpoint answers from another host, so the probe keeps the
+      // generic deadline while the server bounds it to ten seconds.
+      fetchCustomProviderModels: (input) =>
+        executionRequest(WS_METHODS.providerFetchCustomProviderModels, input),
+      testCustomProviderConnection: (input) =>
+        executionRequest(WS_METHODS.providerTestCustomProviderConnection, input),
     },
     orchestration: {
-      supportsSidechatSourceTranscript: () =>
-        transport
-          .getCompatibility()
-          ?.capabilities.includes(WS_SIDECHAT_SOURCE_TRANSCRIPT_CAPABILITY) === true,
       getSnapshot: () => executionRequest(ORCHESTRATION_WS_METHODS.getSnapshot),
       getShellSnapshot: () => executionRequest(ORCHESTRATION_WS_METHODS.getShellSnapshot),
       getThreadDetailSnapshot: (input) =>

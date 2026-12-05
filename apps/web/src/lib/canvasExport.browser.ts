@@ -1,4 +1,4 @@
-import type { CanvasPage, CanvasStreamEvent } from "@synara/contracts";
+import type { CanvasPage, CanvasStreamEvent } from "@fhra/contracts";
 import { expect, it } from "vitest";
 import { answerCanvasRenderRequest } from "./canvasExport";
 

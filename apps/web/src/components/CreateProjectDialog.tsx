@@ -18,11 +18,11 @@ import {
   type ProjectId,
   type SpaceId,
   WS_FILESYSTEM_CREATE_FOLDER_CAPABILITY,
-} from "@synara/contracts";
-import { parseGitHubRepositoryInput } from "@synara/shared/githubRepository";
-import { describeErrorMessage } from "@synara/shared/errorMessages";
-import { findProjectFolderProblem } from "@synara/shared/projectFolders";
-import { normalizeProjectDirectoryName } from "@synara/shared/projectDirectoryName";
+} from "@fhra/contracts";
+import { parseGitHubRepositoryInput } from "@fhra/shared/githubRepository";
+import { describeErrorMessage } from "@fhra/shared/errorMessages";
+import { findProjectFolderProblem } from "@fhra/shared/projectFolders";
+import { normalizeProjectDirectoryName } from "@fhra/shared/projectDirectoryName";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { isElectron } from "../env";
@@ -62,6 +62,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "./ui/input-group";
 import { Select, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { CentralIcon } from "~/lib/central-icons";
 import { useTranslation } from "~/i18n";
+import { useSettingsDialogStore } from "../settingsDialogStore";
 import { settleAttempt } from "~/lib/settle";
 
 interface CreateLocalProjectSubmitValue {
@@ -120,7 +121,7 @@ export function CreateProjectDialog(props: {
     ? selectedComputer?.available
       ? t("git:cloneHostNeedsUpdate")
       : t("git:cloneHostUnavailable")
-    : t("workspace:updateTheSynaraServerToAddGitHubProjects");
+    : t("workspace:updateTheFhraServerToAddGitHubProjects");
   const dialogGeneration = useRef(0);
   const [source, setSource] = useState<"local" | "github">("local");
   const [path, setPath] = useState("");
@@ -591,7 +592,7 @@ export function CreateProjectDialog(props: {
           readExecutionContext()?.controller.capabilities.remoteConnections === true
             ? () => {
                 handleOpenChange(false);
-                navigate("/settings?section=connections");
+                useSettingsDialogStore.getState().openSettings({ section: "computer" });
               }
             : undefined
         }

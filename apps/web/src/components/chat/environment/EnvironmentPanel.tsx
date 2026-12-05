@@ -19,9 +19,7 @@ import type {
   ProviderKind,
   ResolvedKeybindingsConfig,
   ThreadId,
-} from "@synara/contracts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+} from "@fhra/contracts";
 import type { ReactNode } from "react";
 
 import { useAppSettings } from "~/appSettings";
@@ -36,17 +34,8 @@ import { isElectron } from "~/env";
 import { basenameOfPath } from "~/file-icons";
 import type { RepoDiffTotals } from "~/hooks/useRepoDiffTotals";
 import { ChangesIcon, ExternalLinkIcon, GitHubIcon, SettingsIcon, FolderIcon } from "~/lib/icons";
-import { readNativeApi } from "~/nativeApi";
 import { revealFolderInShell } from "~/lib/revealFolder";
-import { deleteActiveThreadFromClient } from "~/lib/activeThreadDelete";
-import { gitRemoveWorktreeMutationOptions } from "~/lib/gitReactQuery";
-import { waitForSidechatCreator } from "~/lib/sidechatCreatorRegistry";
 import { useComposerDraftStore } from "~/composerDraftStore";
-import { showConfirmDialogFallback } from "~/confirmDialogFallback";
-import { usePinnedThreadsStore } from "~/pinnedThreadsStore";
-import { useSplitViewStore } from "~/splitViewStore";
-import { useTerminalStateStore } from "~/terminalStateStore";
-import { useTemporaryThreadStore } from "~/temporaryThreadStore";
 import { useRightDockStore } from "~/rightDockStore";
 
 import { EnvironmentEditorSection } from "./EnvironmentEditorSection";
@@ -60,10 +49,6 @@ import { EnvironmentUsageSection } from "./EnvironmentUsageSection";
 import { EnvironmentLocalServersSection } from "./EnvironmentLocalServersSection";
 import { EnvironmentPullRequestSection } from "./EnvironmentPullRequestSection";
 import { EnvironmentStudioOutputsSection } from "./EnvironmentStudioOutputsSection";
-import {
-  EnvironmentSidechatsSection,
-  type EnvironmentSidechatPanelItem,
-} from "./EnvironmentSidechatsSection";
 import { EnvironmentNotesSection } from "./EnvironmentNotesSection";
 import { EnvironmentBackgroundTasksSection } from "./EnvironmentBackgroundTasksSection";
 import { EnvironmentDelegatedThreadsSection } from "./EnvironmentDelegatedThreadsSection";
@@ -83,6 +68,7 @@ import {
   EnvironmentSectionDivider,
 } from "./EnvironmentRow";
 import { useTranslation } from "~/i18n";
+import { useSettingsDialogStore } from "~/settingsDialogStore";
 import type { RateLimitStatus } from "~/lib/rateLimitStatus";
 
 // Horizontal space (px) the docked card reserves on the right edge of the chat area.
@@ -133,8 +119,6 @@ export interface EnvironmentPanelProps {
   diffOpen: boolean;
   /** Heartbeat automations whose target is the active thread. */
   threadAutomations: readonly EnvironmentAutomationPanelItem[];
-  /** Child side chats for a host thread. Null suppresses the section in embedded side chats. */
-  sidechats: readonly EnvironmentSidechatPanelItem[] | null;
   /**
    * Every subagent the thread (or, from a subagent thread, its parent) spawned. The panel
    * shows a compact summary that opens the full list in the right dock. Null hides it.
@@ -144,7 +128,7 @@ export interface EnvironmentPanelProps {
   diffDisabledReason?: string | null;
   /** Shared diff totals from ChatView so the mounted panel does not duplicate patch parsing. */
   diffTotals: RepoDiffTotals;
-  /** Env/branch picker config; null for sidechats that keep their assigned workspace. */
+  /** Env/branch picker config; null when the thread keeps its assigned workspace. */
   branchToolbar: Omit<BranchToolbarProps, "variant"> | null;
   /** Compact idle-generated chat memory for the top of the panel. */
   recap?: {
@@ -267,7 +251,6 @@ export function EnvironmentPanel({
   showGitActions,
   diffOpen,
   threadAutomations,
-  sidechats,
   subagentRoster: subagentRosterProp,
   diffDisabledReason: diffDisabledReasonProp,
   diffTotals,
@@ -305,9 +288,6 @@ export function EnvironmentPanel({
   const recap = recapProp ?? null;
   const subagentRoster = subagentRosterProp ?? null;
   const onOpenEditorView = onOpenEditorViewProp ?? null;
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const removeWorktreeMutation = useMutation(gitRemoveWorktreeMutationOptions({ queryClient }));
   const { settings } = useAppSettings();
   const openRightDockPane = useRightDockStore((store) => store.openPane);
   // Derived only while the panel is open; a closed panel needs no task list.
@@ -352,9 +332,9 @@ export function EnvironmentPanel({
           tooltip={t("chat:panel_sections")}
           className="-mr-[7px] sm:-mr-[5px]"
           onClick={() =>
-            void navigate({
-              to: "/settings",
-              search: { section: "layout", target: SETTINGS_TARGETS.environmentPanel },
+            useSettingsDialogStore.getState().openSettings({
+              section: "layout",
+              target: SETTINGS_TARGETS.environmentPanel,
             })
           }
         >
@@ -422,84 +402,6 @@ export function EnvironmentPanel({
       ) : null}
 
       <EnvironmentLocalServersSection enabled={open} />
-
-      {sidechats && activeThreadId ? (
-        <EnvironmentSidechatsSection
-          sidechats={sidechats}
-          onCreate={() => {
-            void waitForSidechatCreator(activeThreadId)
-              .then((createSidechat) => {
-                if (!createSidechat) {
-                  toastManager.add({
-                    type: "warning",
-                    title: t("chat:sideChatIsUnavailable"),
-                    description: t("chat:openAServerBackedMainThreadBeforeStartingA2"),
-                  });
-                  return;
-                }
-                return createSidechat();
-              })
-              .catch((error) => {
-                toastManager.add({
-                  type: "error",
-                  title: t("chat:couldNotStartSideChat2"),
-                  description:
-                    error instanceof Error
-                      ? error.message
-                      : t("chat:anErrorOccurredWhileCreatingTheSideChat"),
-                });
-              });
-          }}
-          onOpen={(sidechatThreadId) => {
-            openRightDockPane(activeThreadId, {
-              kind: "sidechat",
-              threadId: sidechatThreadId,
-            });
-            onClose();
-          }}
-          onDelete={(sidechat) => {
-            void (async () => {
-              if (settings.confirmThreadDelete) {
-                const confirmationMessage = [
-                  `Delete side chat "${sidechat.title}"?`,
-                  "This permanently clears conversation history for this side chat and its subagents.",
-                ].join("\n");
-                const api = readNativeApi();
-                const confirmed = api
-                  ? await api.dialogs.confirm(confirmationMessage)
-                  : await showConfirmDialogFallback(confirmationMessage);
-                if (!confirmed) return;
-              }
-              // The host can change workspace after the side chat is created. The shared delete
-              // helper prompts only if this side chat is now the last owner of its worktree.
-              // An open dock pane is pruned once the thread disappears.
-              await deleteActiveThreadFromClient({
-                threadId: sidechat.id,
-                includeSubagentDescendants: true,
-                onDeleted: ({ thread }) => {
-                  usePinnedThreadsStore.getState().unpinThread(thread.id);
-                  const drafts = useComposerDraftStore.getState();
-                  drafts.clearDraftThread(thread.id);
-                  drafts.clearProjectDraftThreadById(thread.projectId, thread.id);
-                  useTerminalStateStore.getState().clearTerminalState(thread.id);
-                  useSplitViewStore.getState().removeThreadFromSplitViews(thread.id);
-                  useTemporaryThreadStore.getState().clearTemporaryThread(thread.id);
-                },
-                removeWorktree: (worktree) => removeWorktreeMutation.mutateAsync(worktree),
-              });
-            })().catch((error) => {
-              toastManager.add({
-                type: "error",
-                title: t("chat:couldNotDeleteSideChat"),
-                description:
-                  error instanceof Error
-                    ? error.message
-                    : t("chat:anErrorOccurredWhileDeletingTheSideChat"),
-              });
-            });
-          }}
-        />
-      ) : null}
 
       {/* Read only while the panel is open, like the background tasks below. */}
       {open && activeThreadId && onOpenThread ? (

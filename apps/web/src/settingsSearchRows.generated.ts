@@ -25,12 +25,6 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     description: "settings:systemDefaultFollowsYourBrowserOrOSClockPreference",
   },
   {
-    target: "setting-welcome-tour",
-    section: "general",
-    title: "settings:welcomeTour",
-    description: "settings:replayTheFirstRunSetupFeatureTourProviderSelection",
-  },
-  {
     target: "setting-project-order",
     section: "layout",
     title: "settings:general_projectOrder",
@@ -172,13 +166,13 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     target: "setting-app-icon",
     section: "appearance",
     title: "settings:appIcon",
-    description: "settings:chooseTheIconSynaraUsesInTheDockOr",
+    description: "settings:chooseTheIconFhraUsesInTheDockOr",
   },
   {
     target: "setting-use-custom-title-bar",
     section: "appearance",
     title: "settings:useCustomTitleBar",
-    description: "settings:replaceTheSystemTitleBarWithSynaraSFrameless",
+    description: "settings:replaceTheSystemTitleBarWithFhraSFrameless",
   },
   {
     target: "setting-rounded-window-corners",
@@ -251,12 +245,6 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     section: "behavior",
     title: "settings:followUpBehavior",
     description: "settings:chooseWhetherMessagesSentDuringAnActiveTurnWait2",
-  },
-  {
-    target: "setting-side-chat-expiry",
-    section: "behavior",
-    title: "settings:sideChatExpiry",
-    description: "settings:expireASideChatAfterItSitsIdleUnviewed",
   },
   {
     target: "setting-thread-title-max-words",
@@ -355,6 +343,18 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     description: "settings:askBeforeClosingATerminalTabAndClearingIts",
   },
   {
+    target: "setting-privacy-safari-access",
+    section: "privacy",
+    title: "settings:privacySafariAccessTitle",
+    description: "settings:privacySafariAccessDescription",
+  },
+  {
+    target: "setting-privacy-local-data",
+    section: "privacy",
+    title: "settings:privacyLocalDataRowTitle",
+    description: "settings:privacyLocalDataRowDescription",
+  },
+  {
     target: "setting-delete-worktree-on-archive",
     section: "worktrees",
     title: "settings:deleteWorktreeOnArchive",
@@ -406,7 +406,7 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     target: "setting-enable-appsnap",
     section: "appsnap",
     title: "settings:enableAppSnap",
-    description: "settings:runTheCaptureListenerInTheBackgroundWhileSynara",
+    description: "settings:runTheCaptureListenerInTheBackgroundWhileFhra",
   },
   {
     target: "setting-shortcut",
@@ -445,16 +445,10 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     description: "settings:advanced_versionDescription",
   },
   {
-    target: "setting-release-history",
-    section: "about",
-    title: "common:advanced_releaseHistory",
-    description: "settings:advanced_releaseHistoryDescription",
-  },
-  {
     target: "setting-this-browser",
     section: "advanced",
     title: "settings:thisBrowser",
-    description: "settings:revokeThisBrowserSessionAndCloseEveryLiveSynara",
+    description: "settings:revokeThisBrowserSessionAndCloseEveryLiveFhra",
   },
   {
     target: "setting-recovery-tools",
@@ -463,9 +457,9 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     description: "settings:advanced_recoveryToolsDescription",
   },
   {
-    target: "setting-keep-synara-responsive",
+    target: "setting-keep-fhra-responsive",
     section: "providers",
-    title: "settings:keepSynaraResponsive",
+    title: "settings:keepFhraResponsive",
     description: "settings:giveAgentProcessesAndTheirCommandsAModeratelyLower",
   },
   {
@@ -478,7 +472,7 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     target: "setting-provider-updates",
     section: "providers",
     title: "settings:providerUpdates_providerUpdates",
-    description: "settings:reviewInstalledProviderToolsThatSynaraCanSafelyUpdate",
+    description: "settings:reviewInstalledProviderToolsThatFhraCanSafelyUpdate",
   },
   {
     target: "setting-resume-after-usage-limits",
@@ -493,10 +487,10 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     description: "",
   },
   {
-    target: "setting-synara-attribution",
+    target: "setting-fhra-attribution",
     section: "models",
-    title: "settings:addSynaraAttribution",
-    description: "settings:addsCreatedWithSynaraToTheEndOfPullRequests",
+    title: "settings:addFhraAttribution",
+    description: "settings:addsCreatedWithFhraToTheEndOfPullRequests",
   },
   {
     target: "setting-git-writing-model",
@@ -509,12 +503,6 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     section: "models",
     title: "settings:models_savedModelSlugs",
     description: "settings:addCustomModelSlugsForSupportedProviders",
-  },
-  {
-    target: "setting-synara-skills-folder",
-    section: "skills",
-    title: "settings:skills_synaraSkillsFolder",
-    description: "settings:skillsPlacedHereAreAvailableOnEveryProviderWhen",
   },
   {
     target: "setting-cursor-colors",
@@ -538,12 +526,12 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     target: "setting-name",
     section: "integrations",
     title: "common:scripts_name",
-    description: "settings:howThisConnectionAppearsInSynaraWorksWithCodex",
+    description: "settings:howThisConnectionAppearsInFhraWorksWithCodex",
   },
   {
-    target: "setting-access-all-of-synara",
+    target: "setting-access-all-of-fhra",
     section: "integrations",
-    title: "settings:accessAllOfSynara",
+    title: "settings:accessAllOfFhra",
     description: "settings:theAgentCanDiscoverAndWorkInEveryProject",
   },
   {

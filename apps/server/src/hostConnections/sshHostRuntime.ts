@@ -13,8 +13,8 @@ import type {
   DesiredHostConnection,
   PairedHost,
   WsBootstrapNegotiateInput,
-} from "@synara/contracts";
-import { WsBootstrapNegotiateResult } from "@synara/contracts";
+} from "@fhra/contracts";
+import { WsBootstrapNegotiateResult } from "@fhra/contracts";
 import { Schema } from "effect";
 import WebSocket from "ws";
 
@@ -308,7 +308,7 @@ export function makeSshHostRuntime(options: {
       if (opened.environmentId !== found.environmentId) {
         opened.socket.terminate();
         throw new RemoteHostTrustError(
-          "A different Synara runtime answered on this SSH host. Add the host again.",
+          "A different Fhra runtime answered on this SSH host. Add the host again.",
         );
       }
       try {

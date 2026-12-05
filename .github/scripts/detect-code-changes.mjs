@@ -10,17 +10,16 @@ import { pathToFileURL } from "node:url";
 const IMAGE = /\.(png|jpg|jpeg|gif|svg|webp|ico)$/;
 
 /**
- * Code-free paths: prose, doc images and marketing content. Directory rules
- * stay scoped to code-free trees: marketing ships .tsx under docs/ dirs and web
- * ships a .ts module under assets/, so only the root docs/ tree is excluded.
- * Runtime images stay on the code path because browser tests validate them.
+ * Code-free paths: prose and doc images. Directory rules stay scoped to
+ * code-free trees: web ships a .ts module under assets/, so only the root docs/
+ * tree is excluded. Runtime images stay on the code path because browser tests
+ * validate them.
  */
 export function isDocsPath(path) {
   return (
     path.endsWith(".md") ||
     path.endsWith(".mdx") ||
     path.startsWith("docs/") ||
-    path.startsWith("apps/marketing/content/") ||
     (path.startsWith(".github/") && IMAGE.test(path))
   );
 }

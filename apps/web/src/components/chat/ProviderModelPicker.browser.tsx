@@ -3,7 +3,7 @@ import {
   type ProviderInstanceId,
   type ProviderKind,
   type ServerProviderStatus,
-} from "@synara/contracts";
+} from "@fhra/contracts";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -16,7 +16,7 @@ import {
 } from "./ProviderModelPicker";
 import { mergeDynamicModelOptions, type ProviderModelOption } from "../../providerModelOptions";
 import { FAVORITE_MODEL_STORAGE_KEYS } from "../../lib/modelFavorites";
-import { appHistory } from "../../appNavigation";
+import { useSettingsDialogStore } from "../../settingsDialogStore";
 
 const MODEL_OPTIONS_BY_PROVIDER = {
   claudeAgent: [
@@ -213,6 +213,7 @@ describe("ProviderModelPicker", () => {
   afterEach(() => {
     document.body.innerHTML = "";
     localStorage.clear();
+    useSettingsDialogStore.setState(useSettingsDialogStore.getInitialState(), true);
   });
 
   it("shows provider submenus when provider switching is allowed", async () => {
@@ -970,8 +971,6 @@ describe("ProviderModelPicker", () => {
         }),
       ],
     });
-    const pushSpy = vi.spyOn(appHistory, "push").mockImplementation(() => undefined);
-
     try {
       await page.getByRole("button").click();
       const signIn = page.getByRole("menuitem", { name: /Antigravity/ });
@@ -980,9 +979,9 @@ describe("ProviderModelPicker", () => {
       expect(signIn.element().textContent).toContain("Sign in");
 
       await signIn.click();
-      expect(pushSpy).toHaveBeenCalledWith("/settings?section=providers");
+      expect(useSettingsDialogStore.getState().isOpen).toBe(true);
+      expect(useSettingsDialogStore.getState().section).toBe("providers");
     } finally {
-      pushSpy.mockRestore();
       await mounted.cleanup();
     }
   });

@@ -398,8 +398,8 @@ export const LinkSquare02Icon = createHugeicon("LinkSquare02Icon", [
   },
 ]);
 
-/** Side chats: the dock pane, its launcher, and the ⌘K "new chat" action (a chat bubble with a plus). */
-export const SidechatIcon = createHugeicon("SidechatIcon", [
+/** New chat: a chat bubble with a plus, used by the ⌘K palette. */
+export const ComposeChatIcon = createHugeicon("ComposeChatIcon", [
   {
     d: "M12 20.75C17.1086 20.75 21.25 16.8325 21.25 12C21.25 7.16751 17.1086 3.25 12 3.25C6.89137 3.25 2.75 7.16751 2.75 12C2.75 13.67 3.2446 15.2308 4.10279 16.5583C4.42077 17.0502 4.58903 17.6394 4.44147 18.2062C4.26303 18.8917 4.03461 19.5654 3.77778 20.2353C4.78011 20.1734 5.73649 20.0366 6.66503 19.8213C7.17064 19.7041 7.70044 19.7652 8.17727 19.9702C9.34243 20.471 10.6368 20.75 12 20.75Z",
     roundJoin: true,
@@ -407,7 +407,7 @@ export const SidechatIcon = createHugeicon("SidechatIcon", [
   { d: "M12 8.75V15.25M8.75 12H15.25", roundCap: true },
 ]);
 
-/** Full changelog and the gift picker option (`gift`). */
+/** Gift picker option (`gift`) in group coordinator appearance. */
 export const GiftIcon = createHugeicon("GiftIcon", [
   {
     d: "M4 11V15C4 18.2998 4 19.9497 5.02513 20.9749C6.05025 22 7.70017 22 11 22H13C16.2998 22 17.9497 22 18.9749 20.9749C20 19.9497 20 18.2998 20 15V11",
@@ -451,19 +451,6 @@ export const BookOpen01Icon = createHugeicon("BookOpen01Icon", [
     d: "M16.0001 3.5H17.3997C19.5681 3.5 20.6523 3.5 21.3259 4.17362C21.9996 4.84724 21.9996 5.93144 21.9997 8.09982L21.9999 13.3998C22 15.5684 22 16.6526 21.3264 17.3263C20.6527 18 19.5684 18 17.3999 18H15.0495C13.567 18 12.2907 19.0464 12 20.5V5.5C12.9443 4.24097 14 3.5 16.0001 3.5Z",
     round: true,
   },
-]);
-
-/** Customize this surface: Customize sidebar (`sliders-horizontal`). */
-export const SlidersHorizontalIcon = createHugeicon("SlidersHorizontalIcon", [
-  { d: "M3.99963 5.00055L9.99963 5.00031", roundCap: true },
-  { d: "M12.9996 5.00031L19.9996 5.00031", roundCap: true },
-  { d: "M15.9996 9.00031L15.9996 15.0003", roundCap: true },
-  { d: "M9.99963 2.00031L9.99963 8.00031", roundCap: true },
-  { d: "M11.9996 16.0003L11.9996 22.0003", roundCap: true },
-  { d: "M15.9996 12.0001L19.9996 12.0003", roundCap: true },
-  { d: "M3.99963 12.0005L12.9996 12.0003", roundCap: true },
-  { d: "M11.9996 19.0003L19.9996 19.0003", roundCap: true },
-  { d: "M3.99963 19.0005L8.99963 19.0003", roundCap: true },
 ]);
 
 /** Merge conflicts: the PR conflict state, the PR context card, and the Environment panel row (`git-merge-conflict`). */

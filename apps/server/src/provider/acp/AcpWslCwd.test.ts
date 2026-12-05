@@ -8,9 +8,9 @@ import { resolveAcpSessionCwd } from "./AcpSessionRuntime.ts";
 
 describe("resolveAcpSessionCwd", () => {
   it("converts modern WSL UNC paths to Linux paths on Windows", () => {
-    expect(
-      resolveAcpSessionCwd("\\\\wsl.localhost\\Ubuntu-24.04\\home\\dev\\synara", "win32"),
-    ).toBe("/home/dev/synara");
+    expect(resolveAcpSessionCwd("\\\\wsl.localhost\\Ubuntu-24.04\\home\\dev\\fhra", "win32")).toBe(
+      "/home/dev/fhra",
+    );
   });
 
   it("converts legacy wsl$ UNC paths to Linux paths on Windows", () => {
@@ -20,7 +20,7 @@ describe("resolveAcpSessionCwd", () => {
   });
 
   it("keeps ordinary Windows workspaces unchanged", () => {
-    expect(resolveAcpSessionCwd("C:\\src\\synara", "win32")).toBe("C:\\src\\synara");
+    expect(resolveAcpSessionCwd("C:\\src\\fhra", "win32")).toBe("C:\\src\\fhra");
   });
 
   it("does not reinterpret WSL-looking strings on non-Windows hosts", () => {
