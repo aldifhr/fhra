@@ -77,3 +77,22 @@ Run `bun run windows-runtime:check` for platform/process-boundary changes and `b
 Finish the authorized scope, synchronize affected documentation, and report actual checks, failures, and unverified platform/runtime behavior. Do not equate mocks with live provider success or a local build with a signed release. Publishing, production operations, and changes to provider/model choices require the corresponding task authorization.
 
 Keep personal model rankings, pricing assumptions, and machine-specific wrapper recipes in operator configuration rather than shared project policy. Honor explicit operator model restrictions; do not use Haiku.
+
+<!-- vibestack:start -->
+
+## Formal domain specs (Vibestack, specs-only)
+
+`spec/` holds Fhra's formal domain specs: stories, one-sentence rules, and their
+Quint models. `vibestack.json` sets `specs-only`, so no application code is
+generated and the runtime toolchain stays Bun + Node 24 (`.mise.toml`). These
+specs document and check domain invariants (session lifecycle, migrations);
+they do not describe provider protocols or prove packaged-platform behavior.
+
+- Run `bun run spec:check` (`--frozen` in CI). It needs Node 26 and the pinned
+  CLI under `tools/vibestack`; the wrapper explains how to supply the runtime.
+- Edit `spec/**/*.md` and `vibestack.json`; never edit `gen/`, `.spec-cache/`,
+  `.studio/` or `spec/lock.json` by hand. Commit `spec/lock.json` with the spec.
+- Do not weaken, rename or delete a rule to make the check pass. Change the
+  prose and its Quint together and report which rule changed and why.
+- `SPEC.md` is the format reference for Quint blocks, check stages, and review.
+<!-- vibestack:end -->

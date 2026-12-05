@@ -58,3 +58,15 @@ __screenshots__/
 
 # Local Cloudflare deployment bundles and source maps.
 .wrangler/
+
+# vibestack:start
+/gen/
+/.spec-cache/
+/.studio/
+/test/__traces__/
+/.droid/skills/
+/.grok/skills/
+/.grokbot/skills/
+/.muse/skills/
+/.t3/skills/
+# vibestack:end

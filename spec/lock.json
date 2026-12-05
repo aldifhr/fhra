@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "specs": {
+    "spec/index.md": {
+      "@document": [
+        "35016c6e48c6"
+      ]
+    },
+    "spec/persistence/index.md": {
+      "@document": [
+        "c4b71c2844e2"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / A database has its applied count, a target and a backup flag": [
+        "e3b0c44298fc",
+        "b2648ea073eb"
+      ],
+      "Domain / A fresh database has applied nothing": [
+        "e3b0c44298fc",
+        "2c3d26b20a94",
+        "f2162dadc1bd"
+      ],
+      "## Story: Reach a migration target": [
+        "0f7f98d81e17"
+      ],
+      "Story: Reach a migration target / A target is chosen at or above the current one": [
+        "fb0f415f93da",
+        "c54bed6f53bb",
+        "f2162dadc1bd"
+      ],
+      "Story: Reach a migration target / A backup is taken once, before anything applies": [
+        "e3b0c44298fc",
+        "297f00eee136",
+        "f2162dadc1bd"
+      ],
+      "Story: Reach a migration target / One migration applies at a time, toward the target": [
+        "9914646f3149",
+        "487e9b86b513",
+        "f2162dadc1bd"
+      ],
+      "Story: Reach a migration target / Replaying an applied migration changes nothing": [
+        "5d5fe833a8a8",
+        "2636a47ec907",
+        "f2162dadc1bd"
+      ],
+      "## Rules": [
+        "e3b0c44298fc"
+      ],
+      "Rules / The applied count stays within the target and never goes negative": [
+        "e3b0c44298fc",
+        "abc4e183aa61",
+        "f2162dadc1bd"
+      ],
+      "Rules / Nothing applies before a backup": [
+        "e3b0c44298fc",
+        "7202989625d2",
+        "f2162dadc1bd"
+      ],
+      "Rules / The applied count only moves forward": [
+        "e3b0c44298fc",
+        "7ef90cbfb2f5",
+        "f2162dadc1bd"
+      ],
+      "Rules / The target only moves forward": [
+        "e3b0c44298fc",
+        "baacf4df39de",
+        "f2162dadc1bd"
+      ],
+      "Rules / Applying advances by exactly one migration": [
+        "e3b0c44298fc",
+        "990f8ff077bb",
+        "f2162dadc1bd"
+      ],
+      "Rules / A replay leaves the database unchanged": [
+        "e3b0c44298fc",
+        "2cf07a82b3f8",
+        "f2162dadc1bd"
+      ],
+      "## Reachability": [
+        "e3b0c44298fc"
+      ],
+      "Reachability / A database can be backed up, partly migrated and caught up": [
+        "e3b0c44298fc",
+        "94468ce6e0ba",
+        "f2162dadc1bd"
+      ]
+    },
+    "spec/session/index.md": {
+      "@document": [
+        "1048cb5537ff"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / A session has a phase and two counters": [
+        "da50fd7bee1e",
+        "aac13ea99a28"
+      ],
+      "Domain / A new session has run nothing": [
+        "e3b0c44298fc",
+        "841c41a0a3bd",
+        "1ba7eac97188"
+      ],
+      "Domain / A run is live while the session is running or waiting for an approval": [
+        "e3b0c44298fc",
+        "08b053ca29c7",
+        "1ba7eac97188"
+      ],
+      "## Story: Run a turn": [
+        "22517890a8f7"
+      ],
+      "Story: Run a turn / Only an idle session starts a run": [
+        "a85915bf8a3c",
+        "96e09ab76898",
+        "1ba7eac97188"
+      ],
+      "Story: Run a turn / A running session can ask for an approval": [
+        "fa5fa330ba9b",
+        "fde66bc12d8e",
+        "1ba7eac97188"
+      ],
+      "Story: Run a turn / An approval resumes the same run": [
+        "2431ca04776d",
+        "4ec8a7572e5f",
+        "1ba7eac97188"
+      ],
+      "Story: Run a turn / A running turn finishes or fails": [
+        "c4eef184e4cb",
+        "d2417551b0d2",
+        "1ba7eac97188"
+      ],
+      "Story: Run a turn / Cancellation ends a live run": [
+        "8904d55b7144",
+        "206fca4fb9a6",
+        "c8f7df1029ea"
+      ],
+      "## Rules": [
+        "e3b0c44298fc"
+      ],
+      "Rules / Settled runs never exceed started runs": [
+        "e3b0c44298fc",
+        "c588594960a3",
+        "1ba7eac97188"
+      ],
+      "Rules / A live session has exactly one open run": [
+        "e3b0c44298fc",
+        "87cadca12917",
+        "c8f7df1029ea"
+      ],
+      "Rules / A session that is not live has no open run": [
+        "e3b0c44298fc",
+        "5c48246a7744",
+        "c8f7df1029ea"
+      ],
+      "Rules / A cancelled session never leaves cancelled": [
+        "db4d2df03937",
+        "537987ebbb8f",
+        "1ba7eac97188"
+      ],
+      "Rules / Started runs never decrease": [
+        "e3b0c44298fc",
+        "4e31dad58097",
+        "1ba7eac97188"
+      ],
+      "## Reachability": [
+        "e3b0c44298fc"
+      ],
+      "Reachability / A session can be running, waiting, completed, failed and cancelled": [
+        "e3b0c44298fc",
+        "38ff50a739b6",
+        "1ba7eac97188"
+      ]
+    }
+  },
+  "contracts": {},
+  "unproved": {}
+}

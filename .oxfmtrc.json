@@ -8,7 +8,10 @@
     "bun.lock",
     "*.tsbuildinfo",
     "**/routeTree.gen.ts",
-    "apps/web/public/mockServiceWorker.js"
+    "apps/web/public/mockServiceWorker.js",
+    "SPEC.md",
+    "spec/lock.json",
+    "gen"
   ],
   "sortPackageJson": {}
 }
