@@ -4,15 +4,13 @@
   <p><strong>A focused workspace for coding agents.</strong><br>
   Projects, provider sessions, execution surfaces, and review tools in one local-first desktop application.</p>
   <p>
-    <a href="https://github.com/fhra/fhra/releases/latest">Download</a>
+    <a href="https://github.com/aldifhr/fhra/releases/latest">Download</a>
     &nbsp;·&nbsp;
-    <a href="https://www.fhra.com/">Website</a>
-    &nbsp;·&nbsp;
-    <a href="https://www.fhra.com/docs">Documentation</a>
+    <a href="./docs/README.md">Documentation</a>
     &nbsp;·&nbsp;
     <a href="./docs/external-mcp.md">MCP integration</a>
     &nbsp;·&nbsp;
-    <a href="https://github.com/fhra/fhra/issues/new/choose">Report an issue</a>
+    <a href="https://github.com/aldifhr/fhra/issues/new/choose">Report an issue</a>
   </p>
 </div>
 
@@ -117,7 +115,7 @@ Configure the shell to match the way you work with light and dark themes, typogr
 
 ### Desktop application
 
-Download the latest build from [GitHub Releases](https://github.com/fhra/fhra/releases) or visit [fhra.com](https://www.fhra.com/).
+Download the latest build from [GitHub Releases](https://github.com/aldifhr/fhra/releases).
 
 Current native release targets are Windows x64, macOS Intel, macOS Apple Silicon, and Linux x64.
 
@@ -132,7 +130,7 @@ Fhra uses the provider installations and subscriptions already configured on the
 The development checkout uses [Bun 1.4.5](https://bun.sh/) and [Node.js 24.13.1](https://nodejs.org/).
 
 ```console
-git clone https://github.com/fhra/fhra.git
+git clone https://github.com/aldifhr/fhra.git
 cd fhra
 bun install
 bun run dev
@@ -156,7 +154,7 @@ the root `typecheck` command also ensures that patch is applied before checking.
 
 Bug fixes, reliability improvements, performance work, documentation, and maintenance changes are welcome.
 
-Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request. For a reproducible problem, [open an issue](https://github.com/fhra/fhra/issues/new/choose) with the Fhra version, operating system, runtime, and relevant logs.
+Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request. For a reproducible problem, [open an issue](https://github.com/aldifhr/fhra/issues/new/choose) with the Fhra version, operating system, runtime, and relevant logs.
 
 ## License
 
