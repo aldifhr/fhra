@@ -51,12 +51,30 @@ if (mise.status === 0) {
   process.exit(result.status ?? 1);
 }
 
+// Fetch the check runtime once through npx. `--prefix` keeps npm away from the
+// root package.json, whose Bun overrides npm cannot read.
+const npx = spawnSync(
+  "npx",
+  [
+    "--yes",
+    "--prefix",
+    join(root, "tools/vibestack"),
+    "--package=node@26.14.0",
+    "--",
+    "node",
+    cli,
+    ...checkArgs,
+  ],
+  { cwd: root, env: process.env, stdio: "inherit" },
+);
+if (npx.status !== null) process.exit(npx.status);
+
 console.error(
   [
-    "Vibestack needs Node 26 or later, but this shell has an older Node and no mise.",
+    "Vibestack needs Node 26 or later, but this shell has an older Node and no mise or npx.",
     "Set VIBESTACK_NODE to a Node 26 binary, for example:",
     "  VIBESTACK_NODE=/path/to/node26/bin/node bun run spec:check",
-    "Install Node 26 with mise (`mise use -g node@26`) to let the wrapper find it.",
+    "Or install Node 26 with mise (`mise use -g node@26`).",
   ].join("\n"),
 );
 process.exit(1);

@@ -88,8 +88,9 @@ generated and the runtime toolchain stays Bun + Node 24 (`.mise.toml`). These
 specs document and check domain invariants (session lifecycle, migrations);
 they do not describe provider protocols or prove packaged-platform behavior.
 
-- Run `bun run spec:check` (`--frozen` in CI). It needs Node 26 and the pinned
-  CLI under `tools/vibestack`; the wrapper explains how to supply the runtime.
+- Run `bun run spec:check` (`--frozen` in CI). The wrapper runs the check on
+  Node 26 (`VIBESTACK_NODE`, Node 26 on PATH, mise, or an npx fetch) through the
+  pinned CLI in `tools/vibestack`, so the application runtime stays on Node 24.
 - Edit `spec/**/*.md` and `vibestack.json`; never edit `gen/`, `.spec-cache/`,
   `.studio/` or `spec/lock.json` by hand. Commit `spec/lock.json` with the spec.
 - Do not weaken, rename or delete a rule to make the check pass. Change the
