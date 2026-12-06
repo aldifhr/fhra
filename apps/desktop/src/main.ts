@@ -311,6 +311,7 @@ import { BrowserSessionRestore } from "./browserAutomation/browserSessionRestore
 import { createCookieSessionBackend } from "./browserAutomation/electronCookieSession";
 import { BrowserVault } from "./browserAutomation/browserVault";
 import { BrowserVaultCapture } from "./browserAutomation/browserVaultCapture";
+import { BrowserHistoryStore } from "./browserAutomation/browserHistory";
 import { registerBrowserVaultIpc } from "./browserVaultIpc";
 import { registerSafariAccessIpc } from "./safariAccessIpc";
 import { showInFileManager } from "./showInFileManager";
@@ -696,6 +697,9 @@ const browserOsKeyStore = {
   decrypt: (value: Buffer) => safeStorage.decryptString(value),
 };
 const browserVault = new BrowserVault(Path.join(BASE_DIR, "browser-vault"), browserOsKeyStore);
+const browserHistory = new BrowserHistoryStore(
+  Path.join(BASE_DIR, "browser-history", "visit-history.jsonl"),
+);
 let browserSessionRestore: BrowserSessionRestore | undefined;
 const browserVaultCapture = new BrowserVaultCapture(browserVault);
 const browserManager = new DesktopBrowserManager({
@@ -785,6 +789,7 @@ async function ensureBrowserHostPipeServer(browserSessionReady?: Promise<void>):
   const server = new BrowserHostPipeServer(browserManager, {
     vault: browserVault,
     vaultCapture: browserVaultCapture,
+    history: browserHistory,
     capability: DESKTOP_BROWSER_HOST_CAPABILITY,
     ...(browserSessionReady ? { browserSessionReady } : {}),
     requestOpenPanel: (threadId) => {

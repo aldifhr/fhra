@@ -60,6 +60,7 @@ interface PipeClient {
 export interface BrowserHostPipeServerOptions {
   readonly vault?: import("./browserAutomation/browserVault").BrowserVault;
   readonly vaultCapture?: import("./browserAutomation/browserVaultCapture").BrowserVaultCapture;
+  readonly history?: import("./browserAutomation/browserHistory").BrowserHistoryStore;
   readonly pipePath?: string;
   readonly capability?: string;
   readonly platform?: NodeJS.Platform;
@@ -269,6 +270,7 @@ export class BrowserHostPipeServer {
       ...(normalized.requestOpenPanel ? { requestOpenPanel: normalized.requestOpenPanel } : {}),
       ...(normalized.vault ? { vault: normalized.vault } : {}),
       ...(normalized.vaultCapture ? { vaultCapture: normalized.vaultCapture } : {}),
+      ...(normalized.history ? { history: normalized.history } : {}),
     };
     if (normalized.automationHost) {
       this.automationHost = normalized.automationHost;
