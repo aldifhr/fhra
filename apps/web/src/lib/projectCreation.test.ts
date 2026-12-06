@@ -37,6 +37,7 @@ function makeProject(id: string, workspaceRoot = WORKSPACE_ROOT) {
     scripts: [],
     createdAt: NOW_ISO,
     updatedAt: NOW_ISO,
+    spaceId: SpaceId.makeUnsafe("space-test"),
   };
 }
 

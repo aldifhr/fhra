@@ -50,6 +50,7 @@ import { EnvironmentLocalServersSection } from "./EnvironmentLocalServersSection
 import { EnvironmentPullRequestSection } from "./EnvironmentPullRequestSection";
 import { EnvironmentStudioOutputsSection } from "./EnvironmentStudioOutputsSection";
 import { EnvironmentNotesSection } from "./EnvironmentNotesSection";
+import { EnvironmentProjectMemorySection } from "./EnvironmentProjectMemorySection";
 import { EnvironmentBackgroundTasksSection } from "./EnvironmentBackgroundTasksSection";
 import { EnvironmentDelegatedThreadsSection } from "./EnvironmentDelegatedThreadsSection";
 import { EnvironmentSubagentsSection } from "./EnvironmentSubagentsSection";
@@ -150,6 +151,8 @@ export interface EnvironmentPanelProps {
   notes: string;
   /** Active project whose local instructions should be edited. */
   activeProjectId: ProjectId | null;
+  /** Show the project's automatic memory notes (regular projects only). */
+  projectMemoryEnabled?: boolean;
   /** Per-project freeform instructions, persisted locally and optionally copied into notes. */
   projectInstructions: string;
   /** Whether the current thread is server-backed enough to accept notepad updates. */
@@ -260,6 +263,7 @@ export function EnvironmentPanel({
   pinnedMessageTextById,
   notes,
   activeProjectId,
+  projectMemoryEnabled: projectMemoryEnabledProp,
   projectInstructions,
   canCopyProjectInstructionsToNotes,
   onProjectInstructionsChange,
@@ -288,6 +292,7 @@ export function EnvironmentPanel({
   const recap = recapProp ?? null;
   const subagentRoster = subagentRosterProp ?? null;
   const onOpenEditorView = onOpenEditorViewProp ?? null;
+  const projectMemoryEnabled = projectMemoryEnabledProp ?? false;
   const { settings } = useAppSettings();
   const openRightDockPane = useRightDockStore((store) => store.openPane);
   // Derived only while the panel is open; a closed panel needs no task list.
@@ -499,6 +504,10 @@ export function EnvironmentPanel({
           <EnvironmentSectionDivider />
           <EnvironmentRecapSection recap={recap} markdownCwd={markdownCwd} />
         </>
+      ) : null}
+
+      {projectMemoryEnabled && activeProjectId ? (
+        <EnvironmentProjectMemorySection projectId={activeProjectId} enabled={open} />
       ) : null}
 
       {settings.showEnvironmentPinned && pinnedMessages.length > 0 ? (

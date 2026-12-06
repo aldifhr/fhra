@@ -317,6 +317,20 @@ export function makeModelSelection(
           ? { options: options as Extract<ModelSelection, { provider: "omp" }>["options"] }
           : {}),
       };
+    case "customEndpoint":
+      return {
+        provider,
+        model,
+        ...(instance ? { instanceId: instance } : {}),
+        ...(options
+          ? {
+              options: options as Extract<
+                ModelSelection,
+                { provider: "customEndpoint" }
+              >["options"],
+            }
+          : {}),
+      };
   }
 }
 
@@ -991,9 +1005,14 @@ export function resolvePreferredComposerModelSelection(input: {
     preferredInstanceId,
   );
 
-  // Pi and OMP have no static default model, so an empty draft falls back to Codex.
+  // Pi, OMP, and an endpoint have no static default model, so an empty draft
+  // falls back to Codex.
   const fallbackProvider =
-    preferredProvider === "pi" || preferredProvider === "omp" ? "codex" : preferredProvider;
+    preferredProvider === "pi" ||
+    preferredProvider === "omp" ||
+    preferredProvider === "customEndpoint"
+      ? "codex"
+      : preferredProvider;
   const fallbackInstanceId =
     fallbackProvider === preferredProvider ? preferredInstanceId : fallbackProvider;
 

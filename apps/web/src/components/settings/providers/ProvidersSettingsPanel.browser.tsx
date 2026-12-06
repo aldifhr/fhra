@@ -1,6 +1,6 @@
 import "../../../index.css";
 
-import { type ServerProviderStatus } from "@fhra/contracts";
+import { type CustomProvider, type ServerProviderStatus } from "@fhra/contracts";
 import { PROVIDER_DESCRIPTORS } from "@fhra/shared/providerMetadata";
 import { page } from "vitest/browser";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -9,19 +9,39 @@ import { useState } from "react";
 
 const harness = vi.hoisted(() => ({
   statuses: [] as ServerProviderStatus[],
+  customProviders: [] as CustomProvider[],
   reconciled: true,
   refresh: vi.fn(),
   invalidate: vi.fn(async () => {}),
+  setQueryData: vi.fn(),
+  updateSettings: vi.fn(async (patch: { customProviders?: CustomProvider[] }) => ({
+    providers: [],
+    cwd: "/tmp",
+    customProviders: patch.customProviders ?? [],
+  })),
 }));
 
 vi.mock("@tanstack/react-query", async (importOriginal) => {
-  const queryClient = { invalidateQueries: harness.invalidate };
+  const queryClient = {
+    invalidateQueries: harness.invalidate,
+    setQueryData: harness.setQueryData,
+  };
   return {
     ...(await importOriginal<typeof import("@tanstack/react-query")>()),
     useQueryClient: () => queryClient,
-    useQuery: () => ({ data: { providers: harness.statuses, cwd: "/tmp" }, isPending: false }),
+    useQuery: () => ({
+      data: {
+        providers: harness.statuses,
+        cwd: "/tmp",
+        customProviders: harness.customProviders,
+      },
+      isPending: false,
+    }),
   };
 });
+vi.mock("~/nativeApi", () => ({
+  ensureNativeApi: () => ({ server: { updateSettings: harness.updateSettings } }),
+}));
 vi.mock("~/lib/serverReactQuery", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/serverReactQuery")>()),
   serverConfigQueryOptions: () => ({}),
@@ -37,6 +57,7 @@ vi.mock("~/hooks/useProviderStatusRefresh", () => ({
 }));
 
 import { AppSettingsSchema, type AppSettings } from "~/appSettings";
+
 import { ProvidersSettingsPanel } from "./ProvidersSettingsPanel";
 
 const defaults = AppSettingsSchema.makeUnsafe({});
@@ -53,6 +74,9 @@ const props = {
 beforeEach(() => {
   harness.reconciled = true;
   harness.refresh.mockReset();
+  harness.customProviders = [];
+  harness.updateSettings.mockClear();
+  harness.setQueryData.mockClear();
   harness.statuses = PROVIDER_DESCRIPTORS.map(({ kind }) => ({
     provider: kind,
     instanceId: kind,
@@ -77,6 +101,17 @@ function activityRow(provider: string) {
 function agentOptions(provider: string) {
   return page.getByRole("button", { name: `${provider} options`, exact: true });
 }
+
+const endpoint = {
+  id: "custom-9router",
+  name: "9router",
+  baseUrl: "http://127.0.0.1:20128/v1",
+  apiKey: "",
+  model: "faray",
+  models: [{ id: "faray" }],
+  enabled: true,
+  allowInsecureHttp: true,
+} satisfies CustomProvider;
 
 it.each([
   { name: "default", confirm: true, expanded: "false" },
@@ -127,6 +162,8 @@ it("shows installation and auth beside activity switches with visible setup guid
   for (const descriptor of PROVIDER_DESCRIPTORS) {
     // Grok is disabled in these props and lives in the recovery list instead.
     if (descriptor.kind === "grok") continue;
+    // Endpoints are listed one row per entry and keep their links without a disclosure.
+    if (descriptor.kind === "customEndpoint") continue;
     await agentOptions(descriptor.displayName).click();
   }
   expect(activityRow("OpenCode").textContent).toContain("not installed or not on PATH");
@@ -142,6 +179,8 @@ it("shows installation and auth beside activity switches with visible setup guid
     .element(page.getByRole("switch", { name: "Disable OpenCode", exact: true }))
     .toBeChecked();
   for (const descriptor of PROVIDER_DESCRIPTORS) {
+    // An endpoint has no CLI to install, so its entries carry its docs instead.
+    if (descriptor.kind === "customEndpoint") continue;
     const guide = page.getByRole("link", {
       name: `${descriptor.displayName} setup guide`,
       exact: true,
@@ -149,6 +188,73 @@ it("shows installation and auth beside activity switches with visible setup guid
     await expect.element(guide).toBeVisible();
     expect(guide.element().getAttribute("href")).toBe(descriptor.setupDocsHref);
   }
+});
+
+it("lists every custom endpoint as its own row with its own switch", async () => {
+  harness.customProviders = [
+    endpoint,
+    { ...endpoint, id: "custom-ollama", name: "Ollama", model: "" },
+  ];
+  harness.statuses = [
+    ...harness.statuses.filter((status) => status.provider !== "customEndpoint"),
+    {
+      provider: "customEndpoint",
+      instanceId: endpoint.id,
+      driver: "customEndpoint",
+      status: "ready",
+      available: true,
+      authStatus: "authenticated",
+      checkedAt: "2026-09-16T21:46:18.000Z",
+    },
+  ];
+
+  await render(<ProvidersSettingsPanel {...props} />);
+
+  // The driver has no group row: each entry names itself beside the agent runtimes.
+  expect(
+    page.getByRole("switch", { name: "Disable Custom endpoints", exact: true }).elements(),
+  ).toHaveLength(0);
+  expect(activityRow("9router").textContent).toContain("Connected");
+  expect(activityRow("Ollama").textContent).toContain("Checking setup");
+  const guide = page.getByRole("link", { name: "9router setup guide", exact: true });
+  await expect.element(guide).toBeVisible();
+  expect(guide.element().getAttribute("href")).toBe(
+    "https://fhra.com/docs/providers/custom-endpoints",
+  );
+
+  // One switch turns one endpoint off, leaving its sibling and the agents alone.
+  await page.getByRole("switch", { name: "Disable 9router", exact: true }).click();
+  await expect
+    .poll(() => harness.updateSettings.mock.calls.at(-1)?.[0])
+    .toEqual({
+      customProviders: [
+        { ...endpoint, enabled: false },
+        { ...endpoint, id: "custom-ollama", name: "Ollama", model: "", enabled: true },
+      ],
+    });
+});
+
+it("keeps a switched-off endpoint in the recovery list under its own name", async () => {
+  harness.customProviders = [{ ...endpoint, enabled: false }];
+
+  await render(<ProvidersSettingsPanel {...props} />);
+
+  // A switched-off entry leaves the Agents list and waits in the recovery list.
+  expect(
+    page.getByRole("switch", { name: "Disable 9router", exact: true }).elements(),
+  ).toHaveLength(0);
+  await page.getByRole("button", { name: /Disabled providers/u }).click();
+  // The entry also has the endpoint editor's own switch below the Agents list.
+  const enable = page.getByRole("switch", { name: "Enable 9router", exact: true }).first();
+  await expect.element(enable).toBeVisible();
+  expect(enable.element().closest('[data-slot="settings-row"]')?.textContent).toContain("Disabled");
+
+  await enable.click();
+  await expect
+    .poll(() => harness.updateSettings.mock.calls.at(-1)?.[0])
+    .toEqual({
+      customProviders: [{ ...endpoint, enabled: true }],
+    });
 });
 
 it("reports Claude as connected and visible when only a secondary account is ready", async () => {

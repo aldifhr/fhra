@@ -57,6 +57,7 @@ import {
   IconPaperclip,
   IconPlus,
   IconRefresh,
+  IconRoute,
   IconRotate2,
   IconSelector,
   IconStar,
@@ -229,6 +230,8 @@ export const DeviceRecordStopIcon: LucideIcon = centralIconWrapper("stop", "fill
 export const DeviceRotateIcon = adaptIcon(IconDeviceMobileRotated);
 export const DevicePowerIcon = adaptIcon(IconPower);
 export const DeviceDetachIcon = adaptIcon(IconPlugOff);
+// An endpoint is a route to someone else's models, so it gets a route glyph.
+export const RouteIcon = adaptIcon(IconRoute);
 export const McpIcon: LucideIcon = (props) => (
   <VscMcp className={props.className} style={props.style} />
 );

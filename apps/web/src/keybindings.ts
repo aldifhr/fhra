@@ -225,6 +225,11 @@ export const DEFAULT_SHORTCUT_FALLBACKS: ResolvedKeybindingsConfig = [
     whenAst: whenNotTerminalFocus,
   },
   {
+    command: "palette.commands",
+    shortcut: commandShortcut("p", { shiftKey: true }),
+    whenAst: whenNotTerminalFocus,
+  },
+  {
     command: "search.files",
     shortcut: commandShortcut("p"),
     whenAst: whenNotTerminalFocus,
@@ -280,7 +285,7 @@ export const DEFAULT_SHORTCUT_FALLBACKS: ResolvedKeybindingsConfig = [
     shortcut: commandShortcut("w"),
     whenAst: whenAnd(whenNotTerminalFocus, whenNot(whenIdentifier("terminalWorkspaceOpen"))),
   },
-  // Numbered space jumps target the switcher's visual tab order (mod+alt+1 = Void).
+  // Numbered space jumps target the switcher's visual tab order (mod+alt+1 = first Space).
   // Same guard as the creation chords: Cmd+Alt never reaches the PTY on macOS, while
   // Ctrl+Alt+digit doubles as AltGr input on Linux/Windows and must yield to terminals.
   ...SPACE_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({

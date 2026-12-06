@@ -4,8 +4,11 @@ import * as Path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  FHRA_LOADING_FULL_STOP,
-  FHRA_LOADING_WORDMARK_PATHS,
+  FHRA_WORDMARK_FONT_FAMILY,
+  FHRA_WORDMARK_FONT_SIZE_PX,
+  FHRA_WORDMARK_FONT_WEIGHT,
+  FHRA_WORDMARK_LETTER_SPACING_EM,
+  FHRA_WORDMARK_TEXT,
 } from "./components/FhraLoadingWordmark";
 
 const WEB_ROOT = Path.resolve(import.meta.dirname, "..");
@@ -50,11 +53,20 @@ describe("renderer bootstrap ordering", () => {
     expect(bootSplashIndex).toBeGreaterThan(appRootIndex);
   });
 
-  it("draws the app's own wordmark on the boot face", () => {
-    // The boot face is markup only, so its paths are a copy: a change to the wordmark has
-    // to land in both, or the loading face redraws itself once React takes over.
-    for (const path of [...FHRA_LOADING_WORDMARK_PATHS, FHRA_LOADING_FULL_STOP]) {
-      expect(INDEX_SOURCE).toContain(path);
-    }
+  it("paints the app's own wordmark on the boot face", () => {
+    // The boot face is markup only, so its lockup is a copy: a change to the wordmark has
+    // to land in both, or the loading face reflows once React takes over.
+    expect(INDEX_SOURCE).toContain(
+      `<span class="app-boot-splash__wordmark">${FHRA_WORDMARK_TEXT}</span>`,
+    );
+
+    const bootStyles = INDEX_SOURCE.slice(
+      INDEX_SOURCE.indexOf(".app-boot-splash__wordmark {"),
+      INDEX_SOURCE.indexOf("@keyframes app-boot-splash-ink"),
+    );
+    expect(bootStyles).toContain(`font-family: ${FHRA_WORDMARK_FONT_FAMILY};`);
+    expect(bootStyles).toContain(`font-size: ${FHRA_WORDMARK_FONT_SIZE_PX}px;`);
+    expect(bootStyles).toContain(`font-weight: ${FHRA_WORDMARK_FONT_WEIGHT};`);
+    expect(bootStyles).toContain(`letter-spacing: ${FHRA_WORDMARK_LETTER_SPACING_EM}em;`);
   });
 });

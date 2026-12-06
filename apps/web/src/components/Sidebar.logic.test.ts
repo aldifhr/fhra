@@ -113,7 +113,6 @@ describe("sidebar Space thread lists", () => {
     const projects = [
       makeProject({ id: ProjectId.makeUnsafe("project-a"), spaceId: spaceA }),
       makeProject({ id: ProjectId.makeUnsafe("project-b"), spaceId: spaceB }),
-      makeProject({ id: ProjectId.makeUnsafe("project-void"), spaceId: null }),
       makeProject({ id: ProjectId.makeUnsafe("chat"), kind: "chat" }),
     ];
     const projectById = new Map(projects.map((project) => [project.id, project]));
@@ -136,7 +135,6 @@ describe("sidebar Space thread lists", () => {
     for (const [spaceId, projectId] of [
       [spaceA, projects[0]!.id],
       [spaceB, projects[1]!.id],
-      [null, projects[2]!.id],
     ] as const) {
       const expected = [`thread-${projectId}`, "thread-chat"];
       const snoozed = buildActivityViewModel({
@@ -1293,7 +1291,7 @@ function makeProject(overrides: Partial<Project> = {}): Project {
       ...defaultModelSelection,
     },
     expanded: true,
-    spaceId: null,
+    spaceId: SpaceId.makeUnsafe("space-1"),
     createdAt: "2026-03-09T10:00:00.000Z",
     updatedAt: "2026-03-09T10:00:00.000Z",
     scripts: [],
@@ -1823,6 +1821,78 @@ describe("deriveSidebarProjectData", () => {
       allProjectThreadCount: 2,
       orderedProjectThreadIds: [unpinnedThread.id],
     });
+  });
+
+  it("renders a project's pinned rows above its unpinned list", () => {
+    const project = makeProject();
+    const pinnedThread = makeSidebarThreadSummary({ id: ThreadId.makeUnsafe("thread-pinned") });
+    const unpinnedThread = makeSidebarThreadSummary({
+      id: ThreadId.makeUnsafe("thread-unpinned"),
+      createdAt: "2026-03-09T10:05:00.000Z",
+      updatedAt: "2026-03-09T10:05:00.000Z",
+    });
+    const pinnedEntry = {
+      kind: "thread" as const,
+      rowId: pinnedThread.id,
+      thread: pinnedThread,
+    };
+
+    const data = deriveProjectData({
+      projects: [project],
+      sortedSidebarThreadsByProjectId: groupSidebarThreadsByProjectId([
+        pinnedThread,
+        unpinnedThread,
+      ]),
+      pinnedThreadIds: [pinnedThread.id],
+      pinnedEntriesByProjectId: new Map([[project.id, [pinnedEntry]]]),
+    }).get(project.id);
+
+    expect(data?.pinnedEntries).toEqual([pinnedEntry]);
+    expect(data?.orderedProjectThreadIds).toEqual([pinnedThread.id, unpinnedThread.id]);
+    expect(data?.visibleEntries.map((entry) => entry.rowId)).toEqual([unpinnedThread.id]);
+  });
+
+  it("does not assign another project's pinned rows", () => {
+    const project = makeProject({ id: ProjectId.makeUnsafe("project-a") });
+    const otherProject = makeProject({ id: ProjectId.makeUnsafe("project-b") });
+    const pinnedThread = makeSidebarThreadSummary({ id: ThreadId.makeUnsafe("thread-pinned") });
+
+    const data = deriveProjectData({
+      projects: [project, otherProject],
+      sortedSidebarThreadsByProjectId: new Map(),
+      pinnedThreadIds: [pinnedThread.id],
+      pinnedEntriesByProjectId: new Map([
+        [
+          otherProject.id,
+          [{ kind: "thread" as const, rowId: pinnedThread.id, thread: pinnedThread }],
+        ],
+      ]),
+    });
+
+    expect(data.get(project.id)?.pinnedEntries).toEqual([]);
+    expect(data.get(otherProject.id)?.pinnedEntries).toHaveLength(1);
+  });
+
+  it("shows a collapsed project's active pinned row exactly once", () => {
+    const project = makeProject({ expanded: false });
+    const pinnedThread = makeSidebarThreadSummary({ id: ThreadId.makeUnsafe("thread-pinned") });
+    const pinnedEntry = {
+      kind: "thread" as const,
+      rowId: pinnedThread.id,
+      thread: pinnedThread,
+    };
+
+    const data = deriveProjectData({
+      projects: [project],
+      sortedSidebarThreadsByProjectId: groupSidebarThreadsByProjectId([pinnedThread]),
+      pinnedThreadIds: [pinnedThread.id],
+      pinnedEntriesByProjectId: new Map([[project.id, [pinnedEntry]]]),
+      activeSidebarThreadId: pinnedThread.id,
+    }).get(project.id);
+
+    expect(data?.pinnedEntries).toEqual([pinnedEntry]);
+    expect(data?.activeEntryId).toBe(pinnedThread.id);
+    expect(data?.visibleEntries).toEqual([pinnedEntry]);
   });
 
   it("keeps the active thread visible when its project is collapsed", () => {

@@ -951,6 +951,9 @@ export function createWsNativeApi(): NativeApi {
       getShellSnapshot: () => executionRequest(ORCHESTRATION_WS_METHODS.getShellSnapshot),
       getThreadDetailSnapshot: (input) =>
         executionRequest(ORCHESTRATION_WS_METHODS.getThreadDetailSnapshot, input),
+      getThreadLiveness: (input) =>
+        executionRequest(ORCHESTRATION_WS_METHODS.getThreadLiveness, input),
+      getToolReport: (input) => executionRequest(ORCHESTRATION_WS_METHODS.getToolReport, input),
       searchThreads: (input) => executionRequest(ORCHESTRATION_WS_METHODS.searchThreads, input),
       dispatchCommand: (command) => {
         return executionRequest(ORCHESTRATION_WS_METHODS.dispatchCommand, {
@@ -1143,6 +1146,9 @@ export function createWsNativeApi(): NativeApi {
       },
       onEvent: projectAgentEventListeners.subscribe,
     },
+    projectMemory: {
+      list: (input) => executionRequest(WS_METHODS.projectMemoryList, input),
+    },
     automation: {
       list: (input) => executionRequest(WS_METHODS.automationList, input),
       getMemory: (input) => executionRequest(WS_METHODS.automationGetMemory, input),
@@ -1166,6 +1172,7 @@ export function createWsNativeApi(): NativeApi {
       create: (input) => executionRequest(WS_METHODS.canvasCreate, input),
       createFolder: (input) => executionRequest(WS_METHODS.canvasCreateFolder, input),
       update: (input) => executionRequest(WS_METHODS.canvasUpdate, input),
+      delete: (input) => executionRequest(WS_METHODS.canvasDelete, input),
       duplicate: (input) => executionRequest(WS_METHODS.canvasDuplicate, input),
       changePages: (input) => executionRequest(WS_METHODS.canvasChangePages, input),
       bindChat: (input) => executionRequest(WS_METHODS.canvasBindChat, input),

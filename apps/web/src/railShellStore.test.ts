@@ -38,7 +38,7 @@ describe("railShellStore", () => {
     expect(useRailShellStore.getState().spacesProjectId).toBeNull();
   });
 
-  it("reconciles the Skills route to its rail item", () => {
+  it("reconciles legacy Skills links to the Apps item", () => {
     const { reconcile } = useRailShellStore.getState();
     reconcile({
       pathname: "/skills",
@@ -46,7 +46,7 @@ describe("railShellStore", () => {
       projectIds: new Set([PROJECT_A]),
       workspaceMode: false,
     });
-    expect(useRailShellStore.getState().activeItem).toBe("skills");
+    expect(useRailShellStore.getState().activeItem).toBe("apps");
   });
 
   it("reconcile keeps a clicked panel item until the pathname changes", () => {
@@ -82,7 +82,7 @@ describe("railShellStore", () => {
     });
     const state = useRailShellStore.getState();
     expect(state.activeItem).toBe("spaces");
-    expect(state.activeSurface).toBe("skills");
+    expect(state.activeSurface).toBe("apps");
     reconcile({
       pathname: "/",
       onStudioSurface: false,

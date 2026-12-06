@@ -7,6 +7,7 @@
 import {
   DndContext,
   DragOverlay,
+  KeyboardSensor,
   PointerSensor,
   closestCorners,
   pointerWithin,
@@ -16,6 +17,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import {
@@ -100,6 +102,9 @@ export function KanbanProjectBoardView({
   const providerStatuses = useProviderStatusesForLocalConfig();
   const refreshProviderStatuses = useRefreshProviderStatusesNow();
   const setDraftOrder = useKanbanUiStore((state) => state.setDraftOrder);
+  // One polite live region for the board: a sighted user sees a card move, so a
+  // keyboard or screen-reader user hears which card moved and where it went.
+  const [announcement, setAnnouncement] = useState("");
   // Reorder against the full persisted order so hidden (filtered-out) cards
   // keep their slots instead of being dropped from the stored order.
   const storedDraftOrder = useKanbanUiStore(
@@ -118,6 +123,10 @@ export function KanbanProjectBoardView({
     );
     if (nextOrder) {
       setDraftOrder(board.projectId, nextOrder);
+      const moved = board.draft.find((card) => card.cardId === activeId);
+      if (moved) {
+        setAnnouncement(t("workspace:kanban_draftReordered", { value0: moved.title }));
+      }
     }
   };
   const hasRevealedReviewFold = useKanbanUiStore((state) => state.hasRevealedReviewFold);
@@ -131,6 +140,11 @@ export function KanbanProjectBoardView({
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
+    }),
+    // Space picks a card up, the arrow keys move it, Space drops it: the board is
+    // usable without a pointer, not only through the card's context menu.
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
   const handleOpenCard = (card: KanbanCard) => {
@@ -194,6 +208,7 @@ export function KanbanProjectBoardView({
         });
         return;
       }
+      setAnnouncement(t("workspace:kanban_draftSent", { value0: card.title }));
       toastManager.add({
         type: "success",
         title: t("workspace:toast_draftSent"),
@@ -405,6 +420,9 @@ export function KanbanProjectBoardView({
           <KanbanCardView card={activeCard} isOverlay prByThreadId={prByThreadId} {...nowMsProps} />
         ) : null}
       </DragOverlay>
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement}
+      </div>
     </DndContext>
   );
 }

@@ -130,7 +130,7 @@ export function BetaWelcomeDialog() {
     <AnnouncementSheet
       open={open && !storage.acknowledged}
       waitForOnboarding={false}
-      hero={<img src="/app-icons/beta.png" alt="" className="size-16 rounded-2xl" />}
+      hero={<img src="/app-icons/beta.png" alt="" className="size-16 rounded-lg" />}
       title={t("common:welcomeToFhraBeta")}
       description={t("common:newFeaturesLandHereFirstBeforeTheyReachFhra")}
       details={

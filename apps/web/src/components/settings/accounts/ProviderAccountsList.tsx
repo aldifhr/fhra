@@ -6,6 +6,7 @@
 
 import {
   PROVIDER_DISPLAY_NAMES,
+  type CustomProvider,
   type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
   type ProviderInstanceId,
@@ -106,6 +107,8 @@ export function ProviderAccountsList(props: {
   /** Usage snapshots by account, fetched once for the whole Accounts page. */
   usageByInstance: ReadonlyMap<string, ServerProviderUsageSnapshot>;
   settings: AppSettings;
+  /** Settings → Providers → Custom providers, whose endpoints are accounts here too. */
+  customProviders: ReadonlyArray<CustomProvider>;
   updateSettings: (patch: Partial<AppSettings>) => void;
   updateSettingsAndWait: (patch: Partial<AppSettings>) => Promise<void>;
   /** Opens an account's detail view. */
@@ -115,7 +118,7 @@ export function ProviderAccountsList(props: {
 
   const provider = props.provider;
   const providerLabel = PROVIDER_DISPLAY_NAMES[provider];
-  const allAccounts = getProviderInstanceOptions(props.settings);
+  const allAccounts = getProviderInstanceOptions(props.settings, props.customProviders);
   // Default first, then the provider's other accounts by name.
   const accounts = allAccounts.filter((account) => account.provider === provider);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
@@ -258,13 +261,17 @@ export function ProviderAccountsList(props: {
                   {t("chat:providerModelPicker_signIn")}
                 </Button>
               ) : null}
-              <Switch
-                checked={account.enabled}
-                onCheckedChange={(enabled) =>
-                  updateInstance(account.instanceId, { enabled: Boolean(enabled) })
-                }
-                aria-label={t("workspace:enable", { value0: account.label })}
-              />
+              {/* An endpoint is enabled in Settings → Providers → Custom providers,
+                  where its connection lives, not through an app-settings instance. */}
+              {isCustomEndpoint ? null : (
+                <Switch
+                  checked={account.enabled}
+                  onCheckedChange={(enabled) =>
+                    updateInstance(account.instanceId, { enabled: Boolean(enabled) })
+                  }
+                  aria-label={t("workspace:enable", { value0: account.label })}
+                />
+              )}
               <IconButton
                 label={t("settings:accounts_openAccount", { value0: account.label })}
                 onClick={() => props.onOpenAccount(instanceId)}
@@ -279,35 +286,45 @@ export function ProviderAccountsList(props: {
   };
 
   const disabledProviders = new Set(props.settings.disabledProviders);
+  // An endpoint is added in Settings → Providers → Custom providers, so this list
+  // offers no "add account" or directory import for it.
+  const isCustomEndpoint = provider === "customEndpoint";
   return (
     <SettingsSectionShell
       id={providerAccountsSectionId(provider)}
       title={providerLabel}
       translateTitle={false}
       action={
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            onClick={importInstance}
-            disabled={typeof window === "undefined" || !window.desktopBridge}
-            title={
-              typeof window === "undefined" || !window.desktopBridge
-                ? t("settings:directoryImportIsAvailableInTheFhraDesktopApp")
-                : t("settings:useAnExistingDirectoryAsANewAccountWithout", {
-                    value0: providerLabel,
-                  })
-            }
-          >
-            <FolderOpenIcon className="size-3.5" />
-            {t("settings:importDirectory")}
-          </Button>
-          <Button type="button" size="xs" variant="outline" onClick={() => setAddDialogOpen(true)}>
-            <PlusIcon className="size-3.5" />
-            {t("settings:addAccount")}
-          </Button>
-        </div>
+        isCustomEndpoint ? null : (
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              onClick={importInstance}
+              disabled={typeof window === "undefined" || !window.desktopBridge}
+              title={
+                typeof window === "undefined" || !window.desktopBridge
+                  ? t("settings:directoryImportIsAvailableInTheFhraDesktopApp")
+                  : t("settings:useAnExistingDirectoryAsANewAccountWithout", {
+                      value0: providerLabel,
+                    })
+              }
+            >
+              <FolderOpenIcon className="size-3.5" />
+              {t("settings:importDirectory")}
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => setAddDialogOpen(true)}
+            >
+              <PlusIcon className="size-3.5" />
+              {t("settings:addAccount")}
+            </Button>
+          </div>
+        )
       }
     >
       <div

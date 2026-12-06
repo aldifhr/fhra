@@ -64,16 +64,13 @@ const EFFORT_CYCLE_DEFINITION: ShortcutDefinition = {
   description: "Cycle the model's available effort levels and briefly show the selected level.",
 };
 
-// Space jumps address the switcher's visual tab order, so slot 1 is always Void.
+// Space jumps address the switcher's visual tab order, so slot 1 is the first Space.
 const SPACE_JUMP_DEFINITIONS: readonly ShortcutDefinition[] = Array.from(
   { length: 9 },
   (_, index) => ({
     command: `space.jump.${index + 1}` as KeybindingCommand,
-    label: index === 0 ? "Jump to Void" : `Jump to space ${index + 1}`,
-    description:
-      index === 0
-        ? "Switch straight to the Void tab of the space switcher."
-        : "Switch straight to this tab of the space switcher.",
+    label: `Jump to space ${index + 1}`,
+    description: "Switch straight to this tab of the space switcher.",
   }),
 );
 
@@ -97,6 +94,11 @@ const AVAILABLE_NOW_DEFINITIONS: readonly ShortcutDefinition[] = [
     command: "sidebar.search",
     label: "Search projects and threads",
     description: "Open the sidebar search palette from anywhere in the app.",
+  },
+  {
+    command: "palette.commands",
+    label: "Command palette",
+    description: "Run a command or jump to a surface, note, or board from anywhere in the app.",
   },
   {
     command: "sidebar.activity",
@@ -264,8 +266,9 @@ const AVAILABLE_NOW_DEFINITIONS: readonly ShortcutDefinition[] = [
   },
   {
     command: "thread.archive",
-    label: "Archive thread",
-    description: "Archive the active chat, with the same confirmation and undo as the thread menu.",
+    label: "Archive",
+    description:
+      "Archive the active chat or thread, with the same confirmation and undo as its menu.",
   },
   {
     command: "thread.snooze",
@@ -496,7 +499,7 @@ export function listShortcutEditorDefinitions(): ShortcutEditorDefinition[] {
     {
       id: "space.jump",
       label: "Jump to space 1–9",
-      description: "Switch straight to a tab of the space switcher. 1 is always Void.",
+      description: "Switch straight to a tab of the space switcher.",
       commands: SPACE_JUMP_KEYBINDING_COMMANDS,
       members: singleCommandEditorDefinitions(SPACE_JUMP_DEFINITIONS),
     },

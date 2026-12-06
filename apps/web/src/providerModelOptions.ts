@@ -23,6 +23,7 @@ import {
   type GrokModelOptions,
   type GrokModelSelection,
   type ModelSelection,
+  type CustomEndpointModelOptions,
   type OmpModelOptions,
   type OmpModelSelection,
   type OpenCodeModelOptions,
@@ -621,6 +622,13 @@ export function buildModelSelection(
     case "omp":
       return attachModelSelectionMetadata(
         options ? { provider, model, options: options as OmpModelOptions } : { provider, model },
+        metadata,
+      );
+    case "customEndpoint":
+      return attachModelSelectionMetadata(
+        options
+          ? { provider, model, options: options as CustomEndpointModelOptions }
+          : { provider, model },
         metadata,
       );
   }

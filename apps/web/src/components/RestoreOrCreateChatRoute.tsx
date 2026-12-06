@@ -23,6 +23,7 @@ import {
   waitForEmptyRouteRestoreFallbackDelay,
 } from "../chatRouteRecovery";
 import type { StartContainerChatResult } from "../lib/startContainerChat";
+import { threadRouteTarget } from "../lib/threadRoutes";
 import { readNativeApi } from "../nativeApi";
 import { useSplitViewStore } from "../splitViewStore";
 import { EMPTY_THREAD_IDS, useStore } from "../store";
@@ -105,9 +106,9 @@ export function RestoreOrCreateChatRoute({
         availableSplitViewIds: new Set(splitViewIds),
       });
       if (restorableRoute) {
+        const restorableThreadId = ThreadId.makeUnsafe(restorableRoute.threadId);
         void navigate({
-          to: "/$threadId",
-          params: { threadId: ThreadId.makeUnsafe(restorableRoute.threadId) },
+          ...threadRouteTarget(restorableThreadId),
           replace: true,
           search: () => ({
             splitViewId: restorableRoute.splitViewId,
@@ -152,9 +153,9 @@ export function RestoreOrCreateChatRoute({
         if (cancelled) {
           return;
         }
+        const restorableThreadId = ThreadId.makeUnsafe(restorableRoute.threadId);
         await navigate({
-          to: "/$threadId",
-          params: { threadId: ThreadId.makeUnsafe(restorableRoute.threadId) },
+          ...threadRouteTarget(restorableThreadId),
           replace: true,
           search: () => ({
             splitViewId: restorableRoute.splitViewId,

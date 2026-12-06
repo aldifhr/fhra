@@ -1,5 +1,6 @@
 import {
   ProjectId,
+  SpaceId,
   type GitHubProjectProvisionInput,
   type GitHubProjectProvisionProgressEvent,
   type NativeApi,
@@ -32,6 +33,7 @@ function snapshot(projectId?: ProjectId): OrchestrationShellSnapshot {
             scripts: [],
             createdAt: now,
             updatedAt: now,
+            spaceId: SpaceId.makeUnsafe("space-test"),
           },
         ]
       : [],

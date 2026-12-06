@@ -764,7 +764,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
 
   return (
     <CommandDialog open={props.open} onOpenChange={props.onOpenChange}>
-      <CommandDialogPopup className="max-w-lg rounded-3xl border-transparent before:rounded-[calc(var(--radius-3xl)-1px)] before:shadow-none dark:before:shadow-none">
+      <CommandDialogPopup className="max-w-lg rounded-lg border-transparent before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-none dark:before:shadow-none">
         {props.mode === "import" && !importOtherAgents ? (
           <ImportChatPanel
             onBack={() => props.onModeChange("search")}

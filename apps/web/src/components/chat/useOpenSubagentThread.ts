@@ -51,8 +51,8 @@ export function useOpenSubagentThread(input: {
       const showInSplit = (splitViewId: string, replace: boolean) =>
         startTransition(() => {
           void navigate({
-            to: "/$threadId",
-            params: { threadId: plan.threadId },
+            to: "/chat/$chatId",
+            params: { chatId: plan.threadId },
             replace,
             search: (previous) => ({ ...stripDiffSearchParams(previous), splitViewId }),
           });
@@ -65,8 +65,8 @@ export function useOpenSubagentThread(input: {
             return plan.kind;
           }
           void navigate({
-            to: "/$threadId",
-            params: { threadId: plan.threadId },
+            to: "/chat/$chatId",
+            params: { chatId: plan.threadId },
             search: (previous) => stripDiffSearchParams(previous),
           });
           return plan.kind;

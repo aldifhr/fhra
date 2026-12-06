@@ -427,6 +427,11 @@ export function PluginLibrary(props?: {
       plugins: supportsPluginDiscovery(ompCapabilitiesQuery.data),
       skills: supportsSkillDiscovery(ompCapabilitiesQuery.data),
     },
+    customEndpoint: {
+      // An endpoint is a model source, not a CLI: it has no plugin or skill homes.
+      plugins: false,
+      skills: false,
+    },
   };
 
   // Auto-fallback: when the current tab/provider combo is unsupported, render

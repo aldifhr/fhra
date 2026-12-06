@@ -16,7 +16,7 @@ export function usePreloadRouteChunks() {
       try {
         // Preload the code without a speculative route match. Navigation can
         // evict a component-only match while its chunk is still loading.
-        await router.loadRouteChunk(router.routesById["/_chat/$threadId"]);
+        await router.loadRouteChunk(router.routesById["/_chat/chat/$chatId"]);
       } catch {
         // Warming is best-effort; navigation loads the route on demand.
       }

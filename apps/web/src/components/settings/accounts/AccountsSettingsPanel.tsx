@@ -20,13 +20,17 @@ import { useTranslation } from "~/i18n";
 import { ChevronLeftIcon } from "~/lib/icons";
 import { isProviderListedOnAccounts, isProviderOnAccountsPage } from "~/lib/providerAccountSummary";
 import { providerStatusesByInstance } from "~/lib/providerAvailability";
-import { serverAllProviderUsageQueryOptions } from "~/lib/serverReactQuery";
+import {
+  serverAllProviderUsageQueryOptions,
+  serverSettingsQueryOptions,
+} from "~/lib/serverReactQuery";
 
 import { Button } from "../../ui/button";
 import { ProviderUsageCard } from "../ProviderUsageSettingsPanel";
 import { PROVIDER_INSTALL_SETTINGS } from "../providers/providerInstallSettings";
 import { SettingsEmptyState } from "../SettingsPanelPrimitives";
 import { ProviderAccountEditor } from "./ProviderAccountEditor";
+import { CustomProvidersSettingsPanel } from "../providers/CustomProvidersSettingsPanel";
 import { ProviderAccountsList } from "./ProviderAccountsList";
 
 export type AccountsSettingsPanelProps = AppSettingsBinding & {
@@ -51,6 +55,9 @@ export function AccountsSettingsPanel({
   const statusByInstance = useMemo(() => providerStatusesByInstance(statuses), [statuses]);
   // One usage fetch for the whole page; nothing is fetched while the page is closed.
   const usageQuery = useQuery(serverAllProviderUsageQueryOptions({ enabled: active }));
+  // A custom endpoint is an account of its own, so the page lists it beside the CLI
+  // runtimes; its instance lives in server settings, not the browser's settings.
+  const customProviders = useQuery(serverSettingsQueryOptions()).data?.customProviders;
   const usageByInstance = useMemo(
     () =>
       new Map<string, ServerProviderUsageSnapshot>(
@@ -69,7 +76,7 @@ export function AccountsSettingsPanel({
   );
 
   if (accountId !== null) {
-    const account = getProviderInstanceOptions(settings).find(
+    const account = getProviderInstanceOptions(settings, customProviders ?? []).find(
       (option) => String(option.instanceId) === accountId,
     );
     const config = account
@@ -97,7 +104,11 @@ export function AccountsSettingsPanel({
             }
           />
         ) : null}
-        {account && config ? (
+        {account && account.provider === "customEndpoint" ? (
+          // An endpoint is edited in Settings → Providers → Custom providers, so its
+          // account opens the same panel instead of a CLI account editor.
+          <CustomProvidersSettingsPanel />
+        ) : account && config ? (
           <ProviderAccountEditor
             accountId={accountId}
             config={config}
@@ -119,7 +130,7 @@ export function AccountsSettingsPanel({
     return <SettingsEmptyState>{t("settings:accounts_noProviders")}</SettingsEmptyState>;
   }
 
-  const accounts = getProviderInstanceOptions(settings);
+  const accounts = getProviderInstanceOptions(settings, customProviders ?? []);
   const isListed = (provider: (typeof enabledConfigs)[number]["provider"]) =>
     isProviderListedOnAccounts(provider, statusByInstance, accounts);
   const listedConfigs = enabledConfigs.filter((config) => isListed(config.provider));
@@ -134,6 +145,7 @@ export function AccountsSettingsPanel({
           providerStatusByInstance={statusByInstance}
           usageByInstance={usageByInstance}
           settings={settings}
+          customProviders={customProviders ?? []}
           updateSettings={updateSettings}
           updateSettingsAndWait={updateSettingsAndWait}
           onOpenAccount={onOpenAccount}

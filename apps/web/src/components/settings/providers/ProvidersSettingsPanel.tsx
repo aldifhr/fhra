@@ -1,12 +1,14 @@
 // FILE: ProvidersSettingsPanel.tsx
 // Purpose: Settings → Providers. The drag-sortable Agents list with enablement, picker
-//          visibility, provider-wide CLI options, and updates; process priority; and
-//          provider update checks. Accounts live on the Accounts page.
+//          visibility, provider-wide CLI options, and updates, plus one row per custom
+//          endpoint; process priority and provider update checks follow. Accounts live
+//          on the Accounts page.
 // Layer: Settings panel
 // Exports: ProvidersSettingsPanel, ProvidersSettingsPanelProps
 
 import {
   PROVIDER_DISPLAY_NAMES,
+  type CustomProvider,
   type ProviderInstanceId,
   type ProviderKind,
   type ServerProviderStatus,
@@ -22,7 +24,7 @@ import {
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   getProviderInstanceOptions,
@@ -73,7 +75,9 @@ import {
   SettingsSectionShell,
 } from "../SettingsPanelPrimitives";
 import { ProviderAgentRow } from "./ProviderAgentRow";
+import { CustomEndpointAgentRow } from "./CustomEndpointAgentRow";
 import { CustomProvidersSettingsPanel } from "./CustomProvidersSettingsPanel";
+import { useSaveCustomProviders } from "./customProviderSettings";
 import { ProviderSetupGuideButton } from "./ProviderDocsLinks";
 import {
   createClosedProviderInstallDisclosureState,
@@ -90,6 +94,9 @@ import {
   providerUpdateFailureMessage,
   providerUpdateStatusLabel,
 } from "./providerUpdateLabels";
+
+// One reference while the server settings load, so a row's callbacks keep their identity.
+const NO_CUSTOM_PROVIDERS: ReadonlyArray<CustomProvider> = [];
 
 function setProviderListMembership(
   current: ReadonlyArray<ProviderKind>,
@@ -141,6 +148,7 @@ export function ProvidersSettingsPanel({
   const providerEnablementMutationInFlightRef = useRef(false);
   const [providerEnablementMutationPending, setProviderEnablementMutationPending] = useState(false);
   const [disabledProvidersOpen, setDisabledProvidersOpen] = useState(false);
+  const { saveCustomProviders, saving: savingCustomProviders } = useSaveCustomProviders();
   const hiddenProviderSet = useMemo(
     () => new Set<ProviderKind>(settings.hiddenProviders),
     [settings.hiddenProviders],
@@ -165,6 +173,28 @@ export function ProvidersSettingsPanel({
     () => new Map(PROVIDER_INSTALL_SETTINGS.map((config) => [config.provider, config])),
     [],
   );
+  // Settings → Providers → Custom providers lists one row per endpoint, so the
+  // endpoint driver has no row of its own to hide those names behind.
+  const customProviders = serverSettingsQuery.data?.customProviders ?? NO_CUSTOM_PROVIDERS;
+  const customEndpointConfigDocsHref =
+    providerInstallSettingsByProvider.get("customEndpoint")?.docs[0]?.href ?? "";
+  const customEndpointsDisabled = disabledProviderSet.has("customEndpoint");
+  const enabledCustomEndpoints = customEndpointsDisabled
+    ? []
+    : customProviders.filter((endpoint) => endpoint.enabled);
+  const disabledCustomEndpoints = customEndpointsDisabled
+    ? customProviders
+    : customProviders.filter((endpoint) => !endpoint.enabled);
+  const customEndpointStatus = useMemo(
+    () =>
+      (endpoint: CustomProvider): ServerProviderStatus | undefined =>
+        localProviderStatuses.find(
+          (status) =>
+            (status.driver ?? status.provider) === "customEndpoint" &&
+            providerStatusInstanceKey(status) === endpoint.id,
+        ),
+    [localProviderStatuses],
+  );
   const providerVisibilitySensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
@@ -174,6 +204,15 @@ export function ProvidersSettingsPanel({
   const disabledProviderOptions = orderedProviderVisibilityOptions.filter((option) =>
     disabledProviderSet.has(option.provider),
   );
+  // The endpoint driver has no row of its own: its entries carry the switches.
+  const disabledProviderKinds = disabledProviderOptions.filter(
+    (option) => option.provider !== "customEndpoint",
+  );
+  const disabledAgentCount = disabledProviderKinds.length + disabledCustomEndpoints.length;
+  const enabledProviderKinds = enabledProviderOptions.filter(
+    (option) => option.provider !== "customEndpoint",
+  );
+  const enabledAgentCount = enabledProviderKinds.length + enabledCustomEndpoints.length;
   const isProviderOrderDirty = !sameProviderOrder(settings.providerOrder, defaults.providerOrder);
   const providerStatusByProvider = useMemo(
     () =>
@@ -187,7 +226,9 @@ export function ProvidersSettingsPanel({
       ),
     [localProviderStatuses],
   );
-  const configuredInstances = getProviderInstanceOptions(settings);
+  // Endpoints are instances too: without them here the row never finds a status
+  // for the endpoint and reads "Checking setup" forever.
+  const configuredInstances = getProviderInstanceOptions(settings, customProviders);
   const providerSetupStatusByProvider = new Map(
     enabledProviderOptions.map(
       ({ provider }) =>
@@ -254,6 +295,28 @@ export function ProvidersSettingsPanel({
       });
     },
     [updateSettingsAndWait],
+  );
+
+  const setCustomEndpointEnabled = useCallback(
+    async (endpoint: CustomProvider, enabled: boolean) => {
+      // The Agents list used to switch the whole endpoint driver at once: enabling an
+      // entry now releases that switch, so the entries that were on come back with it.
+      if (enabled && customEndpointsDisabled) {
+        await updateProviderEnablement(
+          setProviderListMembership(settings.disabledProviders, "customEndpoint", false),
+        );
+      }
+      await saveCustomProviders(
+        customProviders.map((entry) => (entry.id === endpoint.id ? { ...entry, enabled } : entry)),
+      );
+    },
+    [
+      customEndpointsDisabled,
+      customProviders,
+      saveCustomProviders,
+      settings.disabledProviders,
+      updateProviderEnablement,
+    ],
   );
 
   useSettingsRestoreSignal(resetEpoch, () => {
@@ -394,6 +457,35 @@ export function ProvidersSettingsPanel({
     />
   );
 
+  const renderDisabledCustomEndpointRow = (endpoint: CustomProvider) => {
+    const title = endpoint.name.trim() || endpoint.id;
+    return (
+      <SettingsListRow
+        key={endpoint.id}
+        leading={<ProviderIcon provider="customEndpoint" className="size-4 shrink-0" />}
+        title={title}
+        description={providerSetupStatusLabel(
+          { status: undefined, reconciled: providerStatusesReconciled, disabled: true },
+          t,
+        )}
+        actions={
+          <>
+            <ProviderSetupGuideButton title={title} href={customEndpointConfigDocsHref} size="xs" />
+            <Switch
+              checked={false}
+              disabled={!serverSettingsQuery.data || savingCustomProviders}
+              onCheckedChange={(checked) => {
+                if (!checked) return;
+                void setCustomEndpointEnabled(endpoint, true);
+              }}
+              aria-label={t("settings:enableProvider", { provider: title })}
+            />
+          </>
+        }
+      />
+    );
+  };
+
   const resetAgentsList = () => {
     updateSettings({
       hiddenProviders: defaults.hiddenProviders,
@@ -432,7 +524,7 @@ export function ProvidersSettingsPanel({
           }
         >
           <SettingsCard>
-            {enabledProviderOptions.length > 0 ? (
+            {enabledAgentCount > 0 ? (
               <DndContext
                 sensors={providerVisibilitySensors}
                 collisionDetection={closestCenter}
@@ -443,51 +535,69 @@ export function ProvidersSettingsPanel({
                   items={enabledProviderOptions.map((option) => option.provider)}
                   strategy={verticalListSortingStrategy}
                 >
-                  {enabledProviderOptions.map((option) => (
-                    <ProviderAgentRow
-                      key={option.provider}
-                      option={option}
-                      config={providerInstallSettingsByProvider.get(option.provider)}
-                      open={openInstallProviders[option.provider] ?? false}
-                      settings={settings}
-                      hiddenProviderSet={hiddenProviderSet}
-                      serverSettings={providerUpdateServerSettings}
-                      setupStatus={providerSetupStatusByProvider.get(option.provider)}
-                      providerStatus={providerStatusByProvider.get(option.provider)}
-                      statusReconciled={providerStatusesReconciled}
-                      enablementDisabled={
-                        !serverSettingsQuery.data || providerEnablementMutationPending
-                      }
-                      updatingProviders={updatingProviders}
-                      onOpenChange={(open) =>
-                        setOpenInstallProviders((existing) => ({
-                          ...existing,
-                          [option.provider]: open,
-                        }))
-                      }
-                      onDisable={() =>
-                        void updateProviderEnablement(
-                          setProviderListMembership(
-                            settings.disabledProviders,
-                            option.provider,
-                            true,
-                          ),
-                        )
-                      }
-                      onHiddenChange={(hidden) =>
-                        updateSettings({
-                          hiddenProviders: setProviderListMembership(
-                            settings.hiddenProviders,
-                            option.provider,
-                            hidden,
-                          ),
-                        })
-                      }
-                      onUpdate={(provider) => void runProviderUpdate(provider)}
-                      onManageAccounts={onManageAccounts}
-                      updateSettings={updateSettings}
-                    />
-                  ))}
+                  {enabledProviderOptions.map((option) =>
+                    option.provider === "customEndpoint" ? (
+                      <Fragment key={option.provider}>
+                        {enabledCustomEndpoints.map((endpoint) => (
+                          <CustomEndpointAgentRow
+                            key={endpoint.id}
+                            endpoint={endpoint}
+                            status={customEndpointStatus(endpoint)}
+                            statusReconciled={providerStatusesReconciled}
+                            enablementDisabled={!serverSettingsQuery.data || savingCustomProviders}
+                            configDocsHref={customEndpointConfigDocsHref}
+                            onEnabledChange={(enabled) =>
+                              void setCustomEndpointEnabled(endpoint, enabled)
+                            }
+                          />
+                        ))}
+                      </Fragment>
+                    ) : (
+                      <ProviderAgentRow
+                        key={option.provider}
+                        option={option}
+                        config={providerInstallSettingsByProvider.get(option.provider)}
+                        open={openInstallProviders[option.provider] ?? false}
+                        settings={settings}
+                        hiddenProviderSet={hiddenProviderSet}
+                        serverSettings={providerUpdateServerSettings}
+                        setupStatus={providerSetupStatusByProvider.get(option.provider)}
+                        providerStatus={providerStatusByProvider.get(option.provider)}
+                        statusReconciled={providerStatusesReconciled}
+                        enablementDisabled={
+                          !serverSettingsQuery.data || providerEnablementMutationPending
+                        }
+                        updatingProviders={updatingProviders}
+                        onOpenChange={(open) =>
+                          setOpenInstallProviders((existing) => ({
+                            ...existing,
+                            [option.provider]: open,
+                          }))
+                        }
+                        onDisable={() =>
+                          void updateProviderEnablement(
+                            setProviderListMembership(
+                              settings.disabledProviders,
+                              option.provider,
+                              true,
+                            ),
+                          )
+                        }
+                        onHiddenChange={(hidden) =>
+                          updateSettings({
+                            hiddenProviders: setProviderListMembership(
+                              settings.hiddenProviders,
+                              option.provider,
+                              hidden,
+                            ),
+                          })
+                        }
+                        onUpdate={(provider) => void runProviderUpdate(provider)}
+                        onManageAccounts={onManageAccounts}
+                        updateSettings={updateSettings}
+                      />
+                    ),
+                  )}
                 </SortableContext>
               </DndContext>
             ) : (
@@ -496,24 +606,28 @@ export function ProvidersSettingsPanel({
               </p>
             )}
           </SettingsCard>
-          {disabledProviderOptions.length > 0 ? (
+          {disabledProviderOptions.length > 0 || disabledCustomEndpoints.length > 0 ? (
             <Collapsible open={disabledProvidersOpen} onOpenChange={setDisabledProvidersOpen}>
               <CollapsibleTrigger className="flex w-full items-center gap-2 px-2 py-2 text-left text-ui text-muted-foreground">
                 <DisclosureChevron open={disabledProvidersOpen} className="size-4 shrink-0" />
                 <span>
                   {t("settings:disabledProviders")}
-                  {disabledProviderOptions.length})
+                  {disabledAgentCount})
                 </span>
               </CollapsibleTrigger>
               <CollapsiblePanel>
                 <SettingsCard>
-                  {disabledProviderOptions.map(renderDisabledProviderRow)}
+                  {disabledProviderKinds.map(renderDisabledProviderRow)}
+                  {disabledCustomEndpoints.map(renderDisabledCustomEndpointRow)}
                 </SettingsCard>
               </CollapsiblePanel>
             </Collapsible>
           ) : null}
         </SettingsSectionShell>
       </div>
+      {/* Custom endpoints sit beside the provider runtimes they extend, above the
+          preferences that tune those runtimes rather than below them. */}
+      <CustomProvidersSettingsPanel />
 
       <SettingsSection title="settings:performance">
         <SettingsRow
@@ -626,8 +740,6 @@ export function ProvidersSettingsPanel({
           </SettingsRow>
         </SettingsSection>
       </div>
-      {/* Custom OpenAI-compatible endpoints sit beside the provider-native runtimes. */}
-      <CustomProvidersSettingsPanel />
     </div>
   );
 }

@@ -17,6 +17,7 @@ import {
   type ProjectId,
   type PullRequestActor,
   type PullRequestDetail,
+  SpaceId,
 } from "@fhra/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useLayoutEffect, useState } from "react";
@@ -53,6 +54,7 @@ function project(id: ProjectId, name: string): Project {
     cwd: `/work/${name.toLowerCase()}`,
     defaultModelSelection: null,
     expanded: false,
+    spaceId: SpaceId.makeUnsafe("space-test"),
     scripts: [],
   } as Project;
 }

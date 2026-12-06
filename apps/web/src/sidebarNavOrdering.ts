@@ -17,6 +17,15 @@ export const SIDEBAR_NAV_ITEM_IDS = [
 export type SidebarNavItemId = (typeof SIDEBAR_NAV_ITEM_IDS)[number];
 
 /**
+ * The panel's primary slot offers "New thread" only while the panel is scoped to a
+ * project: threads belong to projects, and Home starts chats from its Chats section and
+ * the header tab strip.
+ */
+export function panelPrimaryNavItems(activeProjectId: string | null): readonly SidebarNavItemId[] {
+  return activeProjectId === null ? [] : ["newThread"];
+}
+
+/**
  * Kanban and Tasks share one slot in the nav and rail (see tasksSurface.ts for which one
  * shows). Both ids stay valid in persisted settings so neither app loses its layout: the enabled surface takes the position
  * of whichever of the two comes first in the stored order, and the other is left out.

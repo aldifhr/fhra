@@ -145,7 +145,7 @@ export default function KanbanView({ projectId }: { projectId: string | null }) 
   }, [navigate, projectBoard, projectId, threadsHydrated]);
 
   const handleOpenCard = (card: KanbanCard) => {
-    void navigate({ to: "/$threadId", params: { threadId: card.threadId } });
+    void navigate({ to: "/chat/$chatId", params: { chatId: card.threadId } });
   };
 
   const { onCardContextMenu, renameDialog } = useKanbanCardContextMenu();

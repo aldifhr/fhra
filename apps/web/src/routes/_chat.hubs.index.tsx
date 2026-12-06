@@ -1,181 +1,33 @@
 // FILE: _chat.hubs.index.tsx
-// Purpose: Landing for the Hubs surface — restore the last hub chat or its draft, falling
-//          back to a fresh hub chat in the active/first hub. Reuses the shared
-//          restore/create route surface so Hubs gets the same empty-bootstrap-snapshot
-//          recovery machinery as the home route (a hard refresh or deep link can otherwise land
-//          on a briefly-empty snapshot and create a duplicate hub thread). With no hubs at
-//          all the Hubs empty state renders — hubs are explicit, never auto-created.
+// Purpose: The Hubs route — the surface's own page: one row per hub, each opening that
+//          hub's coordinator chat, plus a New hub action. Hubs are explicit, never
+//          auto-created. Legacy /groups and /studio links redirect here.
 // Layer: Routing
-// Depends on: hub project lookup, the shared restore/create route surface, and the hub
-//             new-chat hook.
+// Depends on: hub project lookup, the hub new-chat hook, the shared route chrome, and the
+//             per-hub summaries that say whether a hub is set up yet.
 
+import type { ProjectId } from "@fhra/contracts";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useAppSettings } from "../appSettings";
 import { GROUPS_ON } from "../betaFeatures";
-import {
-  RestoreOrCreateChatRoute,
-  type RestoreRouteResolver,
-} from "../components/RestoreOrCreateChatRoute";
+import { resolveCoordinatorAppearance } from "../components/chat/group/coordinatorAppearance";
+import { useProjectAgentSummaries } from "../components/chat/project/useProjectAgentSummaries";
 import { HubsEmptyState } from "../components/HubsEmptyState";
+import { GroupSettingsDialog } from "../components/chat/group/GroupSettingsDialog";
+import { RenameDialog } from "../components/RenameDialog";
+import { RouteInsetSurface } from "../components/RouteInsetSurface";
+import { RouteSurface, RouteSurfaceHeader } from "../components/RouteSurface";
+import { resolveSidebarProjectRowLabel } from "../components/Sidebar.logic";
 import { resolveGroupsListEmptyState } from "../components/SidebarGroupsSurface.logic";
-import { sortThreadsForSidebar } from "../components/Sidebar.logic";
-import { readSidebarUiState } from "../components/Sidebar.uiState";
-import { resolveRestorableThreadRoute } from "../chatRouteRestore";
-import { SplashScreen } from "../components/SplashScreen";
-import { useComposerDraftStore } from "../composerDraftStore";
-import { useHandleNewGroupChat } from "../hooks/useHandleNewGroupChat";
-import { collectGroupProjectIds, findGroupDraftThreadId } from "../lib/groupProjects";
-import { EMPTY_THREAD_IDS, useStore } from "../store";
+import { Button } from "../components/ui/button";
+import { useTranslation } from "../i18n";
+import { collectGroupProjectIds, createGroupProject } from "../lib/groupProjects";
+import { cn } from "../lib/utils";
+import { useStore } from "../store";
+import { ELEVATED_HOVER_SURFACE_CLASS_NAME } from "../surfaceStyles";
 import { useWorkspacePathsStore } from "../workspacePathsStore";
-
-// How long the splash below waits for the welcome's Hubs root before surfacing an error —
-// generous next to a normal welcome round-trip, mirroring the home route's eventual error+retry.
-const WORKSPACE_PATHS_TIMEOUT_MS = 10_000;
-
-function HubsIndexRouteView() {
-  const { settings: appSettings } = useAppSettings();
-  const { handleNewGroupChat } = useHandleNewGroupChat();
-  const threadIds = useStore((state) => state.threadIds ?? EMPTY_THREAD_IDS);
-  const threadsHydrated = useStore((state) => state.threadsHydrated);
-  const projects = useStore((state) => state.projects);
-  const sidebarThreadSummaryById = useStore((state) => state.sidebarThreadSummaryById);
-  const draftThreadsByThreadId = useComposerDraftStore((state) => state.draftThreadsByThreadId);
-  const projectDraftThreadIdByProjectId = useComposerDraftStore(
-    (state) => state.projectDraftThreadIdByProjectId,
-  );
-  const homeDir = useWorkspacePathsStore((state) => state.homeDir);
-  const chatWorkspaceRoot = useWorkspacePathsStore((state) => state.chatWorkspaceRoot);
-  const studioWorkspaceRoot = useWorkspacePathsStore((state) => state.studioWorkspaceRoot);
-  const groupsWorkspaceRoot = useWorkspacePathsStore((state) => state.groupsWorkspaceRoot);
-
-  const groupProjectIds = collectGroupProjectIds(projects, {
-    homeDir,
-    chatWorkspaceRoot,
-    studioWorkspaceRoot,
-    groupsWorkspaceRoot,
-  });
-  const firstGroupProjectId = projects.find((project) => groupProjectIds.has(project.id))?.id;
-  // A hub's stored draft (if any). It's a valid remembered-route target below, and when
-  // nothing is remembered it wins over the latest thread: the resolver defers to
-  // `createFreshChat`, whose `handleNewGroupChat` reopens the stored draft.
-  const groupDraftThreadId = findGroupDraftThreadId({
-    groupProjectIds,
-    projectDraftThreadIdByProjectId,
-    draftThreadsByThreadId,
-  });
-  // Hub threads (sidebar summaries) backing both the remembered-route scope and the
-  // latest-thread fallback below. Archived chats are excluded — the sidebar hides them, so the
-  // landing must not resurrect one; an archived-only hub opens the draft or a fresh chat.
-  const groupThreadSummaries = threadIds.flatMap((threadId) => {
-    const summary = sidebarThreadSummaryById[threadId];
-    return summary &&
-      (summary.archivedAt ?? null) === null &&
-      groupProjectIds.has(summary.projectId)
-      ? [summary]
-      : [];
-  });
-  // The most recent hub chat (if any), used to restore the surface instead of always opening
-  // a brand-new draft.
-  const latestGroupThreadId =
-    sortThreadsForSidebar(groupThreadSummaries, appSettings.sidebarThreadSortOrder, {
-      attentionFirst: appSettings.sidebarThreadAttentionFirst,
-    })[0]?.id ?? null;
-
-  // Same landing policy as the Hubs segment switch and settings back: remembered route first
-  // (scoped to hub threads plus the stored draft), then the stored draft, then the latest
-  // hub chat — so a refresh or deep link on /hubs returns to the chat you last had open.
-  const resolveRestoreRoute: RestoreRouteResolver = ({ availableSplitViewIds }) => {
-    const availableThreadIds = new Set<string>(groupThreadSummaries.map((thread) => thread.id));
-    if (groupDraftThreadId) {
-      availableThreadIds.add(groupDraftThreadId);
-    }
-    const rememberedRoute = resolveRestorableThreadRoute({
-      lastThreadRoute: readSidebarUiState().lastThreadRoute,
-      availableThreadIds,
-      availableSplitViewIds,
-    });
-    if (rememberedRoute) {
-      return rememberedRoute;
-    }
-    if (groupDraftThreadId || !latestGroupThreadId) {
-      return null;
-    }
-    return { threadId: latestGroupThreadId };
-  };
-
-  // Deliberately NOT `{ fresh: true }` (unlike the "/" route): when the resolver returns null
-  // because a hub draft exists, handleNewGroupChat reopens that stored draft instead of
-  // minting a new one per visit — a fresh draft each landing would litter the container.
-  const createFreshChat = () => {
-    if (!firstGroupProjectId) {
-      // No implicit hub creation — the Hubs empty state below covers this.
-      return Promise.resolve({ ok: true as const, threadId: null });
-    }
-    return handleNewGroupChat(firstGroupProjectId);
-  };
-
-  // A hidden Hubs tab must never start the restore/create flow: a direct /hubs link would
-  // otherwise mint a hidden hub draft. This route owns the redirect — the sidebar does not
-  // also bounce hidden-section views, which could mint a stray home draft.
-  const navigate = useNavigate();
-  const groupsSectionVisible = appSettings.showGroupsSection;
-  useEffect(() => {
-    if (!groupsSectionVisible) {
-      void navigate({ to: "/", replace: true });
-    }
-  }, [navigate, groupsSectionVisible]);
-
-  // Don't wait on the splash below forever: if the welcome never delivers a Hubs root
-  // (connection trouble, or a server that doesn't report one), surface an error with a retry
-  // that re-arms the wait — matching how the home route eventually surfaces failures.
-  const [pathsWaitTimedOut, setPathsWaitTimedOut] = useState(false);
-  useEffect(() => {
-    if (groupsWorkspaceRoot || pathsWaitTimedOut) {
-      return;
-    }
-    const timer = window.setTimeout(() => setPathsWaitTimedOut(true), WORKSPACE_PATHS_TIMEOUT_MS);
-    return () => window.clearTimeout(timer);
-  }, [pathsWaitTimedOut, groupsWorkspaceRoot]);
-
-  if (!groupsSectionVisible) {
-    return <SplashScreen />;
-  }
-
-  const groupsEmptyState = resolveGroupsListEmptyState({
-    threadsHydrated,
-    groupCount: groupProjectIds.size,
-  });
-  if (groupsEmptyState === "no-groups") {
-    return <HubsEmptyState />;
-  }
-
-  // The resolver and `handleNewGroupChat` both read the server welcome's workspace paths.
-  // The shared restore/create machinery only guards against an empty *thread* snapshot, so hold
-  // the splash until the welcome arrives — otherwise a snapshot that hydrates first would make
-  // the resolver miss existing hub threads and the fallback create fail against a null root.
-  // With no hubs at all the empty state above renders regardless of the root.
-  if (!groupsWorkspaceRoot) {
-    return (
-      <SplashScreen
-        errorMessage={
-          pathsWaitTimedOut
-            ? "Hubs are taking too long to load — the server has not reported its Hubs folder yet."
-            : null
-        }
-        onRetry={pathsWaitTimedOut ? () => setPathsWaitTimedOut(false) : null}
-      />
-    );
-  }
-
-  return (
-    <RestoreOrCreateChatRoute
-      resolveRestoreRoute={resolveRestoreRoute}
-      createFreshChat={createFreshChat}
-    />
-  );
-}
 
 export const Route = createFileRoute("/_chat/hubs/")({
   // If the shared feature policy disables Hubs, direct and legacy links return home.
@@ -184,5 +36,201 @@ export const Route = createFileRoute("/_chat/hubs/")({
       throw redirect({ to: "/", replace: true });
     }
   },
-  component: HubsIndexRouteView,
+  component: HubsRouteView,
 });
+
+function HubsRouteView() {
+  const { t } = useTranslation();
+
+  const navigate = useNavigate();
+  const { settings: appSettings } = useAppSettings();
+  const projects = useStore((state) => state.projects);
+  const threadsHydrated = useStore((state) => state.threadsHydrated);
+  const homeDir = useWorkspacePathsStore((state) => state.homeDir);
+  const chatWorkspaceRoot = useWorkspacePathsStore((state) => state.chatWorkspaceRoot);
+  const studioWorkspaceRoot = useWorkspacePathsStore((state) => state.studioWorkspaceRoot);
+  const groupsWorkspaceRoot = useWorkspacePathsStore((state) => state.groupsWorkspaceRoot);
+  const { summariesByProjectId } = useProjectAgentSummaries();
+  const [newHubDialogOpen, setNewHubDialogOpen] = useState(false);
+  // The name step only carries the title into setup: setup creates the hub when
+  // it saves, so canceling setup never leaves a half-created hub behind.
+  const [pendingHubName, setPendingHubName] = useState<string | null>(null);
+
+  const groupProjectIds = useMemo(
+    () =>
+      collectGroupProjectIds(projects, {
+        homeDir,
+        chatWorkspaceRoot,
+        studioWorkspaceRoot,
+        groupsWorkspaceRoot,
+      }),
+    [projects, homeDir, chatWorkspaceRoot, studioWorkspaceRoot, groupsWorkspaceRoot],
+  );
+  // Archived hubs keep their own section in the sidebar; this page lists active hubs.
+  // The archived flag lives on the hub's summary, not on the project shell.
+  const hubs = useMemo(
+    () =>
+      projects.filter(
+        (project) =>
+          groupProjectIds.has(project.id) &&
+          summariesByProjectId.get(project.id)?.archivedAt == null,
+      ),
+    [projects, groupProjectIds, summariesByProjectId],
+  );
+  const emptyState = resolveGroupsListEmptyState({
+    threadsHydrated,
+    groupCount: hubs.length,
+  });
+
+  // A hidden Hubs tab must not be reachable through a direct link either: the route
+  // owns the redirect, so the sidebar does not also bounce hidden-section views.
+  const groupsSectionVisible = appSettings.showGroupsSection;
+  useEffect(() => {
+    if (!groupsSectionVisible) {
+      void navigate({ to: "/", replace: true });
+    }
+  }, [navigate, groupsSectionVisible]);
+
+  const openHub = (projectId: ProjectId) => {
+    void navigate({ to: "/hub/$hubId", params: { hubId: projectId } });
+  };
+
+  const createHub = async (title: string) => {
+    const trimmed = title.trim();
+    if (trimmed.length === 0) return;
+    setPendingHubName(trimmed);
+  };
+
+  const newHubDialog = (
+    <>
+      <RenameDialog
+        open={newHubDialogOpen}
+        title={t("workspace:newHub")}
+        description={t("workspace:createAHubContainerForCoordinatedWork")}
+        initialValue=""
+        placeholder={t("workspace:hubName")}
+        saveLabel={t("workspace:createHub")}
+        onOpenChange={setNewHubDialogOpen}
+        onSave={createHub}
+      />
+      {pendingHubName !== null ? (
+        <GroupSettingsDialog
+          key="new-hub"
+          open
+          mode="onboarding"
+          projectId={null}
+          projectName={pendingHubName}
+          workspacePath=""
+          defaultModelSelection={null}
+          createProject={(name) => createGroupProject({ title: name })}
+          onOpenChange={(open) => {
+            if (!open) setPendingHubName(null);
+          }}
+          onSaved={(overview) => {
+            setPendingHubName(null);
+            void navigate({
+              to: "/hub/$hubId",
+              params: { hubId: overview.projectId },
+              search: {},
+            });
+          }}
+        />
+      ) : null}
+    </>
+  );
+
+  if (!groupsSectionVisible) {
+    return null;
+  }
+
+  if (emptyState === "no-groups") {
+    return (
+      <>
+        <HubsEmptyState
+          canCreate={groupsWorkspaceRoot !== null}
+          onCreate={() => setNewHubDialogOpen(true)}
+        />
+        {newHubDialog}
+      </>
+    );
+  }
+
+  return (
+    <RouteInsetSurface>
+      <RouteSurface>
+        <RouteSurfaceHeader>
+          <div className="min-w-0 flex-1" />
+          <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
+            <Button
+              type="button"
+              size="sm"
+              disabled={!groupsWorkspaceRoot}
+              onClick={() => setNewHubDialogOpen(true)}
+            >
+              {t("workspace:newHub")}
+            </Button>
+          </div>
+        </RouteSurfaceHeader>
+
+        <div className="mx-auto flex w-full max-w-[36rem] flex-col gap-6 px-6 pt-10 pb-20">
+          <header className="flex flex-col gap-1 px-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              {t("common:hubs")}
+            </h1>
+            <p className="text-ui text-muted-foreground">
+              {emptyState === "loading"
+                ? t("workspace:loadingHubs")
+                : t("workspace:hubsPageDescription")}
+            </p>
+          </header>
+
+          {emptyState === "loading" ? null : (
+            <div className="flex flex-col gap-0.5">
+              {hubs.map((project) => {
+                const summary = summariesByProjectId.get(project.id) ?? null;
+                const configured =
+                  summary?.configured === true && summary.coordinatorThreadId !== null;
+                const appearance = resolveCoordinatorAppearance({
+                  coordinatorIcon: summary?.coordinatorIcon,
+                  coordinatorColor: summary?.coordinatorColor,
+                });
+                const Glyph = appearance.Icon;
+                const label = resolveSidebarProjectRowLabel(project);
+                return (
+                  <button
+                    key={project.id}
+                    type="button"
+                    aria-label={
+                      configured
+                        ? t("workspace:open", { value0: label })
+                        : t("workspace:setUpCoordinatorFor", { value0: label })
+                    }
+                    className={cn(
+                      "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left outline-none",
+                      "focus-visible:bg-[var(--color-background-elevated-secondary)]",
+                      ELEVATED_HOVER_SURFACE_CLASS_NAME,
+                    )}
+                    onClick={() => openHub(project.id)}
+                  >
+                    <Glyph
+                      className={cn("size-4 shrink-0", appearance.iconClassName)}
+                      aria-hidden
+                    />
+                    <span className="min-w-0 flex-1 truncate text-ui text-foreground">{label}</span>
+                    {configured ? null : (
+                      <span className="shrink-0 text-ui-sm text-muted-foreground">
+                        {t("computer:setUp")}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </RouteSurface>
+
+      {newHubDialog}
+    </RouteInsetSurface>
+  );
+}

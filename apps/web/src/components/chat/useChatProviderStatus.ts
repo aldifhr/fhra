@@ -1,11 +1,14 @@
 import {
+  type CustomProvider,
   type ProviderInstanceId,
   type ProviderKind,
   type ProviderStartOptions,
   type ServerProviderStatus,
 } from "@fhra/contracts";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  appendCustomEndpointProviderStatuses,
   normalizeCustomBinaryPath,
   normalizeProviderStatusForLocalConfig,
   providerStatusInstanceKey,
@@ -16,10 +19,12 @@ import {
   loadConfirmedCustomBinaryPaths,
   saveConfirmedCustomBinaryPaths,
 } from "../../confirmedCustomBinaryPathStore";
+import { serverSettingsQueryOptions } from "../../lib/serverReactQuery";
 import { type Thread } from "../../types";
 import { shouldConsumePendingCustomBinaryConfirmation } from "../ChatView.logic";
 import { isProviderKind } from "../../providerOrdering";
 const EMPTY_PROVIDER_STATUSES: ServerProviderStatus[] = [];
+const EMPTY_CUSTOM_PROVIDERS: CustomProvider[] = [];
 function getThreadProviderCustomBinaryPathKey(
   threadId: Thread["id"],
   provider: ProviderKind,
@@ -71,6 +76,9 @@ function getProviderStartOptionsCustomBinaryPath(
       return normalizeCustomBinaryPath(providerOptions?.pi?.binaryPath);
     case "omp":
       return normalizeCustomBinaryPath(providerOptions?.omp?.binaryPath);
+    case "customEndpoint":
+      // An endpoint has no CLI, so it never owns a custom binary path.
+      return null;
   }
 }
 interface ChatProviderStatusInput {
@@ -166,9 +174,16 @@ export function useChatProviderStatus({
   useEffect(() => {
     saveConfirmedCustomBinaryPaths(confirmedCustomBinaryPathsByProviderInstance);
   }, [confirmedCustomBinaryPathsByProviderInstance]);
+  // An endpoint's connection lives in server settings, which the server reports only
+  // once it probes the endpoint; until then its own settings still make it a source
+  // the picker can offer instead of leaving it out.
+  const customProviders = useQuery(serverSettingsQueryOptions()).data?.customProviders;
   const providerStatuses = useMemo(() => {
     const disabledProviders = new Set(settings.disabledProviders);
-    return (configuredProviderStatuses ?? EMPTY_PROVIDER_STATUSES)
+    return appendCustomEndpointProviderStatuses(
+      configuredProviderStatuses ?? EMPTY_PROVIDER_STATUSES,
+      customProviders ?? EMPTY_CUSTOM_PROVIDERS,
+    )
       .map((status) => {
         const provider = status.driver ?? status.provider;
         if (!isProviderKind(provider)) {
@@ -190,6 +205,11 @@ export function useChatProviderStatus({
         });
       })
       .flatMap((status) => (status ? [status] : []));
-  }, [confirmedCustomBinaryPathsByProviderInstance, configuredProviderStatuses, settings]);
+  }, [
+    confirmedCustomBinaryPathsByProviderInstance,
+    configuredProviderStatuses,
+    customProviders,
+    settings,
+  ]);
   return { rememberCustomBinaryPathForDispatch, providerStatuses };
 }

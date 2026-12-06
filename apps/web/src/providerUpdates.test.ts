@@ -69,6 +69,7 @@ function serverSettings(overrides: Partial<ServerSettings["providers"]> = {}): S
     sourceControlCustomInstructions: "",
     gitAttributionEnabled: true,
     textGenerationModelSelection: { provider: "codex", model: "gpt-5.4-mini" },
+    projectMemoryModelSelection: null,
     providers: {
       codex: {
         ...provider,
@@ -99,6 +100,7 @@ function serverSettings(overrides: Partial<ServerSettings["providers"]> = {}): S
       },
       pi: { ...provider, binaryPath: "pi", agentDir: "" },
       omp: { ...provider, binaryPath: "omp", agentDir: "" },
+      customEndpoint: { ...provider, binaryPath: "" },
       ...overrides,
     },
     providerInstances: {},

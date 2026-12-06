@@ -613,7 +613,7 @@ function ProviderSignInAttempt(
 }
 
 const LINK_TILE_CLASS_NAME =
-  "flex size-14 items-center justify-center rounded-2xl border border-border bg-foreground/[0.04]";
+  "flex size-14 items-center justify-center rounded-md border border-border bg-foreground/[0.04]";
 
 const STEP_LINK_CLASS_NAME =
   "shrink-0 cursor-pointer text-ui-sm text-info-foreground transition-opacity hover:opacity-75 motion-reduce:transition-none";

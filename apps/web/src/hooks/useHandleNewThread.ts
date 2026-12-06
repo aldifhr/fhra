@@ -52,6 +52,13 @@ import {
   stageDraftNavigation,
 } from "../lib/stagedDraftNavigation";
 import { newCommandId, newThreadId } from "../lib/utils";
+import {
+  projectPageIdForChat,
+  projectThreadRoutePathname,
+  projectThreadRouteTarget,
+  threadRoutePathname,
+  threadRouteTarget,
+} from "../lib/threadRoutes";
 import { readNativeApi } from "../nativeApi";
 import { useFocusedChatContext } from "../focusedChatContext";
 import { useStore } from "../store";
@@ -71,6 +78,16 @@ export interface NewThreadNavigationOptions {
    * across the route change; default navigation clears all search params.
    */
   search?: (previous: Record<string, unknown>) => Record<string, unknown>;
+}
+
+/**
+ * The route a created thread opens: under its project's own page when the project has
+ * one, so a chat started in a project keeps `/project/:projectId/thread/:threadId`.
+ */
+function newThreadRouteTarget(projectPageId: ProjectId | null, threadId: ThreadId) {
+  return projectPageId === null
+    ? threadRouteTarget(threadId)
+    : projectThreadRouteTarget(projectPageId, threadId);
 }
 
 // Puts back a composer draft that a draft-mapping change or the route swap removed. A
@@ -102,6 +119,12 @@ export function useHandleNewThread() {
   const { t } = useTranslation();
 
   const projects = useStore((store) => store.projects);
+  /** The Home and Hub containers have no page of their own, so their chats stay on `/chat`. */
+  const projectById = useMemo(
+    () => new Map(projects.map((project) => [project.id, project])),
+    [projects],
+  );
+  const projectPageIdOf = (id: ProjectId) => projectPageIdForChat(projectById.get(id));
   const { settings, serverSettings } = useAppSettings();
   const providerInstances = useMemo(() => getProviderInstanceOptions(settings), [settings]);
   const newChatDefault = useNewChatDefault(settings);
@@ -132,6 +155,9 @@ export function useHandleNewThread() {
     if (navigation?.signal?.aborted || !useStore.getState().threadsHydrated) {
       return Promise.resolve(null);
     }
+    // A chat that starts in a project keeps that project's page in its URL, so the new
+    // thread opens at `/project/:projectId/thread/:threadId` rather than `/chat`.
+    const routeProjectPageId = projectPageIdOf(projectId);
 
     const entryPoint = options?.entryPoint ?? "chat";
     const defaultEnvMode =
@@ -381,8 +407,7 @@ export function useHandleNewThread() {
         }
         if (!navigation?.deferNavigation) {
           await navigate({
-            to: "/$threadId",
-            params: { threadId: bootstrapPlan.threadId },
+            ...newThreadRouteTarget(routeProjectPageId, bootstrapPlan.threadId),
             ...(navigation?.search ? { search: navigation.search } : {}),
           });
         }
@@ -476,8 +501,7 @@ export function useHandleNewThread() {
             : new Promise<void>((resolve, reject) => {
                 startTransition(() => {
                   navigate({
-                    to: "/$threadId",
-                    params: { threadId },
+                    ...newThreadRouteTarget(routeProjectPageId, threadId),
                     ...(navigation?.search ? { search: navigation.search } : {}),
                   }).then(resolve, reject);
                 });
@@ -485,7 +509,11 @@ export function useHandleNewThread() {
         // TanStack resolves an older navigate() promise when a newer navigation supersedes it.
         // Verify the committed route before deleting the previous project draft.
         isDestinationActive: () =>
-          navigation?.deferNavigation === true || router.state.location.pathname === `/${threadId}`,
+          navigation?.deferNavigation === true ||
+          router.state.location.pathname ===
+            (routeProjectPageId
+              ? projectThreadRoutePathname(routeProjectPageId, threadId)
+              : threadRoutePathname(threadId)),
         finalize: () => setProjectDraftThreadId(projectId, threadId, draftSeed),
         rollback: () => {
           clearDraftThread(threadId);

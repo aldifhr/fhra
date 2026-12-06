@@ -79,7 +79,7 @@ export function TaskCard({
     <section
       aria-label={t("common:taskDetails")}
       className={cn(
-        `${GLASS_RAISED_SURFACE_CLASS_NAME} flex flex-col gap-3.5 overflow-y-auto rounded-3xl bg-popover p-4`,
+        `${GLASS_RAISED_SURFACE_CLASS_NAME} flex flex-col gap-3.5 overflow-y-auto rounded-lg bg-popover p-4`,
         RAISED_SURFACE_CHROME_CLASS_NAME,
         className,
       )}

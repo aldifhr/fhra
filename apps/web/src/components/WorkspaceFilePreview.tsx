@@ -8,6 +8,7 @@ import { useTranslation } from "~/i18n";
 
 import type { ProjectFileChangeEvent, ProjectReadFileResult } from "@fhra/contracts";
 import {
+  isSupportedLocalDocumentPath,
   isSupportedLocalImagePath,
   isSupportedLocalPdfPath,
   isSupportedLocalVideoPath,
@@ -82,6 +83,7 @@ import { useCodeSelectionAction } from "./chat/useCodeSelectionAction";
 import { HtmlFilePreview } from "./HtmlFilePreview";
 import { LocalImagePreview } from "./LocalImagePreview";
 import { LocalVideoPreview } from "./LocalVideoPreview";
+import { OfficeDocumentPreview } from "./OfficeDocumentPreview";
 import { PdfFilePreview } from "./PdfFilePreview";
 import { Skeleton } from "./ui/skeleton";
 import { CodeEditorPane } from "./codeEditor/CodeEditorPane";
@@ -524,9 +526,10 @@ export function WorkspaceFilePreview(props: WorkspaceFilePreviewProps) {
   const fileIsImage = filePath !== null && isSupportedLocalImagePath(filePath);
   const fileIsVideo = filePath !== null && isSupportedLocalVideoPath(filePath);
   const fileIsPdf = filePath !== null && isSupportedLocalPdfPath(filePath);
-  // Images, videos and PDFs stream through the local-image HTTP route instead
-  // of the text file-read RPC.
-  const fileIsBinaryPreview = fileIsImage || fileIsVideo || fileIsPdf;
+  const fileIsDocument = filePath !== null && isSupportedLocalDocumentPath(filePath);
+  // Images, videos, PDFs and Office documents stream through the local-image
+  // HTTP route instead of the text file-read RPC.
+  const fileIsBinaryPreview = fileIsImage || fileIsVideo || fileIsPdf || fileIsDocument;
   const fileIsLocalAbsolute = filePath !== null && isLocalAbsolutePath(filePath);
   const fileIsWorkspaceRelative = filePath !== null && isWorkspaceRelativePathSafe(filePath);
   const fileIsScratchBinaryPreview =
@@ -1138,6 +1141,17 @@ export function WorkspaceFilePreview(props: WorkspaceFilePreviewProps) {
             onPreviewError={handleBinaryPreviewError}
           />
         </div>
+      ) : fileIsDocument ? (
+        <OfficeDocumentPreview
+          key={binaryPreviewKey}
+          filePath={filePath}
+          cwd={props.workspaceRoot}
+          previewGrant={localPreviewGrant}
+          cacheKey={binaryPreviewRevision}
+          className="min-h-full"
+          onPreviewReady={handleBinaryPreviewReady}
+          onPreviewError={handleBinaryPreviewError}
+        />
       ) : fileIsVideo ? (
         <div
           className="editor-file-viewer min-h-0 flex-1 overflow-auto"

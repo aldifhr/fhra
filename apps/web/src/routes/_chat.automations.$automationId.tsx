@@ -699,8 +699,8 @@ function AutomationDetailView() {
                         type="button"
                         onClick={() =>
                           void navigate({
-                            to: "/$threadId",
-                            params: { threadId: sourceThread.id },
+                            to: "/chat/$chatId",
+                            params: { chatId: sourceThread.id },
                           })
                         }
                         className="min-w-0 truncate text-right text-foreground transition-colors hover:text-primary"
@@ -967,8 +967,8 @@ function AutomationDetailView() {
                           className="h-5 shrink-0 px-1.5 text-ui-xs text-muted-foreground"
                           onClick={() =>
                             void navigate({
-                              to: "/$threadId",
-                              params: { threadId: continuedThread.id },
+                              to: "/chat/$chatId",
+                              params: { chatId: continuedThread.id },
                             })
                           }
                         >
@@ -994,8 +994,8 @@ function AutomationDetailView() {
                         type="button"
                         onClick={() =>
                           void navigate({
-                            to: "/$threadId",
-                            params: { threadId: continuedThread.id },
+                            to: "/chat/$chatId",
+                            params: { chatId: continuedThread.id },
                           })
                         }
                         className="min-w-0 truncate text-right text-foreground transition-colors hover:text-primary"
@@ -1027,7 +1027,7 @@ function AutomationDetailView() {
                         key={run.id}
                         run={run}
                         onOpen={(threadId) =>
-                          void navigate({ to: "/$threadId", params: { threadId } })
+                          void navigate({ to: "/chat/$chatId", params: { chatId: threadId } })
                         }
                         onCancel={() => cancelRunMutation.mutate(run)}
                         onMarkRead={(unread) => markRunReadMutation.mutate({ run, unread })}
@@ -1280,7 +1280,9 @@ function RunRow({
             }
             className="text-muted-foreground transition-colors hover:text-foreground"
           >
-            {archived ? t("workspace:detail_unarchive") : t("workspace:detail_archive")}
+            {archived
+              ? t("workspace:detail_unarchiveAutomation")
+              : t("workspace:detail_archiveAutomation")}
           </button>
         </div>
       ) : null}

@@ -2,6 +2,7 @@ import "../index.css";
 import {
   ThreadId,
   ProjectId,
+  SpaceId,
   type NativeApi,
   type TerminalCloseInput,
   type TerminalOpenInput,
@@ -346,6 +347,7 @@ it("opens independent shells through the plus menu and keeps siblings interactiv
         cwd: "/tmp",
         defaultModelSelection: null,
         expanded: true,
+        spaceId: SpaceId.makeUnsafe("space-test"),
         scripts: [],
       },
     ],

@@ -909,6 +909,26 @@ export function threadHasProviderLockingActivity(
 type ProviderLockingThread = Pick<Thread, "messages" | "latestTurn" | "session" | "modelSelection">;
 
 /**
+ * A pick on a thread that has not started yet belongs in the thread's stored
+ * selection: the server binds its first turn to that selection, so a pick saved
+ * only in the composer would come back as a refused provider switch.
+ */
+export function unstartedThreadNeedsStoredModelSelection(input: {
+  readonly thread: Pick<Thread, "messages" | "latestTurn" | "session" | "modelSelection">;
+  readonly modelSelection: ModelSelection;
+}): boolean {
+  if (threadHasProviderLockingActivity(input.thread)) {
+    return false;
+  }
+  const current = input.thread.modelSelection;
+  return (
+    input.modelSelection.provider !== current.provider ||
+    (input.modelSelection.instanceId ?? input.modelSelection.provider) !==
+      (current.instanceId ?? current.provider)
+  );
+}
+
+/**
  * A send whose provider or account differs from the one an already-running
  * thread uses. It must hand the thread off first: Hand off checks background
  * tasks and records the switch, which a plain settings save would skip.

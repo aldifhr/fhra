@@ -44,11 +44,11 @@ it("warms the thread chunk while a different route navigates", async () => {
   });
   const thread = createRoute({
     getParentRoute: () => chat,
-    path: "/$threadId",
+    path: "/chat/$chatId",
   }).lazy(async () => {
     chunkStarted.resolve();
     await chunkReady.promise;
-    return createLazyRoute("/_chat/$threadId")({ component: () => <p>Thread page</p> });
+    return createLazyRoute("/_chat/chat/$chatId")({ component: () => <p>Thread page</p> });
   });
   const router = createRouter({
     routeTree: root.addChildren([chat.addChildren([landing, settings, thread])]),
@@ -63,7 +63,7 @@ it("warms the thread chunk while a different route navigates", async () => {
     await expect.element(screen.getByText("Settings page")).toBeVisible();
 
     chunkReady.resolve();
-    await router.navigate({ to: "/$threadId", params: { threadId: "actual-thread" } });
+    await router.navigate({ to: "/chat/$chatId", params: { chatId: "actual-thread" } });
     await expect.element(screen.getByText("Thread page")).toBeVisible();
     expect(errors).not.toHaveBeenCalled();
   } finally {

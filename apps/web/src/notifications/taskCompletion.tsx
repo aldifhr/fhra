@@ -88,8 +88,8 @@ interface ThreadNotificationCopy {
 // instead of resurrecting a hidden split pairing.
 function focusThread(threadId: Thread["id"], navigate: ReturnType<typeof useNavigate>): void {
   void navigate({
-    to: "/$threadId",
-    params: { threadId },
+    to: "/chat/$chatId",
+    params: { chatId: threadId },
     search: (previous) => ({ ...previous, splitViewId: undefined }),
   });
 }

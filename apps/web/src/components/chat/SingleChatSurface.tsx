@@ -432,8 +432,8 @@ export function SingleChatSurface(props: {
 
   const handleOpenEditorView = () => {
     void navigate({
-      to: "/$threadId",
-      params: { threadId: props.threadId },
+      to: "/chat/$chatId",
+      params: { chatId: props.threadId },
       search: (previous) => ({
         ...stripDiffSearchParams(previous),
         view: "editor",
@@ -457,8 +457,8 @@ export function SingleChatSurface(props: {
 
   const handleCloseEditorView = () => {
     void navigate({
-      to: "/$threadId",
-      params: { threadId: props.threadId },
+      to: "/chat/$chatId",
+      params: { chatId: props.threadId },
       search: (previous) => stripEditorViewSearchParams(stripDiffSearchParams(previous)),
     });
   };
@@ -469,8 +469,8 @@ export function SingleChatSurface(props: {
       setEditorCenterMode("file");
       setEditorEditTarget(null);
       void navigate({
-        to: "/$threadId",
-        params: { threadId: props.threadId },
+        to: "/chat/$chatId",
+        params: { chatId: props.threadId },
         replace: true,
         search: (previous) => ({
           ...stripDiffSearchParams(previous),
@@ -523,8 +523,8 @@ export function SingleChatSurface(props: {
   const handleEditDiffFileFromDock = (request: DiffFileEditRequest) => {
     handleEditDiffFileInEditorView(request);
     void navigate({
-      to: "/$threadId",
-      params: { threadId: props.threadId },
+      to: "/chat/$chatId",
+      params: { chatId: props.threadId },
       search: (previous) => ({
         ...stripDiffSearchParams(previous),
         view: "editor",
@@ -657,8 +657,8 @@ export function SingleChatSurface(props: {
     });
     startTransition(() => {
       void navigate({
-        to: "/$threadId",
-        params: { threadId: props.threadId },
+        to: "/chat/$chatId",
+        params: { chatId: props.threadId },
         replace: true,
         search: () => ({ splitViewId }),
       });
@@ -681,8 +681,8 @@ export function SingleChatSurface(props: {
     });
     startTransition(() => {
       void navigate({
-        to: "/$threadId",
-        params: { threadId: payload.threadId },
+        to: "/chat/$chatId",
+        params: { chatId: payload.threadId },
         replace: true,
         search: () => ({ splitViewId }),
       });
@@ -715,8 +715,8 @@ export function SingleChatSurface(props: {
       setDockOpen(props.threadId, false);
     }
     void navigate({
-      to: "/$threadId",
-      params: { threadId: props.threadId },
+      to: "/chat/$chatId",
+      params: { chatId: props.threadId },
       replace: true,
       search: (previous) => stripDiffSearchParams(previous),
     });
@@ -783,8 +783,8 @@ export function SingleChatSurface(props: {
 
     if (latestThread) {
       await navigate({
-        to: "/$threadId",
-        params: { threadId: latestThread.id },
+        to: "/chat/$chatId",
+        params: { chatId: latestThread.id },
         search: (previous) => ({
           ...stripEditorViewSearchParams(stripDiffSearchParams(previous)),
           view: "editor",

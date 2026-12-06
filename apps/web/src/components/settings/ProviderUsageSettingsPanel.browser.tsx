@@ -14,30 +14,10 @@ vi.mock("~/appSettings", () => ({
   useAppSettings: () => ({
     settings: {
       disabledProviders: ["codex", "claudeAgent", "cursor", "antigravity"],
-      railUsageProviders: ["codex", "claudeAgent", "cursor", "antigravity"],
-      railUsageInstanceIds: null,
-      railUsageWindow: "both",
     },
     updateSettings,
   }),
 }));
-
-it("keeps disabled sidebar preferences when selecting another provider", async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } });
-  client.setQueryData(serverQueryKeys.settings(), DEFAULT_SERVER_SETTINGS);
-  client.setQueryData(serverQueryKeys.allProviderUsage(), []);
-  await render(
-    <QueryClientProvider client={client}>
-      <ProviderUsageSettingsPanel />
-    </QueryClientProvider>,
-  );
-  await page
-    .getByRole("switch", { name: "Show OpenCode usage at the bottom of the sidebar" })
-    .click();
-  expect(updateSettings).toHaveBeenCalledWith({
-    railUsageInstanceIds: ["codex", "claudeAgent", "cursor", "antigravity", "opencode"],
-  });
-});
 
 it("shows remote provider usage without editing this app's usage preferences", async () => {
   const frame = Object.assign(document.createElement("iframe"), { fhraWorkspace: {} });

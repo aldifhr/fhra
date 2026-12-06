@@ -1,12 +1,12 @@
 import { ProjectId, SpaceId } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_VOID_SPACE } from "./lib/spaceGrouping";
 import type { Space } from "./types";
 import {
   buildRailItemOrder,
   buildRailSpacesSections,
   buildWorkspaceSectionOrder,
+  isProjectPagePathname,
   isRailPanelItemId,
   isWorkspaceSurfaceId,
   normalizeHiddenWorkspaceSurfaces,
@@ -19,6 +19,7 @@ import {
   toggleRailShortcutKey,
   railItemForPathname,
   workspaceSectionForProject,
+  withKanbanWorkspaceRow,
   reconcileActiveRailItem,
   normalizeHiddenRailItems,
   normalizeRailItemOrder,
@@ -32,15 +33,16 @@ describe("rail item order", () => {
   it("completes a saved order with new items and drops unknown or duplicate ids", () => {
     expect(normalizeRailItemOrder(["automations", "gone", "home", "automations"])).toEqual([
       "automations",
-      "skills",
-      "plugins",
       "home",
       "inbox",
       "canvas",
+      "notes",
+      "whiteboards",
       "spaces",
       "kanban",
       "tasks",
       "pullRequests",
+      "apps",
       "studio",
     ]);
   });
@@ -52,11 +54,12 @@ describe("rail item order", () => {
       "inbox",
       "spaces",
       "canvas",
+      "notes",
+      "whiteboards",
       "tasks",
       "pullRequests",
       "automations",
-      "skills",
-      "plugins",
+      "apps",
       "studio",
     ]);
     expect(normalizeRailItemOrder(["home", "spaces", "inbox"]).slice(0, 3)).toEqual([
@@ -83,12 +86,13 @@ describe("rail item order", () => {
     ).toEqual([
       "home",
       "canvas",
+      "notes",
+      "whiteboards",
       "kanban",
       "tasks",
       "pullRequests",
       "automations",
-      "skills",
-      "plugins",
+      "apps",
     ]);
     expect(
       buildRailItemOrder({
@@ -106,13 +110,14 @@ describe("rail item order", () => {
     expect(RAIL_ORDERABLE_ITEM_IDS.filter((id) => isRailItemAvailable(id, stable))).toEqual([
       "home",
       "canvas",
+      "notes",
+      "whiteboards",
       "spaces",
       "kanban",
       "tasks",
       "pullRequests",
       "automations",
-      "skills",
-      "plugins",
+      "apps",
     ]);
     expect(isRailItemAvailable("inbox", { studioAvailable: false, inboxAvailable: true })).toBe(
       true,
@@ -144,7 +149,6 @@ describe("rail shortcuts", () => {
     });
     expect(shortcuts.map((shortcut) => shortcut.key)).toEqual([
       railProjectShortcutKey(alpha),
-      railSpaceShortcutKey(null),
       railSpaceShortcutKey(work),
     ]);
   });
@@ -178,11 +182,23 @@ describe("railItemShowsPanel", () => {
     expect(railItemShowsPanel("tasks")).toBe(false);
     expect(railItemShowsPanel("pullRequests")).toBe(false);
     expect(railItemShowsPanel("inbox")).toBe(false);
-    expect(railItemShowsPanel("skills")).toBe(false);
-    expect(railItemShowsPanel("plugins")).toBe(false);
+    for (const id of ["notes", "whiteboards", "apps"] as const) {
+      expect(railItemShowsPanel(id)).toBe(false);
+    }
     for (const id of ["home", "spaces", "automations", "studio", "settings"] as const) {
       expect(railItemShowsPanel(id)).toBe(true);
     }
+  });
+});
+
+describe("isProjectPagePathname", () => {
+  it("recognizes the project pages the rail's project icons open", () => {
+    expect(isProjectPagePathname("/project/project-a")).toBe(true);
+    expect(isProjectPagePathname("/project/project-a/thread/thread-a")).toBe(true);
+    expect(isProjectPagePathname("/project/")).toBe(true);
+    expect(isProjectPagePathname("/projectish")).toBe(false);
+    expect(isProjectPagePathname("/chat/thread-a")).toBe(false);
+    expect(isProjectPagePathname("/")).toBe(false);
   });
 });
 
@@ -196,13 +212,18 @@ describe("railItemForPathname", () => {
     expect(railItemForPathname("/studio/abc")).toBe("studio");
     expect(railItemForPathname("/groups")).toBe("studio");
     expect(railItemForPathname("/hubs")).toBe("studio");
-    expect(railItemForPathname("/hubs/alpha")).toBe("studio");
-    expect(railItemForPathname("/hubsish")).toBeNull();
+    expect(railItemForPathname("/hub/alpha")).toBe("studio");
+    expect(railItemForPathname("/hubish")).toBeNull();
     expect(railItemForPathname("/settings")).toBe("settings");
-    expect(railItemForPathname("/skills")).toBe("skills");
-    expect(railItemForPathname("/skills/")).toBe("skills");
-    expect(railItemForPathname("/plugins")).toBe("plugins");
-    expect(railItemForPathname("/plugins/")).toBe("plugins");
+    expect(railItemForPathname("/skills")).toBe("apps");
+    expect(railItemForPathname("/skills/")).toBe("apps");
+    expect(railItemForPathname("/plugins")).toBe("apps");
+    expect(railItemForPathname("/plugins/")).toBe("apps");
+    expect(railItemForPathname("/notes")).toBe("notes");
+    expect(railItemForPathname("/notes/")).toBe("notes");
+    expect(railItemForPathname("/whiteboards")).toBe("whiteboards");
+    expect(railItemForPathname("/apps")).toBe("apps");
+    expect(railItemForPathname("/app-themes")).toBe("apps");
     expect(railItemForPathname("/kanbanish")).toBeNull();
     expect(railItemForPathname("/")).toBeNull();
     expect(railItemForPathname("/thread-1")).toBeNull();
@@ -219,7 +240,7 @@ describe("reconcileActiveRailItem", () => {
       "spaces",
     );
     expect(reconcileActiveRailItem({ ...base, current: "settings", pathname: "/skills" })).toBe(
-      "skills",
+      "apps",
     );
   });
 
@@ -239,24 +260,28 @@ describe("workspace surfaces", () => {
   it("knows the Workspace ids and keeps them out of the rail panel ids", () => {
     expect(WORKSPACE_SURFACE_IDS).toContain("inbox");
     expect(WORKSPACE_SURFACE_IDS).not.toContain("settings");
-    expect(isWorkspaceSurfaceId("skills")).toBe(true);
+    expect(isWorkspaceSurfaceId("skills")).toBe(false);
+    expect(isWorkspaceSurfaceId("apps")).toBe(true);
     expect(isWorkspaceSurfaceId("settings")).toBe(false);
     expect(isRailPanelItemId("home")).toBe(true);
     expect(isRailPanelItemId("inbox")).toBe(false);
   });
 
   it("completes a saved order with new surfaces and drops unknown or duplicate ids", () => {
-    expect(normalizeWorkspaceSectionOrder(["skills", "gone", "inbox", "skills"])).toEqual([
-      "skills",
-      "inbox",
-      "canvas",
-      "kanban",
-      "tasks",
-      "pullRequests",
-      "automations",
-      "plugins",
-      "studio",
-    ]);
+    expect(normalizeWorkspaceSectionOrder(["automations", "gone", "inbox", "automations"])).toEqual(
+      [
+        "automations",
+        "inbox",
+        "canvas",
+        "notes",
+        "whiteboards",
+        "kanban",
+        "tasks",
+        "pullRequests",
+        "apps",
+        "studio",
+      ],
+    );
   });
 
   it("normalizes hidden surfaces and never lets the rail keys leak in", () => {
@@ -267,29 +292,60 @@ describe("workspace surfaces", () => {
     expect(
       buildWorkspaceSectionOrder({
         order: WORKSPACE_SURFACE_IDS,
-        hidden: new Set(["skills", "studio"]),
+        hidden: new Set(["automations", "studio"]),
         activeSurface: "studio",
         studioAvailable: false,
         inboxAvailable: false,
       }),
-    ).toEqual(["canvas", "kanban", "tasks", "pullRequests", "automations", "plugins"]);
+    ).toEqual(["canvas", "notes", "whiteboards", "kanban", "tasks", "pullRequests", "apps"]);
   });
 
   it("maps routes to their surface and leaves Settings and threads alone", () => {
     expect(workspaceSurfaceForPathname("/inbox")).toBe("inbox");
-    expect(workspaceSurfaceForPathname("/skills")).toBe("skills");
-    expect(workspaceSurfaceForPathname("/hubs/alpha")).toBe("studio");
+    expect(workspaceSurfaceForPathname("/skills")).toBe("apps");
+    expect(workspaceSurfaceForPathname("/notes")).toBe("notes");
+    expect(workspaceSurfaceForPathname("/whiteboards")).toBe("whiteboards");
+    expect(workspaceSurfaceForPathname("/apps")).toBe("apps");
+    expect(workspaceSurfaceForPathname("/app-themes")).toBe("apps");
+    expect(workspaceSurfaceForPathname("/hub/alpha")).toBe("studio");
     expect(workspaceSurfaceForPathname("/settings")).toBeNull();
     expect(workspaceSurfaceForPathname("/thread-1")).toBeNull();
   });
 
-  it("keeps only project-scoped rows while a project owns the panel", () => {
+  it("keeps Tasks and other project-only rows out of Home", () => {
     expect(workspaceSectionForProject(WORKSPACE_SURFACE_IDS, null)).toEqual([
-      ...WORKSPACE_SURFACE_IDS,
+      "inbox",
+      "automations",
+      "apps",
+      "studio",
     ]);
     expect(
       workspaceSectionForProject(WORKSPACE_SURFACE_IDS, ProjectId.makeUnsafe("project-1")),
-    ).toEqual(["inbox", "kanban", "tasks"]);
+    ).toEqual(["inbox", "canvas", "notes", "whiteboards", "kanban", "tasks", "pullRequests"]);
+  });
+
+  it("restores Kanban's own row beside the Tasks slot and keeps it off Home", () => {
+    const rows = withKanbanWorkspaceRow(["inbox", "tasks", "pullRequests", "apps"], new Set());
+    expect(rows).toEqual(["inbox", "tasks", "kanban", "pullRequests", "apps"]);
+    expect(workspaceSectionForProject(rows, ProjectId.makeUnsafe("project-1"))).toEqual([
+      "inbox",
+      "tasks",
+      "kanban",
+      "pullRequests",
+    ]);
+    expect(workspaceSectionForProject(rows, null)).toEqual(["inbox", "apps"]);
+  });
+
+  it("keeps a hidden Kanban row hidden and leaves an existing row where it is", () => {
+    expect(withKanbanWorkspaceRow(["inbox", "tasks"], new Set(["kanban"]))).toEqual([
+      "inbox",
+      "tasks",
+    ]);
+    expect(withKanbanWorkspaceRow(["inbox", "kanban", "tasks"], new Set())).toEqual([
+      "inbox",
+      "kanban",
+      "tasks",
+    ]);
   });
 });
 
@@ -301,13 +357,12 @@ describe("buildRailSpacesSections", () => {
     { id: home, name: "Home" },
   ] as unknown as Space[];
 
-  it("orders the active space first, keeps empty spaces, and drops an empty Void", () => {
+  it("orders the active space first and keeps empty spaces", () => {
     const sections = buildRailSpacesSections({
       items: [{ id: "a", spaceId: work }],
       spaces,
       activeSpaceId: home,
       spaceIdOf: (item) => item.spaceId,
-      voidSpace: DEFAULT_VOID_SPACE,
     });
     expect(sections.map((section) => [section.name, section.items.length])).toEqual([
       ["Home", 0],
@@ -315,14 +370,13 @@ describe("buildRailSpacesSections", () => {
     ]);
   });
 
-  it("falls back to a single Void section when there is nothing else", () => {
+  it("falls back to a single no-space section when there is nothing else", () => {
     const sections = buildRailSpacesSections({
       items: [] as { spaceId: SpaceId | null }[],
       spaces: [],
       activeSpaceId: null,
       spaceIdOf: (item) => item.spaceId,
-      voidSpace: DEFAULT_VOID_SPACE,
     });
-    expect(sections.map((section) => section.name)).toEqual([DEFAULT_VOID_SPACE.name]);
+    expect(sections.map((section) => section.name)).toEqual(["No space"]);
   });
 });

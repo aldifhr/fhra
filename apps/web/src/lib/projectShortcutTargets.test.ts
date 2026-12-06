@@ -1,4 +1,4 @@
-import type { ProjectId } from "@fhra/contracts";
+import { SpaceId, type ProjectId } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
 
 import type { Project } from "../types";
@@ -25,6 +25,7 @@ function makeProject(id: ProjectId, kind: Project["kind"] = "project"): Project 
     cwd: `/workspace/${id}`,
     defaultModelSelection: null,
     expanded: false,
+    spaceId: SpaceId.makeUnsafe("space-test"),
     scripts: [],
   };
 }

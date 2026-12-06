@@ -242,7 +242,7 @@ export function useKanbanCardContextMenu(): KanbanCardContextMenuController {
             ? [
                 {
                   id: "archive",
-                  label: t("workspace:detail_archive"),
+                  label: t("workspace:detail_archiveThread"),
                   icon: THREAD_CONTEXT_MENU_ICONS.archive,
                   separatorBefore: true,
                 },
@@ -299,7 +299,7 @@ export function useKanbanCardContextMenu(): KanbanCardContextMenuController {
           const confirmed = await api.dialogs.confirm(
             [
               `Archive thread "${card.title}"?`,
-              "Archived threads are hidden from the sidebar but can be restored later.",
+              "Archived conversations are hidden from the sidebar but can be restored later.",
             ].join("\n"),
           );
           if (!confirmed) return;

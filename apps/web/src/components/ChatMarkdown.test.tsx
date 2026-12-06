@@ -140,7 +140,7 @@ describe("ChatMarkdown", () => {
     expect(markup).not.toContain("&lt;br");
     expect(markup).toContain("One<br/>\ntwo<br/>\nthree");
     expect(markup).toContain("x<br/>\ny");
-    expect(markup).toMatch(/<p>Done\.<\/p><\/div>$/);
+    expect(markup).toMatch(/<p>Done\.<\/p>(?:<\/div>)+$/);
   });
 
   it("keeps raw HTML escaped unless an authored preview opts in", async () => {
@@ -634,41 +634,6 @@ it("opens Obsidian aliases relative to the vault and leaves code unchanged", asy
   expect(markup).not.toContain("[[03-Resources");
 });
 
-it("shares a settled parse only between opted-in renders with the same parse inputs", async () => {
-  const { default: ChatMarkdown } = await import("./ChatMarkdown");
-  const text = "Shared parse: see [[My note]] and **bold**.";
-  const render = (props: { wikiLinkRoot: string; variant?: "user" }) =>
-    renderWithQueryClient(<ChatMarkdown text={text} cwd="/vault/notes" shareParse {...props} />);
-  const first = render({ wikiLinkRoot: "/vault" });
-  const again = render({ wikiLinkRoot: "/vault" });
-  const otherRoot = render({ wikiLinkRoot: "/other" });
-  const user = render({ wikiLinkRoot: "/vault", variant: "user" });
-
-  expect(again).toBe(first);
-  expect(first).toContain('href="/vault/My%20note.md"');
-  expect(otherRoot).toContain('href="/other/My%20note.md"');
-  expect(otherRoot).not.toContain("/vault/");
-  // User messages parse with their own plugins (no wiki links), never the shared tree.
-  expect(user).not.toContain('href="/vault/My%20note.md"');
-});
-
-it("keeps previews, huge messages and streaming text out of the shared parse cache", async () => {
-  const { default: ChatMarkdown, getSharedParseCacheSizeForTests } = await import("./ChatMarkdown");
-  const before = getSharedParseCacheSizeForTests();
-  // Not opted in: file previews, PR bodies and dialogs change or can be huge.
-  renderWithQueryClient(<ChatMarkdown text={"# Preview\n\nbody v1"} cwd="/repo" parseHtml />);
-  renderWithQueryClient(<ChatMarkdown text={"# Preview\n\nbody v2"} cwd="/repo" />);
-  // Opted in, but one entry may not outweigh the rest of the cache.
-  renderWithQueryClient(
-    <ChatMarkdown text={`huge ${"word ".repeat(40_000)}`} cwd="/repo" shareParse />,
-  );
-  renderWithQueryClient(<ChatMarkdown text="streaming reply" cwd="/repo" shareParse isStreaming />);
-  expect(getSharedParseCacheSizeForTests()).toBe(before);
-
-  renderWithQueryClient(<ChatMarkdown text="settled transcript reply" cwd="/repo" shareParse />);
-  expect(getSharedParseCacheSizeForTests()).toBe(before + 1);
-});
-
 it.each(["\n", "\r\n"])(
   "keeps wiki links on the first line of a GitHub alert (%j)",
   async (eol) => {
@@ -766,9 +731,10 @@ it("keeps dollar filenames separate from math and rejects escaped delimiters", a
   expect(markup.match(/href=/g)).toHaveLength(1);
 });
 
-describe("ChatMarkdown streaming block split", () => {
-  // Each sample renders block by block while streaming (split path) and as a
-  // single parse once complete; both must produce identical markup.
+describe("ChatMarkdown streaming parity", () => {
+  // Each sample renders the same text while the stream is open and once it has
+  // settled; both must produce identical markup, so the end of the stream
+  // updates the existing DOM instead of remounting the message.
   const PARITY_CORPUS: Readonly<Record<string, string>> = {
     prose: [
       "# Plan",
@@ -877,16 +843,6 @@ describe("ChatMarkdown streaming block split", () => {
       expect(found.streaming).toContain("data-chat-find-start");
     },
   );
-
-  it("splits the streaming samples into several blocks", async () => {
-    const { splitStreamingMarkdownBlocks } = await import("./chat/streamingMarkdownBlocks");
-    for (const [name, text] of Object.entries(PARITY_CORPUS)) {
-      const blockCount = splitStreamingMarkdownBlocks(text).blocks.length;
-      // Definitions and comment blocks spanning blank lines are never split.
-      if (name === "references" || name === "htmlComment") expect(blockCount, name).toBe(1);
-      else expect(blockCount, name).toBeGreaterThan(1);
-    }
-  });
 
   it("keeps find offsets and bidi blocks aligned in later blocks", async () => {
     const text = PARITY_CORPUS.fences! + "\n\nAn error appears here, and `/tmp/error.ts` too.";

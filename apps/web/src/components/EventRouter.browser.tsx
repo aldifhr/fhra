@@ -10,6 +10,7 @@ import {
   ORCHESTRATION_WS_METHODS,
   ORCHESTRATION_STREAM_OVERFLOW_CODE,
   ProjectId,
+  SpaceId,
   ThreadId,
   TurnId,
   type OrchestrationEvent,
@@ -99,6 +100,7 @@ import { toastManager } from "./ui/toast";
 const THREAD_ID = ThreadId.makeUnsafe("thread-root-browser-test");
 const OTHER_THREAD_ID = ThreadId.makeUnsafe("thread-other-browser-test");
 const PROJECT_ID = ProjectId.makeUnsafe("project-root-browser-test");
+const TEST_SPACE_ID = SpaceId.makeUnsafe("space-test");
 const NOW_ISO = "2026-03-04T12:00:00.000Z";
 
 interface TestFixture {
@@ -152,6 +154,7 @@ function createSnapshot(overrides?: Partial<OrchestrationReadModel["threads"][nu
           model: "gpt-5",
         },
         scripts: [],
+        spaceId: TEST_SPACE_ID,
         createdAt: NOW_ISO,
         updatedAt: NOW_ISO,
         deletedAt: null,
@@ -870,7 +873,10 @@ describe("EventRouter scoped orchestration sync", () => {
         ).toHaveLength(1),
       );
       await expect.element(page.getByText(/The update stream for.*Root test thread/)).toBeVisible();
-      await mounted.router.navigate({ to: "/$threadId", params: { threadId: OTHER_THREAD_ID } });
+      await mounted.router.navigate({
+        to: "/chat/$chatId",
+        params: { chatId: OTHER_THREAD_ID },
+      });
       await vi.waitFor(() =>
         expect(threadStreamRequestIdByThreadId.has(OTHER_THREAD_ID)).toBe(true),
       );

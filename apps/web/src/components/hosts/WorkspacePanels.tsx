@@ -295,6 +295,7 @@ function WorkspacePanel({
               return false;
             const isSidebarNavigationCommand =
               command === "sidebar.search" ||
+              command === "palette.commands" ||
               command === "sidebar.importThread" ||
               command === "sidebar.activity" ||
               command === "sidebar.addProject" ||

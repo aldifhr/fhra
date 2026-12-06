@@ -10,6 +10,7 @@ import { Option, Schema, SchemaTransformation } from "effect";
 import {
   type AssistantDeliveryMode,
   CodexAccountConfig,
+  type CustomProvider,
   DesktopAppIcon,
   DEFAULT_GIT_TEXT_GENERATION_MODEL,
   DEFAULT_CODEX_ACCOUNT_ID,
@@ -22,6 +23,7 @@ import {
   ProviderInstanceId,
   GitHubInboxSort,
   KeepAwakeMode,
+  ModelSelection,
   TrimmedNonEmptyString,
   ProviderKind,
   DEFAULT_THREAD_TITLE_MAX_WORDS,
@@ -162,7 +164,7 @@ export const SidebarThreadSortOrder = Schema.Literals(["updated_at", "created_at
 export const ComputerPreviewSize = Schema.Literals(["compact", "large"]);
 export const EmptyChatBackdropStyle = Schema.Literals(["rings", "gradient"]);
 export type EmptyChatBackdropStyle = typeof EmptyChatBackdropStyle.Type;
-// The Synara-era temple scene is retired: a stored value for it reads as the rings, so an
+// The retired temple scene: a stored value for it reads as the rings, so an
 // upgrade never lands on a style this build cannot draw.
 const PersistedEmptyChatBackdropStyle = Schema.Literals(["rings", "gradient", "temple"]).pipe(
   Schema.decodeTo(
@@ -306,6 +308,8 @@ const BUILT_IN_MODEL_SLUGS_BY_PROVIDER: Record<ProviderKind, ReadonlySet<string>
   opencode: new Set(getModelOptions("opencode").map((option) => option.slug)),
   pi: new Set(getModelOptions("pi").map((option) => option.slug)),
   omp: new Set(getModelOptions("omp").map((option) => option.slug)),
+  // An endpoint's models come from its own catalog, never from a built-in list.
+  customEndpoint: new Set<string>(),
 };
 
 const withDefaults =
@@ -334,6 +338,7 @@ const PersistedProviderKind = Schema.Literals([
   "opencode",
   "pi",
   "omp",
+  "customEndpoint",
 ]).pipe(
   Schema.decodeTo(
     ProviderKind,
@@ -493,7 +498,7 @@ export const AppSettingsSchema = Schema.Struct({
   // Stable never reads it (Kanban is its only view).
   tasksViewMode: TasksViewMode.pipe(withDefaults(() => DEFAULT_TASKS_VIEW_MODE)),
   // Rail shortcuts the user added from the rail's "…" menu, in rail order:
-  // "space:<id>" (the Void key for unfiled) or "project:<id>" (see appRail.logic).
+  // "space:<id>" or "project:<id>" (see appRail.logic).
   railShortcuts: Schema.Array(Schema.String.check(Schema.isMaxLength(512))).pipe(
     withDefaults(() => []),
   ),
@@ -656,6 +661,8 @@ export const AppSettingsSchema = Schema.Struct({
   textGenerationProvider: PersistedProviderKind.pipe(withDefaults(() => "codex" as const)),
   textGenerationProviderInstanceId: Schema.optional(ProviderInstanceId),
   textGenerationModel: Schema.optional(TrimmedNonEmptyString),
+  // Null means project memory recaps inherit the Git text-generation model.
+  projectMemoryModelSelection: Schema.NullOr(ModelSelection).pipe(withDefaults(() => null)),
   sourceControlWritingStyle: SourceControlWritingStyle.pipe(
     withDefaults(() => "repository" as const),
   ),
@@ -716,6 +723,22 @@ export function isGitTextGenerationSettingsDirty(
   );
 }
 
+export function isProjectMemoryModelSelectionDirty(
+  settings: AppSettings,
+  defaults: AppSettings,
+): boolean {
+  const selection = settings.projectMemoryModelSelection;
+  const defaultSelection = defaults.projectMemoryModelSelection;
+  if (!selection || !defaultSelection) {
+    return selection !== defaultSelection;
+  }
+  return (
+    selection.provider !== defaultSelection.provider ||
+    selection.instanceId !== defaultSelection.instanceId ||
+    selection.model !== defaultSelection.model
+  );
+}
+
 type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
 type MutableServerSettingsPatch = Mutable<ServerSettingsPatch>;
 type MutableServerSettingsProvidersPatch = Mutable<NonNullable<ServerSettingsPatch["providers"]>>;
@@ -728,7 +751,7 @@ export interface AppModelOption extends ProviderModelOption {
 const DEFAULT_APP_SETTINGS = AppSettingsSchema.makeUnsafe({});
 let serverSettingsMigrationInFlight = false;
 
-const PROVIDER_CUSTOM_MODEL_CONFIG: Record<ProviderKind, ProviderCustomModelConfig> = {
+const PROVIDER_CUSTOM_MODEL_CONFIG: Partial<Record<ProviderKind, ProviderCustomModelConfig>> = {
   codex: {
     provider: "codex",
     settingsKey: "customCodexModels",
@@ -1058,6 +1081,12 @@ const PROVIDER_INSTANCE_PROVIDER_ORDER = [
   "omp",
 ] as const satisfies ReadonlyArray<ProviderKind>;
 
+// Endpoints sort after every built-in agent: they are not in the fixed order.
+function providerInstanceProviderRank(provider: ProviderKind): number {
+  const index = (PROVIDER_INSTANCE_PROVIDER_ORDER as ReadonlyArray<ProviderKind>).indexOf(provider);
+  return index === -1 ? PROVIDER_INSTANCE_PROVIDER_ORDER.length : index;
+}
+
 function providerInstanceIdForCodexAccount(accountId: string): ProviderInstanceId {
   return accountId === DEFAULT_CODEX_ACCOUNT_ID ? "codex" : codexAccountInstanceId(accountId);
 }
@@ -1104,6 +1133,8 @@ export function getProviderInstanceOptions(
     "codexAccounts" | "codexHomePath" | "providerInstances" | "selectedCodexAccountId"
   > &
     Partial<Pick<AppSettings, "disabledProviders">>,
+  /** Settings → Providers → Custom providers, which server settings own. */
+  customProviders: ReadonlyArray<CustomProvider> = [],
 ): ProviderInstanceOption[] {
   const optionsById = new Map<ProviderInstanceId, ProviderInstanceOption>();
 
@@ -1137,6 +1168,11 @@ export function getProviderInstanceOptions(
     if (!Schema.is(ProviderKind)(raw.driver)) {
       continue;
     }
+    // Settings → Providers → Custom providers owns that driver: an explicit instance
+    // with it duplicates an endpoint instead of naming a second one.
+    if (raw.driver === "customEndpoint") {
+      continue;
+    }
     const config = isRecord(raw.config) ? raw.config : {};
     const isDefault = instanceId === raw.driver;
     // An explicit entry for a derived account (a default, a migrated Codex account) may
@@ -1161,6 +1197,22 @@ export function getProviderInstanceOptions(
     });
   }
 
+  for (const endpoint of customProviders) {
+    const instanceId = endpoint.id.trim() as ProviderInstanceId;
+    if (!instanceId || optionsById.has(instanceId)) {
+      continue;
+    }
+    optionsById.set(instanceId, {
+      instanceId,
+      provider: "customEndpoint",
+      driver: "customEndpoint",
+      label: endpoint.name.trim() || instanceId,
+      enabled: endpoint.enabled,
+      isDefault: false,
+      supported: true,
+    });
+  }
+
   const disabledProviders = new Set(settings.disabledProviders);
   return Array.from(optionsById.values())
     .map((option) => ({
@@ -1169,8 +1221,7 @@ export function getProviderInstanceOptions(
     }))
     .toSorted((left, right) => {
       const providerDelta =
-        PROVIDER_INSTANCE_PROVIDER_ORDER.indexOf(left.provider) -
-        PROVIDER_INSTANCE_PROVIDER_ORDER.indexOf(right.provider);
+        providerInstanceProviderRank(left.provider) - providerInstanceProviderRank(right.provider);
       if (providerDelta !== 0) {
         return providerDelta;
       }
@@ -1512,8 +1563,16 @@ export function resolveSelectableProviderInstanceId(
   >,
   provider: ProviderKind,
   requestedInstanceId?: ProviderInstanceId | null,
+  /**
+   * Accounts the surface offers. Pass them when they include instances the
+   * browser's own settings do not own — a custom endpoint lives in server
+   * settings — so a selection keeps the account it was made on.
+   */
+  offeredInstances?: ReadonlyArray<
+    Pick<ProviderInstanceOption, "instanceId" | "provider" | "enabled" | "isDefault">
+  >,
 ): ProviderInstanceId {
-  const instances = getProviderInstanceOptions(settings).filter(
+  const instances = (offeredInstances ?? getProviderInstanceOptions(settings)).filter(
     (instance) => instance.provider === provider,
   );
   const requested = requestedInstanceId
@@ -1771,6 +1830,7 @@ export function serverSettingsToAppSettings(settings: ServerSettingsView): Parti
     textGenerationProvider: settings.textGenerationModelSelection.provider,
     textGenerationProviderInstanceId: settings.textGenerationModelSelection.instanceId,
     textGenerationModel: settings.textGenerationModelSelection.model,
+    projectMemoryModelSelection: settings.projectMemoryModelSelection,
     sourceControlWritingStyle: settings.sourceControlWritingStyle,
     sourceControlCustomInstructions: settings.sourceControlCustomInstructions,
     gitAttributionEnabled: settings.gitAttributionEnabled,
@@ -1930,6 +1990,17 @@ export function appSettingsPatchToServerSettingsPatch(
       instanceId,
       model,
     };
+  }
+  if (hasOwn(patch, "projectMemoryModelSelection")) {
+    const selection = patch.projectMemoryModelSelection;
+    serverPatch.projectMemoryModelSelection = selection
+      ? {
+          provider: selection.provider,
+          ...(selection.instanceId ? { instanceId: selection.instanceId } : {}),
+          model: selection.model,
+          ...(selection.options !== undefined ? { options: selection.options } : {}),
+        }
+      : null;
   }
   if (
     hasOwn(patch, "codexBinaryPath") ||
@@ -2256,23 +2327,25 @@ export function getCustomModelsForProvider(
   settings: Pick<AppSettings, CustomModelSettingsKey>,
   provider: ProviderKind,
 ): readonly string[] {
-  return settings[PROVIDER_CUSTOM_MODEL_CONFIG[provider].settingsKey] ?? [];
+  const config = PROVIDER_CUSTOM_MODEL_CONFIG[provider];
+  // An endpoint has no hand-typed model list: Settings fetches its catalog.
+  return config ? (settings[config.settingsKey] ?? []) : [];
 }
 
 export function getDefaultCustomModelsForProvider(
   defaults: Pick<AppSettings, CustomModelSettingsKey>,
   provider: ProviderKind,
 ): readonly string[] {
-  return defaults[PROVIDER_CUSTOM_MODEL_CONFIG[provider].defaultSettingsKey] ?? [];
+  const config = PROVIDER_CUSTOM_MODEL_CONFIG[provider];
+  return config ? (defaults[config.defaultSettingsKey] ?? []) : [];
 }
 
 export function patchCustomModels(
   provider: ProviderKind,
   models: string[],
 ): Partial<Pick<AppSettings, CustomModelSettingsKey>> {
-  return {
-    [PROVIDER_CUSTOM_MODEL_CONFIG[provider].settingsKey]: models,
-  };
+  const config = PROVIDER_CUSTOM_MODEL_CONFIG[provider];
+  return config ? { [config.settingsKey]: models } : {};
 }
 
 export function patchCustomModelsForProviderInstance(
@@ -2323,6 +2396,7 @@ export function getCustomModelsByProvider(
     opencode: getCustomModelsForProvider(settings, "opencode"),
     pi: getCustomModelsForProvider(settings, "pi"),
     omp: getCustomModelsForProvider(settings, "omp"),
+    customEndpoint: getCustomModelsForProvider(settings, "customEndpoint"),
   };
 }
 
@@ -2834,6 +2908,9 @@ export function getCustomBinaryPathForProvider(
       return normalizeProviderBinaryPathOverride(provider, settings.piBinaryPath);
     case "omp":
       return normalizeProviderBinaryPathOverride(provider, settings.ompBinaryPath);
+    case "customEndpoint":
+      // Fhra runs the endpoint's turns itself, so it has no CLI path to resolve.
+      return "";
   }
 }
 
@@ -2842,7 +2919,10 @@ export function getCustomBinaryPathForProviderInstance(
   provider: ProviderKind,
   instanceId: ProviderInstanceId,
 ): string {
-  const providerOptions = getProviderStartOptions(settings, instanceId)?.[provider];
+  // Only CLI runtimes carry a binary path; an endpoint's options have none.
+  const providerOptions = getProviderStartOptions(settings, instanceId)?.[provider] as
+    | { readonly binaryPath?: unknown }
+    | undefined;
   const binaryPath = isRecord(providerOptions) ? providerOptions.binaryPath : undefined;
   return typeof binaryPath === "string"
     ? normalizeProviderBinaryPathOverride(provider, binaryPath)

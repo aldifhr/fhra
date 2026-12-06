@@ -1,7 +1,7 @@
 // FILE: chatFirstSend.test.ts
 // Purpose: Verifies first-send project routing for general chats and folder mentions.
 
-import { DEFAULT_MODEL_BY_PROVIDER, type ProjectId } from "@fhra/contracts";
+import { DEFAULT_MODEL_BY_PROVIDER, SpaceId, type ProjectId } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
 
 import type { Project } from "../types";
@@ -18,7 +18,7 @@ function makeProject(overrides: Partial<Project> = {}): Project {
     cwd: "/Users/tester",
     defaultModelSelection: null,
     expanded: false,
-    spaceId: null,
+    spaceId: SpaceId.makeUnsafe("space-test"),
     scripts: [],
     ...overrides,
   };

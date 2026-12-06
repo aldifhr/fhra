@@ -11,7 +11,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 
 import type { SidebarThreadSortOrder } from "../appSettings";
-import { spaceKey, toSpaceIconName } from "../lib/spaceGrouping";
+import { spaceKey } from "../lib/spaceGrouping";
 import { resolveSpaceSelectionTarget } from "../lib/spaceNavigation";
 import {
   createSpace,
@@ -26,7 +26,6 @@ import { readNativeApi } from "../nativeApi";
 import { useSpacesUiStore } from "../spacesUiStore";
 import { useStore } from "../store";
 import type { Project, SidebarThreadSummary, Space } from "../types";
-import { useVoidSpaceStore } from "../voidSpaceStore";
 import { useWorkspacePathsStore } from "../workspacePathsStore";
 import { sortThreadsForSidebar } from "./Sidebar.logic";
 import type { SpaceEditorMode, SpaceEditorValue } from "./SpaceEditorDialog";
@@ -35,9 +34,7 @@ import { toastManager } from "./ui/toast";
 
 type SpaceEditorState =
   | { mode: "create"; projectIdAfterCreate: ProjectId | null }
-  | { mode: "edit"; spaceId: SpaceId }
-  // Void has no row to update, so its edit ends in a local preference rather than a command.
-  | { mode: "void" };
+  | { mode: "edit"; spaceId: SpaceId };
 
 /**
  * Whether the server's space order already equals the one we applied optimistically.
@@ -98,9 +95,6 @@ export function useSpacesController(input: {
   const getLastSpaceThreadId = useSpacesUiStore((store) => store.getLastThreadId);
   const getLastSpaceProjectId = useSpacesUiStore((store) => store.getLastProjectId);
   const reconcileSpacesUi = useSpacesUiStore((store) => store.reconcile);
-  const voidSpace = useVoidSpaceStore((store) => store.voidSpace);
-  const setVoidSpace = useVoidSpaceStore((store) => store.setVoidSpace);
-  const resetVoidSpace = useVoidSpaceStore((store) => store.resetVoidSpace);
   const homeDir = useWorkspacePathsStore((store) => store.homeDir);
   const chatWorkspaceRoot = useWorkspacePathsStore((store) => store.chatWorkspaceRoot);
   const studioWorkspaceRoot = useWorkspacePathsStore((store) => store.studioWorkspaceRoot);
@@ -113,7 +107,7 @@ export function useSpacesController(input: {
   const routeSpaceProject =
     isOnKanban && routeProjectId ? (projectById.get(routeProjectId) ?? null) : activeRouteProject;
   const routeSpaceContext = isOrdinarySpaceProject(routeSpaceProject, workspacePaths)
-    ? { projectId: routeSpaceProject.id, spaceId: routeSpaceProject.spaceId ?? null }
+    ? { projectId: routeSpaceProject.id, spaceId: routeSpaceProject.spaceId }
     : null;
   const routeSpaceProjectId = routeSpaceContext?.projectId ?? null;
   const routeSpaceId = routeSpaceContext ? routeSpaceContext.spaceId : undefined;
@@ -165,9 +159,9 @@ export function useSpacesController(input: {
     const currentRouteSpaceProject =
       isOnKanban && routeProjectId ? (projectById.get(routeProjectId) ?? null) : activeRouteProject;
     if (routeThreadId && isOrdinarySpaceProject(currentRouteSpaceProject, workspacePaths)) {
-      rememberSpaceThread(currentRouteSpaceProject.spaceId ?? null, routeThreadId);
+      rememberSpaceThread(currentRouteSpaceProject.spaceId, routeThreadId);
     } else if (isOnKanban && isOrdinarySpaceProject(currentRouteSpaceProject, workspacePaths)) {
-      rememberSpaceProject(currentRouteSpaceProject.spaceId ?? null, currentRouteSpaceProject.id);
+      rememberSpaceProject(currentRouteSpaceProject.spaceId, currentRouteSpaceProject.id);
     }
   }, [
     activeRouteProject,
@@ -236,8 +230,8 @@ export function useSpacesController(input: {
       // An empty Space still has to be entered. The landing has to say *which* Space it is
       // entering: a bare "/" restores the last remembered thread route, which belongs to the
       // Space being left, and useRouteSpaceSync would then adopt that thread's Space and undo
-      // the click. On an upgraded install every project keeps `spaceId = null`, so every
-      // user-created Space is empty and this is the only path a Space switch can take.
+      // the click. On a pre-existing install every project now belongs to a real Space, so an
+      // empty Space still needs this explicit landing.
       startTransition(() => {
         void navigate({ to: "/", search: { space: spaceKey(target.spaceId) } });
       });
@@ -261,17 +255,11 @@ export function useSpacesController(input: {
 
   const handleSpaceEditorSubmit = useCallback(
     async (value: SpaceEditorValue) => {
-      if (spaceEditorState?.mode === "void") {
-        // Presentation only: no command, no server round trip, nothing to fail.
-        setVoidSpace(value);
-        return;
-      }
-
       const api = readNativeApi();
       if (!api || !spaceEditorState) {
         throw new Error("The app server is unavailable.");
       }
-      const icon = toSpaceIconName(value.icon);
+      const icon = value.icon;
 
       if (spaceEditorState.mode === "edit") {
         // Only actual changes are sent, so an icon-only edit cannot collide with a
@@ -324,7 +312,6 @@ export function useSpacesController(input: {
       routeProjectId,
       selectSpaceForNavigation,
       setOptimisticActiveSpaceId,
-      setVoidSpace,
       spaceEditorState,
       spaces,
     ],
@@ -335,12 +322,22 @@ export function useSpacesController(input: {
       const api = readNativeApi();
       const space = spaces.find((candidate) => candidate.id === spaceId);
       if (!api || !space) return;
+      const remainingSpaces = spaces.filter((candidate) => candidate.id !== spaceId);
+      const reassignSpace = remainingSpaces[0] ?? null;
+      if (reassignSpace === null) {
+        toastManager.add({
+          type: "error",
+          title: "Unable to delete space",
+          description: "The last Space cannot be deleted; create another Space first.",
+        });
+        return;
+      }
       const projectCount = ordinarySpaceProjects.filter(
-        (project) => (project.spaceId ?? null) === spaceId,
+        (project) => project.spaceId === spaceId,
       ).length;
       const confirmed = await api.dialogs.confirm(
         projectCount > 0
-          ? `Delete “${space.name}”?\n\n${projectCount} project${projectCount === 1 ? "" : "s"} will move to Void.`
+          ? `Delete “${space.name}”?\n\n${projectCount} project${projectCount === 1 ? "" : "s"} will move to “${reassignSpace.name}”.`
           : `Delete “${space.name}”?`,
       );
       if (!confirmed) return;
@@ -353,11 +350,12 @@ export function useSpacesController(input: {
       try {
         await deleteSpace({ api, spaceId });
         if (activeSpaceId === spaceId) {
-          selectSpaceForNavigation(null);
+          selectSpaceForNavigation(reassignSpace.id);
           if (!isOrdinarySpaceProject(activeContextProject, workspacePaths)) {
-            // Same explicit landing as an empty-Space switch: we just selected Void, so the
-            // restore must not reopen a thread that files into some other Space.
-            void navigate({ to: "/", search: { space: spaceKey(null) } });
+            // Same explicit landing as an empty-Space switch: we just selected the
+            // reassignment target, so the restore must not reopen a thread that files into
+            // the deleted Space.
+            void navigate({ to: "/", search: { space: spaceKey(reassignSpace.id) } });
           }
         }
       } catch (error) {
@@ -395,13 +393,6 @@ export function useSpacesController(input: {
       });
     }
   }, []);
-
-  const handleRenameVoid = useCallback(
-    (name: string) => {
-      setVoidSpace({ name });
-    },
-    [setVoidSpace],
-  );
 
   const handleReorderSpaces = useCallback(
     (orderedSpaceIds: ReadonlyArray<SpaceId>, movedSpaceId: SpaceId) => {
@@ -443,10 +434,10 @@ export function useSpacesController(input: {
   );
 
   const handleMoveProjectToSpace = useCallback(
-    async (projectId: ProjectId, spaceId: SpaceId | null) => {
+    async (projectId: ProjectId, spaceId: SpaceId) => {
       const api = readNativeApi();
       const project = projectById.get(projectId);
-      if (!api || !project || (project.spaceId ?? null) === spaceId) return;
+      if (!api || !project || project.spaceId === spaceId) return;
       onCloseProjectContextMenu();
       // Evaluated before the `try` (see `spaceOrderMatches`); none of these inputs can change
       // across the await anyway.
@@ -481,7 +472,6 @@ export function useSpacesController(input: {
   const openSpaceEditor = useCallback((spaceId: SpaceId) => {
     setSpaceEditorState({ mode: "edit", spaceId });
   }, []);
-  const openVoidEditor = useCallback(() => setSpaceEditorState({ mode: "void" }), []);
   const closeSpaceEditor = useCallback(() => setSpaceEditorState(null), []);
   const openSpaceProjectPicker = useCallback(
     (spaceId: SpaceId) => setSpaceProjectPickerTargetId(spaceId),
@@ -499,28 +489,19 @@ export function useSpacesController(input: {
   const spaceProjectPickerTarget: Space | null = spaceProjectPickerTargetId
     ? (spaces.find((space) => space.id === spaceProjectPickerTargetId) ?? null)
     : null;
-  const editingVoid = spaceEditorState?.mode === "void";
-  /**
-   * Void shares one namespace with the stored spaces: two identically named groups in the
-   * same strip are indistinguishable, so whichever one is not being edited is off limits.
-   */
-  const spaceEditorExistingNames = [
-    ...spaces.filter((space) => space.id !== editedSpace?.id).map((space) => space.name),
-    ...(editingVoid ? [] : [voidSpace.name]),
-  ];
-  const spaceEditorInitialValue: SpaceEditorValue | null = editingVoid
-    ? voidSpace
-    : editedSpace
-      ? { name: editedSpace.name, icon: editedSpace.icon }
-      : null;
+  /** Every stored Space shares one namespace, so the one being edited is off limits. */
+  const spaceEditorExistingNames = spaces
+    .filter((space) => space.id !== editedSpace?.id)
+    .map((space) => space.name);
+  const spaceEditorInitialValue: SpaceEditorValue | null = editedSpace
+    ? { name: editedSpace.name, icon: editedSpace.icon }
+    : null;
 
   return {
     activeSpace,
-    voidSpace,
     editedSpace,
     spaceEditorOpen:
       spaceEditorState?.mode === "create" ||
-      editingVoid ||
       (spaceEditorState?.mode === "edit" && editedSpace !== null),
     spaceEditorMode: (spaceEditorState?.mode ?? "create") as SpaceEditorMode,
     spaceEditorInitialValue,
@@ -528,7 +509,6 @@ export function useSpacesController(input: {
     spaceProjectPickerTarget,
     openSpaceCreator,
     openSpaceEditor,
-    openVoidEditor,
     closeSpaceEditor,
     openSpaceProjectPicker,
     closeSpaceProjectPicker,
@@ -536,8 +516,6 @@ export function useSpacesController(input: {
     handleSelectSpaceForIncomingProject,
     handleReorderSpaces,
     handleRenameSpace,
-    handleRenameVoid,
-    resetVoidSpace,
     handleDeleteSpace,
     handleMoveProjectToSpace,
     handleSpaceEditorSubmit,

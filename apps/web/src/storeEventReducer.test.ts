@@ -266,14 +266,23 @@ describe("store event reducer", () => {
     expect(threadsOf(state)[0]?.claudeCacheReview).toEqual(review);
   });
 
-  it("hydrates and removes Spaces while clearing matching project assignments", () => {
+  it("hydrates and removes Spaces while reassigning matching project assignments", () => {
     const spaceId = SpaceId.makeUnsafe("space-work");
+    const reassignSpaceId = SpaceId.makeUnsafe("space-general");
     let state = applyOrchestrationEvents(makeState(makeThread()), [
       makeDomainEvent("space.created", {
         spaceId,
         name: "Work",
         icon: "bag",
         sortOrder: 0,
+        createdAt: "2026-07-15T10:00:00.000Z",
+        updatedAt: "2026-07-15T10:00:00.000Z",
+      }),
+      makeDomainEvent("space.created", {
+        spaceId: reassignSpaceId,
+        name: "General",
+        icon: "bag",
+        sortOrder: 1,
         createdAt: "2026-07-15T10:00:00.000Z",
         updatedAt: "2026-07-15T10:00:00.000Z",
       }),
@@ -284,18 +293,19 @@ describe("store event reducer", () => {
       }),
     ]);
 
-    expect(state.spaces.map((space) => space.id)).toEqual([spaceId]);
+    expect(state.spaces.map((space) => space.id)).toEqual([spaceId, reassignSpaceId]);
     expect(state.projects[0]?.spaceId).toBe(spaceId);
 
     state = applyOrchestrationEvents(state, [
       makeDomainEvent("space.deleted", {
         spaceId,
+        reassignSpaceId,
         deletedAt: "2026-07-15T10:00:02.000Z",
       }),
     ]);
 
-    expect(state.spaces).toEqual([]);
-    expect(state.projects[0]?.spaceId).toBeNull();
+    expect(state.spaces.map((space) => space.id)).toEqual([reassignSpaceId]);
+    expect(state.projects[0]?.spaceId).toBe(reassignSpaceId);
     expect(state.projects[0]?.updatedAt).toBe("2026-07-15T10:00:02.000Z");
   });
 
@@ -390,6 +400,7 @@ describe("store event reducer", () => {
             scripts: [],
             createdAt: "2026-02-27T00:00:00.000Z",
             updatedAt: "2026-02-27T00:00:00.000Z",
+            spaceId: SpaceId.makeUnsafe("space-test"),
           },
           { aggregateKind: "project" },
         ),

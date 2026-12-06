@@ -237,12 +237,22 @@ export function ComputerPicker({
   );
 }
 
+/** Full-width workspace routes the computer picker can switch between. */
+export type WorkspaceSurfacePath =
+  | "/canvas"
+  | "/tasks"
+  | "/kanban"
+  | "/inbox"
+  | "/pull-requests"
+  | "/skills"
+  | "/plugins"
+  | "/notes"
+  | "/whiteboards"
+  | "/apps"
+  | "/app-themes";
+
 /** Open the selected computer's overview without carrying another owner's IDs or filters. */
-export function WorkspaceSurfaceComputerPicker({
-  path,
-}: {
-  path: "/canvas" | "/tasks" | "/kanban" | "/inbox" | "/pull-requests" | "/skills" | "/plugins";
-}) {
+export function WorkspaceSurfaceComputerPicker({ path }: { path: WorkspaceSurfacePath }) {
   const { computers, localId, currentId, navigate, reconnect } = useWorkspaceComputers();
   const frame = readWorkspaceFrame();
   if (readExecutionContext()?.controller.capabilities.remoteConnections !== true) return null;

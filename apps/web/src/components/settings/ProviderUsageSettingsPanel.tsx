@@ -13,14 +13,7 @@ import {
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { useAppSettings, type RailUsageWindow } from "~/appSettings";
-import {
-  MAX_RAIL_USAGE_ACCOUNTS,
-  getRailUsageAccounts,
-  resolveRailUsageAccounts,
-  toggleRailUsageAccount,
-} from "~/components/AppRailUsage.logic";
-import { ProviderAccountAvatar } from "~/components/ProviderAccountMark";
+import { useAppSettings } from "~/appSettings";
 import { ProviderIcon } from "~/components/ProviderIcon";
 import { ProviderUsageLimitRows } from "~/components/ProviderUsageLimitRows";
 import { ProviderUsageLineList } from "~/components/ProviderUsageLineList";
@@ -31,7 +24,6 @@ import {
   SettingsSection,
   SettingsSectionShell,
 } from "~/components/settings/SettingsPanelPrimitives";
-import { SettingsSegmentedControl } from "~/components/settings/SettingControls";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { useProviderUsageSummary } from "~/hooks/useProviderUsageSummary";
@@ -46,12 +38,6 @@ import {
 } from "~/lib/serverReactQuery";
 import { cn } from "~/lib/utils";
 import { t, useTranslation } from "~/i18n";
-
-const RAIL_USAGE_WINDOW_OPTIONS = [
-  { value: "both", label: "settings:both" },
-  { value: "fiveHour", label: "common:5h" },
-  { value: "weekly", label: "common:schedule_weekly" },
-] as const satisfies ReadonlyArray<{ value: RailUsageWindow; label: string }>;
 
 const PILL_CLASS_NAME = "shrink-0 rounded-full px-2 py-1 text-ui-sm font-medium leading-none";
 
@@ -207,20 +193,6 @@ export function ProviderUsageSettingsPanel() {
       ),
     [serverSettingsQuery.data],
   );
-  const railUsageAccounts = getRailUsageAccounts(
-    [...providerInstances.values()],
-    settings.disabledProviders,
-    t,
-  );
-  // Disabled accounts keep their saved choice; only deleted accounts are discarded.
-  const savedRailUsageInstanceIds = (
-    settings.railUsageInstanceIds ?? settings.railUsageProviders
-  ).filter((instanceId) => providerInstances.has(instanceId));
-  const railUsageInstanceIds = resolveRailUsageAccounts(
-    settings.railUsageInstanceIds ?? settings.railUsageProviders,
-    railUsageAccounts,
-  ).map((account) => account.instance.instanceId);
-  const railUsageFull = railUsageInstanceIds.length >= MAX_RAIL_USAGE_ACCOUNTS;
   const usageQuery = useQuery(serverAllProviderUsageQueryOptions());
   const refreshMutation = useMutation({
     mutationFn: () => fetchAllProviderUsage({ forceRefresh: true }),
@@ -252,63 +224,6 @@ export function ProviderUsageSettingsPanel() {
 
   const appUsageSettings = (
     <>
-      <SettingsSection
-        translateTitle={false}
-        title={t("settings:sidebarUsageAccountLimit", { count: MAX_RAIL_USAGE_ACCOUNTS })}
-      >
-        {railUsageAccounts.map(({ instance, label }) => {
-          const checked = railUsageInstanceIds.includes(instance.instanceId);
-          return (
-            <SettingsListRow
-              key={instance.instanceId}
-              title={
-                <span className="flex items-center gap-2">
-                  <ProviderAccountAvatar
-                    provider={instance.driver}
-                    accentColor={instance.raw.accentColor}
-                    className="size-6"
-                  />
-                  <span className="truncate">{label}</span>
-                </span>
-              }
-              actions={
-                <Switch
-                  checked={checked}
-                  disabled={serverSettingsQuery.isPending || (!checked && railUsageFull)}
-                  onCheckedChange={(next) =>
-                    updateSettings({
-                      railUsageInstanceIds: toggleRailUsageAccount(
-                        savedRailUsageInstanceIds,
-                        instance.instanceId,
-                        Boolean(next),
-                        railUsageAccounts,
-                      ),
-                    })
-                  }
-                  aria-label={t("settings:showUsageAtTheBottomOfTheSidebar", {
-                    value0: label,
-                  })}
-                />
-              }
-            />
-          );
-        })}
-        <SettingsListRow
-          title={t("settings:ring")}
-          description={t("settings:showBothLimitsAsTwoRingsOrASingle")}
-          actions={
-            <SettingsSegmentedControl
-              value={settings.railUsageWindow}
-              onValueChange={(value) => updateSettings({ railUsageWindow: value })}
-              ariaLabel={t("settings:sidebarUsageRing")}
-              options={RAIL_USAGE_WINDOW_OPTIONS.map((option) => ({
-                value: option.value,
-                label: t(option.label),
-              }))}
-            />
-          }
-        />
-      </SettingsSection>
       <SettingsSection title="settings:usagePopovers">
         <SettingsListRow
           title={t("settings:showDetailsByDefault")}

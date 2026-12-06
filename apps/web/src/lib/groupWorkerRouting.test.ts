@@ -3,6 +3,7 @@ import {
   type ProjectAgentConfig,
   type ProjectAgentOverview,
   ProjectId,
+  SpaceId,
   type ServerProviderStatus,
   ThreadId,
 } from "@fhra/contracts";
@@ -57,6 +58,7 @@ function makeProject(input: { id: ProjectId; kind: Project["kind"]; cwd: string 
     cwd: input.cwd,
     defaultModelSelection: null,
     expanded: false,
+    spaceId: SpaceId.makeUnsafe("space-test"),
     scripts: [],
   };
 }

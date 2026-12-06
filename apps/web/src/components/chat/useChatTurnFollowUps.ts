@@ -703,8 +703,8 @@ export function useChatTurnFollowUps({
         // Signal that the plan sidebar should open on the new thread.
         planSidebarOpenOnNextThreadRef.current = true;
         return navigate({
-          to: "/$threadId",
-          params: { threadId: nextThreadId },
+          to: "/chat/$chatId",
+          params: { chatId: nextThreadId },
         });
       })
       .catch(async (err) => {

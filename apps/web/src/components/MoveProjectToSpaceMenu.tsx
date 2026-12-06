@@ -4,12 +4,7 @@
 import { SpaceId } from "@fhra/contracts";
 import type { ReactNode } from "react";
 import { useTranslation } from "~/i18n";
-import {
-  VOID_SPACE_KEY,
-  spaceDisplayIcon,
-  spaceKey,
-  type VoidSpacePresentation,
-} from "../lib/spaceGrouping";
+import { spaceDisplayIcon, spaceKey } from "../lib/spaceGrouping";
 import type { Space } from "../types";
 import { ComposerPickerMenuSubPopup } from "./chat/ComposerPickerMenuPopup";
 import {
@@ -22,14 +17,12 @@ import { MenuRadioGroup, MenuRadioItem, MenuSub, MenuSubTrigger } from "./ui/men
 export function MoveProjectToSpaceMenu({
   spaceId,
   spaces,
-  voidSpace,
   onMove,
   children,
 }: {
   spaceId: SpaceId | null;
   spaces: readonly Space[];
-  voidSpace: VoidSpacePresentation;
-  onMove: (spaceId: SpaceId | null) => void;
+  onMove: (spaceId: SpaceId) => void;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -37,21 +30,15 @@ export function MoveProjectToSpaceMenu({
     <MenuSub keepOpenOnFocusOut>
       <MenuSubTrigger className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME}>
         <span className={SIDEBAR_CONTEXT_MENU_ICON_CLASS_NAME}>
-          <SpaceIcon icon={spaceDisplayIcon(spaceId, spaces, voidSpace)} />
+          <SpaceIcon icon={spaceDisplayIcon(spaceId, spaces)} />
         </span>
         <span>{t("workspace:moveToSpace")}</span>
       </MenuSubTrigger>
       <ComposerPickerMenuSubPopup className="min-w-48">
         <MenuRadioGroup
           value={spaceKey(spaceId)}
-          onValueChange={(value) =>
-            onMove(value === VOID_SPACE_KEY ? null : SpaceId.makeUnsafe(value))
-          }
+          onValueChange={(value) => onMove(SpaceId.makeUnsafe(value))}
         >
-          <MenuRadioItem value={VOID_SPACE_KEY}>
-            <SpaceIcon icon={voidSpace.icon} className="size-3.5" />
-            <span className="min-w-0 truncate">{voidSpace.name}</span>
-          </MenuRadioItem>
           {spaces.map((space) => (
             <MenuRadioItem key={space.id} value={space.id}>
               <SpaceIcon icon={space.icon} className="size-3.5" />

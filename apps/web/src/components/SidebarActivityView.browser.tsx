@@ -7,10 +7,13 @@ import "../index.css";
 
 import {
   ProjectId,
+  SpaceId,
   ThreadId,
+  type OrchestrationThreadLivenessRow,
   type OrchestrationThreadPullRequest,
   type OrchestrationThreadPullRequestLink,
 } from "@fhra/contracts";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -37,6 +40,27 @@ const remoteFixture = vi.hoisted(() => ({
   sessions: [] as WorkspaceSession[],
   open: vi.fn(),
   href: "/",
+}));
+const livenessFixture = vi.hoisted(() => ({
+  rows: new Map<string, OrchestrationThreadLivenessRow>(),
+  calls: [] as string[][],
+}));
+vi.mock("../nativeApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../nativeApi")>()),
+  ensureNativeApi: () => ({
+    orchestration: {
+      getThreadLiveness: async (input: { threadIds: readonly ThreadId[] }) => {
+        livenessFixture.calls.push([...input.threadIds]);
+        return {
+          generatedAt: new Date().toISOString(),
+          rows: input.threadIds.flatMap((threadId) => {
+            const row = livenessFixture.rows.get(threadId);
+            return row ? [{ ...row, threadId }] : [];
+          }),
+        };
+      },
+    },
+  }),
 }));
 vi.mock("../lib/hosts/workspaceSessions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/hosts/workspaceSessions")>()),
@@ -77,6 +101,7 @@ function makeProject(id: ProjectId, name: string): Project {
     cwd: `/tmp/${id}`,
     defaultModelSelection: null,
     expanded: true,
+    spaceId: SpaceId.makeUnsafe("space-test"),
     scripts: [],
   };
 }
@@ -113,6 +138,43 @@ function makeThread(
     hasActionableProposedPlan: false,
     hasLiveTailWork: false,
     pendingBackgroundWorkCount: 0,
+    ...overrides,
+  };
+}
+
+const LIVENESS_NOW_ISO = "2026-08-02T12:00:00.000Z";
+const livenessAt = (offsetMs: number) =>
+  new Date(Date.parse(LIVENESS_NOW_ISO) + offsetMs).toISOString();
+
+function makeRunningSession(
+  overrides: Partial<NonNullable<SidebarThreadSummary["session"]>> = {},
+): NonNullable<SidebarThreadSummary["session"]> {
+  return {
+    provider: "codex",
+    status: "running",
+    orchestrationStatus: "running",
+    createdAt: "2026-08-02T09:00:00.000Z",
+    updatedAt: "2026-08-02T11:58:00.000Z",
+    ...overrides,
+  } as NonNullable<SidebarThreadSummary["session"]>;
+}
+
+function makeLivenessRow(
+  threadId: ThreadId,
+  overrides: Partial<OrchestrationThreadLivenessRow> = {},
+): OrchestrationThreadLivenessRow {
+  return {
+    threadId,
+    sessionStatus: "running",
+    lastActivityAt: livenessAt(-30_000),
+    lastProgressAt: livenessAt(-30_000),
+    activeToolStartedAt: null,
+    activeToolCount: 0,
+    pendingApprovalCount: 0,
+    pendingUserInputCount: 0,
+    runningChildCount: 0,
+    contextActivities: [],
+    latestActivity: null,
     ...overrides,
   };
 }
@@ -179,7 +241,21 @@ function renderActivity(input: {
     onChange: (selection: ActivityScopeSelection) => void;
   };
 }) {
-  return <ActivityHarness {...input} />;
+  return <ActivityHarnessWithQuery {...input} />;
+}
+
+function ActivityHarnessWithQuery(input: Parameters<typeof renderActivity>[0]) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      }),
+  );
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ActivityHarness {...input} />
+    </QueryClientProvider>
+  );
 }
 
 function ActivityHarness(input: Parameters<typeof renderActivity>[0]) {
@@ -223,6 +299,7 @@ function ActivityHarness(input: Parameters<typeof renderActivity>[0]) {
       renderThreadHoverCard={input.renderThreadHoverCard ?? (() => null)}
       onCreateChat={() => {}}
       onAddProject={() => {}}
+      onOpenMonitor={() => {}}
       childThreadNesting={
         input.nestChildThreads
           ? {
@@ -397,6 +474,8 @@ describe("SidebarActivityView", () => {
     remoteFixture.sessions = [];
     remoteFixture.open.mockClear();
     remoteFixture.href = "/";
+    livenessFixture.rows.clear();
+    livenessFixture.calls = [];
     document.body.innerHTML = "";
   });
 
@@ -609,7 +688,7 @@ describe("SidebarActivityView", () => {
       button.dispatchEvent(
         new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true }),
       );
-      await expect.element(page.getByRole("menuitem", { name: "Rename chat" })).toBeVisible();
+      await expect.element(page.getByRole("menuitem", { name: "Rename thread" })).toBeVisible();
       await userEvent.keyboard("{Escape}");
     } finally {
       await mounted.unmount();
@@ -1842,6 +1921,75 @@ describe("SidebarActivityView", () => {
     await mounted.rerender(renderActivity({ ...input, activeThreadId: recent.id }));
     await vi.waitFor(() => expect(oldRows()).toHaveLength(0));
     await vi.waitFor(() => expect(onVisibleThreadIdsChange).toHaveBeenLastCalledWith([recent.id]));
+    await mounted.unmount();
+  });
+
+  it("badges only the liveness states the row does not already show", async () => {
+    const waiting = makeThread(701, {
+      title: "Waiting on approval",
+      session: makeRunningSession(),
+      hasPendingApprovals: true,
+    });
+    const stalled = makeThread(702, { title: "Quiet for too long", session: makeRunningSession() });
+    const quiet = makeThread(703, { title: "Between steps", session: makeRunningSession() });
+    const slowTool = makeThread(704, { title: "Long test run", session: makeRunningSession() });
+    const noProgress = makeThread(705, {
+      title: "No progress clock",
+      session: makeRunningSession(),
+    });
+
+    livenessFixture.rows.set(
+      waiting.id,
+      makeLivenessRow(waiting.id, {
+        pendingApprovalCount: 1,
+        lastProgressAt: livenessAt(-30 * 60_000),
+      }),
+    );
+    livenessFixture.rows.set(
+      stalled.id,
+      makeLivenessRow(stalled.id, { lastProgressAt: livenessAt(-9 * 60_000) }),
+    );
+    livenessFixture.rows.set(
+      quiet.id,
+      makeLivenessRow(quiet.id, { lastProgressAt: livenessAt(-4 * 60_000) }),
+    );
+    livenessFixture.rows.set(
+      slowTool.id,
+      makeLivenessRow(slowTool.id, {
+        lastProgressAt: livenessAt(-30 * 60_000),
+        activeToolStartedAt: livenessAt(-6 * 60_000),
+        activeToolCount: 1,
+      }),
+    );
+    livenessFixture.rows.set(
+      noProgress.id,
+      makeLivenessRow(noProgress.id, { lastProgressAt: null }),
+    );
+
+    const mounted = await render(
+      <SidebarProvider>
+        {renderActivity({
+          threads: [waiting, stalled, quiet, slowTool, noProgress],
+          resolveThreadStatus: realThreadStatus,
+        })}
+      </SidebarProvider>,
+    );
+
+    await vi.waitFor(() => expect(livenessFixture.calls.length).toBeGreaterThan(0));
+    await vi.waitFor(() => {
+      const badge = (thread: SidebarThreadSummary, state: string) =>
+        activityRowPart(thread, `[data-liveness-state="${state}"]`)?.textContent ?? null;
+      expect(badge(waiting, "waiting")).toContain("Needs you");
+      expect(badge(stalled, "stalled")).toContain("9m");
+      expect(badge(quiet, "quiet")).toContain("4m");
+      expect(badge(slowTool, "slow-tool")).toContain("6m");
+    });
+    expect(activityRowPart(noProgress, "[data-liveness-state]")).toBeNull();
+
+    // Only rows that can still change ask the server for a liveness read.
+    expect(livenessFixture.calls.flat().toSorted()).toEqual(
+      [waiting.id, stalled.id, quiet.id, slowTool.id, noProgress.id].toSorted(),
+    );
     await mounted.unmount();
   });
 });

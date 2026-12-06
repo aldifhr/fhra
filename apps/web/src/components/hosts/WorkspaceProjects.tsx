@@ -295,6 +295,7 @@ export function WorkspaceThreadActions({
   const quickActions = (
     <ThreadRowQuickActions
       threadId={thread.id}
+      noun="thread"
       isPinned={thread.isPinned === true}
       isSettled={isSettled}
       isSnoozed={thread.snoozedUntil != null}

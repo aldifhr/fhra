@@ -26,6 +26,7 @@ import { type TurnDiffSummary, type WorktreeSetupSnapshot } from "../../types";
 import { ArrowDownIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { getAudioLevelSubscriber, isAudioLevelAvailable } from "~/lib/audioLevel";
+import { registerChatTranscriptTarget } from "~/lib/chatTranscriptTarget";
 import { DISCLOSURE_CONTENT_MOTION_CLASS } from "~/lib/disclosureMotion";
 import { type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { ChatEmptyStateHero } from "./ChatEmptyStateHero";
@@ -319,6 +320,14 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
       olderTimelineEntries.length ? [...olderTimelineEntries, ...timelineEntries] : timelineEntries,
     [olderTimelineEntries, timelineEntries],
   );
+  const hasTimelineEntries = visibleTimelineEntries.length > 0;
+  // The shell's skip control lives outside this pane, and the list's scroll container is
+  // not a DOM node it can hold by ref, so the pane hands it over while it is mounted.
+  // An empty transcript renders its landing instead of the list, hence the entry signal.
+  useEffect(() => {
+    const element = listRef.current?.getScrollableNode?.();
+    return element ? registerChatTranscriptTarget(element) : undefined;
+  }, [listRef, hasTimelineEntries]);
   const olderMessageIds = useMemo(
     () => new Set(importedHistory.messages.map((message) => message.messageId)),
     [importedHistory.messages],

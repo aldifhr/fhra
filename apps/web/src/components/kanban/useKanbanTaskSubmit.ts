@@ -207,7 +207,7 @@ export function useKanbanTaskSubmit(input: UseKanbanTaskSubmitInput) {
                 : "The task was saved as a draft.",
           });
           onOpenChange(false);
-          void navigate({ to: "/$threadId", params: { threadId } });
+          void navigate({ to: "/chat/$chatId", params: { chatId: threadId } });
           return;
         }
         // Promotion/dispatch could not complete faithfully; the draft still

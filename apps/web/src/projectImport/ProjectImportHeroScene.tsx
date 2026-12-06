@@ -51,22 +51,18 @@ export function ProjectImportHeroScene() {
             key={project}
             className={cn(
               "scene-rise flex items-center gap-2 rounded-md px-1.5 py-1 text-ui-timestamp",
-              index === 0
-                ? "bg-sky-500/10 font-medium text-foreground dark:bg-sky-400/12"
-                : "text-muted-foreground",
+              index === 0 ? "bg-info/10 font-medium text-foreground" : "text-muted-foreground",
             )}
             style={{ animationDelay: `${250 + index * 120}ms` }}
           >
             <span
               className={cn(
                 "size-3 shrink-0 rounded-[3px]",
-                index === 0 ? "bg-sky-500 dark:bg-sky-400" : "bg-foreground/15",
+                index === 0 ? "bg-info" : "bg-foreground/15",
               )}
             />
             <span className="min-w-0 truncate">{project}</span>
-            {index === 0 ? (
-              <CheckIcon className="ms-auto size-3 shrink-0 text-sky-500 dark:text-sky-400" />
-            ) : null}
+            {index === 0 ? <CheckIcon className="ms-auto size-3 shrink-0 text-info" /> : null}
           </span>
         ))}
       </div>

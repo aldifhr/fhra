@@ -34,6 +34,7 @@ import {
 } from "../lib/threadUndoToast";
 import { deleteActiveThreadFromClient } from "../lib/activeThreadDelete";
 import { releaseOrphanedWorktreeAfterArchive } from "../lib/archiveThreadWorktreeCleanup";
+import { threadNounForThreadId } from "../lib/threadNoun";
 import { reconcileDeletedThreadsFromClient } from "../lib/deletedThreadClientReconciliation";
 import { gitRemoveWorktreeMutationOptions } from "../lib/gitReactQuery";
 import { reconcilePendingProjectSpaceMoves } from "../lib/spaces";
@@ -380,8 +381,8 @@ export function useSidebarThreadActions(input: {
         )[0];
       if (fallbackThread) {
         await navigate({
-          to: "/$threadId",
-          params: { threadId: fallbackThread.id },
+          to: "/chat/$chatId",
+          params: { chatId: fallbackThread.id },
           replace: true,
           search: () => ({}),
         });
@@ -491,8 +492,8 @@ export function useSidebarThreadActions(input: {
             const restored = await updateSettled(false);
             if (restored && returnToThreadOnUndo) {
               void navigate({
-                to: "/$threadId",
-                params: { threadId },
+                to: "/chat/$chatId",
+                params: { chatId: threadId },
                 replace: true,
               });
             }
@@ -554,8 +555,8 @@ export function useSidebarThreadActions(input: {
         });
         if (fallbackThreadId) {
           void navigate({
-            to: "/$threadId",
-            params: { threadId: fallbackThreadId },
+            to: "/chat/$chatId",
+            params: { chatId: fallbackThreadId },
             replace: true,
           });
         } else {
@@ -729,15 +730,15 @@ export function useSidebarThreadActions(input: {
               : null;
             if (nextActiveSplitView && nextFocusedThreadId) {
               void navigate({
-                to: "/$threadId",
-                params: { threadId: nextFocusedThreadId },
+                to: "/chat/$chatId",
+                params: { chatId: nextFocusedThreadId },
                 replace: true,
                 search: () => ({ splitViewId: nextActiveSplitView.id }),
               });
             } else if (prepared.shouldNavigateToFallback && prepared.fallbackThreadId) {
               void navigate({
-                to: "/$threadId",
-                params: { threadId: prepared.fallbackThreadId },
+                to: "/chat/$chatId",
+                params: { chatId: prepared.fallbackThreadId },
                 replace: true,
               });
             } else if (prepared.shouldNavigateToFallback) {
@@ -746,8 +747,8 @@ export function useSidebarThreadActions(input: {
           } else if (prepared?.shouldNavigateToFallback) {
             if (prepared.fallbackThreadId) {
               void navigate({
-                to: "/$threadId",
-                params: { threadId: prepared.fallbackThreadId },
+                to: "/chat/$chatId",
+                params: { chatId: prepared.fallbackThreadId },
                 replace: true,
               });
             } else {
@@ -783,8 +784,11 @@ export function useSidebarThreadActions(input: {
       if (!thread) return;
       if (appSettings.confirmThreadDelete) {
         const api = readNativeApi();
+        const noun = threadNounForThreadId(threadId);
         const confirmationMessage = [
-          t("workspace:deleteThread", { value0: thread.title }),
+          t(noun === "chat" ? "workspace:deleteChat" : "workspace:deleteThread", {
+            value0: thread.title,
+          }),
           t("common:thisPermanentlyClearsConversationHistoryForThisThread"),
         ].join("\n");
         const confirmed = api
@@ -884,8 +888,8 @@ export function useSidebarThreadActions(input: {
           acceptedArchiveSequenceByThreadIdRef.current.delete(restoreInput.threadId);
           if (restoreInput.returnToThreadOnUndo) {
             void navigate({
-              to: "/$threadId",
-              params: { threadId: restoreInput.threadId },
+              to: "/chat/$chatId",
+              params: { chatId: restoreInput.threadId },
               replace: true,
             });
           }
@@ -950,11 +954,22 @@ export function useSidebarThreadActions(input: {
           }
         }
       } catch (error) {
+        const noun = threadNounForThreadId(threadId);
         toastManager.add({
           type: "error",
-          title: t("workspace:toast_couldNotArchiveThread"),
+          title: t(
+            noun === "chat"
+              ? "workspace:toast_couldNotArchiveChat"
+              : "workspace:toast_couldNotArchiveThread",
+          ),
           description:
-            error instanceof Error ? error.message : t("workspace:toast_unableToArchiveThread"),
+            error instanceof Error
+              ? error.message
+              : t(
+                  noun === "chat"
+                    ? "workspace:toast_unableToArchiveChat"
+                    : "workspace:toast_unableToArchiveThread",
+                ),
         });
       }
     },
@@ -967,8 +982,11 @@ export function useSidebarThreadActions(input: {
       if (!thread) return;
       if (appSettings.confirmThreadArchive) {
         const api = readNativeApi();
+        const noun = threadNounForThreadId(threadId);
         const confirmationMessage = [
-          t("workspace:archiveThread", { value0: thread.title }),
+          t(noun === "chat" ? "workspace:archiveChat" : "workspace:archiveThread", {
+            value0: thread.title,
+          }),
           t("workspace:confirmation_bulkArchiveDescription"),
         ].join("\n");
         const confirmed = api

@@ -499,6 +499,12 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     description: "settings:usedForGeneratedCommitMessagesPRTitlesAndBranch",
   },
   {
+    target: "setting-project-memory-model",
+    section: "models",
+    title: "settings:projectMemoryModel",
+    description: "settings:usedForAutomaticProjectMemoryRecaps",
+  },
+  {
     target: "setting-saved-model-slugs",
     section: "models",
     title: "settings:models_savedModelSlugs",

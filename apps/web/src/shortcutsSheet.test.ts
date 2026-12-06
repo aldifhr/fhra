@@ -24,7 +24,7 @@ describe("buildShortcutSheetSections", () => {
       context: { terminalFocus: false, terminalOpen: false, terminalWorkspaceOpen: false },
     }).flatMap((section) => section.entries);
     for (const [command, label, shortcutLabel] of [
-      ["thread.archive", "Archive thread", "⌥⇧⌘A"],
+      ["thread.archive", "Archive", "⌥⇧⌘A"],
       ["thread.snooze", "Snooze thread", "⌥⇧⌘S"],
       ["thread.markUnread", "Mark thread unread", "⌥⇧⌘U"],
       ["chat.attention.next", "Next chat needing attention", "⌥⌘A"],

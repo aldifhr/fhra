@@ -470,7 +470,8 @@ it("moves the docked toggle when the GNOME caption gutter arrives", async () => 
       restartRequired: false,
       windowButtonLayout: { left: ["close", "minimize", "maximize"], right: [] },
     });
-    await expect.poll(() => getComputedStyle(strip).paddingLeft).toBe("87px");
+    // 138px GNOME caption cluster minus the rail column (3.5rem - 1px = 55px).
+    await expect.poll(() => getComputedStyle(strip).paddingLeft).toBe("83px");
     const gutterX = anchor.getBoundingClientRect().left;
     expect(gutterX).toBeGreaterThan(initialX);
     await expect.poll(() => toggle.element().getBoundingClientRect().left).toBeCloseTo(gutterX);

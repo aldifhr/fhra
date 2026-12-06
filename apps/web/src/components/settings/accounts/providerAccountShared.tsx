@@ -116,6 +116,9 @@ export function useProviderAccountSignIn(
     };
   }, []);
   const startSignIn = async (account: ProviderSignInAccount) => {
+    // A custom endpoint answers with its own key from Settings: it has no CLI to
+    // sign in to, so no sign-in dialog opens for it.
+    if (account.provider === "customEndpoint") return false;
     if (signInPendingRef.current) return false;
     signInPendingRef.current = true;
     setStartingSignIn(true);

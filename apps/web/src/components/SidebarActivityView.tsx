@@ -17,8 +17,14 @@ import {
   type Ref,
 } from "react";
 
-import type { OrchestrationThreadPullRequest, ProjectId, ThreadId } from "@fhra/contracts";
+import type {
+  OrchestrationThreadLivenessRow,
+  OrchestrationThreadPullRequest,
+  ProjectId,
+  ThreadId,
+} from "@fhra/contracts";
 import { resolveThreadEnvironmentPresentation } from "~/lib/threadEnvironment";
+import { isThreadLivenessPollCandidate, resolveThreadLivenessBadge } from "~/lib/threadLiveness";
 
 import {
   AddPlusIcon,
@@ -29,6 +35,7 @@ import {
   GlobeIcon,
   NewThreadIcon,
   SortIcon,
+  UsageGaugeIcon,
   WorktreeIcon,
 } from "~/lib/icons";
 import { beginThreadDrag, endThreadDrag } from "~/lib/threadDrag";
@@ -47,6 +54,7 @@ import {
 import { resolveThreadPullRequestFallback } from "../hooks/useThreadPullRequests";
 import { useThreadIdsWithPendingDraft } from "../composerDraftStore";
 import { useNowMs } from "../hooks/useNowMs";
+import { useThreadLiveness } from "../hooks/useThreadLiveness";
 import type { Project, SidebarThreadSummary } from "../types";
 import type { WorkspaceThreadEntry } from "../lib/hosts/workspaceSidebar";
 import { WorkspaceThreadActions } from "./hosts/WorkspaceProjects";
@@ -112,6 +120,8 @@ import {
 import { SidebarSectionToolbar } from "./SidebarSectionToolbar";
 import { SidebarDraftGlyph, SidebarStatusTrailingGlyph } from "./SidebarStatusTrailingGlyph";
 import { ThreadRowQuickActions } from "./ThreadRowQuickActions";
+import { threadNounForProject } from "../lib/threadNoun";
+import { useWorkspacePathsStore } from "../workspacePathsStore";
 import { ShortcutKbd } from "./ui/kbd";
 import { DisclosureChevron } from "./ui/DisclosureChevron";
 import {
@@ -179,6 +189,8 @@ export function ActivityThreadRow({
   renderHoverCard,
   rowRef,
   childThreads,
+  liveness = null,
+  livenessNowMs = Date.now(),
 }: {
   thread: SidebarThreadSummary;
   project: Project | undefined;
@@ -202,6 +214,10 @@ export function ActivityThreadRow({
   onContextMenu: (threadId: ThreadId, position: SidebarRowContextMenuPosition) => void;
   renderHoverCard: (anchorId: string) => ReactNode;
   rowRef?: Ref<HTMLButtonElement>;
+  /** Polled liveness for a row that can still change; null when none applies. */
+  liveness?: OrchestrationThreadLivenessRow | null;
+  /** One shared slow tick for every badge. */
+  livenessNowMs?: number;
   /**
    * A parent of agent-created threads: its count chip leads the reply line, under the
    * provider glyph, and the family's stem drops from it while unfolded.
@@ -209,6 +225,9 @@ export function ActivityThreadRow({
   childThreads?: ActivityRowChildThreads | undefined;
 }) {
   const { t } = useTranslation();
+  const homeDir = useWorkspacePathsStore((store) => store.homeDir);
+  const chatWorkspaceRoot = useWorkspacePathsStore((store) => store.chatWorkspaceRoot);
+  const noun = threadNounForProject(project ?? null, { homeDir, chatWorkspaceRoot });
 
   const provider = thread.session?.provider ?? thread.modelSelection.provider;
   const hoverAnchorId = createSidebarThreadHoverAnchorId({
@@ -227,6 +246,9 @@ export function ActivityThreadRow({
   const emphasis = resolveActivityRowEmphasis(
     resolveThreadStatusTrailingIndicator({ status, isActive: isOpen }),
   );
+  const livenessBadge = liveness
+    ? resolveThreadLivenessBadge({ row: liveness, nowMs: livenessNowMs })
+    : null;
   const replyPreview = thread.latestReplyPreview;
   // Rename/context-menu gestures live on the row wrapper (not the row button) so
   // they also fire over the trailing status and hover-action cluster, which are
@@ -407,6 +429,27 @@ export function ActivityThreadRow({
           >
             {thread.title}
           </span>
+          {livenessBadge ? (
+            <span
+              data-slot="activity-liveness"
+              data-liveness-state={livenessBadge.state}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1 text-ui-xs",
+                livenessBadge.tone === "muted"
+                  ? "text-[var(--color-text-foreground-tertiary)]"
+                  : "text-warning",
+                livenessBadge.tone === "waiting" && "font-medium",
+              )}
+            >
+              <span aria-hidden="true">{livenessBadge.glyph}</span>
+              <span>{livenessBadge.label}</span>
+              {livenessBadge.durationLabel ? (
+                <span className="text-[var(--color-text-foreground-tertiary)]">
+                  {livenessBadge.durationLabel}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
           {external ? (
             <span
               data-slot="remote-thread-marker"
@@ -499,6 +542,7 @@ export function ActivityThreadRow({
         >
           <ThreadRowQuickActions
             threadId={thread.id}
+            noun={noun}
             isPinned={isPinned}
             isSettled={isSettled}
             isSnoozed={thread.snoozedUntil != null}
@@ -918,6 +962,7 @@ export function SidebarActivityView({
   onChangeGroupMode,
   onCreateChat,
   onAddProject,
+  onOpenMonitor,
   childThreadNesting = null,
 }: {
   threads: readonly SidebarThreadSummary[];
@@ -965,6 +1010,8 @@ export function SidebarActivityView({
   onCreateChat: () => void;
   /** Same "Add project" action the Projects section header runs. */
   onAddProject: () => void;
+  /** Opens the full-width Monitor board; no rail item and no default shortcut. */
+  onOpenMonitor: () => void;
   /**
    * Agent-created threads fold under their creator, sharing the project list's fold state.
    * Null while the "Child threads" setting is off: every thread keeps its own row.
@@ -1317,6 +1364,27 @@ export function SidebarActivityView({
       snoozedVisibleThreadIds,
     ],
   );
+  // Liveness is polled only for rows that can still change, and only while this
+  // view has any: running/starting sessions and pending requests. One shared
+  // slow tick keeps durations fresh between polls.
+  const threadById = useMemo(
+    () => new Map(threads.map((thread) => [thread.id, thread] as const)),
+    [threads],
+  );
+  const livenessCandidateIds = useMemo(
+    () =>
+      visibleThreadIds.filter((threadId) => {
+        if (externalRows?.has(threadId)) return false;
+        const thread = threadById.get(threadId);
+        return thread !== undefined && isThreadLivenessPollCandidate(thread);
+      }),
+    [externalRows, threadById, visibleThreadIds],
+  );
+  const livenessByThreadId = useThreadLiveness(
+    livenessCandidateIds,
+    livenessCandidateIds.length > 0,
+  );
+  const livenessNowMs = useNowMs(livenessCandidateIds.length > 0, 15_000);
   const visibleThreadIdsFingerprint = visibleThreadIds.join("\0");
   const activeRowRef = useRef<HTMLButtonElement | null>(null);
   const lastActiveRevealKeyRef = useRef<string | null>(null);
@@ -1467,6 +1535,8 @@ export function SidebarActivityView({
         isPinned={pinnedThreadIdSet.has(thread.id)}
         hasPendingDraft={!external && draftThreadIdSet.has(thread.id)}
         threadJumpLabel={threadJumpLabelByThreadId.get(thread.id) ?? null}
+        liveness={external ? null : (livenessByThreadId.get(thread.id) ?? null)}
+        livenessNowMs={livenessNowMs}
         pr={
           external
             ? null
@@ -1562,6 +1632,13 @@ export function SidebarActivityView({
             tooltip={t("workspace:sections_newChat")}
             tooltipSide="bottom"
             onClick={onCreateChat}
+          />
+          <SidebarIconButton
+            icon={UsageGaugeIcon}
+            label="Open Monitor"
+            tooltip="Monitor"
+            tooltipSide="bottom"
+            onClick={onOpenMonitor}
           />
           <SidebarIconButton
             icon={AddPlusIcon}

@@ -6,11 +6,14 @@
 //          LocalImagePreview
 // Notes: Pure UI; image URL building lives in `~/lib/localImageUrls`. The chat
 //        markdown variant (`GeneratedMarkdownImage`) composes the same hook and
-//        error card with its own inline frame/overlay rendering.
+//        error card with its own inline frame/overlay rendering. Formats the
+//        browser cannot decode (HEIC/HEIF, TIFF) reach the `<img>` as a decoded
+//        blob URL from `~/hooks/useTranscodedImageSource`, never as the file.
 
 import { type ComponentProps, type MouseEvent, useLayoutEffect, useRef, useState } from "react";
 
 import { useExecutionImageSource } from "~/hooks/useExecutionImageSource";
+import { useTranscodedImageSource } from "~/hooks/useTranscodedImageSource";
 
 import { downloadUrlAsBlob } from "~/lib/browserDownload";
 import { DownloadIcon, Loader2Icon, TriangleAlertIcon } from "~/lib/icons";
@@ -78,6 +81,11 @@ export function useLocalImagePreview(input: {
       grant: previewGrant,
     });
   const fileName = localImageFileName(src);
+  const transcoded = useTranscodedImageSource({
+    source: previewUrl,
+    filePath: input.canonicalPath ?? src,
+    reloadKey: input.cacheKey,
+  });
   const {
     ref: imageRef,
     src: imageSrc,
@@ -85,10 +93,15 @@ export function useLocalImagePreview(input: {
     intrinsicProps,
     onLoad: onImageLoad,
     onError: onImageError,
-  } = useExecutionImageSource(previewUrl, true, JSON.stringify([src, cwd, input.resourceUrl]));
+  } = useExecutionImageSource(
+    transcoded.source,
+    true,
+    JSON.stringify([src, cwd, input.resourceUrl]),
+  );
+  const previewFailed = transcoded.error || imageError;
   const errorNotifiedFor = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (imageError) {
+    if (previewFailed) {
       if (errorNotifiedFor.current !== previewUrl) {
         errorNotifiedFor.current = previewUrl;
         onPreviewError?.();
@@ -96,7 +109,7 @@ export function useLocalImagePreview(input: {
     } else {
       errorNotifiedFor.current = null;
     }
-  }, [imageError, onPreviewError, previewUrl]);
+  }, [previewFailed, onPreviewError, previewUrl]);
   // A generation distinguishes separate visits to the same URL. This keeps an
   // A -> B -> A transition from reviving A's old error branch (which contains
   // no <img> and therefore cannot retry), and rejects stale image events.
@@ -145,7 +158,7 @@ export function useLocalImagePreview(input: {
     downloadUrl,
     fileName,
     downloadName: fileName || "",
-    status: imageError ? "error" : load.status,
+    status: previewFailed ? "error" : load.status,
     imgProps,
   };
 }

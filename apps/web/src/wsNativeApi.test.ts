@@ -14,6 +14,7 @@ import {
   ORCHESTRATION_WS_METHODS,
   type OrchestrationEvent,
   ProjectId,
+  SpaceId,
   ThreadId,
   TurnId,
   type WsPushChannel,
@@ -441,6 +442,7 @@ describe("wsNativeApi", () => {
         sourceControlCustomInstructions: "",
         gitAttributionEnabled: true,
         textGenerationModelSelection: { provider: "codex", model: "gpt-5.4-mini" },
+        projectMemoryModelSelection: null,
         providers: {
           codex: {
             enabled: true,
@@ -474,6 +476,7 @@ describe("wsNativeApi", () => {
           },
           pi: { enabled: true, binaryPath: "pi", agentDir: "", customModels: [] },
           omp: { enabled: true, binaryPath: "omp", agentDir: "", customModels: [] },
+          customEndpoint: { enabled: true, binaryPath: "", customModels: [] },
         },
         providerInstances: {},
         customProviders: [],
@@ -562,6 +565,7 @@ describe("wsNativeApi", () => {
         scripts: [],
         createdAt: "2026-02-24T00:00:00.000Z",
         updatedAt: "2026-02-24T00:00:00.000Z",
+        spaceId: SpaceId.makeUnsafe("space-test"),
       },
     } satisfies Extract<OrchestrationEvent, { type: "project.created" }>;
     emitPush(ORCHESTRATION_WS_CHANNELS.domainEvent, orchestrationEvent);

@@ -416,6 +416,18 @@ export const PROVIDER_INSTALL_SETTINGS: readonly ProviderInstallSettings[] = [
       },
     ],
   },
+  {
+    // An endpoint is configured in Settings → Providers → Custom providers, so the
+    // Accounts page lists it without CLI fields of its own.
+    provider: "customEndpoint",
+    docs: [
+      {
+        label: "settings:providers_docConfig",
+        href: "https://fhra.com/docs/providers/custom-endpoints",
+      },
+    ],
+    fields: [],
+  },
 ];
 
 function isProviderInstallFieldDirty(

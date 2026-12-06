@@ -51,7 +51,7 @@ export function RailAutomationsPanel({
     (session.summary?.automations ?? []).map((automation) => ({ session, automation })),
   );
   const { data, isLoading, createMutation, runsByAutomationId } = useAutomations(
-    (threadId) => void navigate({ to: "/$threadId", params: { threadId } }),
+    (threadId) => void navigate({ to: "/chat/$chatId", params: { chatId: threadId } }),
   );
   const now = useAutomationListClock();
 

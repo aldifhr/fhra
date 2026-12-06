@@ -1,7 +1,7 @@
 // FILE: DialogHeroBand.tsx
-// Purpose: The decorative band that opens a dialog: a faint dot grid with a soft sky glow
-//          under a small scene. Shared by Add a device, the announcement sheets, and the
-//          app tour cards so every one of them opens the same way.
+// Purpose: The decorative band that opens a dialog: a faint dot grid with a soft accent
+//          glow under a small scene. Shared by Add a device, the announcement sheets, and
+//          the app tour cards so every one of them opens the same way.
 // Layer: Web UI primitive
 // Exports: DialogHeroBand, DIALOG_HERO_ITEM_SHADOW_CLASS_NAME, DIALOG_HERO_TILE_CLASS_NAME
 
@@ -11,7 +11,7 @@ import { cn } from "~/lib/utils";
 
 const HERO_BACKGROUND: CSSProperties = {
   backgroundImage:
-    "radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--color-sky-400) 14%, transparent), transparent 62%), radial-gradient(color-mix(in srgb, var(--foreground) 8%, transparent) 1px, transparent 1.3px)",
+    "radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--info) 16%, transparent), transparent 62%), radial-gradient(color-mix(in srgb, var(--foreground) 8%, transparent) 1px, transparent 1.3px)",
   backgroundSize: "100% 100%, 14px 14px",
 };
 
@@ -21,7 +21,7 @@ export const DIALOG_HERO_ITEM_SHADOW_CLASS_NAME =
 
 /** A 64px app tile standing in the band. */
 export const DIALOG_HERO_TILE_CLASS_NAME = cn(
-  "flex size-16 shrink-0 items-center justify-center rounded-[18px] border border-border bg-popover text-foreground",
+  "flex size-16 shrink-0 items-center justify-center rounded-md border border-border bg-popover text-foreground",
   DIALOG_HERO_ITEM_SHADOW_CLASS_NAME,
 );
 
@@ -41,7 +41,7 @@ export function DialogHeroLink(props: { badge?: ReactNode; delayMs?: number }) {
     >
       <span className="absolute inset-x-0 top-1/2 border-t border-dashed border-[color:var(--color-border-heavy)]" />
       <span
-        className="scene-packet absolute top-1/2 left-0 rounded-full bg-sky-500 dark:bg-sky-400"
+        className="scene-packet absolute top-1/2 left-0 rounded-full bg-info"
         style={
           {
             width: HERO_PACKET_SIZE,
@@ -53,7 +53,7 @@ export function DialogHeroLink(props: { badge?: ReactNode; delayMs?: number }) {
         }
       />
       {props.badge ? (
-        <span className="relative flex size-7 items-center justify-center rounded-full bg-sky-500 text-white ring-4 ring-sky-500/15 dark:bg-sky-400 dark:text-popover dark:ring-sky-400/15">
+        <span className="relative flex size-7 items-center justify-center rounded-full bg-info text-info-foreground ring-4 ring-info/15">
           {props.badge}
         </span>
       ) : null}

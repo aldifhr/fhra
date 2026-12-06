@@ -736,6 +736,7 @@ describe("store projection", () => {
         scripts: [],
         createdAt: "2026-02-27T00:00:00.000Z",
         updatedAt: "2026-02-27T00:05:00.000Z",
+        spaceId: SpaceId.makeUnsafe("space-test"),
       },
     } satisfies OrchestrationShellStreamEvent);
 
@@ -749,8 +750,9 @@ describe("store projection", () => {
     });
   });
 
-  it("moves shell projects to Void with the deletion timestamp", () => {
+  it("moves shell projects to the reassignment Space with the deletion timestamp", () => {
     const spaceId = SpaceId.makeUnsafe("space-shell-delete");
+    const reassignSpaceId = SpaceId.makeUnsafe("space-shell-general");
     const initialState: AppState = {
       spaces: [
         {
@@ -758,6 +760,14 @@ describe("store projection", () => {
           name: "Work",
           icon: "bag",
           sortOrder: 0,
+          createdAt: "2026-07-15T10:00:00.000Z",
+          updatedAt: "2026-07-15T10:00:00.000Z",
+        },
+        {
+          id: reassignSpaceId,
+          name: "General",
+          icon: "bag",
+          sortOrder: 1,
           createdAt: "2026-07-15T10:00:00.000Z",
           updatedAt: "2026-07-15T10:00:00.000Z",
         },
@@ -777,12 +787,13 @@ describe("store projection", () => {
       kind: "space-removed",
       sequence: 3,
       spaceId,
+      reassignSpaceId,
       updatedAt: "2026-07-15T10:00:02.000Z",
     } satisfies OrchestrationShellStreamEvent);
 
-    expect(next.spaces).toEqual([]);
+    expect(next.spaces.map((space) => space.id)).toEqual([reassignSpaceId]);
     expect(next.projects[0]).toMatchObject({
-      spaceId: null,
+      spaceId: reassignSpaceId,
       updatedAt: "2026-07-15T10:00:02.000Z",
     });
   });

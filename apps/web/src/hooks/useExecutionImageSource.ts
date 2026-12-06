@@ -1,6 +1,6 @@
-import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@fhra/contracts";
 import { type SyntheticEvent, useEffect, useState } from "react";
 
+import { readPreviewResponseBytes } from "~/lib/previewResponseBytes";
 import { fetchExecutionImageResourceUrl, isDesktopFrameResourceUrl } from "~/lib/wsHttpUrl";
 
 function isCurrentImageEvent(
@@ -19,47 +19,12 @@ export async function readExecutionImageBlob(
   response: Response,
   signal: AbortSignal,
 ): Promise<Blob> {
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error("Could not load image preview.");
-  }
-  const mimeType = response.headers.get("Content-Type")?.split(";", 1)[0]?.trim().toLowerCase();
-  if (!mimeType?.startsWith("image/")) {
-    await response.body?.cancel();
-    throw new Error("This resource is not an image preview.");
-  }
-  const declaredSize = response.headers.get("Content-Length");
-  if (declaredSize && Number(declaredSize) > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) {
-    await response.body?.cancel();
-    throw new Error("Image preview exceeds the permitted size.");
-  }
-  const chunks: Uint8Array<ArrayBuffer>[] = [];
-  const reader = response.body?.getReader();
-  let size = 0;
-  let completed = false;
-  if (reader) {
-    try {
-      while (true) {
-        signal.throwIfAborted();
-        const { done, value } = await reader.read();
-        if (done) {
-          completed = true;
-          break;
-        }
-        size += value.byteLength;
-        if (size > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) {
-          await reader.cancel();
-          throw new Error("Image preview exceeds the permitted size.");
-        }
-        chunks.push(new Uint8Array(value));
-      }
-    } finally {
-      if (!completed) await reader.cancel().catch(() => undefined);
-      reader.releaseLock();
-    }
-  }
-  signal.throwIfAborted();
-  return new Blob(chunks, { type: mimeType });
+  return await readPreviewResponseBytes({
+    response,
+    signal,
+    accepts: (mimeType) => mimeType.startsWith("image/"),
+    notAcceptedMessage: "This resource is not an image preview.",
+  });
 }
 
 /** Remote desktop frames receive only image bytes; the controller retains the native broker. */

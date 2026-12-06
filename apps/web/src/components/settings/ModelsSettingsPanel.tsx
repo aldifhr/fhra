@@ -23,6 +23,7 @@ import {
   getDefaultCustomModelsForProvider,
   getProviderInstanceOptions,
   isGitTextGenerationSettingsDirty,
+  isProjectMemoryModelSelectionDirty,
   patchCustomModels,
 } from "~/appSettings";
 import { useProviderModelCatalog } from "~/hooks/useProviderModelCatalog";
@@ -48,6 +49,8 @@ import { SettingsRow, SettingsSection, SettingsSelectPopup } from "./SettingsPan
 import { BooleanSettingRow } from "./BooleanSettingRow";
 import { DebouncedSettingTextarea } from "./DebouncedSettingTextInput";
 import { useTranslation } from "~/i18n";
+
+const PROJECT_MEMORY_INHERIT_VALUE = "inherit";
 
 const SOURCE_CONTROL_WRITING_OPTIONS: readonly {
   value: SourceControlWritingStyle;
@@ -204,6 +207,73 @@ export function ModelsSettingsPanel({
           value1: selectedGitTextGenerationModelName,
         })
       : selectedGitTextGenerationModelName;
+
+  const projectMemoryModelSelection = settings.projectMemoryModelSelection;
+  const currentProjectMemoryProvider =
+    projectMemoryModelSelection?.provider ?? currentGitTextGenerationProvider;
+  const currentProjectMemoryInstanceId =
+    projectMemoryModelSelection?.instanceId ?? currentGitTextGenerationInstanceId;
+  const currentProjectMemoryModel =
+    projectMemoryModelSelection?.model ?? currentGitTextGenerationModel;
+  const projectMemoryModelHintByProvider = useMemo<Partial<Record<ProviderKind, string | null>>>(
+    () => ({ [currentProjectMemoryProvider]: currentProjectMemoryModel }),
+    [currentProjectMemoryModel, currentProjectMemoryProvider],
+  );
+  const { modelOptionsByProviderInstance: projectMemoryCatalogOptionsByInstance } =
+    useProviderModelCatalog({
+      selectedProvider: currentProjectMemoryProvider,
+      selectedProviderInstanceId: currentProjectMemoryInstanceId,
+      discoveryEnabled: active,
+      cwd: providerModelDiscoveryCwd,
+      modelHintByProvider: projectMemoryModelHintByProvider,
+      prefetchProviders: GIT_TEXT_GENERATION_PROVIDERS,
+    });
+  const projectMemoryPickerOptions = useMemo(() => {
+    const disabledProviders = new Set(settings.disabledProviders);
+    return providerInstanceOptions.flatMap((instance) =>
+      !disabledProviders.has(instance.provider) &&
+      (instance.enabled || instance.instanceId === currentProjectMemoryInstanceId) &&
+      GIT_TEXT_GENERATION_PROVIDERS.includes(instance.provider as GitTextGenerationProvider)
+        ? (projectMemoryCatalogOptionsByInstance[instance.instanceId] ?? []).map((option) => ({
+            key: `${instance.instanceId}:${instance.provider}:${option.slug}`,
+            value: `${instance.instanceId}:${instance.provider}:${option.slug}`,
+            instance,
+            option: { ...option, provider: instance.provider },
+          }))
+        : [],
+    );
+  }, [
+    currentProjectMemoryInstanceId,
+    projectMemoryCatalogOptionsByInstance,
+    providerInstanceOptions,
+    settings.disabledProviders,
+  ]);
+  const currentProjectMemoryValue = projectMemoryModelSelection
+    ? `${currentProjectMemoryInstanceId}:${currentProjectMemoryProvider}:${currentProjectMemoryModel}`
+    : PROJECT_MEMORY_INHERIT_VALUE;
+  const selectedProjectMemoryPickerOption =
+    currentProjectMemoryValue === PROJECT_MEMORY_INHERIT_VALUE
+      ? undefined
+      : projectMemoryPickerOptions.find((entry) => entry.value === currentProjectMemoryValue);
+  const selectedProjectMemoryModelName =
+    selectedProjectMemoryPickerOption?.option.name ??
+    projectMemoryCatalogOptionsByInstance[currentProjectMemoryInstanceId]?.find(
+      (option) => option.slug === currentProjectMemoryModel,
+    )?.name ??
+    currentProjectMemoryModel;
+  const selectedProjectMemoryInstanceLabel =
+    selectedProjectMemoryPickerOption?.instance.label ??
+    providerInstanceOptions.find((option) => option.instanceId === currentProjectMemoryInstanceId)
+      ?.label;
+  const selectedProjectMemoryModelLabel =
+    selectedProjectMemoryInstanceLabel &&
+    selectedProjectMemoryInstanceLabel !== PROVIDER_DISPLAY_NAMES[currentProjectMemoryProvider]
+      ? t("common:symbol9", {
+          value0: selectedProjectMemoryInstanceLabel,
+          value1: selectedProjectMemoryModelName,
+        })
+      : selectedProjectMemoryModelName;
+  const isProjectMemoryModelDirty = isProjectMemoryModelSelectionDirty(settings, defaults);
   const selectedCustomModelProviderSettings =
     enabledCustomModelProviderSettings.find(
       (config) => config.provider === selectedCustomModelProvider,
@@ -414,6 +484,65 @@ export function ModelsSettingsPanel({
               valueContent={selectedGitTextGenerationModelLabel}
             >
               {gitTextGenerationPickerOptions.map(({ instance, key, option, value }) => (
+                <SelectItem hideIndicator key={key} value={value}>
+                  {instance.label} / {option.name}
+                </SelectItem>
+              ))}
+            </SettingsSelectControl>
+          }
+        />
+        <SettingsRow
+          id="setting-project-memory-model"
+          title="settings:projectMemoryModel"
+          description="settings:usedForAutomaticProjectMemoryRecaps"
+          resetAction={
+            isProjectMemoryModelDirty ? (
+              <SettingResetButton
+                label={t("settings:projectMemoryModel")}
+                onClick={() =>
+                  updateSettings({
+                    projectMemoryModelSelection: defaults.projectMemoryModelSelection,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <SettingsSelectControl
+              value={currentProjectMemoryValue}
+              onValueChange={(value) => {
+                if (!value) return;
+                if (value === PROJECT_MEMORY_INHERIT_VALUE) {
+                  updateSettings({ projectMemoryModelSelection: null });
+                  return;
+                }
+                const [instanceId, provider, ...modelParts] = value.split(":");
+                const model = modelParts.join(":");
+                if (!instanceId || !provider || !model) return;
+                updateSettings({
+                  projectMemoryModelSelection: {
+                    provider: provider as ProviderKind,
+                    instanceId,
+                    model,
+                  },
+                });
+              }}
+              ariaLabel={t("settings:projectMemoryModel")}
+              triggerClassName="w-full sm:w-52"
+              valueContent={
+                projectMemoryModelSelection
+                  ? selectedProjectMemoryModelLabel
+                  : t("settings:inheritTextGenerationModel")
+              }
+            >
+              <SelectItem
+                hideIndicator
+                key={PROJECT_MEMORY_INHERIT_VALUE}
+                value={PROJECT_MEMORY_INHERIT_VALUE}
+              >
+                {t("settings:inheritTextGenerationModel")}
+              </SelectItem>
+              {projectMemoryPickerOptions.map(({ instance, key, option, value }) => (
                 <SelectItem hideIndicator key={key} value={value}>
                   {instance.label} / {option.name}
                 </SelectItem>

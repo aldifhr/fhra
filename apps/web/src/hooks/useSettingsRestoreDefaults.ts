@@ -8,7 +8,11 @@
 import { sameAppSnapShortcut } from "@fhra/shared/appSnapShortcut";
 import { useState } from "react";
 
-import { type AppSettings, isGitTextGenerationSettingsDirty } from "~/appSettings";
+import {
+  type AppSettings,
+  isGitTextGenerationSettingsDirty,
+  isProjectMemoryModelSelectionDirty,
+} from "~/appSettings";
 import { GROUPS_ON } from "~/betaFeatures";
 import { isProviderInstallSettingsDirty } from "~/components/settings/providers/providerInstallSettings";
 import {
@@ -49,6 +53,7 @@ export function useSettingsRestoreDefaults({
   const [resetEpoch, setResetEpoch] = useState(0);
 
   const isGitTextGenerationModelDirty = isGitTextGenerationSettingsDirty(settings, defaults);
+  const isProjectMemoryModelDirty = isProjectMemoryModelSelectionDirty(settings, defaults);
   const isInstallSettingsDirty = isProviderInstallSettingsDirty(settings, defaults);
   const hiddenProviderCount = new Set(settings.hiddenProviders).size;
   const isProviderOrderDirty = !sameProviderOrder(settings.providerOrder, defaults.providerOrder);
@@ -216,6 +221,7 @@ export function useSettingsRestoreDefaults({
       ? ["settings:changed_terminalCloseConfirmation"]
       : []),
     ...(isGitTextGenerationModelDirty ? ["settings:changed_gitWritingModel"] : []),
+    ...(isProjectMemoryModelDirty ? ["settings:projectMemoryModel"] : []),
     ...(settings.sourceControlWritingStyle !== defaults.sourceControlWritingStyle ||
     settings.sourceControlCustomInstructions !== defaults.sourceControlCustomInstructions
       ? ["settings:sourceControlWritingStyle"]

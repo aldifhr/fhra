@@ -1,6 +1,7 @@
 import {
   DEFAULT_MODEL_BY_PROVIDER,
   ProjectId,
+  SpaceId,
   ThreadId,
   type GitListBranchesResult,
 } from "@fhra/contracts";
@@ -23,7 +24,7 @@ const project: Project = {
   cwd: "/repo/project",
   defaultModelSelection: null,
   expanded: false,
-  spaceId: null,
+  spaceId: SpaceId.makeUnsafe("space-test"),
   scripts: [],
 };
 

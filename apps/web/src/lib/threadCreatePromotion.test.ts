@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CommandId,
   ProjectId,
+  SpaceId,
   ThreadId,
   type ClientOrchestrationCommand,
   type NativeApi,
@@ -94,6 +95,7 @@ describe("threadCreatePromotion", () => {
           scripts: [],
           createdAt: "2026-05-06T20:00:00.000Z",
           updatedAt: "2026-05-06T20:00:00.000Z",
+          spaceId: SpaceId.makeUnsafe("space-test"),
         },
       ],
       threads: [

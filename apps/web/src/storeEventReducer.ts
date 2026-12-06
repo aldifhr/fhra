@@ -958,7 +958,12 @@ function applyOrchestrationEvent(
       return applySpaceOrder(state, event.payload.orderedSpaceIds, event.payload.updatedAt);
 
     case "space.deleted":
-      return removeSpace(state, event.payload.spaceId, event.payload.deletedAt);
+      return removeSpace(
+        state,
+        event.payload.spaceId,
+        event.payload.reassignSpaceId,
+        event.payload.deletedAt,
+      );
 
     case "project.created":
       return upsertProject(
@@ -971,7 +976,7 @@ function applyOrchestrationEvent(
           defaultModelSelection: event.payload.defaultModelSelection,
           scripts: event.payload.scripts,
           isPinned: event.payload.isPinned ?? false,
-          spaceId: event.payload.spaceId ?? null,
+          spaceId: event.payload.spaceId,
           additionalFolders: event.payload.additionalFolders ?? [],
           createdAt: event.payload.createdAt,
           updatedAt: event.payload.updatedAt,
@@ -1000,9 +1005,7 @@ function applyOrchestrationEvent(
           scripts: event.payload.scripts ?? existingProject.scripts,
           isPinned: event.payload.isPinned ?? existingProject.isPinned ?? false,
           spaceId:
-            event.payload.spaceId !== undefined
-              ? event.payload.spaceId
-              : (existingProject.spaceId ?? null),
+            event.payload.spaceId !== undefined ? event.payload.spaceId : existingProject.spaceId,
           additionalFolders: event.payload.additionalFolders ?? existingProject.additionalFolders,
           createdAt: existingProject.createdAt ?? event.payload.updatedAt,
           updatedAt: event.payload.updatedAt,

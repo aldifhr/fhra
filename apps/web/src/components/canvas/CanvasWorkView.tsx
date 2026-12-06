@@ -1,4 +1,4 @@
-import type { ThreadId } from "@fhra/contracts";
+import type { ProjectId, ThreadId } from "@fhra/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -63,10 +63,12 @@ export default function CanvasWorkView({
   workId,
   pageId,
   chatThreadId,
+  projectId,
 }: {
   workId: string;
   pageId: string | undefined;
   chatThreadId: ThreadId | undefined;
+  projectId?: ProjectId | undefined;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -113,16 +115,21 @@ export default function CanvasWorkView({
     }
   }, [workId, page]);
   const readOnly = work?.readOnly === true || !!work?.archivedAt;
+  // The library keeps the work's project in the URL, so the sidebar stays on that project.
+  const libraryProjectId = work?.projectId ?? projectId ?? undefined;
   const selectPage = useCallback(
     (id: string) =>
       void navigate({
         to: "/canvas/$workId",
         params: { workId },
-        search: { page: id, chat: activeChat ?? undefined },
+        search: { page: id, chat: activeChat ?? undefined, projectId: libraryProjectId },
       }),
-    [activeChat, navigate, workId],
+    [activeChat, libraryProjectId, navigate, workId],
   );
-  const openLibrary = useCallback(() => void navigate({ to: "/canvas" }), [navigate]);
+  const openLibrary = useCallback(
+    () => void navigate({ to: "/canvas", search: { projectId: libraryProjectId } }),
+    [libraryProjectId, navigate],
+  );
   // `.` hides the panels; ⌥1 and ⌘R on a layer bring the Layers tab up.
   const uiHidden = useCanvasEditorStore((state) => state.uiHidden);
   const panelRequest = useCanvasEditorStore((state) => state.panelRequest);
@@ -203,7 +210,7 @@ export default function CanvasWorkView({
           tone="outline"
           onClick={() => {
             openCanvasPane(activeChat, work.id, page?.id);
-            void navigate({ to: "/$threadId", params: { threadId: activeChat } });
+            void navigate({ to: "/chat/$chatId", params: { chatId: activeChat } });
           }}
         >
           <CollapseToPaneIcon />
@@ -248,7 +255,11 @@ export default function CanvasWorkView({
                 await navigate({
                   to: "/canvas/$workId",
                   params: { workId: copy.id },
-                  search: { page: undefined, chat: undefined },
+                  search: {
+                    page: undefined,
+                    chat: undefined,
+                    projectId: libraryProjectId,
+                  },
                 });
               })
             }
@@ -280,7 +291,7 @@ export default function CanvasWorkView({
           label={t("workspace:canvasAllWorks")}
           tooltip={t("workspace:canvasAllWorks")}
           tooltipSide="bottom"
-          onClick={() => void navigate({ to: "/canvas" })}
+          onClick={openLibrary}
         >
           <BackIcon className="size-4" />
         </IconButton>

@@ -12,7 +12,7 @@ import type { Project, SidebarThreadSummary } from "../../types";
 import { checkoutKey } from "../projectCatalog/model";
 import type { WorkspaceSummary } from "./workspaceFrame";
 import type { WorkspaceSession } from "./workspaceSessions";
-import { ProjectId, ThreadId, type SpaceId } from "@fhra/contracts";
+import { ProjectId, SpaceId, ThreadId } from "@fhra/contracts";
 
 export interface WorkspaceProjectEntry {
   readonly key: string;
@@ -238,6 +238,7 @@ export function workspaceActivityRows(sessions: readonly WorkspaceSession[]) {
         expanded: true,
         scripts: [],
         defaultModelSelection: null,
+        spaceId: SpaceId.makeUnsafe(`workspace:${environmentId}`),
       });
     }
     for (const thread of session.summary?.threads ?? []) {

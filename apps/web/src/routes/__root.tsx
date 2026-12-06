@@ -4,8 +4,8 @@ import { EditorDirtyRouteGuard } from "../components/EditorDirtyRouteGuard";
 import {
   ORCHESTRATION_STREAM_OVERFLOW_CODE,
   PROVIDER_DISPLAY_NAMES,
-  ThreadId,
   type ProjectId,
+  ThreadId,
   type OrchestrationEvent,
   type OrchestrationShellSnapshot,
   type OrchestrationShellStreamEvent,
@@ -48,6 +48,7 @@ import { AppSnapCoordinator } from "../components/AppSnapCoordinator";
 import { AppSnapWelcomeDialog } from "../components/AppSnapWelcomeDialog";
 import { BetaWelcomeDialog } from "../components/BetaWelcomeDialog";
 import { useOnboardingStartupGate } from "../onboarding/useOnboarding";
+import { useProjectAgentSummariesStore } from "../components/chat/project/useProjectAgentSummaries";
 import { ProjectImportAnnouncementDialog } from "../projectImport/ProjectImportAnnouncementDialog";
 import { useProjectImportDialogStore } from "../projectImport/projectImportDialogStore";
 import { FeatureTourDialog } from "../components/FeatureTourDialog";
@@ -80,7 +81,7 @@ const WhatsNewPopoutCard = lazy(() =>
   })),
 );
 import { useWhatsNew } from "../whatsNew/useWhatsNew";
-import { readSidebarUiState } from "../components/Sidebar.uiState";
+
 import { shouldRenderTerminalWorkspace } from "../components/ChatView.logic";
 import { terminalEventDispatcher } from "../components/terminal/terminalEventDispatcher";
 import { Button, dialogActionButtonClassName } from "../components/ui/button";
@@ -210,9 +211,6 @@ import {
 } from "../hooks/useProviderAuthRefreshOnFocus";
 import { useProviderStatusRefresh } from "../hooks/useProviderStatusRefresh";
 import { resolveSplitViewThreadIds, selectSplitView, useSplitViewStore } from "../splitViewStore";
-import { useProjectAgentSummariesStore } from "../components/chat/project/useProjectAgentSummaries";
-import { collectGroupProjectIds } from "../lib/groupProjects";
-import { resolveChatIndexRestoreRoute } from "./-chatIndexRoute.logic";
 import { arraysShallowEqual } from "../storeNormalization";
 import { providerModelDiscoveryInvalidationFingerprint } from "../lib/providerDiscoveryInvalidation";
 import {
@@ -247,7 +245,9 @@ import {
   shouldInvalidateProviderQueriesForEvent,
 } from "./-rootEventInvalidation";
 import { createDesktopProjectRecoveryAttemptGate } from "./-desktopProjectRecoveryAttempt";
+import { CheckIcon, CopyIcon } from "~/lib/icons";
 import { t, useTranslation } from "~/i18n";
+import { copyTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { runThenSettle } from "~/lib/settle";
 
 const SHELL_SNAPSHOT_BOOTSTRAP_FALLBACK_DELAY_MS = 1_500;
@@ -471,7 +471,7 @@ function TransportCompatibilityView({ issue }: { issue: WsCompatibilityError }) 
         <div className="absolute inset-x-0 top-0 h-44 bg-[radial-gradient(44rem_16rem_at_top,color-mix(in_srgb,var(--color-amber-500)_16%,transparent),transparent)]" />
         <div className="absolute inset-0 bg-[linear-gradient(145deg,color-mix(in_srgb,var(--background)_90%,var(--color-black))_0%,var(--background)_55%)]" />
       </div>
-      <section className="relative w-full max-w-xl rounded-2xl border border-border bg-card/90 p-6 shadow-2xl shadow-black/20 backdrop-blur-md sm:p-8">
+      <section className="relative w-full max-w-xl rounded-lg border border-border bg-card/90 p-6 shadow-2xl shadow-black/20 backdrop-blur-md sm:p-8">
         <p className="text-ui-sm font-semibold text-muted-foreground">{APP_DISPLAY_NAME}</p>
         <h1 className="mt-3 text-2xl font-semibold sm:text-3xl">{title}</h1>
         <p className="mt-2 text-ui leading-relaxed text-muted-foreground">{issue.message}</p>
@@ -1076,6 +1076,36 @@ function RootRouteErrorView({ error, reset }: ErrorComponentProps) {
 
   const message = errorMessage(error);
   const details = errorDetails(error);
+  const [isCopied, setIsCopied] = useState(false);
+  const copiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimeoutRef.current) {
+        clearTimeout(copiedTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  async function copyErrorDetails(): Promise<void> {
+    try {
+      const text = details === message ? details : `${message}\n\n${details}`;
+      await copyTextToClipboard(text);
+      setIsCopied(true);
+      if (copiedTimeoutRef.current) {
+        clearTimeout(copiedTimeoutRef.current);
+      }
+      copiedTimeoutRef.current = setTimeout(() => {
+        setIsCopied(false);
+      }, 2000);
+    } catch {
+      toastManager.add({
+        type: "error",
+        title: t("common:failedToCopyContents"),
+        description: t("common:clipboardAPIUnavailable"),
+      });
+    }
+  }
 
   return (
     <>
@@ -1087,24 +1117,36 @@ function RootRouteErrorView({ error, reset }: ErrorComponentProps) {
           <div className="absolute inset-0 bg-[linear-gradient(145deg,color-mix(in_srgb,var(--background)_90%,var(--color-black))_0%,var(--background)_55%)]" />
         </div>
 
-        <section className="relative w-full max-w-xl rounded-2xl border border-border bg-card/90 p-6 shadow-2xl shadow-black/20 backdrop-blur-md sm:p-8">
+        <section className="relative w-full max-w-xl rounded-lg border border-border bg-card/90 p-6 shadow-2xl shadow-black/20 backdrop-blur-md sm:p-8">
           <p className="text-ui-sm font-semibold text-muted-foreground">{APP_DISPLAY_NAME}</p>
           <h1 className="mt-3 text-2xl font-semibold sm:text-3xl">
             {t("common:somethingWentWrong")}
           </h1>
           <p className="mt-2 text-ui leading-relaxed text-muted-foreground">{message}</p>
 
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Button size="sm" className={dialogActionButtonClassName} onClick={() => reset()}>
-              {t("chat:profile_tryAgain")}
-            </Button>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" className={dialogActionButtonClassName} onClick={() => reset()}>
+                {t("chat:profile_tryAgain")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className={dialogActionButtonClassName}
+                onClick={() => window.location.reload()}
+              >
+                {t("common:common_reloadApp")}
+              </Button>
+            </div>
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost"
               className={dialogActionButtonClassName}
-              onClick={() => window.location.reload()}
+              onClick={copyErrorDetails}
+              title={isCopied ? t("common:toast_copiedError") : t("common:toast_copyError")}
             >
-              {t("common:common_reloadApp")}
+              {isCopied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
+              {isCopied ? t("common:toast_copiedError") : t("common:toast_copyError")}
             </Button>
           </div>
 
@@ -1351,6 +1393,20 @@ function EventRouter() {
     strict: false,
     select: (params) => (params.threadId ? ThreadId.makeUnsafe(params.threadId) : null),
   });
+  // A hub's page shows its coordinator conversation under `/hub/:hubId`, so the
+  // hub — not a chat route — owns the visible thread there.
+  const routeHubProjectId = useParams({
+    strict: false,
+    select: (params) => (typeof params.hubId === "string" ? (params.hubId as ProjectId) : null),
+  });
+  const hubCoordinatorThreadIdSelector = useMemo(
+    () => (state: ReturnType<typeof useProjectAgentSummariesStore.getState>) =>
+      routeHubProjectId === null
+        ? null
+        : (state.summariesByProjectId.get(routeHubProjectId)?.coordinatorThreadId ?? null),
+    [routeHubProjectId],
+  );
+  const hubCoordinatorThreadId = useProjectAgentSummariesStore(hubCoordinatorThreadIdSelector);
   const routeSearch = useDiffRouteSearch();
   const activeSplitView = useSplitViewStore(
     useMemo(() => selectSplitView(routeSearch.splitViewId ?? null), [routeSearch.splitViewId]),
@@ -1361,44 +1417,20 @@ function EventRouter() {
         ? resolveSplitViewThreadIds(activeSplitView)
         : routeThreadId
           ? [routeThreadId]
-          : [],
-    [activeSplitView, routeThreadId],
+          : hubCoordinatorThreadId
+            ? [hubCoordinatorThreadId]
+            : [],
+    [activeSplitView, routeThreadId, hubCoordinatorThreadId],
   );
   const visibleThreadIds = hostThreadIds;
   const retainedThreadIds = useRetainedThreadDetailIds();
   const threadsHydrated = useStore((store) => store.threadsHydrated);
   const serverThreadIdSet = useMemo(() => new Set(serverThreadIds), [serverThreadIds]);
-  // Pipeline the remembered landing thread's detail subscription alongside
-  // `subscribeShell` when cold-booting onto `/`. Keeping the speculative lease
-  // alive once hydrated (if the thread exists in the shell snapshot) avoids a
-  // drop/resubscribe flicker in the single tick before `RestoreOrCreateChatRoute`
-  // navigates to `/$threadId`.
-  const speculativeRestoredThreadId = useMemo(() => {
-    if (pathname !== "/" || hostThreadIds.length > 0) {
-      return null;
-    }
-    const rememberedThreadId = readSidebarUiState().lastThreadRoute?.threadId?.trim();
-    if (!rememberedThreadId) {
-      return null;
-    }
-    const threadId = ThreadId.makeUnsafe(rememberedThreadId);
-    if (threadsHydrated && !serverThreadIdSet.has(threadId)) {
-      return null;
-    }
-    return threadId;
-  }, [hostThreadIds.length, pathname, serverThreadIdSet, threadsHydrated]);
-  const effectiveVisibleThreadIds = useMemo(
-    () =>
-      speculativeRestoredThreadId
-        ? [...visibleThreadIds, speculativeRestoredThreadId]
-        : visibleThreadIds,
-    [speculativeRestoredThreadId, visibleThreadIds],
-  );
   // Stabilize the lease array by content: `serverThreads` re-emits on every
   // streaming update, and an identity-changing lease list would enqueue a no-op
   // subscription reconcile per render onto the serialized subscribe chain.
   const nextSubscribedThreadIds = resolveThreadDetailSubscriptionLeaseIds({
-    visibleThreadIds: effectiveVisibleThreadIds,
+    visibleThreadIds,
     retainedThreadIds,
     serverThreadIds: serverThreadIdSet,
   });
@@ -2562,64 +2594,6 @@ function EventRouter() {
         flushShellBuffer(item.snapshot.snapshotSequence);
         removeOrphanedTerminalsForCurrentState();
         reconcileMissingSubscribedThreadProjections(promotedDraftThreadIds);
-        // When cold-booting onto `/`, kick off the remembered-thread route
-        // transition in the same tick as shell+thread hydration so React mounts
-        // Sidebar and ChatView in one commit instead of rendering `/` first.
-        if (pathnameRef.current === "/") {
-          const rawSearch = window.location.hash.includes("?")
-            ? window.location.hash.slice(window.location.hash.indexOf("?"))
-            : window.location.search;
-          const splitViewState = useSplitViewStore.getState();
-          const storeState = useStore.getState();
-          const threadIds = storeState.threadIds ?? EMPTY_THREAD_IDS;
-          const lastThreadRoute = readSidebarUiState().lastThreadRoute;
-          if (
-            !new URLSearchParams(rawSearch).has("space") &&
-            splitViewState.hasHydrated &&
-            threadIds.length > 0 &&
-            lastThreadRoute
-          ) {
-            const workspacePaths = useWorkspacePathsStore.getState();
-            const groupProjectIds = collectGroupProjectIds(storeState.projects, workspacePaths);
-            const draftProjectIdByThreadId = new Map<string, ProjectId>();
-            for (const [draftThreadId, draft] of Object.entries(
-              useComposerDraftStore.getState().draftThreadsByThreadId,
-            )) {
-              if (draft.entryPoint === "chat" && draft.promotedTo === undefined) {
-                draftProjectIdByThreadId.set(draftThreadId, draft.projectId);
-              }
-            }
-            const availableSplitViewIds = new Set(
-              Object.keys(splitViewState.splitViewsById).filter(
-                (splitViewId) => splitViewState.splitViewsById[splitViewId],
-              ),
-            );
-            const rememberedSplitView = lastThreadRoute.splitViewId
-              ? splitViewState.splitViewsById[lastThreadRoute.splitViewId]
-              : undefined;
-            const restorableRoute = resolveChatIndexRestoreRoute({
-              lastThreadRoute,
-              availableSplitViewIds,
-              threadIds,
-              sidebarThreadSummaryById: storeState.sidebarThreadSummaryById,
-              groupProjectIds,
-              summariesByProjectId: useProjectAgentSummariesStore.getState().summariesByProjectId,
-              draftProjectIdByThreadId,
-              rememberedSplitViewThreadIds: rememberedSplitView
-                ? resolveSplitViewThreadIds(rememberedSplitView)
-                : undefined,
-              landingSpace: null,
-            });
-            if (restorableRoute) {
-              void navigate({
-                to: "/$threadId",
-                params: { threadId: ThreadId.makeUnsafe(restorableRoute.threadId) },
-                replace: true,
-                search: () => ({ splitViewId: restorableRoute.splitViewId }),
-              });
-            }
-          }
-        }
         return;
       }
 
@@ -3053,8 +3027,8 @@ function EventRouter() {
           return;
         }
         await navigate({
-          to: "/$threadId",
-          params: { threadId: payload.bootstrapThreadId },
+          to: "/chat/$chatId",
+          params: { chatId: payload.bootstrapThreadId },
           replace: true,
         });
         handledBootstrapThreadIdRef.current = payload.bootstrapThreadId;

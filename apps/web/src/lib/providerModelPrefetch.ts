@@ -287,6 +287,10 @@ export function providerModelsPrefetchQueryOptions(input: {
         agentDir: optionString("agentDir"),
         priority,
       });
+    case "customEndpoint":
+      // The endpoint keeps its catalog in Settings, so the read costs no network
+      // launch and needs nothing but the instance it belongs to.
+      return providerModelsQueryOptions({ provider: "customEndpoint", instanceId, priority });
   }
 }
 

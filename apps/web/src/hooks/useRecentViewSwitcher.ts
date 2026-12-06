@@ -252,8 +252,8 @@ export function useRecentViewSwitcher(input: UseRecentViewSwitcherInput) {
           openChatThreadPage(view.threadId);
         }
         void navigate({
-          to: "/$threadId",
-          params: { threadId: view.threadId },
+          to: "/chat/$chatId",
+          params: { chatId: view.threadId },
           search: () => (splitActivation ? { splitViewId: splitActivation.splitViewId } : {}),
         });
         return;

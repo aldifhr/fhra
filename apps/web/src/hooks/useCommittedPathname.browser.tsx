@@ -33,26 +33,26 @@ it("renders a shell subscriber once per navigation with matching pathname and pa
   });
   const thread = createRoute({
     getParentRoute: () => root,
-    path: "/$threadId",
+    path: "/chat/$chatId",
     component: () => <p>Thread</p>,
   });
   const router = createRouter({
     routeTree: root.addChildren([thread]),
-    history: createMemoryHistory({ initialEntries: ["/thread-a"] }),
+    history: createMemoryHistory({ initialEntries: ["/chat/thread-a"] }),
   });
   const view = await render(<RouterProvider router={router} />);
 
   try {
     await expect
       .poll(() => renders.at(-1))
-      .toEqual({ pathname: "/thread-a", threadId: "thread-a" });
+      .toEqual({ pathname: "/chat/thread-a", threadId: "thread-a" });
     renders.length = 0;
 
-    await router.navigate({ to: "/$threadId", params: { threadId: "thread-b" } });
+    await router.navigate({ to: "/chat/$chatId", params: { chatId: "thread-b" } });
     await expect.poll(() => router.state.status).toBe("idle");
 
-    // `useLocation` here renders twice, the first time with "/thread-b" and "thread-a".
-    expect(renders).toEqual([{ pathname: "/thread-b", threadId: "thread-b" }]);
+    // `useLocation` here renders twice, the first time with "/chat/thread-b" and "thread-a".
+    expect(renders).toEqual([{ pathname: "/chat/thread-b", threadId: "thread-b" }]);
   } finally {
     await view.unmount();
   }

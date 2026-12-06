@@ -10,6 +10,8 @@ import {
 } from "./coordinatorSuggestions.logic";
 import { useTranslation } from "~/i18n";
 
+import { SuggestionChip } from "../SuggestionChip";
+
 export function CoordinatorSuggestions({
   chips,
   composerHeightPx,
@@ -32,14 +34,12 @@ export function CoordinatorSuggestions({
         <div className="text-ui text-muted-foreground">{t("workspace:suggestions")}</div>
         <div className="flex flex-wrap gap-2">
           {chips.map((label) => (
-            <button
+            <SuggestionChip
               key={label}
-              type="button"
-              className="rounded-full border border-[color:var(--color-border-light)] px-3 py-1 text-ui text-foreground hover:bg-foreground/5"
               onClick={() => onOpenSettings(coordinatorSuggestionSection(label))}
             >
               {label}
-            </button>
+            </SuggestionChip>
           ))}
         </div>
       </div>

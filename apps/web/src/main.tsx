@@ -23,7 +23,7 @@ revealHubsRailItemOnce();
 const router = getRouter(appHistory);
 // Start loading the active chat route chunk immediately before the first React
 // commit so RestoreOrCreateChatRoute navigates without waiting on a post-mount effect.
-void Promise.resolve(router.loadRouteChunk(router.routesById["/_chat/$threadId"])).catch(
+void Promise.resolve(router.loadRouteChunk(router.routesById["/_chat/chat/$chatId"])).catch(
   () => undefined,
 );
 const rootElement = document.getElementById("root") as HTMLElement;

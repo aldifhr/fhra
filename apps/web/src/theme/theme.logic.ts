@@ -8,7 +8,7 @@ import {
   DESKTOP_WINDOW_BLUR_RADIUS_MIN,
   type DesktopWindowTranslucency,
 } from "@fhra/contracts";
-import { THEME_SEED_CATALOG } from "./theme.seed.generated";
+import { FHRA_THEME_SEEDS, THEME_SEED_CATALOG } from "./theme.seed.generated";
 import {
   normalizeFontFamilyCssValue,
   normalizeMonospaceFontFamilyCssValue,
@@ -271,34 +271,8 @@ export const CODE_THEME_OPTIONS: readonly CodeThemeOption[] = [
   { id: "vscode-plus", label: "VS Code Plus", variants: ["light", "dark"] },
 ] as const;
 
-export const DEFAULT_CHROME_THEME_BY_VARIANT: Record<ThemeVariant, ChromeTheme> = {
-  dark: {
-    accent: "#339cff",
-    contrast: 0,
-    fonts: { code: null, ui: null },
-    ink: "#ffffff",
-    opaqueWindows: false,
-    semanticColors: {
-      diffAdded: "#40c977",
-      diffRemoved: "#fa423e",
-      skill: "#ad7bf9",
-    },
-    surface: "#181818",
-  },
-  light: {
-    accent: "#339cff",
-    contrast: 0,
-    fonts: { code: null, ui: null },
-    ink: "#1a1c1f",
-    opaqueWindows: false,
-    semanticColors: {
-      diffAdded: "#00a240",
-      diffRemoved: "#ba2623",
-      skill: "#924ff7",
-    },
-    surface: "#ffffff",
-  },
-};
+/** Fallback fields for a partial stored theme: Fhra's own identity, never Codex's. */
+export const DEFAULT_CHROME_THEME_BY_VARIANT: Record<ThemeVariant, ChromeTheme> = FHRA_THEME_SEEDS;
 
 // Full-window glass defaults shared by light and dark themes.
 export const DEFAULT_WINDOW_TRANSLUCENCY_BY_VARIANT: Record<ThemeVariant, WindowTranslucency> = {
@@ -344,7 +318,8 @@ export const DEFAULT_THEME_STATE: ThemeState = {
     dark: "fhra",
     light: "fhra",
   },
-  systemUiFont: true,
+  // Fhra sets its own UI face in the seed; the native stack stays a one-click option.
+  systemUiFont: false,
   mode: "system",
   translucency: DEFAULT_WINDOW_TRANSLUCENCY_BY_VARIANT,
 };
@@ -454,30 +429,36 @@ export function normalizeWindowTranslucency(
 export function normalizeThemePack(value: unknown, variant: ThemeVariant): ThemePack {
   const pack = isRecord(value) ? value : {};
   return {
-    codeThemeId: normalizeCodeThemeId(pack.codeThemeId, variant, "codex"),
+    codeThemeId: normalizeCodeThemeId(pack.codeThemeId, variant, "fhra"),
     theme: normalizeChromeTheme(pack.theme, variant),
   };
 }
 
-function hasStoredCustomUiFont(state: Record<string, unknown>): boolean {
-  const chromeThemes = isRecord(state.chromeThemes) ? state.chromeThemes : {};
-  const packs = isRecord(state.packs) ? state.packs : {};
-
-  return (["dark", "light"] as const).some((variant) => {
-    const chromeTheme = isRecord(chromeThemes[variant]) ? chromeThemes[variant] : {};
-    const chromeFonts = isRecord(chromeTheme.fonts) ? chromeTheme.fonts : {};
-    if (normalizeFontSelection(chromeFonts.ui) !== null) return true;
-
-    const legacyPack = isRecord(packs[variant]) ? packs[variant] : {};
-    const legacyTheme = isRecord(legacyPack.theme) ? legacyPack.theme : {};
-    const legacyFonts = isRecord(legacyTheme.fonts) ? legacyTheme.fonts : {};
-    return normalizeFontSelection(legacyFonts.ui) !== null;
-  });
+/**
+ * The identity Fhra shipped while it still inherited Codex's palette. A stored theme that
+ * matches it exactly was never customized, so it is safe to move to the current Fhra
+ * identity once. Any edited field (accent, surface, fonts, material) keeps the stored theme.
+ */
+function isLegacyFhraDefaultTheme(theme: ChromeTheme, variant: ThemeVariant): boolean {
+  const codex = getCodeThemeSeed("codex", variant);
+  const legacyAccent = variant === "dark" ? "#f2612d" : "#c74614";
+  return (
+    theme.accent === legacyAccent &&
+    theme.contrast === 0 &&
+    theme.fonts.code === null &&
+    theme.fonts.ui === null &&
+    theme.ink === codex.ink &&
+    theme.opaqueWindows === false &&
+    theme.semanticColors.diffAdded === codex.semanticColors.diffAdded &&
+    theme.semanticColors.diffRemoved === codex.semanticColors.diffRemoved &&
+    theme.semanticColors.skill === codex.semanticColors.skill &&
+    theme.surface === codex.surface
+  );
 }
 
 export function normalizeThemeState(value: unknown): ThemeState {
-  // Missing fields in an existing store keep the old Codex defaults. Only a missing
-  // store or an explicit reset opts into the new Fhra defaults.
+  // A missing store uses Fhra's current identity. Fields missing from an existing store
+  // also fall back to Fhra, except an explicit Codex choice, which is preserved below.
   const state = isRecord(value) ? value : {};
   const codeThemeIds = isRecord(state.codeThemeIds) ? state.codeThemeIds : {};
   const chromeThemes = isRecord(state.chromeThemes) ? state.chromeThemes : {};
@@ -485,32 +466,37 @@ export function normalizeThemeState(value: unknown): ThemeState {
   const translucency = isRecord(state.translucency) ? state.translucency : {};
   const legacyDarkPack = normalizeThemePack(packs.dark, "dark");
   const legacyLightPack = normalizeThemePack(packs.light, "light");
+  const dark = isRecord(chromeThemes.dark)
+    ? normalizeChromeTheme(chromeThemes.dark, "dark")
+    : isRecord(packs.dark)
+      ? legacyDarkPack.theme
+      : getCodeThemeSeed("fhra", "dark");
+  const light = isRecord(chromeThemes.light)
+    ? normalizeChromeTheme(chromeThemes.light, "light")
+    : isRecord(packs.light)
+      ? legacyLightPack.theme
+      : getCodeThemeSeed("fhra", "light");
+  const darkId = normalizeCodeThemeId(codeThemeIds.dark ?? legacyDarkPack.codeThemeId, "dark");
+  const lightId = normalizeCodeThemeId(codeThemeIds.light ?? legacyLightPack.codeThemeId, "light");
   return {
     chromeThemes: {
-      dark: isRecord(chromeThemes.dark)
-        ? normalizeChromeTheme(chromeThemes.dark, "dark")
-        : isRecord(packs.dark)
-          ? legacyDarkPack.theme
-          : getCodeThemeSeed("codex", "dark"),
-      light: isRecord(chromeThemes.light)
-        ? normalizeChromeTheme(chromeThemes.light, "light")
-        : isRecord(packs.light)
-          ? legacyLightPack.theme
-          : getCodeThemeSeed("codex", "light"),
+      dark:
+        darkId === "fhra" && isLegacyFhraDefaultTheme(dark, "dark")
+          ? getCodeThemeSeed("fhra", "dark")
+          : dark,
+      light:
+        lightId === "fhra" && isLegacyFhraDefaultTheme(light, "light")
+          ? getCodeThemeSeed("fhra", "light")
+          : light,
     },
     codeThemeIds: {
-      dark: normalizeCodeThemeId(codeThemeIds.dark ?? legacyDarkPack.codeThemeId, "dark", "codex"),
-      light: normalizeCodeThemeId(
-        codeThemeIds.light ?? legacyLightPack.codeThemeId,
-        "light",
-        "codex",
-      ),
+      dark: darkId,
+      light: lightId,
     },
     mode: isThemeMode(state.mode) ? state.mode : DEFAULT_THEME_STATE.mode,
-    // Preserve the UI font older theme states already rendered. New/default states use the
-    // native stack, while an explicit preference always wins after the first save.
-    systemUiFont:
-      typeof state.systemUiFont === "boolean" ? state.systemUiFont : !hasStoredCustomUiFont(state),
+    // Fhra's seed names its own UI face, so an unset preference means "use the theme
+    // font". A stored boolean (the Settings toggle) always wins.
+    systemUiFont: typeof state.systemUiFont === "boolean" ? state.systemUiFont : false,
     translucency: {
       dark: normalizeWindowTranslucency(translucency.dark, "dark"),
       light: normalizeWindowTranslucency(translucency.light, "light"),

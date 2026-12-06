@@ -35,7 +35,12 @@ function createHarness(initialPath: string) {
   });
   let heldPathname: string | null = null;
   const snapshots: StoreSnapshot[] = [];
-  router.__store.subscribe(() => {
+  const routerStore = (
+    router as unknown as {
+      stores: { __store: { subscribe: (listener: () => void) => () => void } };
+    }
+  ).stores.__store;
+  routerStore.subscribe(() => {
     const state = router.state;
     heldPathname = resolveCommittedPathname(state, heldPathname);
     snapshots.push({
@@ -92,7 +97,7 @@ describe("resolveCommittedPathname", { timeout: 60_000 }, () => {
     // Visiting every lazy route compiled the whole app (~14s); the invariant is route-agnostic.
     const paths = [
       "/",
-      "/sample-threadId",
+      "/chat/sample-chatId",
       "/pull-requests",
       "/pull-requests/",
       "/unknown/nested/path",
@@ -119,34 +124,35 @@ describe("resolveCommittedPathname", { timeout: 60_000 }, () => {
   });
 
   it("changes once per navigation, in the update that commits the new matches", async () => {
-    const harness = createHarness("/thread-a");
+    const harness = createHarness("/chat/thread-a");
     await harness.router.load();
     const start = harness.snapshots.length;
 
-    await harness.visit("/thread-b");
+    await harness.visit("/chat/thread-b");
 
     const navigation = harness.snapshots.slice(start);
     // The premise of the hook: the location is published before the matches are.
     expect(navigation[0]).toMatchObject({
-      locationPathname: "/thread-b",
-      committedPathname: "/thread-a",
-      params: { threadId: "thread-a" },
+      locationPathname: "/chat/thread-b",
+      committedPathname: "/chat/thread-a",
+      params: { chatId: "thread-a" },
     });
     const changes = navigation.filter(
       (snapshot, index) =>
-        snapshot.committedPathname !== (navigation[index - 1]?.committedPathname ?? "/thread-a"),
+        snapshot.committedPathname !==
+        (navigation[index - 1]?.committedPathname ?? "/chat/thread-a"),
     );
     expect(changes).toEqual([
       expect.objectContaining({
-        committedPathname: "/thread-b",
-        params: { threadId: "thread-b" },
+        committedPathname: "/chat/thread-b",
+        params: { chatId: "thread-b" },
       }),
     ]);
     harness.expectCoherentSnapshots();
   });
 
   it("stays coherent through redirects and interrupted navigations", async () => {
-    const harness = createHarness("/thread-a");
+    const harness = createHarness("/chat/thread-a");
     await harness.router.load();
 
     // `/groups` redirects in `beforeLoad`, so its location never gets matches.
@@ -157,20 +163,23 @@ describe("resolveCommittedPathname", { timeout: 60_000 }, () => {
     );
 
     const interrupted = harness.router.navigate({ to: "/settings" });
-    await harness.router.navigate({ to: "/$threadId", params: { threadId: "thread-b" } });
+    await harness.router.navigate({ to: "/chat/$chatId", params: { chatId: "thread-b" } });
     await interrupted;
-    expect(harness.committedPathname()).toBe("/thread-b");
+    expect(harness.committedPathname()).toBe("/chat/thread-b");
 
     harness.expectCoherentSnapshots();
   });
 
   it("falls back to the resolved location for a subscriber mounted mid-navigation", () => {
-    const pending = { isLoading: true, location: { pathname: "/thread-b" } };
+    const pending = { isLoading: true, location: { pathname: "/chat/thread-b" } };
 
     expect(
-      resolveCommittedPathname({ ...pending, resolvedLocation: { pathname: "/thread-a" } }, null),
-    ).toBe("/thread-a");
-    expect(resolveCommittedPathname(pending, null)).toBe("/thread-b");
+      resolveCommittedPathname(
+        { ...pending, resolvedLocation: { pathname: "/chat/thread-a" } },
+        null,
+      ),
+    ).toBe("/chat/thread-a");
+    expect(resolveCommittedPathname(pending, null)).toBe("/chat/thread-b");
     expect(resolveCommittedPathname(pending, "/held")).toBe("/held");
   });
 });

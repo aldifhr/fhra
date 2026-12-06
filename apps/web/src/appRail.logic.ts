@@ -3,7 +3,7 @@
 //          which item is active for a pathname, plus the Spaces panel's section list.
 // Layer: Web shell logic
 // Exports: rail item ids/types, rail item order and visibility, railItemForPathname,
-//          reconcileActiveRailItem, buildRailSpacesSections
+//          reconcileActiveRailItem, buildRailSpacesSections, withKanbanWorkspaceRow
 
 import type { ProjectId, SpaceId } from "@fhra/contracts";
 
@@ -12,8 +12,6 @@ import {
   orderedSpaceIdsForPicker,
   spaceDisplayName,
   spaceKey,
-  VOID_SPACE_KEY,
-  type VoidSpacePresentation,
 } from "./lib/spaceGrouping";
 import { normalizeIdOrder, normalizeKnownIds, placeNewIdAfter } from "./lib/orderedIds";
 import type { SidebarNavItemId } from "./sidebarNavOrdering";
@@ -29,8 +27,9 @@ export type RailPanelItemId = (typeof RAIL_PANEL_ITEM_IDS)[number];
  */
 export type RailRouteItemId =
   | Exclude<SidebarNavItemId, "newThread">
-  | "skills"
-  | "plugins"
+  | "notes"
+  | "whiteboards"
+  | "apps"
   | "studio"
   | "settings";
 export type RailItemId = RailPanelItemId | RailRouteItemId;
@@ -44,13 +43,14 @@ export const RAIL_ORDERABLE_ITEM_IDS = [
   "home",
   "inbox",
   "canvas",
+  "notes",
+  "whiteboards",
   "spaces",
   "kanban",
   "tasks",
   "pullRequests",
   "automations",
-  "skills",
-  "plugins",
+  "apps",
   "studio",
 ] as const;
 export type RailOrderableItemId = (typeof RAIL_ORDERABLE_ITEM_IDS)[number];
@@ -75,12 +75,13 @@ export function isRailPanelItemId(value: string): value is RailPanelItemId {
 export const WORKSPACE_SURFACE_IDS = [
   "inbox",
   "canvas",
+  "notes",
+  "whiteboards",
   "kanban",
   "tasks",
   "pullRequests",
   "automations",
-  "skills",
-  "plugins",
+  "apps",
   "studio",
 ] as const;
 export type WorkspaceSurfaceId = (typeof WORKSPACE_SURFACE_IDS)[number];
@@ -133,24 +134,74 @@ export function buildWorkspaceSectionOrder(
 /**
  * Surfaces that read the focused project's own content and take its `projectId` when the
  * panel is in project context. Kanban stands in for Tasks when that surface is unavailable.
+ * Canvas, Notes, Pull requests, and Whiteboards belong to a project, so they only exist in
+ * project context.
  */
-export const PROJECT_SCOPED_WORKSPACE_SURFACE_IDS = ["inbox", "kanban", "tasks"] as const;
+export const PROJECT_SCOPED_WORKSPACE_SURFACE_IDS = [
+  "inbox",
+  "canvas",
+  "notes",
+  "whiteboards",
+  "kanban",
+  "tasks",
+  "pullRequests",
+] as const;
+
+/**
+ * Surfaces with no app-wide destination: they are listed only under a project.
+ * Tasks and Kanban share one slot, so both stay out of Home whichever is active.
+ */
+export const PROJECT_ONLY_WORKSPACE_SURFACE_IDS = [
+  "canvas",
+  "kanban",
+  "notes",
+  "pullRequests",
+  "tasks",
+  "whiteboards",
+] as const;
 
 /** Whether a Workspace row is scoped to the focused project rather than the whole app. */
 export function isProjectScopedWorkspaceSurface(id: WorkspaceSurfaceId): boolean {
   return (PROJECT_SCOPED_WORKSPACE_SURFACE_IDS as ReadonlyArray<WorkspaceSurfaceId>).includes(id);
 }
 
+/** Whether a Workspace row is hidden on Home and listed only under a project. */
+export function isProjectOnlyWorkspaceSurface(id: WorkspaceSurfaceId): boolean {
+  return (PROJECT_ONLY_WORKSPACE_SURFACE_IDS as ReadonlyArray<WorkspaceSurfaceId>).includes(id);
+}
+
 /**
- * The Workspace rows for the panel's current context. Home shows every surface (project
- * rows list everything); a focused project keeps only the rows that read that project.
+ * The Workspace rows for the panel's current context. Home lists the app-wide surfaces
+ * (project-only rows such as Canvas, Notes, Pull requests, Tasks, and Whiteboards stay hidden); a focused
+ * project keeps
+ * only the rows that read that project.
  */
 export function workspaceSectionForProject(
   ids: readonly WorkspaceSurfaceId[],
   projectId: ProjectId | null,
 ): WorkspaceSurfaceId[] {
-  if (projectId === null) return [...ids];
+  if (projectId === null) return ids.filter((id) => !isProjectOnlyWorkspaceSurface(id));
   return ids.filter(isProjectScopedWorkspaceSurface);
+}
+
+/**
+ * The Workspace rows with Kanban's own row restored beside Tasks. The sidebar keeps a
+ * direct way into the board in every project: while the Tasks surface holds the shared
+ * slot, Kanban would otherwise be reachable only by navigating to /kanban. A Kanban row
+ * the user hid stays hidden, and the row joins right after the shared slot.
+ */
+export function withKanbanWorkspaceRow(
+  ids: readonly WorkspaceSurfaceId[],
+  hidden: ReadonlySet<WorkspaceSurfaceId>,
+): WorkspaceSurfaceId[] {
+  if (ids.includes("kanban") || hidden.has("kanban")) {
+    return [...ids];
+  }
+  const slotIndex = ids.indexOf("tasks");
+  if (slotIndex === -1) {
+    return [...ids, "kanban"];
+  }
+  return [...ids.slice(0, slotIndex + 1), "kanban", ...ids.slice(slotIndex + 1)];
 }
 
 /** The workspace surface a pathname belongs to, or null for chat, thread, and Settings routes. */
@@ -167,11 +218,7 @@ export function railItemCanHide(id: RailOrderableItemId): boolean {
 export function normalizeRailItemOrder(order: readonly string[]): RailOrderableItemId[] {
   const normalized = normalizeIdOrder(order, RAIL_ORDERABLE_ITEM_IDS, isRailOrderableItemId);
   // Inbox shipped after users saved an order: it joins next to Home, as by default.
-  const withInbox = placeNewIdAfter(normalized, order, "inbox", "home");
-  // Skills shipped later too: it joins next to Automations instead of the end.
-  const withSkills = placeNewIdAfter(withInbox, order, "skills", "automations");
-  // Plugins follows Skills for the same reason.
-  return placeNewIdAfter(withSkills, order, "plugins", "skills");
+  return placeNewIdAfter(normalized, order, "inbox", "home");
 }
 
 export function normalizeHiddenRailItems(hidden: readonly string[]): RailOrderableItemId[] {
@@ -227,7 +274,7 @@ export function railProjectShortcutKey(projectId: ProjectId): string {
 
 /**
  * The persisted shortcut keys that still point at something, in their saved order: unknown,
- * deleted, and duplicate entries drop out (Void always exists).
+ * deleted, and duplicate entries drop out. Every shortcut now points at a stored Space.
  */
 export function resolveRailShortcuts(input: {
   keys: readonly string[];
@@ -241,9 +288,7 @@ export function resolveRailShortcuts(input: {
     seen.add(key);
     if (key.startsWith(SPACE_SHORTCUT_PREFIX)) {
       const id = key.slice(SPACE_SHORTCUT_PREFIX.length);
-      if (id === VOID_SPACE_KEY) {
-        shortcuts.push({ kind: "space", key, spaceId: null });
-      } else if (input.spaceIds.has(id as SpaceId)) {
+      if (input.spaceIds.has(id as SpaceId)) {
         shortcuts.push({ kind: "space", key, spaceId: id as SpaceId });
       }
     } else if (key.startsWith(PROJECT_SHORTCUT_PREFIX)) {
@@ -297,12 +342,13 @@ export function resolveActiveRailShortcutKey(input: {
 export function railItemShowsPanel(id: RailItemId): boolean {
   return (
     id !== "canvas" &&
+    id !== "notes" &&
+    id !== "whiteboards" &&
     id !== "kanban" &&
     id !== "tasks" &&
     id !== "pullRequests" &&
     id !== "inbox" &&
-    id !== "skills" &&
-    id !== "plugins"
+    id !== "apps"
   );
 }
 
@@ -310,19 +356,35 @@ function matchesRoute(pathname: string, route: string): boolean {
   return pathname === route || pathname.startsWith(`${route}/`);
 }
 
+/**
+ * Whether a pathname is a project page (`/project/:projectId`): the rail's project icons
+ * open it, so its parameter is the project the rail and its panel work in.
+ */
+export function isProjectPagePathname(pathname: string): boolean {
+  return matchesRoute(pathname, "/project");
+}
+
 /** The route rail item that owns a pathname, or null for thread and chat-index routes. */
 export function railItemForPathname(pathname: string): RailRouteItemId | null {
   if (matchesRoute(pathname, "/canvas")) return "canvas";
-  if (matchesRoute(pathname, "/skills")) return "skills";
-  if (matchesRoute(pathname, "/plugins")) return "plugins";
+  if (matchesRoute(pathname, "/notes")) return "notes";
+  if (matchesRoute(pathname, "/whiteboards")) return "whiteboards";
+  // App Themes, Plugins, and Skills merged into `/apps`: old links keep the Apps
+  // rail item active.
+  if (matchesRoute(pathname, "/app-themes")) return "apps";
+  if (matchesRoute(pathname, "/plugins")) return "apps";
+  if (matchesRoute(pathname, "/skills")) return "apps";
+  if (matchesRoute(pathname, "/apps")) return "apps";
   if (matchesRoute(pathname, "/inbox")) return "inbox";
   if (matchesRoute(pathname, "/kanban")) return "kanban";
   if (matchesRoute(pathname, "/tasks")) return "tasks";
   if (matchesRoute(pathname, "/pull-requests")) return "pullRequests";
   if (matchesRoute(pathname, "/automations")) return "automations";
-  // The rail item keeps its stored id "studio"; Hubs live at /hubs with legacy redirects.
+  // The rail item keeps its stored id "studio"; Hubs live at /hubs (the list) and at
+  // /hub/<hub-id> (one hub), with legacy redirects.
   if (
     matchesRoute(pathname, "/hubs") ||
+    matchesRoute(pathname, "/hub") ||
     matchesRoute(pathname, "/groups") ||
     matchesRoute(pathname, "/studio")
   )
@@ -356,10 +418,9 @@ export interface RailSpacesSection<T> {
 }
 
 /**
- * Spaces panel sections in the shared picker order (active space, Void, the rest, then
- * spaces the snapshot has not caught up with). Empty spaces stay listed so they can show
- * their empty state; an empty Void is dropped because it is only the unfiled bucket,
- * unless it is the only section there is.
+ * Spaces panel sections in the shared picker order (active space, the rest, then spaces the
+ * snapshot has not caught up with). Empty spaces stay listed so they can show their empty
+ * state. Items without a Space yet land in a trailing "No space" section.
  */
 export function buildRailSpacesSections<T>(
   input: {
@@ -367,7 +428,6 @@ export function buildRailSpacesSections<T>(
     spaces: ReadonlyArray<Space>;
     activeSpaceId: SpaceId | null;
     spaceIdOf: (item: T) => SpaceId | null;
-    voidSpace: VoidSpacePresentation;
   },
   translate: typeof t = t,
 ): RailSpacesSection<T>[] {
@@ -379,11 +439,10 @@ export function buildRailSpacesSections<T>(
     const key = spaceKey(spaceId);
     orderedKeys.add(key);
     const group = groupByKey.get(key);
-    if (!group && spaceId === null) continue;
     sections.push({
       key,
       spaceId,
-      name: group?.name ?? spaceDisplayName(spaceId, input.spaces, input.voidSpace, translate),
+      name: group?.name ?? spaceDisplayName(spaceId, input.spaces, translate),
       items: group?.items ?? [],
     });
   }
@@ -398,7 +457,12 @@ export function buildRailSpacesSections<T>(
     }
   }
   if (sections.length === 0) {
-    sections.push({ key: spaceKey(null), spaceId: null, name: input.voidSpace.name, items: [] });
+    sections.push({
+      key: spaceKey(null),
+      spaceId: null,
+      name: spaceDisplayName(null, input.spaces, translate),
+      items: [],
+    });
   }
   return sections;
 }

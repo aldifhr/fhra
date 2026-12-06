@@ -150,8 +150,8 @@ export function useActivateThreadTab(): (threadId: ThreadId) => Promise<void> {
       openChatThreadPage(threadId);
     }
     return navigate({
-      to: "/$threadId",
-      params: { threadId },
+      to: "/chat/$chatId",
+      params: { chatId: threadId },
       search: (previous) => ({ ...stripDiffSearchParams(previous), splitViewId: undefined }),
     });
   };

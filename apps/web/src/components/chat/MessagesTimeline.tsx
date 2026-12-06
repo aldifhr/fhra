@@ -76,6 +76,7 @@ import {
   WorktreeIcon,
 } from "~/lib/icons";
 import { pinActionLabel } from "~/lib/pin";
+import { CHAT_TRANSCRIPT_REGION_PROPS } from "~/lib/chatTranscriptTarget";
 import { syncAnimationsToTimelineOrigin } from "~/lib/animationTimelineSync";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useExecutionImageSource } from "~/hooks/useExecutionImageSource";
@@ -1626,7 +1627,6 @@ export const MessagesTimeline = memo(function MessagesTimeline({
             directionMode="auto-blocks"
             isStreaming={false}
             style={{ ...chatTypographyStyle, color: MUTED_LABEL_TEXT_COLOR }}
-            shareParse
             onImageExpand={onImageExpand}
             knownAbsoluteFilePaths={knownAbsoluteFilePaths}
             {...threadFindMarkdownProps(findHighlight, item.message.id)}
@@ -2040,7 +2040,6 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                   directionMode="auto-blocks"
                   isStreaming={false}
                   style={chatTypographyStyle}
-                  shareParse
                   onImageExpand={onImageExpand}
                   {...threadFindMarkdownProps(findHighlight, row.message.id, row.segmentIndex)}
                 />
@@ -2721,7 +2720,6 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                         imageAttachments={row.message.attachments}
                         directionMode="auto-blocks"
                         isStreaming={Boolean(row.message.streaming)}
-                        shareParse
                         style={chatTypographyStyle}
                         onImageExpand={onImageExpand}
                         knownAbsoluteFilePaths={knownAbsoluteFilePaths}
@@ -3276,6 +3274,10 @@ export const MessagesTimeline = memo(function MessagesTimeline({
       <div ref={timelineRootRef} className="contents" data-messages-timeline-root="true">
         <LegendList<MessagesTimelineRow>
           ref={resolvedListRef}
+          // A named region the shell can focus, so keyboard and screen-reader users land
+          // on the conversation instead of walking every row from the sidebar.
+          {...CHAT_TRANSCRIPT_REGION_PROPS}
+          aria-label={t("chat:transcript_regionLabel")}
           data={rows}
           keyExtractor={(row) => row.id}
           renderItem={({ item }) => renderRowContent(item)}

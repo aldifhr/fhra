@@ -56,6 +56,7 @@ import type { FileCommentSelection } from "~/lib/fileComments";
 import { cn } from "~/lib/utils";
 import { useTheme } from "~/hooks/useTheme";
 import { useEditorRailStore, type EditorRailItem } from "~/editorRailStore";
+import { APP_RAIL_INSET_GLYPH_CLASS_NAME } from "./AppRail";
 import { NATIVE_EDITOR_ON } from "~/betaFeatures";
 import { Skeleton } from "./ui/skeleton";
 import {
@@ -523,6 +524,7 @@ export function EditorWorkspaceView(props: EditorWorkspaceViewProps) {
       {
         id: "diff",
         glyph: ChangesIcon,
+        glyphClassName: APP_RAIL_INSET_GLYPH_CLASS_NAME,
         label: diffActive ? "Hide diff sidebar" : "Diff",
         active: diffActive,
         onSelect: () => selectRailItem("diff"),
@@ -530,6 +532,7 @@ export function EditorWorkspaceView(props: EditorWorkspaceViewProps) {
       {
         id: "search",
         glyph: SearchIcon,
+        glyphClassName: APP_RAIL_INSET_GLYPH_CLASS_NAME,
         label: searchActive ? "Hide search sidebar" : "Search files",
         active: searchActive,
         onSelect: () => selectRailItem("search"),

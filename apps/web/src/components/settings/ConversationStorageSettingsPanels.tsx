@@ -404,7 +404,7 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
     const confirmed = await api.dialogs.confirm(
       t("settings:permanentlyDeleteAllArchivedThisWillRemoveThemAnd", {
         value0: rootThreadIds.length,
-        value1: pluralize(rootThreadIds.length, "thread"),
+        value1: pluralize(rootThreadIds.length, "chat"),
       }),
     );
     if (!confirmed) return;
@@ -422,7 +422,7 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
           title: t("settings:archivedThreadsDeleted"),
           description: t("settings:archivedPermanentlyRemoved", {
             value0: rootThreadIds.length,
-            value1: pluralize(rootThreadIds.length, "thread was", "threads were"),
+            value1: pluralize(rootThreadIds.length, "chat was", "chats were"),
           }),
         });
       } catch (error) {
@@ -506,7 +506,7 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
             ) : (
               <>
                 {archivedThreadCount} {t("workspace:archived")}{" "}
-                {pluralize(archivedThreadCount, "thread")}
+                {pluralize(archivedThreadCount, "chat")}
               </>
             )}
           </span>

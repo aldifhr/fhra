@@ -11,8 +11,10 @@ import {
 } from "@fhra/contracts";
 import { describe, expect, it, vi } from "vitest";
 
+import { modelSelection } from "../composerDraftStoreTestFixtures";
 import type { QueuedComposerChatTurn } from "../composerDraftStore";
 import type { WorkLogEntry } from "../session-logic";
+import type { Thread } from "../types";
 
 import {
   accessModeModelSelectionToPersist,
@@ -34,6 +36,7 @@ import {
   derivePromptHistoryFromMessages,
   failWorktreeSetupSnapshot,
   turnNeedsProviderHandoff,
+  unstartedThreadNeedsStoredModelSelection,
   hasFileUndoSettled,
   type LocalDispatchSnapshot,
   promptStillMatchesActiveHistoryBrowse,
@@ -3040,6 +3043,53 @@ describe("turn dispatch settings", () => {
     expect(resolved.runtimeMode).toBe("approval-required");
     expect(resolved.enableComputerControl).toBe(false);
     expect(resolved.computerControlMode).toBe("off");
+  });
+});
+
+describe("unstartedThreadNeedsStoredModelSelection", () => {
+  const thread: Pick<Thread, "messages" | "latestTurn" | "session" | "modelSelection"> = {
+    messages: [],
+    latestTurn: null,
+    session: null,
+    modelSelection: modelSelection("codex", "gpt-5.4"),
+  };
+  const startedThread: typeof thread = {
+    ...thread,
+    latestTurn: {
+      turnId: TurnId.makeUnsafe("turn-1"),
+      state: "completed",
+      requestedAt: "2026-09-16T21:40:00.000Z",
+      startedAt: "2026-09-16T21:40:01.000Z",
+      completedAt: "2026-09-16T21:41:00.000Z",
+      assistantMessageId: null,
+    },
+  };
+
+  it("stores a pick that another provider owns on a thread that has not started", () => {
+    expect(
+      unstartedThreadNeedsStoredModelSelection({
+        thread,
+        modelSelection: modelSelection("customEndpoint", "faray", undefined, "9router"),
+      }),
+    ).toBe(true);
+  });
+
+  it("leaves a started thread to Hand off", () => {
+    expect(
+      unstartedThreadNeedsStoredModelSelection({
+        thread: startedThread,
+        modelSelection: modelSelection("customEndpoint", "faray", undefined, "9router"),
+      }),
+    ).toBe(false);
+  });
+
+  it("ignores a pick that keeps the thread's stored selection", () => {
+    expect(
+      unstartedThreadNeedsStoredModelSelection({
+        thread,
+        modelSelection: { provider: "codex", model: "gpt-5.4" },
+      }),
+    ).toBe(false);
   });
 });
 

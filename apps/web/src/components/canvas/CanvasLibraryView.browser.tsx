@@ -6,10 +6,12 @@ const native = vi.hoisted(() => ({
   canvas: {
     list: vi.fn(),
     update: vi.fn(),
+    delete: vi.fn(),
     duplicate: vi.fn(),
     create: vi.fn(),
     createFolder: vi.fn(),
   },
+  dialogs: { confirm: vi.fn() },
 }));
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("../../nativeApi", async (importOriginal) => ({
@@ -20,6 +22,7 @@ vi.mock("../../nativeApi", async (importOriginal) => ({
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useNavigate: () => navigate,
+  useSearch: () => ({}),
 }));
 vi.mock("./useCanvasLibrary", () => ({
   useCanvasLibrary: () => ({ supported: true, negotiating: false, disconnected: false }),
@@ -119,6 +122,9 @@ function serveList() {
     );
     return works.find((item) => item.id === input.id);
   });
+  native.canvas.delete.mockImplementation(async ({ workId }: { workId: string }) => {
+    works = works.filter((item) => item.id !== workId);
+  });
 }
 
 async function mountLibrary() {
@@ -180,6 +186,7 @@ describe("canvas library", () => {
     localStorage.clear();
     navigate.mockReset();
     for (const mock of Object.values(native.canvas)) mock.mockReset();
+    native.dialogs.confirm.mockReset();
     works = [
       work("loose", null, 5),
       work("filed", "outer", 9),
@@ -509,6 +516,45 @@ describe("canvas library", () => {
         expect(native.canvas.update).toHaveBeenLastCalledWith({ id: "old", archived: false }),
       );
       expect(add.mock.calls.some(([options]) => "data" in (options as object))).toBe(false);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("deletes a work from its menu after confirmation", async () => {
+    const screen = await mountLibrary();
+    try {
+      await vi.waitFor(() => expect(shownWorks()).toEqual(["filed", "loose", "deep"]));
+      // Cancel keeps it: the menu row is destructive and never acts before a yes.
+      native.dialogs.confirm.mockResolvedValueOnce(false);
+      await page.getByRole("button", { name: "Actions for LOOSE" }).click();
+      await page.getByRole("menuitem", { name: "Delete canvas" }).click();
+      await vi.waitFor(() =>
+        expect(native.dialogs.confirm).toHaveBeenCalledWith(
+          "Delete “LOOSE” and all its pages? This cannot be undone.",
+        ),
+      );
+      expect(native.canvas.delete).not.toHaveBeenCalled();
+      expect(shownWorks()).toEqual(["filed", "loose", "deep"]);
+
+      native.dialogs.confirm.mockResolvedValueOnce(true);
+      await page.getByRole("button", { name: "Actions for LOOSE" }).click();
+      await page.getByRole("menuitem", { name: "Delete canvas" }).click();
+      await vi.waitFor(() =>
+        expect(native.canvas.delete).toHaveBeenCalledWith({ workId: "loose" }),
+      );
+      await vi.waitFor(() => expect(shownWorks()).toEqual(["filed", "deep"]));
+
+      // Folders have no permanent delete: only works do.
+      await page.getByRole("radio", { name: "Files" }).click();
+      await vi.waitFor(() => expect(shownFolders()).toEqual(["outer"]));
+      rightClick(document.querySelector('[data-canvas-folder="outer"]')!);
+      await expect.element(page.getByRole("menuitem", { name: "Archive" })).toBeVisible();
+      expect(
+        [...document.querySelectorAll('[role="menuitem"]')].some(
+          (item) => item.textContent === "Delete canvas",
+        ),
+      ).toBe(false);
     } finally {
       await screen.unmount();
     }

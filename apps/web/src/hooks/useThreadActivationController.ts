@@ -105,8 +105,8 @@ export function activateThreadFromSidebarIntent(
     splitViewId: activation.splitViewId,
   });
   void navigate({
-    to: "/$threadId",
-    params: { threadId: activation.threadId },
+    to: "/chat/$chatId",
+    params: { chatId: activation.threadId },
     search: (previous) => ({
       ...previous,
       splitViewId: activation.splitViewId,
@@ -136,8 +136,8 @@ function activateThreadSingle(input: ThreadActivationControllerInput, threadId: 
   }
 
   void input.navigate({
-    to: "/$threadId",
-    params: { threadId },
+    to: "/chat/$chatId",
+    params: { chatId: threadId },
     search: (previous) => ({
       ...previous,
       splitViewId: undefined,

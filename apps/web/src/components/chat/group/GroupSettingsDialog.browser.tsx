@@ -419,13 +419,14 @@ describe("GroupSettingsDialog", () => {
     );
   });
 
-  it("shows the onboarding copy and Create hub button", async () => {
+  it("shows the onboarding copy and Finish setup button", async () => {
     api.projectAgent.getOverview.mockResolvedValue(
       overview({ configured: false, config: null, coordinatorStatus: "unconfigured" }),
     );
     await renderDialog({ mode: "onboarding" });
     expect(document.body.textContent).toContain("Set up your hub");
-    await expect.element(page.getByRole("button", { name: "Create hub" })).toBeInTheDocument();
+    // The name step already created the hub, so setup only finishes it.
+    await expect.element(page.getByRole("button", { name: "Finish setup" })).toBeInTheDocument();
   });
 
   it("keeps the hub and closes onboarding when discard is declined", async () => {

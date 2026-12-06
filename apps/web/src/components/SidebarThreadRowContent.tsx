@@ -128,9 +128,9 @@ export function SidebarThreadRowContent({
       <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
         <span
           className={cn(
-            // The title sits centred in the row, between the leading slot and the meta
+            // The title starts at the row's leading slot and takes the width before the meta
             // cluster. Pinned rows size it from its text so the suffix yields width first.
-            "min-w-0 truncate-fade text-center text-ui leading-5",
+            "min-w-0 truncate-fade text-left text-ui leading-5",
             variant === "pinned" ? "flex-auto" : "flex-1",
             isActive ? "text-foreground" : SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME,
           )}

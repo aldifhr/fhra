@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ServerProviderStatus } from "@fhra/contracts";
 import {
+  appendCustomEndpointProviderStatuses,
+  customEndpointProviderStatus,
   findProviderStatus,
   isProviderUsable,
   normalizeProviderStatusForLocalConfig,
@@ -647,5 +649,83 @@ describe("findProviderStatus", () => {
       usable: false,
       unavailableReason: "Provider status is still loading.",
     });
+  });
+});
+
+describe("customEndpointProviderStatus", () => {
+  const ENDPOINT = {
+    id: "custom-work",
+    name: "Work endpoint",
+    baseUrl: "http://10.0.0.5:20128/v1",
+    apiKey: "sk-endpoint",
+    model: "work-model",
+    models: [],
+    enabled: true,
+    allowInsecureHttp: true,
+  };
+
+  it("reads a configured endpoint as ready without a CLI or a sign-in", () => {
+    expect(customEndpointProviderStatus(ENDPOINT, "2026-04-17T10:00:00.000Z")).toEqual({
+      provider: "customEndpoint",
+      instanceId: "custom-work",
+      driver: "customEndpoint",
+      displayName: "Work endpoint",
+      enabled: true,
+      status: "ready",
+      available: true,
+      installed: true,
+      authStatus: "authenticated",
+      checkedAt: "2026-04-17T10:00:00.000Z",
+    });
+  });
+
+  it("reports an endpoint without a base URL or a model as needing setup", () => {
+    expect(
+      customEndpointProviderStatus({ ...ENDPOINT, model: "" }, "2026-04-17T10:00:00.000Z"),
+    ).toMatchObject({
+      status: "warning",
+      available: false,
+    });
+  });
+});
+
+describe("appendCustomEndpointProviderStatuses", () => {
+  const ENDPOINT = {
+    id: "custom-work",
+    name: "Work endpoint",
+    baseUrl: "https://endpoint.example/v1",
+    apiKey: "",
+    model: "work-model",
+    models: [],
+    enabled: true,
+    allowInsecureHttp: false,
+  };
+
+  it("adds the endpoint the server has not reported yet", () => {
+    const statuses = appendCustomEndpointProviderStatuses([READY_STATUS], [ENDPOINT]);
+
+    expect(statuses).toHaveLength(2);
+    expect(statuses[1]).toMatchObject({
+      provider: "customEndpoint",
+      instanceId: "custom-work",
+      status: "ready",
+    });
+  });
+
+  it("keeps the status the server reported for the same endpoint", () => {
+    const reported: ServerProviderStatus = {
+      ...BASE_STATUS,
+      provider: "customEndpoint",
+      instanceId: "custom-work",
+      driver: "customEndpoint",
+      status: "error",
+      message: "The endpoint refused the model.",
+    };
+
+    expect(appendCustomEndpointProviderStatuses([reported], [ENDPOINT])).toEqual([reported]);
+  });
+
+  it("changes nothing when settings have no endpoint", () => {
+    expect(appendCustomEndpointProviderStatuses([READY_STATUS], [])).toEqual([READY_STATUS]);
   });
 });

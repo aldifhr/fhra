@@ -178,6 +178,28 @@ describe("createThreadModelSelectionSync", () => {
     expect(persisted).toEqual([{ threadId: threadA, modelSelection: low }]);
   });
 
+  it("keeps an unsent handoff pick when the thread is repainted", () => {
+    const sync = makeSync();
+    const faray = modelSelection("customEndpoint", "faray", undefined, "9router");
+    sync.updateView(view(threadA, high, faray));
+    // The thread is repainted with its stored Codex selection while the pick
+    // still waits for a send to hand it off.
+    sync.serverChanged(threadA);
+    expect(shown).toEqual([]);
+
+    // A repeated repaint of the same stored selection still leaves it alone.
+    sync.updateView(view(threadA, high, faray));
+    sync.serverChanged(threadA);
+    expect(shown).toEqual([]);
+
+    // Once the handoff lands, another client's change on that provider shows.
+    const farayOther = modelSelection("customEndpoint", "other", undefined, "9router");
+    sync.updateView(view(threadA, faray, faray));
+    sync.updateView(view(threadA, farayOther, faray));
+    sync.serverChanged(threadA);
+    expect(shown).toEqual([{ threadId: threadA, modelSelection: farayOther }]);
+  });
+
   it("shows a remote change when nothing of ours is pending", () => {
     const sync = makeSync();
     sync.updateView(view(threadA, fast, high));

@@ -5,7 +5,7 @@ import { SPACE_NAME_MAX_LENGTH } from "@fhra/contracts";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { handleRadioGridKeyDown } from "~/lib/radioGridKeyboard";
-import { DEFAULT_SPACE_ICON, DEFAULT_VOID_SPACE_ICON } from "~/lib/spaceGrouping";
+import { DEFAULT_SPACE_ICON } from "~/lib/spaceGrouping";
 import { suggestSpaceIcon } from "~/lib/spaceIconSuggestion";
 
 import { Button } from "./ui/button";
@@ -24,7 +24,6 @@ import {
   SPACE_ICON_OPTIONS,
   SPACE_ICON_LABEL_KEYS,
   SpaceIcon,
-  VOID_SPACE_ICON_OPTIONS,
   type SpaceIconValue,
 } from "./SpaceIcon";
 import { cn } from "~/lib/utils";
@@ -41,11 +40,9 @@ export interface SpaceEditorValue {
 }
 
 /**
- * `void` edits the group of projects that are in no Space. It is the same form — a name and
- * an icon — over a presentation preference instead of a stored row, so it shares this dialog
- * rather than growing a near-identical second one.
+ * `create` and `edit` share one form over a stored Space row.
  */
-export type SpaceEditorMode = "create" | "edit" | "void";
+export type SpaceEditorMode = "create" | "edit";
 
 /**
  * The form fields, seeded on the closed -> open transition only. Seeding happens during
@@ -98,16 +95,15 @@ export function SpaceEditorDialog(props: {
   open: boolean;
   mode: SpaceEditorMode;
   initialValue?: SpaceEditorValue | undefined;
-  /** Names already taken by another Space (or by Void), which this one may not collide with. */
+  /** Names already taken by another Space, which this one may not collide with. */
   existingNames: ReadonlyArray<string>;
   onOpenChange: (open: boolean) => void;
   onSubmit: (value: SpaceEditorValue) => Promise<void> | void;
 }) {
   const { t } = useTranslation();
 
-  const isVoid = props.mode === "void";
-  const iconOptions = isVoid ? VOID_SPACE_ICON_OPTIONS : SPACE_ICON_OPTIONS;
-  const defaultIcon: SpaceIconValue = isVoid ? DEFAULT_VOID_SPACE_ICON : DEFAULT_SPACE_ICON;
+  const iconOptions = SPACE_ICON_OPTIONS;
+  const defaultIcon: SpaceIconValue = DEFAULT_SPACE_ICON;
   const {
     name,
     setName,
@@ -142,7 +138,7 @@ export function SpaceEditorDialog(props: {
     trimmedName.length === 0
       ? t("workspace:spaceNameRequired")
       : duplicateName
-        ? // Deliberately not "a space with this name": the taken name may be Void's, which
+        ? // Deliberately not "a space with this name": every stored Space shares the namespace, so
           // is not a space, and either way the user's next move is the same.
           t("workspace:spaceNameTaken")
         : null;
@@ -167,18 +163,12 @@ export function SpaceEditorDialog(props: {
       <DialogPopup className="max-w-sm">
         <DialogHeader>
           <DialogTitle>
-            {props.mode === "create"
-              ? t("workspace:newSpace")
-              : isVoid
-                ? t("common:editUnfiledGroup")
-                : t("common:editSpace")}
+            {props.mode === "create" ? t("workspace:newSpace") : t("common:editSpace")}
           </DialogTitle>
           <DialogDescription>
             {props.mode === "create"
               ? t("common:groupProjectsIntoAFocusedWorkContextProjectsYou")
-              : isVoid
-                ? t("common:nameTheGroupThatHoldsProjectsYouHavenT")
-                : t("common:renameThisSpaceOrGiveItADifferentIcon")}
+              : t("common:renameThisSpaceOrGiveItADifferentIcon")}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel className="space-y-4">
@@ -211,7 +201,7 @@ export function SpaceEditorDialog(props: {
                   void submit();
                 }
               }}
-              placeholder={isVoid ? t("common:unfiled") : t("common:work")}
+              placeholder={t("common:work")}
             />
             {visibleNameError ? (
               <p id={nameErrorId} role="alert" className="text-ui-xs text-destructive">

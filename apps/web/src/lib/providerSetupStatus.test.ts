@@ -1,6 +1,10 @@
 import type { ServerProviderStatus } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
-import { providerAccountStatusSummary, providerSetupStatusLabel } from "./providerSetupStatus";
+import {
+  providerAccountNeedsSignIn,
+  providerAccountStatusSummary,
+  providerSetupStatusLabel,
+} from "./providerSetupStatus";
 
 const connected: ServerProviderStatus = {
   provider: "opencode",
@@ -11,6 +15,28 @@ const connected: ServerProviderStatus = {
   authStatus: "authenticated",
   checkedAt: "2026-09-16T21:46:18.000Z",
 };
+
+describe("providerAccountNeedsSignIn", () => {
+  it("never offers a sign-in for a custom endpoint", () => {
+    const status: ServerProviderStatus = {
+      ...connected,
+      provider: "customEndpoint",
+      instanceId: "custom-endpoint",
+      driver: "customEndpoint",
+      authStatus: "unauthenticated",
+    };
+    expect(providerAccountNeedsSignIn({ status, enabled: true })).toBe(false);
+  });
+
+  it("offers a sign-in for a CLI that reports it", () => {
+    expect(
+      providerAccountNeedsSignIn({
+        status: { ...connected, authStatus: "unauthenticated" },
+        enabled: true,
+      }),
+    ).toBe(true);
+  });
+});
 
 describe("providerSetupStatusLabel", () => {
   it("reports account health without translating server diagnostics or identity", () => {
@@ -83,6 +109,29 @@ describe("providerAccountStatusSummary", () => {
       tone: "idle",
       headline: "Disabled",
       detail: null,
+    });
+  });
+
+  it("titles an endpoint row by its own setup, not by a sign-in", () => {
+    const endpoint: ServerProviderStatus = {
+      ...connected,
+      provider: "customEndpoint",
+      instanceId: "custom-work",
+      driver: "customEndpoint",
+    };
+
+    expect(providerAccountStatusSummary({ status: endpoint, enabled: true })).toMatchObject({
+      tone: "ready",
+      headline: "Ready to run turns",
+    });
+    expect(
+      providerAccountStatusSummary({
+        status: { ...endpoint, available: false, status: "warning" },
+        enabled: true,
+      }),
+    ).toMatchObject({
+      tone: "error",
+      headline: "Needs a base URL and a model",
     });
   });
 
