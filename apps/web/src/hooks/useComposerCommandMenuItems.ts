@@ -255,7 +255,7 @@ export function buildThreadMentionComposerItems(
   }));
 }
 
-export function buildHubRoleComposerItems(
+export function buildHubBotComposerItems(
   roles: readonly HubRole[] | undefined,
   query: string,
   translate: typeof t = t,
@@ -265,12 +265,12 @@ export function buildHubRoleComposerItems(
     query,
     (role) => [{ value: role.label }, { value: role.id }],
   ).map((role) => ({
-    id: `hub-role:${role.id}`,
-    type: "hub-role" as const,
-    roleId: role.id,
+    id: `hub-bot:${role.id}`,
+    type: "hub-bot" as const,
+    botId: role.id,
     label: `@${role.label}`,
     mention: `@${role.label}`,
-    description: translate("workspace:hubRoleMentionDescription", { value0: role.label }),
+    description: translate("workspace:hubBotMentionDescription", { value0: role.label }),
   }));
 }
 
@@ -336,8 +336,8 @@ export function useComposerCommandMenuItems(input: {
   /** Artifact publishing state reported by provider command discovery. */
   providerArtifacts?: ProviderArtifactsState | undefined;
   dynamicAgents: readonly ProviderAgentDescriptor[];
-  /** Worker roles offered as `@Role` mentions in a Hub coordinator composer. */
-  hubRoles?: readonly HubRole[] | undefined;
+  /** Bots offered as `@Name` mentions in a Hub coordinator composer. */
+  hubBots?: readonly HubRole[] | undefined;
   threadMentionSources?: {
     readonly threads: readonly ComposerThreadMentionSource[];
     readonly projects: readonly Project[];
@@ -364,7 +364,7 @@ export function useComposerCommandMenuItems(input: {
     surfaceAppSlashCommands,
     providerArtifacts,
     dynamicAgents,
-    hubRoles,
+    hubBots,
     threadMentionSources,
     connectors,
   } = input;
@@ -460,8 +460,8 @@ export function useComposerCommandMenuItems(input: {
           t,
         )
       : [];
-    const roleItems = buildHubRoleComposerItems(hubRoles, composerTrigger.query, t);
-    // Keep mention suggestions ordered by primary intent: a Hub role first (it
+    const roleItems = buildHubBotComposerItems(hubBots, composerTrigger.query, t);
+    // Keep mention suggestions ordered by primary intent: a Hub bot first (it
     // routes the whole request), then connectors, plugins, chats, local
     // context, and finally subagent delegation targets.
     return [

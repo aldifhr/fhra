@@ -209,9 +209,9 @@ export function useChatComposerCommands({
       }
       const { snapshot, trigger } = resolveActiveComposerTrigger();
       if (!trigger) return;
-      if (item.type === "hub-role") {
-        // A role mention is host-policy text parsed by the coordinator, not an
-        // inline reference: insert the literal `@Role` token.
+      if (item.type === "hub-bot") {
+        // A bot mention is host-policy text parsed by the coordinator, not an
+        // inline reference: insert the literal `@Bot` token.
         applyComposerTriggerReplacement({
           snapshot,
           trigger,

@@ -2670,9 +2670,9 @@ export default function ChatView({
         : [],
     [connectorsMentionable, connectorsQuery.data],
   );
-  // Only a Hub coordinator routes work to roles; the roster comes from the
-  // summary of the active Hub so role edits apply without another fetch.
-  const hubRoles = isCoordinatorConversation
+  // Only a Hub coordinator routes work to bots; the roster comes from the
+  // summary of the active Hub so bot edits apply without another fetch.
+  const hubBots = isCoordinatorConversation
     ? (summaryFor(activeThread?.projectId)?.hubRoles ?? [])
     : [];
   const normalComposerMenuItems = useComposerCommandMenuItems({
@@ -2694,7 +2694,7 @@ export default function ChatView({
     canOfferExportCommand,
     providerArtifacts,
     dynamicAgents,
-    hubRoles,
+    hubBots,
     threadMentionSources: {
       threads: composerThreadSummaries,
       projects: composerThreadProjects,

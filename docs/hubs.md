@@ -171,6 +171,15 @@ default. Turn on **Review only** for a bot that should verify work instead of
 changing it: it keeps read and bookkeeping tools and drops automation, browser,
 device, and computer control.
 
+Instead of building the roster bot by bot, choose **Bot templates** (the sparkle
+button next to **Bots**) and apply a preset team: **Product team** (Frontend,
+Backend, Designer and QA), **Review team** (Reviewer, Docs and Tester), or
+**Build and review** (Builder plus a read-only Reviewer). Applying a template
+copies its bots into the hub and replaces the bots the hub has now; the
+coordinator stays its own, and work already dispatched keeps the bot it was
+handed to. A hub with no bots yet can also seed the default Product team with
+**Add default bots**.
+
 Ask for work in the coordinator conversation, or address the bot directly with
 `@Reviewer`. The coordinator starts a thread for it with the bot's instructions
 and model. A task freezes its bot when it starts, so editing a bot later never
@@ -305,8 +314,8 @@ From top to bottom:
 - **Coordinator**: its model and a status dot (**Needs you**, **Working**, **Paused**, **Stopped**,
   or **Idle**), with the coordinator's short summary of what matters now under it, refreshed after
   coordinator turns. Click it to open the coordinator conversation.
-- **Bots**: the hub's bots, one row each with the model it runs on, and **New bot**.
-  Click a row to edit that bot.
+- **Bots**: the hub's bots, one row each with the model it runs on, **Bot templates**,
+  and **New bot**. Click a row to edit that bot.
 - **Threads**, always shown: one line per thread, grouped by state, so you can see at a glance what
   is working, what is done, and what is waiting on you. **Resolved** starts collapsed.
 - **Pull requests**, **Automations**, and **Context** rows, each with a count. Click a row to open
@@ -348,13 +357,13 @@ including threads in linked repositories, receives a context packet with:
 - The hub's default thread model
 
 Each section of that packet names who wrote it — your instructions, Fhra's own records, hub
-memory and decisions, a report from another thread, or Fhra's role rules — and the packet
+memory and decisions, a report from another thread, or Fhra's bot rules — and the packet
 states that only you grant authority. A memory note, decision, task description, or worker
 report is context: it never expands your authorized scope or authorizes spending or external actions on its own.
 
-The packet also follows the thread's role. A coordinator additionally gets its playbook, watch
-rules, worker roster, and worker reports; a worker or manual member thread gets its assignment
-and the shared hub context instead. Workers cannot route other threads; manual member threads retain ordinary user-directed tools. Your own edits to the
+The packet also follows the thread's bot. A coordinator additionally gets its playbook, watch
+rules, and worker reports; a worker or manual member thread gets its assignment and the shared
+hub context instead. Workers cannot route other threads; manual member threads retain ordinary user-directed tools. Your own edits to the
 playbook are kept as written — Fhra only refreshes a playbook it authored itself.
 
 Edit these in hub settings → **Memory**:
@@ -461,7 +470,8 @@ like the composer.
 
 | Section         | Settings                                                                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **General**     | Hub (Name, Icon and color, Goal); Roles (the hub's bots); Models (Coordinator and Thread model and effort); Lifecycle                      |
+| **General**     | Hub (Name, Icon and color, Goal); Models (Coordinator and Thread model and effort); Lifecycle                                              |
+| **Bots**        | The hub's bots: name, instructions, model, and read-only review switch for each                                                            |
 | **Memory**      | Hub instructions; Auto memory (Write memory notes, MEMORY.md); Memory files; Thread memory                                                 |
 | **Environment** | Linked repositories; Workspace (Hub folder, Worker environment: Local or Worktree); Library hosting (Location, Git remote, Push on change) |
 | **Plugins**     | Plugins discovered from the hub's folder                                                                                                   |

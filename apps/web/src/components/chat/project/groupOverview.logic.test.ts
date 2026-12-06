@@ -275,9 +275,9 @@ describe("buildGroupThreadRows", () => {
     expect(row?.projectName).toBeNull();
   });
 
-  it("carries a frozen role label when the work item maps the thread", () => {
+  it("carries a frozen bot label when the work item maps the thread", () => {
     const thread = makeThread();
-    const rows = (roleLabelByThreadId?: ReadonlyMap<ThreadId, string>) =>
+    const rows = (botLabelByThreadId?: ReadonlyMap<ThreadId, string>) =>
       buildGroupThreadRows({
         threads: [thread],
         taskByThreadId: new Map(),
@@ -286,10 +286,10 @@ describe("buildGroupThreadRows", () => {
         projectNameById: new Map(),
         groupProjectId: GROUP_ID,
         groupProjectName: "My hub",
-        ...(roleLabelByThreadId ? { roleLabelByThreadId } : {}),
+        ...(botLabelByThreadId ? { botLabelByThreadId } : {}),
       });
-    expect(rows()[0]?.roleLabel).toBeNull();
-    expect(rows(new Map([[thread.id, "Frontend"]]))[0]?.roleLabel).toBe("Frontend");
+    expect(rows()[0]?.botLabel).toBeNull();
+    expect(rows(new Map([[thread.id, "Frontend"]]))[0]?.botLabel).toBe("Frontend");
   });
 });
 

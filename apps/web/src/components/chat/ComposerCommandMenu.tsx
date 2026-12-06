@@ -22,7 +22,6 @@ import {
   PluginIcon,
   SkillCubeIcon,
   TerminalIcon,
-  UsersIcon,
   WorktreeIcon,
 } from "~/lib/icons";
 import { type ProviderCommandNotice } from "~/lib/claudeArtifactCommands";
@@ -139,7 +138,7 @@ function commandMenuSecondaryText(item: ComposerCommandItem): string | null {
     return item.description;
   }
 
-  if (item.type === "hub-role") {
+  if (item.type === "hub-bot") {
     return item.description;
   }
 
@@ -159,10 +158,10 @@ function commandMenuSecondaryText(item: ComposerCommandItem): string | null {
 export type ComposerCommandItem =
   | {
       id: string;
-      type: "hub-role";
-      roleId: string;
+      type: "hub-bot";
+      botId: string;
       label: string;
-      /** Literal `@Role` text inserted into the prompt. */
+      /** Literal `@Bot` text inserted into the prompt. */
       mention: string;
       description: string;
     }
@@ -276,7 +275,7 @@ export function groupCommandItems(
   groupSlashCommandSections: boolean,
 ): ComposerCommandGroupModel[] {
   if (triggerKind === "mention") {
-    const roleItems = items.filter((item) => item.type === "hub-role");
+    const botItems = items.filter((item) => item.type === "hub-bot");
     const connectorItems = items.filter((item) => item.type === "connector");
     const pluginItems = items.filter((item) => item.type === "plugin");
     const threadItems = items.filter((item) => item.type === "thread");
@@ -284,7 +283,7 @@ export function groupCommandItems(
     const agentItems = items.filter((item) => item.type === "agent");
     const otherItems = items.filter(
       (item) =>
-        item.type !== "hub-role" &&
+        item.type !== "hub-bot" &&
         item.type !== "connector" &&
         item.type !== "plugin" &&
         item.type !== "thread" &&
@@ -294,8 +293,8 @@ export function groupCommandItems(
     );
 
     const groups: ComposerCommandGroupModel[] = [];
-    if (roleItems.length > 0) {
-      groups.push({ id: "roles", label: t("workspace:hubRoles"), items: roleItems });
+    if (botItems.length > 0) {
+      groups.push({ id: "bots", label: t("workspace:bots"), items: botItems });
     }
     if (connectorItems.length > 0) {
       groups.push({ id: "connectors", label: "Connectors", items: connectorItems });
@@ -521,8 +520,8 @@ function commandMenuItemGlyph(item: ComposerCommandItem, theme: "light" | "dark"
       return <BrainIcon className={cls} />;
     case "agent":
       return <BotIcon className={cls} />;
-    case "hub-role":
-      return <UsersIcon className={cls} />;
+    case "hub-bot":
+      return <BotIcon className={cls} />;
     case "plugin":
       return <PluginIcon className={cls} />;
     case "thread":

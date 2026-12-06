@@ -65,7 +65,8 @@ export interface GroupSettingsDraft {
   readonly coordinatorModelSelection: ModelSelection;
   readonly workerModelSelection: ModelSelection;
   readonly workerEnvironment: "local" | "worktree";
-  /** Fixed roles the coordinator may route work to. Empty disables role routing. */
+  /** The Hub's bots: named worker agents the coordinator can hand work to.
+   *  Stored as a roster whose entries may include the coordinator. */
   readonly roles: readonly HubRole[];
   readonly maxConcurrentWorkers: number;
   readonly autoMemoryEnabled: boolean;
@@ -347,31 +348,33 @@ export function resolveSaveAttemptRequestId(input: {
 }
 
 /**
- * Client-side roster check so an obviously invalid role surfaces next to the
- * form instead of as a raw server decode failure. The server stays authoritative.
+ * Client-side roster check so an obviously invalid bot surfaces next to the form
+ * instead of as a raw server decode failure. The server stays authoritative.
  */
-export function validateHubRoleRoster(roles: readonly HubRole[]): string | null {
-  if (roles.length > HUB_ROLES_MAX) return `A Hub can have at most ${HUB_ROLES_MAX} roles.`;
+export function validateHubBotRoster(roles: readonly HubRole[]): string | null {
+  if (roles.length > HUB_ROLES_MAX) return `A Hub can have at most ${HUB_ROLES_MAX} bots.`;
   const seen = new Set<string>();
-  let coordinatorRoles = 0;
+  let coordinatorBots = 0;
   for (const role of roles) {
     const id = role.id.trim();
-    if (id.length === 0) return "Every role needs an id.";
+    if (id.length === 0) return "Every bot needs an id.";
     if (id.length > HUB_ROLE_ID_MAX_LENGTH || !HUB_ROLE_ID_PATTERN.test(id)) {
-      return `Role id '${id}' must be 1-${HUB_ROLE_ID_MAX_LENGTH} lowercase letters, digits or dashes.`;
+      return `Bot id '${id}' must be 1-${HUB_ROLE_ID_MAX_LENGTH} lowercase letters, digits or dashes.`;
     }
-    if (seen.has(id)) return `Role id '${id}' appears twice in the roster.`;
+    if (seen.has(id)) return `Bot id '${id}' appears twice in the roster.`;
     seen.add(id);
-    if (role.label.trim().length === 0) return `Role '${id}' needs a label.`;
+    if (role.label.trim().length === 0) return `Bot '${id}' needs a label.`;
     if (role.label.trim().length > HUB_ROLE_LABEL_MAX_LENGTH) {
-      return `Role label for '${id}' is too long.`;
+      return `Bot label for '${id}' is too long.`;
     }
     if (role.brief.length > HUB_ROLE_BRIEF_MAX_LENGTH) {
-      return `The brief for role '${id}' is too long.`;
+      return `The brief for bot '${id}' is too long.`;
     }
-    if (role.kind === "coordinator") coordinatorRoles += 1;
+    if (role.kind === "coordinator") coordinatorBots += 1;
   }
-  if (coordinatorRoles > 1) return "A Hub can bind at most one coordinator role.";
+  if (coordinatorBots > 1) {
+    return "A Hub can bind at most one coordinator bot (the Hub's own agent).";
+  }
   return null;
 }
 
@@ -396,9 +399,9 @@ export async function saveGroupSettings(input: {
   if (trimmedName.length === 0) {
     return { ok: false, error: "Give the hub a name." };
   }
-  const roleError = validateHubRoleRoster(input.draft.roles);
-  if (roleError) {
-    return { ok: false, error: roleError };
+  const botError = validateHubBotRoster(input.draft.roles);
+  if (botError) {
+    return { ok: false, error: botError };
   }
   try {
     // Configure first: a revision conflict must abort before the project meta

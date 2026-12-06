@@ -1622,6 +1622,10 @@ These notes audit **259 commits**, including merges, from **v1.0.1** through fea
 
 ## Unreleased
 
+### Changed
+
+- A Hub's worker roles are now simply its **bots**. Settings no longer has a separate Roles editor: create, edit and remove bots in the Hubs panel, seed the default CTO, Frontend, Backend, Designer and QA set from there, mention a bot with `@Name`, and see the frozen bot on each task and thread row. **Bot templates** apply a whole preset team at once — Product, Review, or Build and review — and keep the Hub's coordinator. Routing data is unchanged: the server still stores and freezes the same roster entry, `roleId`.
+
 ## [1.0.0] — 2026-10-05
 
 **Fhra 1.0.0 Stable brings the new workspace rail, multi-account providers, same-chat handoffs, Inbox, Auto-fix CI and Oh My Pi to Stable, together with a redesigned review workflow and one terminal pane per chat.**

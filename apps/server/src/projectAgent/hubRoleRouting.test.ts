@@ -119,25 +119,25 @@ describe("HubRole contract", () => {
   });
 });
 
-describe("hub role roster validation", () => {
-  it("rejects duplicate ids and more than one coordinator role", () => {
+describe("hub bot roster validation", () => {
+  it("rejects duplicate bot ids and more than one coordinator", () => {
     expect(hubRoleRosterIssue(roles)).toBeNull();
     expect(
       hubRoleRosterIssue([
         ...roles,
         { id: "frontend", label: "FE 2", kind: "worker", brief: "Duplicate." },
       ]),
-    ).toContain("appears twice");
+    ).toContain("appears twice in the Hub's roster");
     expect(
       hubRoleRosterIssue([
         ...roles,
         { id: "cto-2", label: "CTO 2", kind: "coordinator", brief: "Second." },
       ]),
-    ).toContain("at most one coordinator");
+    ).toContain("at most one coordinator bot");
   });
 });
 
-describe("hub role capability ceiling", () => {
+describe("hub bot capability ceiling", () => {
   it("returns no ceiling when the role restricts nothing", () => {
     expect(hubRoleCapabilityCeiling(roles[1]!)).toBeNull();
   });
@@ -171,7 +171,7 @@ describe("hub role capability ceiling", () => {
   });
 });
 
-describe("hub role mentions", () => {
+describe("hub bot mentions", () => {
   const roster = [
     ...roles,
     { id: "fe-lead", label: "Frontend Lead", kind: "worker" as const, brief: "Leads UI." },
@@ -215,12 +215,12 @@ describe("hub role mentions", () => {
   });
 });
 
-describe("hub role packet text", () => {
+describe("hub bot packet text", () => {
   it("lists the roster for the coordinator and states the routing rule", () => {
     const text = hubRoleRosterPacketText(roles);
     expect(text).toContain("frontend (Frontend, worker)");
     expect(text).toContain(`scoped to ${projectId}`);
-    expect(text).toContain("Pass roleId on each task you start.");
+    expect(text).toContain("Pass the bot's id as roleId on each task you start.");
     expect(text).toContain("not extra authority");
   });
 

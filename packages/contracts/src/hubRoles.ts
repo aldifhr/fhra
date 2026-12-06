@@ -6,11 +6,12 @@ import { ModelSelection } from "./orchestration";
 export const HUB_ROLE_ID_MAX_LENGTH = 32;
 export const HUB_ROLE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 export const HUB_ROLES_MAX = 8;
+export const HUB_BOT_ROLES_MAX = HUB_ROLES_MAX - 1;
 export const HUB_ROLE_LABEL_MAX_LENGTH = 40;
 export const HUB_ROLE_BRIEF_MAX_LENGTH = 2_000;
 
 /**
- * Stable id of one role in a Hub's roster. The coordinator proposes it with a
+ * Stable id of one bot in a Hub's roster. The coordinator proposes it with a
  * task; the Hub normalizes and freezes it with the task decision.
  */
 export const HubRoleId = TrimmedNonEmptyString.check(
@@ -25,10 +26,10 @@ export const HubRoleLabel = TrimmedNonEmptyString.check(
 export type HubRoleLabel = typeof HubRoleLabel.Type;
 
 /**
- * A role is a named policy profile for one Hub. `coordinator` binds to the
- * Hub's coordinator thread; `worker` roles are the Hub's bots — named agents
- * (reviewer, docs, QA) the coordinator routes work to.
- * The brief is context injected into the role's turns, never authorization.
+ * A bot is a named agent in a Hub's roster. The roster's `coordinator` entry
+ * binds to the Hub's coordinator thread; the `worker` entries are the Hub's
+ * bots (reviewer, docs, QA) the coordinator routes work to.
+ * The brief is context injected into a bot's turns, never authorization.
  */
 export const HubRoleKind = Schema.Literals(["coordinator", "worker"]);
 export type HubRoleKind = typeof HubRoleKind.Type;
@@ -82,9 +83,9 @@ export const HubRoleRoster = Schema.Array(HubRole).check(Schema.isMaxLength(HUB_
 export type HubRoleRoster = typeof HubRoleRoster.Type;
 
 /**
- * Stable role id derived from a bot's name, unique inside the roster. The server
- * still owns the final validation; this keeps a name the user typed from
- * creating an unusable (or duplicated) id.
+ * Stable bot id derived from a name, unique inside the roster. The server still
+ * owns the final validation; this keeps a name the user typed from creating an
+ * unusable (or duplicated) id.
  */
 export function hubRoleIdFromLabel(
   label: string,
@@ -107,18 +108,22 @@ export function hubRoleIdFromLabel(
   return candidate;
 }
 
+/** The Hub's own agent; every built-in roster binds to one coordinator. */
+const HUB_COORDINATOR_ROLE: HubRole = {
+  id: "cto",
+  label: "CTO",
+  kind: "coordinator",
+  brief:
+    "Owns the plan and routes work. Never writes application code; delegates implementation and verification to worker roles.",
+};
+
 /**
  * Built-in roster a Hub can opt into. Seeding copies these values into the
- * Hub's own config; later edits never reseed automatically.
+ * Hub's own config; later edits never reseed automatically. The first entry is
+ * the coordinator; the rest are its worker bots.
  */
 export const DEFAULT_HUB_ROLES: readonly HubRole[] = [
-  {
-    id: "cto",
-    label: "CTO",
-    kind: "coordinator",
-    brief:
-      "Owns the plan and routes work. Never writes application code; delegates implementation and verification to worker roles.",
-  },
+  HUB_COORDINATOR_ROLE,
   {
     id: "frontend",
     label: "Frontend",
@@ -147,5 +152,81 @@ export const DEFAULT_HUB_ROLES: readonly HubRole[] = [
     brief:
       "Verifies behavior against the task's acceptance criteria. Reproduce issues and report evidence and progress; do not modify application code.",
     readOnly: true,
+  },
+];
+
+/**
+ * A named preset for a Hub's roster. Applying a template copies its bots into
+ * the Hub's own config; later edits never reseed automatically. Templates
+ * carry no coordinator duplicate handling — the applying side keeps the Hub's
+ * own coordinator entry.
+ */
+export interface HubBotTemplate {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string;
+  readonly bots: readonly HubRole[];
+}
+
+/** Built-in bot team presets. The first entry is the default roster. */
+export const HUB_BOT_TEMPLATES: readonly HubBotTemplate[] = [
+  {
+    id: "product",
+    label: "Product team",
+    description: "Plans, builds UI and backend, designs, and verifies.",
+    bots: DEFAULT_HUB_ROLES,
+  },
+  {
+    id: "review",
+    label: "Review team",
+    description: "Reviews changes, writes docs, and tests them.",
+    bots: [
+      HUB_COORDINATOR_ROLE,
+      {
+        id: "reviewer",
+        label: "Reviewer",
+        kind: "worker",
+        brief:
+          "Reviews changes for regressions, edge cases and test gaps. Reports findings with file references; never modifies code.",
+        readOnly: true,
+      },
+      {
+        id: "docs",
+        label: "Docs",
+        kind: "worker",
+        brief:
+          "Owns docs, changelogs and release notes. Keep the repository's documentation style and update the files a change actually affects.",
+      },
+      {
+        id: "tester",
+        label: "Tester",
+        kind: "worker",
+        brief:
+          "Owns automated verification. Adds or extends focused tests around changed behavior and reports what passed and what failed.",
+      },
+    ],
+  },
+  {
+    id: "solo",
+    label: "Build and review",
+    description: "One builder implements while a reviewer checks the work.",
+    bots: [
+      HUB_COORDINATOR_ROLE,
+      {
+        id: "builder",
+        label: "Builder",
+        kind: "worker",
+        brief:
+          "Implements the assigned task end to end: the smallest change that fits the codebase, covered by focused tests.",
+      },
+      {
+        id: "reviewer",
+        label: "Reviewer",
+        kind: "worker",
+        brief:
+          "Reviews changes for regressions, edge cases and test gaps. Reports findings with file references; never modifies code.",
+        readOnly: true,
+      },
+    ],
   },
 ];

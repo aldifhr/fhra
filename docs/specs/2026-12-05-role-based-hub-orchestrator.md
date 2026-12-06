@@ -1,7 +1,7 @@
 # Role-based hub orchestrator
 
-Status: **Implemented: routing, chat role mentions, gateway enforcement, Roles settings UI, and role badges.**
-Scope: fixed worker roles (CTO, Frontend, Backend, Designer, QA) on top of Hubs.
+Status: **Implemented: routing, chat bot mentions, gateway enforcement, one bot roster, and bot badges. The roster is presented as the Hub's bots; `roleId` remains the wire field.**
+Scope: the Hub's bots (CTO, Frontend, Backend, Designer, QA defaults) on top of Hubs.
 Non-goal: replacing Hubs, goals, automations, or provider adapters.
 
 ## Implementation status (2026-12-05)

@@ -1,5 +1,7 @@
 import {
+  DEFAULT_HUB_ROLES,
   type AutomationDefinition,
+  type HubBotTemplate,
   type HubRole,
   type ModelSelection,
   type ProjectId,
@@ -16,12 +18,21 @@ import { DisclosureChevron } from "~/components/ui/DisclosureChevron";
 import { ProviderIcon } from "~/components/ProviderIcon";
 import { DisclosureRegion } from "~/components/ui/DisclosureRegion";
 import { IconButton } from "~/components/ui/icon-button";
+import { Button } from "~/components/ui/button";
 import { Textarea } from "~/components/ui/textarea";
 import { ENVIRONMENT_PANEL_RECAP_MARKDOWN_CLASS_NAME } from "~/components/chat/environment/environmentPanelStyles";
 import { useThreadPullRequests } from "~/hooks/useThreadPullRequests";
 import { resolveGroupCoordinatorDisplayName } from "~/lib/groupCoordinatorName";
 import { useThreadFastModeNotice } from "~/hooks/useThreadFastModeNotice";
-import { BotIcon, PauseIcon, PlayIcon, PlusIcon, SettingsIcon, XIcon } from "~/lib/icons";
+import {
+  BotIcon,
+  PauseIcon,
+  PlayIcon,
+  PlusIcon,
+  SettingsIcon,
+  SparklesIcon,
+  XIcon,
+} from "~/lib/icons";
 import { FastModeBadgeIcon } from "../FastModeBadgeIcon";
 import { formatThreadModelSummaryLabel, resolveThreadModelSummary } from "~/lib/threadModelSummary";
 import { cn } from "~/lib/utils";
@@ -45,6 +56,7 @@ import {
 import { HubBotDialog } from "./HubBotDialog";
 import {
   addHubBot,
+  applyHubBotTemplate as applyHubBotTemplateToRoles,
   buildHubBotsConfigureInput,
   hubBotRoles,
   removeHubBot,
@@ -52,6 +64,7 @@ import {
   updateHubBot,
   type HubBotDraft,
 } from "./hubBots.logic";
+import { HubBotTemplateDialog } from "./HubBotTemplateDialog";
 import {
   GroupAutomationsSection,
   GroupPullRequestsSection,
@@ -145,6 +158,7 @@ export function ProjectPanel({
   onSettingsDialogOpenChange,
 }: ProjectPanelProps) {
   const { t } = useTranslation();
+  const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
 
   const [internalDialogOpen, setInternalDialogOpen] = useState(false);
   const agentDialogOpen = settingsDialogOpen ?? internalDialogOpen;
@@ -316,6 +330,9 @@ export function ProjectPanel({
   // with its frozen role and the coordinator keeps its own role.
   const deleteHubBot = async (botId: string) =>
     saveHubBots(removeHubBot({ roles: hubRoles, botId }));
+  const applyHubBotTemplate = async (template: HubBotTemplate) =>
+    saveHubBots(applyHubBotTemplateToRoles({ roles: hubRoles, template: template.bots }));
+  const closeTemplateDialog = () => setTemplateDialogOpen(false);
 
   // Threads always shows: "what is running, what finished, what needs me" is
   // the first question the panel answers. The rows below it open one section.
@@ -354,9 +371,10 @@ export function ProjectPanel({
     [agent.overview?.workers, summaryNeedsYouThreadIds],
   );
 
-  const roleLabelByThreadId = useMemo(() => {
+  const botLabelByThreadId = useMemo(() => {
     const map = new Map<ThreadId, string>();
     for (const item of agent.overview?.hubWorkItems ?? []) {
+      // The wire still names the frozen bot role; the panel shows it as a bot label.
       const label = item.roleLabel ?? item.roleId;
       if (item.workerThreadId && label) map.set(item.workerThreadId, label);
     }
@@ -376,7 +394,7 @@ export function ProjectPanel({
             groupProjectId: projectId,
             groupProjectName: projectName,
             needsYouThreadIds,
-            roleLabelByThreadId,
+            botLabelByThreadId,
           }),
     [
       projectId,
@@ -387,7 +405,7 @@ export function ProjectPanel({
       projectNameById,
       projectName,
       needsYouThreadIds,
-      roleLabelByThreadId,
+      botLabelByThreadId,
     ],
   );
   const threadSections = useMemo(() => partitionGroupThreadRows(threadRows), [threadRows]);
@@ -573,19 +591,39 @@ export function ProjectPanel({
                   {t("workspace:bots")}
                   {hubBots.length > 0 ? ` (${hubBots.length})` : ""}
                 </p>
-                <IconButton
-                  type="button"
-                  label={t("workspace:newBot")}
-                  tooltip={t("workspace:newBot")}
-                  onClick={() => setBotDialog({ mode: "create", botId: null })}
-                >
-                  <PlusIcon className="size-3.5" />
-                </IconButton>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <IconButton
+                    type="button"
+                    label={t("workspace:botTemplates")}
+                    tooltip={t("workspace:botTemplates")}
+                    onClick={() => setTemplateDialogOpen(true)}
+                  >
+                    <SparklesIcon className="size-3.5" />
+                  </IconButton>
+                  <IconButton
+                    type="button"
+                    label={t("workspace:newBot")}
+                    tooltip={t("workspace:newBot")}
+                    onClick={() => setBotDialog({ mode: "create", botId: null })}
+                  >
+                    <PlusIcon className="size-3.5" />
+                  </IconButton>
+                </div>
               </div>
               {hubBots.length === 0 ? (
-                <p className="px-2 pb-1.5 text-ui-sm leading-relaxed text-muted-foreground">
-                  {t("workspace:noBotsYet")}
-                </p>
+                <div className="space-y-1.5 px-2 pb-1.5">
+                  <p className="text-ui-sm leading-relaxed text-muted-foreground">
+                    {t("workspace:noBotsYet")}
+                  </p>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => void saveHubBots([...DEFAULT_HUB_ROLES])}
+                  >
+                    {t("workspace:useDefaultBots")}
+                  </Button>
+                </div>
               ) : (
                 hubBots.map((bot) => {
                   const modelSummary = resolveThreadModelSummary(
@@ -721,6 +759,14 @@ export function ProjectPanel({
       </SidePanelOverlay>
       {projectId !== null ? (
         <>
+          <HubBotTemplateDialog
+            open={templateDialogOpen}
+            bots={hubBots}
+            onOpenChange={(next) => {
+              if (!next) closeTemplateDialog();
+            }}
+            onApply={applyHubBotTemplate}
+          />
           <HubBotDialog
             open={botDialog !== null}
             mode={botDialog?.mode ?? "create"}

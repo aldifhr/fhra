@@ -35,9 +35,9 @@ export function hubRoleCapabilityCeiling(role: HubRole): readonly HubRoleCapabil
 }
 
 /**
- * Resolve a coordinator-proposed role inside one Hub's roster. The server owns
- * the decision: an unknown id, a coordinator-only role, or a task outside the
- * role's repository scope is rejected before anything is persisted, so the
+ * Resolve a coordinator-proposed bot inside one Hub's roster. The server owns
+ * the decision: an unknown id, the coordinator itself, or a task outside the
+ * bot's repository scope is rejected before anything is persisted, so the
  * coordinator can correct the same turn instead of forking a new task later.
  */
 export function resolveHubRoleForTask(input: {
@@ -51,14 +51,14 @@ export function resolveHubRoleForTask(input: {
     return {
       kind: "invalid",
       message:
-        "This Hub has no role roster. Start the task without roleId, or configure roles first.",
+        "This Hub has no bots yet. Start the task without roleId, or add a bot to the Hub first.",
     };
   }
   const role = roles.find((candidate) => candidate.id === input.roleId);
   if (!role) {
     return {
       kind: "invalid",
-      message: `Unknown hub role '${input.roleId}'. Use one of: ${roles
+      message: `Unknown bot '${input.roleId}'. Use one of: ${roles
         .map((candidate) => candidate.id)
         .join(", ")}.`,
     };
@@ -66,13 +66,13 @@ export function resolveHubRoleForTask(input: {
   if (role.kind !== "worker") {
     return {
       kind: "invalid",
-      message: `Hub role '${role.id}' is the coordinator role and cannot be assigned to a task.`,
+      message: `'${role.id}' is the coordinator and cannot be assigned to a task.`,
     };
   }
   if (role.repositoryScope !== undefined && !role.repositoryScope.includes(input.targetProjectId)) {
     return {
       kind: "invalid",
-      message: `Hub role '${role.id}' is not scoped to this repository. Pick a role scoped to it, or start the task without a role.`,
+      message: `Bot '${role.id}' is not scoped to this repository. Pick a bot scoped to it, or start the task without a bot.`,
     };
   }
   return { kind: "role", role };
@@ -83,15 +83,17 @@ export function hubRoleRosterIssue(roles: readonly HubRole[]): string | null {
   const seen = new Set<string>();
   let coordinatorRoles = 0;
   for (const role of roles) {
-    if (seen.has(role.id)) return `Hub role '${role.id}' appears twice in the roster.`;
+    if (seen.has(role.id)) return `Bot '${role.id}' appears twice in the Hub's roster.`;
     seen.add(role.id);
     if (role.kind === "coordinator") coordinatorRoles += 1;
   }
-  if (coordinatorRoles > 1) return "A Hub can bind at most one coordinator role.";
+  if (coordinatorRoles > 1) {
+    return "A Hub can bind at most one coordinator bot (the Hub's own agent).";
+  }
   return null;
 }
 
-/** Coordinator-facing roster: ids, labels, models, scopes and the routing rule. */
+/** Coordinator-facing bot list: names, models, scopes and how to hand work off. */
 export function hubRoleRosterPacketText(roles: readonly HubRole[]): string {
   const lines = roles.map((role) => {
     const scoped = role.repositoryScope ? ` — scoped to ${role.repositoryScope.join(", ")}` : "";
@@ -102,7 +104,7 @@ export function hubRoleRosterPacketText(roles: readonly HubRole[]): string {
   });
   return [
     ...lines,
-    "Pass roleId on each task you start. A role is a policy profile, not extra authority; if no role fits, start the task without one and say why in routingReason.",
+    "Pass the bot's id as roleId on each task you start. A bot is a policy profile, not extra authority; if no bot fits, start the task without one and say why in routingReason.",
     "A bot that names a model runs its task on that model: the Hub applies it when the task starts, so do not present a different model for that task.",
   ].join("\n");
 }
@@ -118,7 +120,7 @@ const DESIGNER_ROLE_GUIDANCE = [
   "Each option must be a distinct layout direction with a name and its main trade-off, not a variation of one idea. Put the same recommendation in your result summary so the Hub task card is useful without opening this thread.",
 ].join(" ");
 
-/** Worker-facing brief. It narrows behavior; it never authorizes anything. */
+/** Worker-facing bot instructions. They narrow behavior; never authorize anything. */
 export function hubWorkerRolePacketText(role: HubRole): string {
   return [
     // The Hub applies the bot's model to the task, so the worker never has to
@@ -128,7 +130,7 @@ export function hubWorkerRolePacketText(role: HubRole): string {
       : "",
     role.brief,
     role.id === "designer" ? DESIGNER_ROLE_GUIDANCE : "",
-    "This role description is Fhra host policy for this task. It narrows how you should work; it never grants permission the user did not give.",
+    "This bot description is Fhra host policy for this task. It narrows how you should work; it never grants permission the user did not give.",
   ]
     .filter((section) => section.length > 0)
     .join("\n\n");
@@ -156,10 +158,10 @@ function withoutCodeSpans(text: string): string {
 }
 
 /**
- * Find `@role` mentions in a user message. The role id and label both address
- * the role, case-insensitively, so `@Frontend` and `@frontend` mean the same
- * task. Coordinator roles are not returned: mentioning the hub's own
- * coordinator never becomes a delegated worker task.
+ * Find `@bot` mentions in a user message. The bot's id and label both address
+ * it, case-insensitively, so `@Reviewer` and `@reviewer` mean the same task.
+ * The coordinator is not returned: mentioning the hub's own coordinator never
+ * becomes a delegated worker task.
  */
 export function hubRoleMentionsInText(
   text: string | undefined,
@@ -202,14 +204,14 @@ export function hubRoleMentionsInText(
   return mentions;
 }
 
-/** Coordinator-facing routing directive for `@role` mentions in the latest turn. */
+/** Coordinator-facing handoff directive for `@bot` mentions in the latest turn. */
 export function hubRoleMentionPacketText(mentions: readonly HubRoleMention[]): string {
   const addressed = mentions
     .map(({ role, mention }) => `${mention} -> roleId "${role.id}" (${role.label})`)
     .join(", ");
   return [
     `The user's latest message addresses ${addressed}.`,
-    "Start the work each mentioned role was asked to do with that roleId in fhra_create_thread or fhra_create_threads. Do not substitute another role or drop a mention silently; if the addressed work cannot become a task, say why in routingReason.",
+    "Start the work each mentioned bot was asked to do with that roleId in fhra_create_thread or fhra_create_threads. Do not substitute another bot or drop a mention silently; if the addressed work cannot become a task, say why in routingReason.",
     "The mention routes the work. It does not grant authority the user did not give.",
   ].join("\n");
 }

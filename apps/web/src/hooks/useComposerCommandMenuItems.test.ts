@@ -4,7 +4,7 @@ import type { HubRole } from "@fhra/contracts";
 
 import type { ComposerThreadMentionSource, Project } from "../types";
 import {
-  buildHubRoleComposerItems,
+  buildHubBotComposerItems,
   buildThreadMentionComposerItems,
   resolveThreadMentionForThreadId,
 } from "./useComposerCommandMenuItems";
@@ -198,47 +198,47 @@ describe("buildThreadMentionComposerItems", () => {
   });
 });
 
-describe("buildHubRoleComposerItems", () => {
+describe("buildHubBotComposerItems", () => {
   const roles: HubRole[] = [
     { id: "cto", label: "CTO", kind: "coordinator", brief: "Routes work." },
     { id: "frontend", label: "Frontend", kind: "worker", brief: "Builds UI." },
     { id: "designer", label: "Designer", kind: "worker", brief: "Owns layout options." },
   ];
 
-  it("offers worker roles as literal @Role mentions and hides the coordinator", () => {
-    const items = buildHubRoleComposerItems(roles, "");
+  it("offers bots as literal @Name mentions and hides the coordinator", () => {
+    const items = buildHubBotComposerItems(roles, "");
 
     expect(items).toEqual([
       expect.objectContaining({
-        id: "hub-role:frontend",
-        type: "hub-role",
-        roleId: "frontend",
+        id: "hub-bot:frontend",
+        type: "hub-bot",
+        botId: "frontend",
         label: "@Frontend",
         mention: "@Frontend",
       }),
       expect.objectContaining({
-        id: "hub-role:designer",
-        type: "hub-role",
-        roleId: "designer",
+        id: "hub-bot:designer",
+        type: "hub-bot",
+        botId: "designer",
         label: "@Designer",
         mention: "@Designer",
       }),
     ]);
   });
 
-  it("matches a query against the role label or its stable id", () => {
-    expect(buildHubRoleComposerItems(roles, "design").map((item) => item.id)).toEqual([
-      "hub-role:designer",
+  it("matches a query against the bot name or its stable id", () => {
+    expect(buildHubBotComposerItems(roles, "design").map((item) => item.id)).toEqual([
+      "hub-bot:designer",
     ]);
-    expect(buildHubRoleComposerItems(roles, "FRONT").map((item) => item.id)).toEqual([
-      "hub-role:frontend",
+    expect(buildHubBotComposerItems(roles, "FRONT").map((item) => item.id)).toEqual([
+      "hub-bot:frontend",
     ]);
-    expect(buildHubRoleComposerItems(roles, "cto")).toEqual([]);
+    expect(buildHubBotComposerItems(roles, "cto")).toEqual([]);
   });
 
-  it("offers nothing when the Hub has no roster", () => {
-    expect(buildHubRoleComposerItems(undefined, "")).toEqual([]);
-    expect(buildHubRoleComposerItems([], "")).toEqual([]);
+  it("offers nothing when the Hub has no bots", () => {
+    expect(buildHubBotComposerItems(undefined, "")).toEqual([]);
+    expect(buildHubBotComposerItems([], "")).toEqual([]);
   });
 });
 

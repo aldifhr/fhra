@@ -254,9 +254,9 @@ export function GroupThreadRow({
           aria-hidden
         />
         <span className={GROUP_OVERVIEW_ROW_TITLE_CLASS_NAME}>{threadTitle}</span>
-        {row.roleLabel ? (
+        {row.botLabel ? (
           <span className="shrink-0 rounded-full border border-border bg-muted px-1.5 text-ui-xs text-muted-foreground">
-            {row.roleLabel}
+            {row.botLabel}
           </span>
         ) : null}
         {row.pullRequest ? <PrStateChip pr={row.pullRequest} /> : null}

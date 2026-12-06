@@ -188,21 +188,6 @@ describe("GroupSettingsDialog", () => {
     expect(api.orchestration.dispatchCommand).not.toHaveBeenCalled();
   });
 
-  it("seeds the default role roster and saves it", async () => {
-    await renderDialog();
-
-    await page.getByRole("button", { name: "Use default roles" }).click();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-
-    await vi.waitFor(() => expect(api.projectAgent.configure).toHaveBeenCalledOnce());
-    const payload = api.projectAgent.configure.mock.calls[0]?.[0] as {
-      workerRouting?: { roles?: Array<{ id: string; readOnly?: boolean }> };
-    };
-    const roles = payload.workerRouting?.roles ?? [];
-    expect(roles.map((role) => role.id)).toEqual(["cto", "frontend", "backend", "designer", "qa"]);
-    expect(roles.find((role) => role.id === "qa")?.readOnly).toBe(true);
-  });
-
   it("shows the effective ceiling for a legacy limit while preserving the saved value until explicitly changed", async () => {
     const existing = overview();
     const legacy = overview({

@@ -107,7 +107,7 @@ export interface GroupThreadRow {
   /** First non-empty line of the task description, when the row has one. */
   readonly taskLine: string | null;
   /** Frozen role label of the Hub task this thread executes, when known. */
-  readonly roleLabel: string | null;
+  readonly botLabel: string | null;
 }
 
 export function firstLineOf(text: string | null | undefined): string | null {
@@ -125,8 +125,8 @@ export function buildGroupThreadRows(input: {
   readonly groupProjectName: string;
   /** Managed workers the recovery ladder flagged "Waiting on you". */
   readonly needsYouThreadIds?: ReadonlySet<ThreadId>;
-  /** Frozen role label per worker thread, from the Hub work items. */
-  readonly roleLabelByThreadId?: ReadonlyMap<ThreadId, string>;
+  /** Frozen bot label per worker thread, from the Hub work items. */
+  readonly botLabelByThreadId?: ReadonlyMap<ThreadId, string>;
 }): GroupThreadRow[] {
   const rows: GroupThreadRow[] = [];
   for (const thread of input.threads) {
@@ -155,7 +155,7 @@ export function buildGroupThreadRows(input: {
           ? null
           : projectName,
       taskLine: task === null ? null : firstLineOf(task.description),
-      roleLabel: input.roleLabelByThreadId?.get(thread.id) ?? null,
+      botLabel: input.botLabelByThreadId?.get(thread.id) ?? null,
     });
   }
   return rows;

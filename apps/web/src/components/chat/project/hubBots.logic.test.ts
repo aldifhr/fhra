@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   HUB_BOT_COUNT_MAX,
   addHubBot,
+  applyHubBotTemplate,
   buildHubBotsConfigureInput,
   hubBotRoles,
   removeHubBot,
@@ -19,6 +20,7 @@ import {
   validateHubBotDraft,
   type HubBotDraft,
 } from "./hubBots.logic";
+import { HUB_BOT_TEMPLATES, type HubBotTemplate } from "@fhra/contracts";
 
 const PROJECT_ID = ProjectId.makeUnsafe("project-hub-1");
 const HUB_DEFAULT: ModelSelection = { provider: "codex", model: "gpt-5-codex" };
@@ -67,7 +69,7 @@ const COORDINATOR_ROLE: HubRole = {
 };
 
 describe("hubBots.logic", () => {
-  it("lists worker roles as the hub's bots and leaves the coordinator out", () => {
+  it("lists the hub's bots and leaves the coordinator out", () => {
     const roles: HubRole[] = [
       COORDINATOR_ROLE,
       { id: "qa", label: "QA", kind: "worker", brief: "", readOnly: true },
@@ -177,16 +179,17 @@ describe("hubBots.logic", () => {
     expect(bot?.modelSelection).toBeUndefined();
   });
 
-  it("removes a bot without touching the coordinator role", () => {
+  it("removes a bot without touching the coordinator", () => {
     const roles: HubRole[] = [
       COORDINATOR_ROLE,
       { id: "docs", label: "Docs", kind: "worker", brief: "" },
     ];
     expect(removeHubBot({ roles, botId: "docs" }).map((role) => role.id)).toEqual(["cto"]);
+    // The coordinator is not a bot, so asking to remove it changes nothing.
     expect(removeHubBot({ roles, botId: "cto" }).map((role) => role.id)).toEqual(["cto", "docs"]);
   });
 
-  it("seeds an edited bot's draft from its role and the hub default", () => {
+  it("seeds an edited bot's draft from its bot row and the hub default", () => {
     expect(
       resolveHubBotDraft({
         bot: { id: "qa", label: "QA", kind: "worker", brief: "Verify.", readOnly: true },
@@ -230,5 +233,26 @@ describe("hubBots.logic", () => {
     expect(payload.coordinatorModelSelection).toEqual(HUB_DEFAULT);
     expect(payload.workerRouting?.roles?.map((role) => role.id)).toEqual(["docs", "reviewer"]);
     expect(payload.workerRouting?.modelSelection).toEqual(HUB_DEFAULT);
+  });
+
+  it("applies a roster template under the hub's own coordinator", () => {
+    const template = HUB_BOT_TEMPLATES.find(
+      (entry): entry is HubBotTemplate => entry.id === "review",
+    );
+    if (!template) throw new Error("review template missing");
+    const roles: HubRole[] = [
+      { ...COORDINATOR_ROLE, id: "lead", label: "Lead" },
+      { id: "legacy", label: "Legacy", kind: "worker", brief: "" },
+    ];
+    const next = applyHubBotTemplate({ roles, template: template.bots });
+    expect(next[0]).toEqual({ ...COORDINATOR_ROLE, id: "lead", label: "Lead" });
+    expect(hubBotRoles(next).map((role) => role.id)).toEqual(["reviewer", "docs", "tester"]);
+  });
+
+  it("applies a template the hub has no coordinator for", () => {
+    const template = HUB_BOT_TEMPLATES.find((entry) => entry.id === "solo");
+    if (!template) throw new Error("solo template missing");
+    const next = applyHubBotTemplate({ roles: [], template: template.bots });
+    expect(next.map((role) => role.id)).toEqual(["builder", "reviewer"]);
   });
 });

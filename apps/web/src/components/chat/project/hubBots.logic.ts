@@ -7,7 +7,8 @@
 // Exports: HubBotDraft, HUB_BOT_NAME_MAX_CHARS, HUB_BOT_INSTRUCTIONS_MAX_CHARS,
 //          HUB_BOT_COUNT_MAX, hubBotRoles, resolveHubBotDraft,
 //          resolveHubBotDefaultModel, validateHubBotDraft, addHubBot,
-//          updateHubBot, removeHubBot, buildHubBotsConfigureInput
+//          updateHubBot, removeHubBot, applyHubBotTemplate,
+//          buildHubBotsConfigureInput
 // Depends on: the Hub role contracts and the group settings draft builders.
 
 import {
@@ -45,7 +46,7 @@ export interface HubBotDraft {
   readonly readOnly: boolean;
 }
 
-/** The hub's bots, in roster order — the coordinator role is never one of them. */
+/** The hub's bots, in roster order — the coordinator is not one of them. */
 export function hubBotRoles(roles: readonly HubRole[]): readonly HubRole[] {
   return roles.filter((role) => role.kind === "worker");
 }
@@ -203,10 +204,32 @@ export function removeHubBot(input: {
 }
 
 /**
+ * Applies a full roster template to a hub: the template's bots replace the
+ * current workers, and the coordinator stays whatever the hub already had.
+ * Overlapping bot ids are replaced in place so a template never duplicates an
+ * existing bot. The first template bot may be the coordinator; the hub's own
+ * coordinator is kept.
+ */
+export function applyHubBotTemplate(input: {
+  readonly roles: readonly HubRole[];
+  readonly template: readonly HubRole[];
+}): readonly HubRole[] {
+  const coordinator = input.roles.find((role) => role.kind === "coordinator") ?? null;
+  const bots: HubRole[] = [];
+  for (const candidate of input.template) {
+    if (candidate.kind === "coordinator") continue;
+    const existing = bots.findIndex((role) => role.id === candidate.id);
+    if (existing >= 0) bots[existing] = candidate;
+    else bots.push(candidate);
+  }
+  return coordinator ? [coordinator, ...bots] : bots;
+}
+
+/**
  * The configure payload a bot save sends. It is built from the Hub settings
- * draft so every field the dialog does not edit — the goal, the coordinator
- * model, the library, the limits — rides along unchanged, and the expected
- * revision keeps a concurrent settings save from being overwritten.
+ * baseline, so the goal, the coordinator model, the library and the limits ride
+ * along unchanged, and the expected revision keeps a concurrent settings save
+ * from being overwritten.
  */
 export function buildHubBotsConfigureInput(input: {
   readonly projectId: ProjectId;
