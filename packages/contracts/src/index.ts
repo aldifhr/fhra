@@ -52,6 +52,7 @@ export * from "./editorIntelligence";
 export * from "./environment";
 export * from "./project";
 export * from "./projectAgent";
+export * from "./projectMemory";
 export * from "./hubRoles";
 export * from "./hubWork";
 export * from "./projectImport";

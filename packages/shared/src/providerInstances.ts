@@ -125,6 +125,9 @@ function normalizeBinaryPathOverride(provider: ProviderKind, value: unknown): st
       return trimmed === "pi" ? "" : trimmed;
     case "omp":
       return trimmed === "omp" ? "" : trimmed;
+    case "customEndpoint":
+      // Fhra runs an endpoint's turns itself, so no binary path applies to it.
+      return "";
   }
 }
 
@@ -372,6 +375,34 @@ function mergeDerivedProviderInstanceConfig(
   };
 }
 
+/**
+ * Settings → Providers → Custom providers are instances of Fhra's own endpoint
+ * runtime: each endpoint routes by its own id and carries the connection its
+ * turns need, so starting one needs no CLI and no second source of truth.
+ */
+function deriveCustomEndpointInstances(settings: ServerSettings): MutableProviderInstanceConfigMap {
+  const instances: MutableProviderInstanceConfigMap = {};
+  for (const endpoint of settings.customProviders) {
+    const instanceId = endpoint.id.trim();
+    if (!instanceId) {
+      continue;
+    }
+    instances[instanceId] = {
+      driver: "customEndpoint",
+      displayName: endpoint.name.trim() || instanceId,
+      enabled: endpoint.enabled,
+      config: {
+        name: endpoint.name.trim() || instanceId,
+        baseUrl: endpoint.baseUrl.trim(),
+        apiKey: endpoint.apiKey.trim(),
+        model: endpoint.model.trim(),
+        allowInsecureHttp: endpoint.allowInsecureHttp,
+      },
+    };
+  }
+  return instances;
+}
+
 export function deriveProviderInstanceConfigMap(
   settings: ServerSettings,
 ): ProviderInstanceConfigMap {
@@ -383,6 +414,11 @@ export function deriveProviderInstanceConfigMap(
 
   Object.assign(merged, deriveLegacyCodexAccountInstances(settings));
   for (const [instanceId, explicit] of Object.entries(settings.providerInstances)) {
+    // Settings → Providers → Custom providers owns that driver: an explicit instance
+    // with it duplicates an endpoint instead of naming a second one.
+    if (explicit.driver === "customEndpoint") {
+      continue;
+    }
     const derived = merged[instanceId];
     const builtInDriver = BUILT_IN_PROVIDER_KINDS.find(
       (provider) => defaultInstanceIdForProvider(provider) === instanceId,
@@ -403,6 +439,13 @@ export function deriveProviderInstanceConfigMap(
       derived && derived.driver === explicit.driver
         ? mergeDerivedProviderInstanceConfig(derived, explicit)
         : explicit;
+  }
+  // An endpoint owns its id: a custom provider id and an explicitly configured
+  // instance of another driver never share one route, so the explicit entry wins.
+  for (const [instanceId, endpoint] of Object.entries(deriveCustomEndpointInstances(settings))) {
+    if (merged[instanceId] === undefined) {
+      merged[instanceId] = endpoint;
+    }
   }
   return merged as ProviderInstanceConfigMap;
 }
@@ -653,8 +696,29 @@ export function providerStartOptionsFromInstance(
           }
         : undefined;
     }
+    case "customEndpoint": {
+      const baseUrl = trimString(config.baseUrl);
+      return baseUrl
+        ? {
+            customEndpoint: {
+              ...(trimString(config.name) ? { name: trimString(config.name) } : {}),
+              baseUrl,
+              ...(trimString(config.apiKey) ? { apiKey: trimString(config.apiKey) } : {}),
+              ...(trimString(config.model) ? { model: trimString(config.model) } : {}),
+              ...(config.allowInsecureHttp === true ? { allowInsecureHttp: true } : {}),
+            },
+          }
+        : undefined;
+    }
   }
 }
+
+// A custom endpoint is a provider instance too, so its start options merge like
+// the built-in drivers' even though it has no legacy settings entry of its own.
+const mergeableProviderKinds: ReadonlyArray<ProviderKind> = [
+  ...BUILT_IN_PROVIDER_KINDS,
+  "customEndpoint",
+];
 
 export function mergeProviderStartOptions(
   base: ProviderStartOptions | undefined,
@@ -663,7 +727,7 @@ export function mergeProviderStartOptions(
   if (!base) return overlay;
   if (!overlay) return base;
   const merged: MutableProviderStartOptions = {};
-  for (const provider of BUILT_IN_PROVIDER_KINDS) {
+  for (const provider of mergeableProviderKinds) {
     const baseProviderOptions = base[provider];
     const overlayProviderOptions = overlay[provider];
     if (!baseProviderOptions && !overlayProviderOptions) {

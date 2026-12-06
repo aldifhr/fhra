@@ -161,6 +161,7 @@ import {
   ProjectTask,
   ProjectThreadIndexEntry,
 } from "./projectAgent";
+import { ProjectMemoryListInput, ProjectMemoryListResult } from "./projectMemory";
 import { OpenInEditorInput } from "./editor";
 import {
   ExternalMcpCreateIntegrationInput,
@@ -650,6 +651,21 @@ export const WsOrchestrationGetThreadDetailSnapshotRpc = Rpc.make(
     error: WsRpcError,
   },
 );
+
+export const WsOrchestrationGetThreadLivenessRpc = Rpc.make(
+  ORCHESTRATION_WS_METHODS.getThreadLiveness,
+  {
+    payload: OrchestrationRpcSchemas.getThreadLiveness.input,
+    success: OrchestrationRpcSchemas.getThreadLiveness.output,
+    error: WsRpcError,
+  },
+);
+
+export const WsOrchestrationGetToolReportRpc = Rpc.make(ORCHESTRATION_WS_METHODS.getToolReport, {
+  payload: OrchestrationRpcSchemas.getToolReport.input,
+  success: OrchestrationRpcSchemas.getToolReport.output,
+  error: WsRpcError,
+});
 
 export const WsOrchestrationSearchThreadsRpc = Rpc.make(ORCHESTRATION_WS_METHODS.searchThreads, {
   payload: OrchestrationRpcSchemas.searchThreads.input,
@@ -2178,6 +2194,12 @@ export const WsAutomationGetMemoryRpc = Rpc.make(WS_METHODS.automationGetMemory,
   error: WsRpcError,
 });
 
+export const WsProjectMemoryListRpc = Rpc.make(WS_METHODS.projectMemoryList, {
+  payload: ProjectMemoryListInput,
+  success: ProjectMemoryListResult,
+  error: WsRpcError,
+});
+
 export const WsAutomationCreateRpc = Rpc.make(WS_METHODS.automationCreate, {
   payload: AutomationCreateInput,
   success: AutomationDefinition,
@@ -2273,6 +2295,11 @@ export const WsCanvasCreateFolderRpc = Rpc.make(WS_METHODS.canvasCreateFolder, {
 export const WsCanvasUpdateRpc = Rpc.make(WS_METHODS.canvasUpdate, {
   payload: CanvasResourceUpdateInput,
   success: CanvasResource,
+  error: WsRpcError,
+});
+export const WsCanvasDeleteRpc = Rpc.make(WS_METHODS.canvasDelete, {
+  payload: CanvasWorkInput,
+  success: Schema.Void,
   error: WsRpcError,
 });
 export const WsCanvasDuplicateRpc = Rpc.make(WS_METHODS.canvasDuplicate, {
@@ -2599,6 +2626,8 @@ export type WsFeatureRpc =
   | typeof WsOrchestrationGetSnapshotRpc
   | typeof WsOrchestrationGetShellSnapshotRpc
   | typeof WsOrchestrationGetThreadDetailSnapshotRpc
+  | typeof WsOrchestrationGetThreadLivenessRpc
+  | typeof WsOrchestrationGetToolReportRpc
   | typeof WsOrchestrationSearchThreadsRpc
   | typeof WsOrchestrationRepairStateRpc
   | typeof WsOrchestrationGetTurnDiffRpc
@@ -2783,6 +2812,7 @@ export type WsFeatureRpc =
   | typeof WsHostsListConnectionsRpc
   | typeof WsAutomationListRpc
   | typeof WsAutomationGetMemoryRpc
+  | typeof WsProjectMemoryListRpc
   | typeof WsAutomationCreateRpc
   | typeof WsAutomationUpdateRpc
   | typeof WsAutomationDeleteRpc
@@ -2800,6 +2830,7 @@ export type WsFeatureRpc =
   | typeof WsCanvasCreateRpc
   | typeof WsCanvasCreateFolderRpc
   | typeof WsCanvasUpdateRpc
+  | typeof WsCanvasDeleteRpc
   | typeof WsCanvasDuplicateRpc
   | typeof WsCanvasChangePagesRpc
   | typeof WsCanvasBindChatRpc
@@ -2835,6 +2866,8 @@ const wsOrchestrationRpcGroup = RpcGroup.make(
   WsOrchestrationGetSnapshotRpc,
   WsOrchestrationGetShellSnapshotRpc,
   WsOrchestrationGetThreadDetailSnapshotRpc,
+  WsOrchestrationGetThreadLivenessRpc,
+  WsOrchestrationGetToolReportRpc,
   WsOrchestrationSearchThreadsRpc,
   WsOrchestrationRepairStateRpc,
   WsOrchestrationGetTurnDiffRpc,
@@ -3022,6 +3055,7 @@ const wsApplicationRpcGroup = RpcGroup.make(
   WsHostsListConnectionsRpc,
   WsAutomationListRpc,
   WsAutomationGetMemoryRpc,
+  WsProjectMemoryListRpc,
   WsAutomationCreateRpc,
   WsAutomationUpdateRpc,
   WsAutomationDeleteRpc,
@@ -3039,6 +3073,7 @@ const wsApplicationRpcGroup = RpcGroup.make(
   WsCanvasCreateRpc,
   WsCanvasCreateFolderRpc,
   WsCanvasUpdateRpc,
+  WsCanvasDeleteRpc,
   WsCanvasDuplicateRpc,
   WsCanvasChangePagesRpc,
   WsCanvasBindChatRpc,

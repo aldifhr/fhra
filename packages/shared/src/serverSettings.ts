@@ -15,16 +15,57 @@ function defaultModelForProvider(provider: ProviderKind): string | undefined {
   // OMP resolves its model through role config, so a provider switch keeps the
   // current model rather than inventing a default.
   if (provider === "omp") return undefined;
+  // An endpoint's model comes from its own catalog, so a switch to one keeps the
+  // current model rather than inventing a default.
+  if (provider === "customEndpoint") return undefined;
   return provider === "pi" ? "openai/gpt-5.5" : DEFAULT_MODEL_BY_PROVIDER[provider];
 }
 
-function shouldReplaceTextGenerationModelSelection(
-  patch: ServerSettingsPatch["textGenerationModelSelection"] | undefined,
+function shouldReplaceModelSelection(
+  patch:
+    | ServerSettingsPatch["textGenerationModelSelection"]
+    | NonNullable<ServerSettingsPatch["projectMemoryModelSelection"]>
+    | undefined,
 ): boolean {
   return Boolean(
     patch &&
     (patch.provider !== undefined || patch.instanceId !== undefined || patch.model !== undefined),
   );
+}
+
+function resolvePatchedModelSelection(input: {
+  readonly patch: NonNullable<ServerSettingsPatch["textGenerationModelSelection"]>;
+  readonly current: ModelSelection;
+  readonly settings: ServerSettings;
+}): ModelSelection {
+  const patchedInstanceId =
+    input.patch.instanceId ??
+    (input.patch.provider
+      ? defaultInstanceIdForProvider(input.patch.provider)
+      : input.current.instanceId);
+  const patchedInstance =
+    patchedInstanceId !== undefined
+      ? deriveProviderInstances(input.settings).find(
+          (instance) => instance.instanceId === patchedInstanceId,
+        )
+      : undefined;
+  const provider = patchedInstance?.driver ?? input.patch.provider ?? input.current.provider;
+  const instanceId = patchedInstance?.instanceId ?? patchedInstanceId;
+  const providerChanged = provider !== input.current.provider;
+  const model =
+    input.patch.model ??
+    (providerChanged ? defaultModelForProvider(provider) : undefined) ??
+    input.current.model;
+  const options = shouldReplaceModelSelection(input.patch)
+    ? input.patch.options
+    : (input.patch.options ?? input.current.options);
+
+  return {
+    provider,
+    ...(instanceId !== undefined ? { instanceId } : {}),
+    model,
+    ...(options !== undefined ? { options } : {}),
+  } as ModelSelection;
 }
 
 export function applyServerSettingsPatch(
@@ -60,40 +101,47 @@ export function applyServerSettingsPatch(
         }
       : withCustomProviders;
   if (!selectionPatch) {
-    return next;
+    return applyProjectMemorySelectionPatch({ current, patch, next });
   }
 
-  const patchedInstanceId =
-    selectionPatch.instanceId ??
-    (selectionPatch.provider
-      ? defaultInstanceIdForProvider(selectionPatch.provider)
-      : current.textGenerationModelSelection.instanceId);
-  const patchedInstance =
-    patchedInstanceId !== undefined
-      ? deriveProviderInstances(next).find((instance) => instance.instanceId === patchedInstanceId)
-      : undefined;
-  const provider =
-    patchedInstance?.driver ??
-    selectionPatch.provider ??
-    current.textGenerationModelSelection.provider;
-  const instanceId = patchedInstance?.instanceId ?? patchedInstanceId;
-  const providerChanged = provider !== current.textGenerationModelSelection.provider;
-  const model =
-    selectionPatch.model ??
-    (providerChanged ? defaultModelForProvider(provider) : undefined) ??
-    current.textGenerationModelSelection.model;
-  const options = shouldReplaceTextGenerationModelSelection(selectionPatch)
-    ? selectionPatch.options
-    : (selectionPatch.options ?? current.textGenerationModelSelection.options);
-
-  return {
+  const withTextGenerationSelection: ServerSettings = {
     ...next,
-    textGenerationModelSelection: {
-      provider,
-      ...(instanceId !== undefined ? { instanceId } : {}),
-      model,
-      ...(options !== undefined ? { options } : {}),
-    } as ModelSelection,
+    textGenerationModelSelection: resolvePatchedModelSelection({
+      patch: selectionPatch,
+      current: current.textGenerationModelSelection,
+      settings: next,
+    }),
+  };
+  return applyProjectMemorySelectionPatch({
+    current,
+    patch,
+    next: withTextGenerationSelection,
+  });
+}
+
+function applyProjectMemorySelectionPatch(input: {
+  readonly current: ServerSettings;
+  readonly patch: ServerSettingsPatch;
+  readonly next: ServerSettings;
+}): ServerSettings {
+  if (!("projectMemoryModelSelection" in input.patch)) {
+    return input.next;
+  }
+  const selectionPatch = input.patch.projectMemoryModelSelection;
+  if (selectionPatch === null) {
+    return { ...input.next, projectMemoryModelSelection: null };
+  }
+  if (!selectionPatch) {
+    return input.next;
+  }
+  return {
+    ...input.next,
+    projectMemoryModelSelection: resolvePatchedModelSelection({
+      patch: selectionPatch,
+      current:
+        input.current.projectMemoryModelSelection ?? input.current.textGenerationModelSelection,
+      settings: input.next,
+    }),
   };
 }
 

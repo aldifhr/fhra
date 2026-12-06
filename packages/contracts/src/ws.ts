@@ -113,6 +113,7 @@ import {
   ProjectAgentLibraryStatusInput,
   ProjectAgentResolveWorkerInput,
 } from "./projectAgent";
+import { ProjectMemoryListInput } from "./projectMemory";
 import {
   ClientOrchestrationCommand,
   OrchestrationEvent,
@@ -126,6 +127,8 @@ import {
   ORCHESTRATION_WS_CHANNELS,
   OrchestrationGetFullThreadDiffInput,
   OrchestrationGetThreadDetailSnapshotInput,
+  OrchestrationGetThreadLivenessInput,
+  OrchestrationGetToolReportInput,
   OrchestrationSearchThreadsInput,
   OrchestrationGetShellSnapshotInput,
   OrchestrationRepairStateInput,
@@ -532,6 +535,7 @@ export const WS_METHODS = {
   canvasCreate: "canvas.create",
   canvasCreateFolder: "canvas.createFolder",
   canvasUpdate: "canvas.update",
+  canvasDelete: "canvas.delete",
   canvasDuplicate: "canvas.duplicate",
   canvasChangePages: "canvas.changePages",
   canvasBindChat: "canvas.bindChat",
@@ -590,6 +594,7 @@ export const WS_METHODS = {
   projectAgentLibraryStatus: "projectAgent.library.status",
   projectAgentResolveWorker: "projectAgent.resolveWorker",
   subscribeProjectAgentEvents: "projectAgent.subscribe",
+  projectMemoryList: "projectMemory.list",
 } as const;
 
 // ── Push Event Channels ──────────────────────────────────────────────
@@ -650,6 +655,8 @@ const WebSocketRequestBody = Schema.Union([
     ORCHESTRATION_WS_METHODS.getThreadDetailSnapshot,
     OrchestrationGetThreadDetailSnapshotInput,
   ),
+  tagRequestBody(ORCHESTRATION_WS_METHODS.getThreadLiveness, OrchestrationGetThreadLivenessInput),
+  tagRequestBody(ORCHESTRATION_WS_METHODS.getToolReport, OrchestrationGetToolReportInput),
   tagRequestBody(ORCHESTRATION_WS_METHODS.searchThreads, OrchestrationSearchThreadsInput),
   tagRequestBody(ORCHESTRATION_WS_METHODS.repairState, OrchestrationRepairStateInput),
   tagRequestBody(ORCHESTRATION_WS_METHODS.getTurnDiff, OrchestrationGetTurnDiffInput),
@@ -914,6 +921,7 @@ const WebSocketRequestBody = Schema.Union([
   tagRequestBody(WS_METHODS.canvasCreate, CanvasCreateInput),
   tagRequestBody(WS_METHODS.canvasCreateFolder, CanvasCreateInput),
   tagRequestBody(WS_METHODS.canvasUpdate, CanvasResourceUpdateInput),
+  tagRequestBody(WS_METHODS.canvasDelete, CanvasWorkInput),
   tagRequestBody(WS_METHODS.canvasDuplicate, CanvasDuplicateInput),
   tagRequestBody(WS_METHODS.canvasChangePages, CanvasPageChangeInput),
   tagRequestBody(WS_METHODS.canvasBindChat, CanvasBindChatInput),
@@ -972,6 +980,7 @@ const WebSocketRequestBody = Schema.Union([
   tagRequestBody(WS_METHODS.projectAgentLibraryStatus, ProjectAgentLibraryStatusInput),
   tagRequestBody(WS_METHODS.projectAgentResolveWorker, ProjectAgentResolveWorkerInput),
   tagRequestBody(WS_METHODS.subscribeProjectAgentEvents, ProjectAgentSubscribeInput),
+  tagRequestBody(WS_METHODS.projectMemoryList, ProjectMemoryListInput),
 ]);
 
 export const WebSocketRequest = Schema.Struct({

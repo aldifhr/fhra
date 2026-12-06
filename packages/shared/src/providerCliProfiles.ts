@@ -15,6 +15,8 @@ export const PROVIDER_CLI_COMMAND_BY_KIND = {
   opencode: "opencode",
   pi: "pi",
   omp: "omp",
+  // Fhra runs an endpoint's turns itself, so it has no CLI to name.
+  customEndpoint: "endpoint",
 } as const satisfies Record<ProviderKind, string>;
 
 const CLI_COMMAND_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
@@ -122,6 +124,13 @@ export const PROVIDER_AUTHENTICATION = {
     instructions:
       "Complete any startup prompts, then choose Sign-in options to select a model provider and authenticate.",
     interactiveCommand: "/login",
+  },
+  customEndpoint: {
+    // The endpoint answers with its own key from Settings, so there is no CLI to sign in.
+    flow: "interactive",
+    args: [],
+    instructions:
+      "Open Settings → Providers → Custom providers and fill in the endpoint's base URL, API key, and model.",
   },
 } as const satisfies Record<
   ProviderKind,

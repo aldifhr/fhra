@@ -3,8 +3,14 @@
 //          both the server (HTTP route + filesystem allowlist) and the web client
 //          (URL builder + markdown image/video source detection). The route serves
 //          every allowlisted preview file: images (rendered via <img>), videos
-//          (rendered via a native <video>, streamed with HTTP Range requests) and
-//          PDFs (rendered by the browser's built-in viewer in an <iframe>).
+//          (rendered via a native <video>, streamed with HTTP Range requests),
+//          PDFs (rendered by the browser's built-in viewer in an <iframe>) and
+//          Office documents (rendered from their exported text).
+// Notes: The image allowlist also covers HEIF and TIFF, which no browser decodes in
+//        an <img>; the web client transcodes those bytes to PNG before showing
+//        them (`apps/web/src/lib/imageTranscode.ts`). Office documents have no
+//        browser viewer at all, so the web client exports their text with
+//        `@betteroffice` and renders that (`apps/web/src/lib/officeDocumentMarkdown.ts`).
 // Layer: Shared utility (no runtime dependencies)
 // Exports: route path, preview-file extension allowlists, and helper predicates
 //          derived from them.
@@ -65,14 +71,46 @@ export function isSupportedLocalVideoPath(filePath: string): boolean {
   return extension !== null && SUPPORTED_LOCAL_VIDEO_EXTENSIONS_SET.has(extension);
 }
 
+// Office Open XML packages. The route serves them with their own document MIME
+// types, and only the web client decodes them, so nothing renders these bytes as
+// a page, a script or an image.
+export const SUPPORTED_LOCAL_DOCUMENT_EXTENSIONS = [".docx", ".pptx", ".xlsx"] as const;
+
+const SUPPORTED_LOCAL_DOCUMENT_EXTENSIONS_SET: ReadonlySet<string> = new Set(
+  SUPPORTED_LOCAL_DOCUMENT_EXTENSIONS,
+);
+
+export function isSupportedLocalDocumentPath(filePath: string): boolean {
+  const extension = lowerCaseExtensionOf(filePath);
+  return extension !== null && SUPPORTED_LOCAL_DOCUMENT_EXTENSIONS_SET.has(extension);
+}
+
+// The MIME types the serving route and the web preview accept for a document. A
+// document served under another type is refused rather than decoded as text.
+export const SUPPORTED_LOCAL_DOCUMENT_MIME_TYPES = [
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+] as const;
+
+const SUPPORTED_LOCAL_DOCUMENT_MIME_TYPES_SET: ReadonlySet<string> = new Set(
+  SUPPORTED_LOCAL_DOCUMENT_MIME_TYPES,
+);
+
+export function isSupportedLocalDocumentMimeType(mimeType: string): boolean {
+  return SUPPORTED_LOCAL_DOCUMENT_MIME_TYPES_SET.has(mimeType);
+}
+
 // Full allowlist for the /api/local-image serving route. Markdown media source
 // detection (below) stays split by kind: an image regex for <img>, a video regex
-// for <video>, and a `.pdf` link in chat markdown is never inlined at all.
+// for <video>, and a `.pdf` or Office document link in chat markdown is never
+// inlined at all.
 export function isSupportedLocalPreviewFilePath(filePath: string): boolean {
   return (
     isSupportedLocalImagePath(filePath) ||
     isSupportedLocalVideoPath(filePath) ||
-    isSupportedLocalPdfPath(filePath)
+    isSupportedLocalPdfPath(filePath) ||
+    isSupportedLocalDocumentPath(filePath)
   );
 }
 

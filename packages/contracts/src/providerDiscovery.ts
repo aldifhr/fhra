@@ -19,6 +19,7 @@ const ProviderDiscoveryKind = Schema.Literals([
   "pi",
   "devin",
   "omp",
+  "customEndpoint",
 ]);
 
 export const ProviderSkillInterface = Schema.Struct({

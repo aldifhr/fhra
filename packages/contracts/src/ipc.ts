@@ -194,6 +194,7 @@ import type {
   ProjectTask,
   ProjectThreadIndexEntry,
 } from "./projectAgent";
+import type { ProjectMemoryListInput, ProjectMemoryListResult } from "./projectMemory";
 import type {
   GitCheckoutInput,
   GitActionProgressEvent,
@@ -420,6 +421,10 @@ import type {
   OrchestrationGetFullThreadDiffInput,
   OrchestrationGetFullThreadDiffResult,
   OrchestrationGetThreadDetailSnapshotInput,
+  OrchestrationGetThreadLivenessInput,
+  OrchestrationGetThreadLivenessResult,
+  OrchestrationGetToolReportInput,
+  OrchestrationGetToolReportResult,
   OrchestrationSearchThreadsInput,
   OrchestrationSearchThreadsResult,
   OrchestrationGetThreadDetailSnapshotResult,
@@ -1609,6 +1614,14 @@ export interface NativeApi {
     getThreadDetailSnapshot: (
       input: OrchestrationGetThreadDetailSnapshotInput,
     ) => Promise<OrchestrationGetThreadDetailSnapshotResult>;
+    /** Poll-only liveness read; absent on servers older than this contract. */
+    getThreadLiveness?: (
+      input: OrchestrationGetThreadLivenessInput,
+    ) => Promise<OrchestrationGetThreadLivenessResult>;
+    /** Bounded tool/failure report; absent on servers older than this contract. */
+    getToolReport?: (
+      input: OrchestrationGetToolReportInput,
+    ) => Promise<OrchestrationGetToolReportResult>;
     searchThreads: (
       input: OrchestrationSearchThreadsInput,
     ) => Promise<OrchestrationSearchThreadsResult>;
@@ -1790,6 +1803,10 @@ export interface NativeApi {
     unsubscribe: (input: { projectId: string }) => Promise<void>;
     onEvent: (callback: (event: ProjectAgentStreamEvent) => void) => () => void;
   };
+  projectMemory: {
+    /** Newest automatic memory notes for a regular project. Read-only. */
+    list: (input: ProjectMemoryListInput) => Promise<ProjectMemoryListResult>;
+  };
   automation: {
     list: (input?: AutomationListInput) => Promise<AutomationListResult>;
     getMemory: (input: AutomationGetMemoryInput) => Promise<AutomationMemory | null>;
@@ -1814,6 +1831,7 @@ export interface NativeApi {
     create: (input: CanvasCreateInput) => Promise<CanvasWork>;
     createFolder: (input: CanvasCreateInput) => Promise<CanvasFolder>;
     update: (input: CanvasResourceUpdateInput) => Promise<CanvasResource>;
+    delete: (input: CanvasWorkInput) => Promise<void>;
     duplicate: (input: CanvasDuplicateInput) => Promise<CanvasWork>;
     changePages: (input: CanvasPageChangeInput) => Promise<CanvasWork>;
     bindChat: (input: CanvasBindChatInput) => Promise<CanvasWork>;

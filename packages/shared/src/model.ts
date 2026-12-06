@@ -43,6 +43,8 @@ const MODEL_SLUG_SET_BY_PROVIDER: Record<ProviderKind, ReadonlySet<ModelSlug>> =
   // Devin's built-in list is intentionally empty; its CLI supplies the live catalog.
   devin: new Set<ModelSlug>(),
   omp: new Set<ModelSlug>(),
+  // An endpoint's catalog is whatever its `/models` reported last.
+  customEndpoint: new Set<ModelSlug>(),
 };
 
 export interface SelectableModelOption {
@@ -723,7 +725,14 @@ export function resolveModelSlug(
     provider === "claudeAgent" && normalizedModel
       ? (stripClaudeContextWindowSuffix(normalizedModel) as ModelSlug)
       : normalizedModel;
-  if (provider === "devin" || provider === "pi" || provider === "omp") {
+  // These runtimes have no static model list: their own catalog decides, so a
+  // selection is never replaced with a default Fhra would invent.
+  if (
+    provider === "devin" ||
+    provider === "pi" ||
+    provider === "omp" ||
+    provider === "customEndpoint"
+  ) {
     return normalized;
   }
   if (!normalized) {

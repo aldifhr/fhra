@@ -12,6 +12,7 @@ const CUSTOM_PROVIDER_ID_MAX_CHARS = 64;
 // Same slug rule as a provider instance id: a custom provider names its endpoint
 // (`custom-work`) and its models are referenced as `custom-work/<model>`.
 const CUSTOM_PROVIDER_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
 const CUSTOM_PROVIDER_NAME_MAX_CHARS = 128;
 const CUSTOM_PROVIDER_BASE_URL_MAX_CHARS = 2048;
 const CUSTOM_PROVIDER_API_KEY_MAX_CHARS = 4096;

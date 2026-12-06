@@ -15,6 +15,7 @@ import {
   AntigravityModelOptions,
   ClaudeModelOptions,
   CodexModelOptions,
+  CustomEndpointModelOptions,
   CursorModelOptions,
   DevinModelOptions,
   DroidModelOptions,
@@ -60,6 +61,8 @@ export const ORCHESTRATION_WS_METHODS = {
   getSnapshot: "orchestration.getSnapshot",
   getShellSnapshot: "orchestration.getShellSnapshot",
   getThreadDetailSnapshot: "orchestration.getThreadDetailSnapshot",
+  getThreadLiveness: "orchestration.getThreadLiveness",
+  getToolReport: "orchestration.getToolReport",
   searchThreads: "orchestration.searchThreads",
   dispatchCommand: "orchestration.dispatchCommand",
   settleTurnDispatch: "orchestration.settleTurnDispatch",
@@ -101,6 +104,9 @@ export const ProviderKind = Schema.Literals([
   "pi",
   "devin",
   "omp",
+  // Settings → Providers → Custom providers: user-defined OpenAI-compatible
+  // endpoints. Fhra runs their turns itself, so an endpoint needs no CLI.
+  "customEndpoint",
 ]);
 export type ProviderKind = typeof ProviderKind.Type;
 
@@ -252,6 +258,9 @@ function defaultModelForProvider(provider: ProviderKind): string {
   // OMP has no static default model; an empty model fails the per-provider
   // schema below instead of inventing one.
   if (provider === "omp") return "";
+  // An endpoint's model comes from its own catalog, so there is nothing to fall
+  // back to: a selection without one stays invalid rather than inventing a model.
+  if (provider === "customEndpoint") return "";
   return provider === "pi" ? "openai/gpt-5.5" : DEFAULT_MODEL_BY_PROVIDER[provider];
 }
 
@@ -327,6 +336,14 @@ export const OmpModelSelection = Schema.Struct({
 });
 export type OmpModelSelection = typeof OmpModelSelection.Type;
 
+export const CustomEndpointModelSelection = Schema.Struct({
+  provider: Schema.Literal("customEndpoint"),
+  instanceId: ProviderInstanceIdForDriver("customEndpoint"),
+  model: TrimmedNonEmptyString,
+  options: Schema.optional(CustomEndpointModelOptions),
+});
+export type CustomEndpointModelSelection = typeof CustomEndpointModelSelection.Type;
+
 export const DevinModelSelection = Schema.Struct({
   provider: Schema.Literal("devin"),
   instanceId: ProviderInstanceIdForDriver("devin"),
@@ -346,6 +363,7 @@ const ModelSelectionByProvider = Schema.Union([
   OpenCodeModelSelection,
   PiModelSelection,
   OmpModelSelection,
+  CustomEndpointModelSelection,
 ]);
 
 // Keep persisted inputs loose so malformed or mixed legacy drafts reach the
@@ -464,6 +482,20 @@ export const DevinProviderStartOptions = Schema.Struct({
   environment: Schema.optional(ProcessEnvRecord),
 });
 
+/**
+ * What one Settings → Providers → Custom providers endpoint hands its runtime:
+ * the connection a turn calls and the model it was last pointed at. Fhra runs
+ * these turns in process, so there is no binary path and no process env.
+ */
+export const CustomEndpointProviderStartOptions = Schema.Struct({
+  name: Schema.optional(TrimmedNonEmptyString),
+  baseUrl: Schema.optional(TrimmedNonEmptyString),
+  apiKey: Schema.optional(Schema.String),
+  model: Schema.optional(TrimmedNonEmptyString),
+  allowInsecureHttp: Schema.optional(Schema.Boolean),
+});
+export type CustomEndpointProviderStartOptions = typeof CustomEndpointProviderStartOptions.Type;
+
 export const ProviderStartOptions = Schema.Struct({
   codex: Schema.optional(CodexProviderStartOptions),
   claudeAgent: Schema.optional(ClaudeProviderStartOptions),
@@ -475,6 +507,7 @@ export const ProviderStartOptions = Schema.Struct({
   opencode: Schema.optional(OpenCodeProviderStartOptions),
   pi: Schema.optional(PiProviderStartOptions),
   omp: Schema.optional(OmpProviderStartOptions),
+  customEndpoint: Schema.optional(CustomEndpointProviderStartOptions),
 });
 export type ProviderStartOptions = typeof ProviderStartOptions.Type;
 
@@ -663,8 +696,6 @@ export type ProjectScript = typeof ProjectScript.Type;
 
 export const SPACE_NAME_MAX_LENGTH = 32;
 export const SPACES_MAX_COUNT = 50;
-/** Reserved client-side identity for the virtual collection of unassigned projects. */
-export const RESERVED_VOID_SPACE_ID = "void";
 /** Per-command cap for bulk assignment; clients chunk larger selections. */
 export const SPACE_PROJECTS_ASSIGN_MAX_COUNT = 200;
 export const SPACE_ICON_NAMES = [
@@ -739,7 +770,7 @@ export const OrchestrationProject = Schema.Struct({
   defaultModelSelection: Schema.NullOr(ModelSelection),
   scripts: Schema.Array(ProjectScript),
   isPinned: Schema.optional(Schema.Boolean).pipe(Schema.withDecodingDefault(() => false)),
-  spaceId: Schema.optional(Schema.NullOr(SpaceId)).pipe(Schema.withDecodingDefault(() => null)),
+  spaceId: SpaceId,
   additionalFolders: ProjectAdditionalFoldersField,
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -755,7 +786,7 @@ export const OrchestrationProjectShell = Schema.Struct({
   defaultModelSelection: Schema.NullOr(ModelSelection),
   scripts: Schema.Array(ProjectScript),
   isPinned: Schema.optional(Schema.Boolean).pipe(Schema.withDecodingDefault(() => false)),
-  spaceId: Schema.optional(Schema.NullOr(SpaceId)).pipe(Schema.withDecodingDefault(() => null)),
+  spaceId: SpaceId,
   additionalFolders: ProjectAdditionalFoldersField,
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -908,6 +939,104 @@ export const OrchestrationThreadActivity = Schema.Struct({
   createdAt: IsoDateTime,
 });
 export type OrchestrationThreadActivity = typeof OrchestrationThreadActivity.Type;
+
+export const THREAD_LIVENESS_MAX_THREAD_IDS = 200;
+export const THREAD_LIVENESS_MAX_CONTEXT_ACTIVITIES = 2;
+export const THREAD_LIVENESS_SUMMARY_MAX_LENGTH = 160;
+
+export const OrchestrationGetThreadLivenessInput = Schema.Struct({
+  threadIds: Schema.Array(ThreadId).check(Schema.isMaxLength(THREAD_LIVENESS_MAX_THREAD_IDS)),
+});
+export type OrchestrationGetThreadLivenessInput = typeof OrchestrationGetThreadLivenessInput.Type;
+
+/** Newest user-visible activity for the "Now" column, with payload removed. */
+export const OrchestrationThreadLivenessActivity = Schema.Struct({
+  kind: TrimmedNonEmptyString,
+  summary: TrimmedNonEmptyString.check(Schema.isMaxLength(THREAD_LIVENESS_SUMMARY_MAX_LENGTH)),
+  tone: OrchestrationThreadActivityTone,
+  createdAt: IsoDateTime,
+});
+export type OrchestrationThreadLivenessActivity = typeof OrchestrationThreadLivenessActivity.Type;
+
+export const OrchestrationThreadLivenessRow = Schema.Struct({
+  threadId: ThreadId,
+  sessionStatus: Schema.NullOr(OrchestrationSessionStatus),
+  lastActivityAt: Schema.NullOr(IsoDateTime),
+  lastProgressAt: Schema.NullOr(IsoDateTime),
+  /** Oldest tool still in flight, so a long call stays visible across polls. */
+  activeToolStartedAt: Schema.NullOr(IsoDateTime),
+  activeToolCount: NonNegativeInt,
+  pendingApprovalCount: NonNegativeInt,
+  pendingUserInputCount: NonNegativeInt,
+  /** Children whose session is starting or running; a parent of one is delegating. */
+  runningChildCount: NonNegativeInt,
+  /** Newest context/compaction activities, ascending, payload detail stripped. */
+  contextActivities: Schema.Array(OrchestrationThreadActivity).check(
+    Schema.isMaxLength(THREAD_LIVENESS_MAX_CONTEXT_ACTIVITIES),
+  ),
+  latestActivity: Schema.NullOr(OrchestrationThreadLivenessActivity),
+});
+export type OrchestrationThreadLivenessRow = typeof OrchestrationThreadLivenessRow.Type;
+
+export const OrchestrationGetThreadLivenessResult = Schema.Struct({
+  generatedAt: IsoDateTime,
+  rows: Schema.Array(OrchestrationThreadLivenessRow),
+});
+export type OrchestrationGetThreadLivenessResult = typeof OrchestrationGetThreadLivenessResult.Type;
+
+export const TOOL_REPORT_MAX_WINDOW_MS = 7 * 24 * 60 * 60 * 1_000;
+export const TOOL_REPORT_MAX_FAILURES = 50;
+export const TOOL_REPORT_MAX_TOOLS = 20;
+
+/**
+ * A bounded read over the durable `tool.completed` activities. Provider exit
+ * codes are deliberately absent: they are provider-specific and only reliably
+ * available in raw command output, which reports never carry.
+ */
+export const OrchestrationGetToolReportInput = Schema.Struct({
+  from: IsoDateTime,
+  to: IsoDateTime,
+  /** Restrict to one project's threads; omitted means the whole workspace. */
+  projectId: Schema.optional(ProjectId),
+  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+});
+export type OrchestrationGetToolReportInput = typeof OrchestrationGetToolReportInput.Type;
+
+export const OrchestrationToolReportTotals = Schema.Struct({
+  calls: NonNegativeInt,
+  failed: NonNegativeInt,
+  declined: NonNegativeInt,
+});
+export type OrchestrationToolReportTotals = typeof OrchestrationToolReportTotals.Type;
+
+export const OrchestrationToolReportTool = Schema.Struct({
+  itemType: TrimmedNonEmptyString,
+  calls: NonNegativeInt,
+  failed: NonNegativeInt,
+  lastUsedAt: IsoDateTime,
+});
+export type OrchestrationToolReportTool = typeof OrchestrationToolReportTool.Type;
+
+export const OrchestrationToolReportFailure = Schema.Struct({
+  threadId: ThreadId,
+  activityId: TrimmedNonEmptyString,
+  itemType: TrimmedNonEmptyString,
+  status: TrimmedNonEmptyString,
+  createdAt: IsoDateTime,
+});
+export type OrchestrationToolReportFailure = typeof OrchestrationToolReportFailure.Type;
+
+export const OrchestrationGetToolReportResult = Schema.Struct({
+  generatedAt: IsoDateTime,
+  from: IsoDateTime,
+  to: IsoDateTime,
+  totals: OrchestrationToolReportTotals,
+  tools: Schema.Array(OrchestrationToolReportTool).check(Schema.isMaxLength(TOOL_REPORT_MAX_TOOLS)),
+  failures: Schema.Array(OrchestrationToolReportFailure).check(
+    Schema.isMaxLength(TOOL_REPORT_MAX_FAILURES),
+  ),
+});
+export type OrchestrationGetToolReportResult = typeof OrchestrationGetToolReportResult.Type;
 
 const OrchestrationLatestTurnState = Schema.Literals([
   "running",
@@ -1358,6 +1487,8 @@ export const OrchestrationShellStreamEvent = Schema.Union([
     kind: Schema.Literal("space-removed"),
     sequence: NonNegativeInt,
     spaceId: SpaceId,
+    /** Space its projects moved to when it was deleted. */
+    reassignSpaceId: SpaceId,
     updatedAt: IsoDateTime,
   }),
   Schema.Struct({
@@ -1429,8 +1560,8 @@ export const SpaceDeleteCommand = Schema.Struct({
 
 /**
  * Bulk assignment into one target space, applied atomically in a single transaction.
- * Moving projects out to Void stays per-project via `project.meta.update` — the only
- * bulk surface in the app files projects *into* a space.
+ * A project always belongs to a Space; moving between spaces is `project.meta.update`,
+ * and deleting a Space reassigns its projects to another one.
  */
 export const SpaceProjectsAssignCommand = Schema.Struct({
   type: Schema.Literal("space.projects.assign"),
@@ -1457,9 +1588,9 @@ export const ProjectCreateCommand = Schema.Struct({
   defaultModelSelection: Schema.optional(Schema.NullOr(ModelSelection)),
   isPinned: Schema.optional(Schema.Boolean).pipe(Schema.withDecodingDefault(() => false)),
   /**
-   * Space the project is born into (usually the client's active space). Best-effort:
-   * an unusable target (deleted space, non-ordinary kind) degrades to Void rather
-   * than failing creation.
+   * Space the project is born into (usually the client's active space). An absent or
+   * unusable target falls back to the workspace's first Space, creating one if needed;
+   * creation never fails because a Space raced a delete.
    */
   spaceId: Schema.optional(Schema.NullOr(SpaceId)),
   /**
@@ -2416,6 +2547,8 @@ export const SpaceOrderUpdatedPayload = Schema.Struct({
 
 export const SpaceDeletedPayload = Schema.Struct({
   spaceId: SpaceId,
+  /** Space that the deleted space's projects (including soft-deleted) move to. */
+  reassignSpaceId: SpaceId,
   deletedAt: IsoDateTime,
 });
 
@@ -2427,7 +2560,7 @@ export const ProjectCreatedPayload = Schema.Struct({
   defaultModelSelection: Schema.NullOr(ModelSelection),
   scripts: Schema.Array(ProjectScript),
   isPinned: Schema.optional(Schema.Boolean).pipe(Schema.withDecodingDefault(() => false)),
-  spaceId: Schema.optional(Schema.NullOr(SpaceId)).pipe(Schema.withDecodingDefault(() => null)),
+  spaceId: SpaceId,
   additionalFolders: ProjectAdditionalFoldersField,
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -2441,7 +2574,7 @@ export const ProjectMetaUpdatedPayload = Schema.Struct({
   defaultModelSelection: Schema.optional(Schema.NullOr(ModelSelection)),
   scripts: Schema.optional(Schema.Array(ProjectScript)),
   isPinned: Schema.optional(Schema.Boolean),
-  spaceId: Schema.optional(Schema.NullOr(SpaceId)),
+  spaceId: Schema.optional(SpaceId),
   additionalFolders: Schema.optional(ProjectAdditionalFolders),
   updatedAt: IsoDateTime,
 });
@@ -3392,6 +3525,14 @@ export const OrchestrationRpcSchemas = {
   getThreadDetailSnapshot: {
     input: OrchestrationGetThreadDetailSnapshotInput,
     output: OrchestrationGetThreadDetailSnapshotResult,
+  },
+  getThreadLiveness: {
+    input: OrchestrationGetThreadLivenessInput,
+    output: OrchestrationGetThreadLivenessResult,
+  },
+  getToolReport: {
+    input: OrchestrationGetToolReportInput,
+    output: OrchestrationGetToolReportResult,
   },
   searchThreads: {
     input: OrchestrationSearchThreadsInput,

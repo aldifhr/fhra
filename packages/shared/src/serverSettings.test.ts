@@ -65,6 +65,10 @@ describe("providerStartOptionsFromServerSettings", () => {
           binaryPath: "",
           agentDir: "",
         },
+        customEndpoint: {
+          ...DEFAULT_SERVER_SETTINGS.providers.customEndpoint,
+          binaryPath: "",
+        },
       },
     };
 
@@ -234,6 +238,54 @@ describe("applyServerSettingsPatch newThreadDefaults", () => {
 
     expect(next.newThreadDefaults.activeProvider).toBeNull();
     expect(next.newThreadDefaults.runtimeMode).toBe("full-access");
+  });
+});
+
+describe("applyServerSettingsPatch projectMemoryModelSelection", () => {
+  const decodeSettings = Schema.decodeUnknownSync(ServerSettings);
+  const decodePatch = Schema.decodeUnknownSync(ServerSettingsPatch);
+
+  it("defaults to inheriting the Git text-generation model", () => {
+    expect(DEFAULT_SERVER_SETTINGS.projectMemoryModelSelection).toBeNull();
+  });
+
+  it("resolves a partial selection against the inherited Git model", () => {
+    const current = decodeSettings({
+      textGenerationModelSelection: { provider: "codex", model: "gpt-5.5" },
+    });
+    const next = applyServerSettingsPatch(
+      current,
+      decodePatch({ projectMemoryModelSelection: { model: "gpt-6" } }),
+    );
+
+    expect(next.projectMemoryModelSelection).toEqual({
+      provider: "codex",
+      instanceId: "codex",
+      model: "gpt-6",
+    });
+  });
+
+  it("keeps an explicit selection and clears it with null", () => {
+    const explicit = applyServerSettingsPatch(
+      decodeSettings({}),
+      decodePatch({
+        projectMemoryModelSelection: {
+          provider: "claudeAgent",
+          instanceId: "claude_work",
+          model: "claude-opus-4-8",
+        },
+      }),
+    );
+    expect(explicit.projectMemoryModelSelection).toEqual({
+      provider: "claudeAgent",
+      instanceId: "claude_work",
+      model: "claude-opus-4-8",
+    });
+
+    expect(
+      applyServerSettingsPatch(explicit, decodePatch({ projectMemoryModelSelection: null }))
+        .projectMemoryModelSelection,
+    ).toBeNull();
   });
 });
 

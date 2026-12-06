@@ -264,6 +264,10 @@
       "types": "./src/threadSummary.ts",
       "import": "./src/threadSummary.ts"
     },
+    "./agentLiveness": {
+      "types": "./src/agentLiveness.ts",
+      "import": "./src/agentLiveness.ts"
+    },
     "./pendingInteractions": {
       "types": "./src/pendingInteractions.ts",
       "import": "./src/pendingInteractions.ts"
@@ -591,6 +595,10 @@
     "./sshRuntime": {
       "types": "./src/sshRuntime.ts",
       "import": "./src/sshRuntime.ts"
+    },
+    "./universalToolCalling": {
+      "types": "./src/universalToolCalling.ts",
+      "import": "./src/universalToolCalling.ts"
     }
   },
   "scripts": {

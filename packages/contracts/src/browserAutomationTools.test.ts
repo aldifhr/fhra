@@ -46,6 +46,7 @@ describe("browser automation tool schemas", () => {
       "browser_resize",
       "browser_screenshot",
       "browser_logs",
+      "browser_history",
       "browser_upload",
       "browser_run",
       "browser_close",

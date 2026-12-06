@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { ProjectId, TrimmedNonEmptyString } from "./baseSchemas";
+import { ModelSelection } from "./orchestration";
 
 export const HUB_ROLE_ID_MAX_LENGTH = 32;
 export const HUB_ROLE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
@@ -25,7 +26,8 @@ export type HubRoleLabel = typeof HubRoleLabel.Type;
 
 /**
  * A role is a named policy profile for one Hub. `coordinator` binds to the
- * Hub's coordinator thread; `worker` roles are assigned to delegated tasks.
+ * Hub's coordinator thread; `worker` roles are the Hub's bots — named agents
+ * (reviewer, docs, QA) the coordinator routes work to.
  * The brief is context injected into the role's turns, never authorization.
  */
 export const HubRoleKind = Schema.Literals(["coordinator", "worker"]);
@@ -67,11 +69,43 @@ export const HubRole = Schema.Struct({
   ),
   /** When set, a task using this role must target one of these projects. */
   repositoryScope: Schema.optional(Schema.Array(ProjectId).check(Schema.isMaxLength(64))),
+  /**
+   * Model this bot's tasks run on. The Hub applies it when the task starts, so a
+   * reviewer bot can run a different model from the rest of the Hub. Omitted
+   * means the Hub's thread model default.
+   */
+  modelSelection: Schema.optional(ModelSelection),
 });
 export type HubRole = typeof HubRole.Type;
 
 export const HubRoleRoster = Schema.Array(HubRole).check(Schema.isMaxLength(HUB_ROLES_MAX));
 export type HubRoleRoster = typeof HubRoleRoster.Type;
+
+/**
+ * Stable role id derived from a bot's name, unique inside the roster. The server
+ * still owns the final validation; this keeps a name the user typed from
+ * creating an unusable (or duplicated) id.
+ */
+export function hubRoleIdFromLabel(
+  label: string,
+  takenIds: Iterable<string>,
+  maxLength: number = HUB_ROLE_ID_MAX_LENGTH,
+): string {
+  const slug =
+    label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, maxLength) || "bot";
+  // The id pattern needs a leading letter or digit, which the slug already keeps.
+  const taken = new Set(takenIds);
+  let candidate = slug;
+  for (let suffix = 2; taken.has(candidate); suffix += 1) {
+    const tail = `-${suffix}`;
+    candidate = `${slug.slice(0, maxLength - tail.length)}${tail}`;
+  }
+  return candidate;
+}
 
 /**
  * Built-in roster a Hub can opt into. Seeding copies these values into the

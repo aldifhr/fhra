@@ -11,6 +11,7 @@ export const BROWSER_TOOL_TITLES = {
   browser_resize: "Resize browser viewport",
   browser_screenshot: "Capture browser screenshot",
   browser_logs: "Read browser diagnostics",
+  browser_history: "Search browser history",
   browser_upload: "Upload workspace files",
   browser_run: "Run browser actions",
   browser_close: "Close browser tab",

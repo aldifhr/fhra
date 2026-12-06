@@ -140,6 +140,16 @@ export const PROVIDER_DESCRIPTORS = defineProviderDescriptors([
     supportsNativeTurnSteering: false,
     usage: null,
   },
+  {
+    // Settings → Providers → Custom providers: Fhra runs these endpoints itself,
+    // so the row carries no CLI setup guide and no sign-in command.
+    kind: "customEndpoint",
+    displayName: PROVIDER_DISPLAY_NAMES.customEndpoint,
+    available: true,
+    setupDocsHref: "https://fhra.com/docs/providers/custom-endpoints",
+    supportsNativeTurnSteering: false,
+    usage: null,
+  },
 ] as const satisfies readonly ProviderDescriptor[]);
 
 export const PROVIDER_DESCRIPTOR_BY_KIND = Object.fromEntries(

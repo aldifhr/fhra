@@ -270,6 +270,75 @@ describe("provider instance resolution", () => {
   });
 });
 
+describe("custom endpoint instances", () => {
+  const endpoint = {
+    id: "custom-endpoint",
+    name: "9router",
+    baseUrl: "http://127.0.0.1:20128/v1",
+    apiKey: "secret",
+    model: "faray",
+    models: [{ id: "faray" }],
+    enabled: true,
+    allowInsecureHttp: true,
+  };
+
+  it("routes a Settings endpoint as its own provider instance", () => {
+    const settings: ServerSettings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      customProviders: [endpoint],
+    };
+    expect(deriveProviderInstances(settings)).toContainEqual(
+      expect.objectContaining({
+        instanceId: providerInstanceId("custom-endpoint"),
+        driver: "customEndpoint",
+        displayName: "9router",
+        enabled: true,
+        isDefault: false,
+      }),
+    );
+  });
+
+  it("ignores an explicit instance of the endpoint driver as a duplicate", () => {
+    const settings: ServerSettings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      customProviders: [endpoint],
+      providerInstances: {
+        customendpoint_9router: {
+          driver: "customEndpoint",
+          enabled: true,
+        },
+      },
+    };
+    const instances = deriveProviderInstances(settings).filter(
+      (instance) => instance.driver === "customEndpoint",
+    );
+    expect(instances.map((instance) => instance.instanceId)).toEqual([
+      providerInstanceId("custom-endpoint"),
+    ]);
+  });
+
+  it("carries the connection and model a turn needs", () => {
+    const settings: ServerSettings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      customProviders: [endpoint],
+    };
+    const instance = resolveProviderInstance(settings, {
+      instanceId: providerInstanceId("custom-endpoint"),
+      provider: "customEndpoint",
+    });
+    expect(instance).not.toBeNull();
+    expect(providerStartOptionsFromInstance(instance!)).toEqual({
+      customEndpoint: {
+        name: "9router",
+        baseUrl: "http://127.0.0.1:20128/v1",
+        apiKey: "secret",
+        model: "faray",
+        allowInsecureHttp: true,
+      },
+    });
+  });
+});
+
 describe("providerStartOptionsFromInstance codex account isolation", () => {
   const settingsWithInstance = (config: Record<string, unknown>) => ({
     ...DEFAULT_SERVER_SETTINGS,

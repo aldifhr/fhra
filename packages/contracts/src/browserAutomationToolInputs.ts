@@ -253,6 +253,19 @@ export const BrowserLogsInput = closedStruct({
     () => 100,
   ),
 }).check(Schema.makeFilter((value) => value.includeConsole || value.includeNetwork));
+export const BrowserHistoryInput = closedStruct({
+  ...invocationFields,
+  query: Schema.optional(
+    described(
+      BoundedUtf8String(2_048),
+      "Optional case-insensitive text to match against stored page titles and URLs. Omit to list the newest agent-visited pages across tasks.",
+    ),
+  ),
+  limit: optionalDefault(
+    described(boundedInt(1, 50), "Maximum entries to return, from one through 50; defaults 20."),
+    () => 20,
+  ),
+});
 export const BrowserClickInput = closedStruct({
   ...invocationFields,
   ...optionalTabField,
@@ -462,6 +475,7 @@ export type BrowserWebMcpToolsInput = typeof BrowserWebMcpToolsInput.Type;
 export type BrowserWebMcpCallInput = typeof BrowserWebMcpCallInput.Type;
 export type BrowserScreenshotInput = typeof BrowserScreenshotInput.Type;
 export type BrowserLogsInput = typeof BrowserLogsInput.Type;
+export type BrowserHistoryInput = typeof BrowserHistoryInput.Type;
 export type BrowserClickInput = typeof BrowserClickInput.Type;
 export type BrowserHoverInput = typeof BrowserHoverInput.Type;
 export type BrowserDragInput = typeof BrowserDragInput.Type;
