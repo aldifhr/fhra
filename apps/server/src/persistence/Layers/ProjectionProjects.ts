@@ -6,11 +6,11 @@ import * as SchemaGetter from "effect/SchemaGetter";
 import { ModelSelection, ProjectAdditionalFolders, ProjectScript } from "@fhra/contracts";
 import { toPersistenceSqlError } from "../Errors.ts";
 import {
-  ClearProjectionProjectSpaceAssignmentsInput,
   DeleteProjectionProjectInput,
   GetProjectionProjectInput,
   ProjectionProject,
   ProjectionProjectRepository,
+  ReassignProjectionProjectSpaceInput,
   type ProjectionProjectRepositoryShape,
 } from "../Services/ProjectionProjects.ts";
 
@@ -137,15 +137,15 @@ const makeProjectionProjectRepository = Effect.gen(function* () {
       `,
   });
 
-  const clearProjectionProjectSpaceAssignments = SqlSchema.void({
-    Request: ClearProjectionProjectSpaceAssignmentsInput,
-    execute: ({ spaceId, updatedAt }) =>
+  const reassignProjectionProjectSpace = SqlSchema.void({
+    Request: ReassignProjectionProjectSpaceInput,
+    execute: ({ fromSpaceId, toSpaceId, updatedAt }) =>
       sql`
         UPDATE projection_projects
         SET
-          space_id = NULL,
+          space_id = ${toSpaceId},
           updated_at = CASE WHEN updated_at > ${updatedAt} THEN updated_at ELSE ${updatedAt} END
-        WHERE space_id = ${spaceId}
+        WHERE space_id = ${fromSpaceId}
       `,
   });
 
@@ -169,13 +169,9 @@ const makeProjectionProjectRepository = Effect.gen(function* () {
       Effect.mapError(toPersistenceSqlError("ProjectionProjectRepository.deleteById:query")),
     );
 
-  const clearSpaceAssignments: ProjectionProjectRepositoryShape["clearSpaceAssignments"] = (
-    input,
-  ) =>
-    clearProjectionProjectSpaceAssignments(input).pipe(
-      Effect.mapError(
-        toPersistenceSqlError("ProjectionProjectRepository.clearSpaceAssignments:query"),
-      ),
+  const reassignSpace: ProjectionProjectRepositoryShape["reassignSpace"] = (input) =>
+    reassignProjectionProjectSpace(input).pipe(
+      Effect.mapError(toPersistenceSqlError("ProjectionProjectRepository.reassignSpace:query")),
     );
 
   return {
@@ -183,7 +179,7 @@ const makeProjectionProjectRepository = Effect.gen(function* () {
     getById,
     listAll,
     deleteById,
-    clearSpaceAssignments,
+    reassignSpace,
   } satisfies ProjectionProjectRepositoryShape;
 });
 

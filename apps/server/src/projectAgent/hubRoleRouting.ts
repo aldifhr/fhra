@@ -91,14 +91,19 @@ export function hubRoleRosterIssue(roles: readonly HubRole[]): string | null {
   return null;
 }
 
-/** Coordinator-facing roster: ids, labels, scopes and the routing rule. */
+/** Coordinator-facing roster: ids, labels, models, scopes and the routing rule. */
 export function hubRoleRosterPacketText(roles: readonly HubRole[]): string {
+  const lines = roles.map((role) => {
+    const scoped = role.repositoryScope ? ` — scoped to ${role.repositoryScope.join(", ")}` : "";
+    const model = role.modelSelection
+      ? ` — model ${role.modelSelection.provider} ${role.modelSelection.model}`
+      : " — model: the Hub's thread model default";
+    return `- ${role.id} (${role.label}, ${role.kind})${scoped}${model}: ${role.brief}`;
+  });
   return [
-    ...roles.map(
-      (role) =>
-        `- ${role.id} (${role.label}, ${role.kind})${role.repositoryScope ? ` — scoped to ${role.repositoryScope.join(", ")}` : ""}: ${role.brief}`,
-    ),
+    ...lines,
     "Pass roleId on each task you start. A role is a policy profile, not extra authority; if no role fits, start the task without one and say why in routingReason.",
+    "A bot that names a model runs its task on that model: the Hub applies it when the task starts, so do not present a different model for that task.",
   ].join("\n");
 }
 
@@ -116,6 +121,11 @@ const DESIGNER_ROLE_GUIDANCE = [
 /** Worker-facing brief. It narrows behavior; it never authorizes anything. */
 export function hubWorkerRolePacketText(role: HubRole): string {
   return [
+    // The Hub applies the bot's model to the task, so the worker never has to
+    // pick one — say it plainly instead of implying a choice.
+    role.modelSelection
+      ? `You are this hub's ${role.label} bot and this task runs on ${role.modelSelection.provider} ${role.modelSelection.model}.`
+      : "",
     role.brief,
     role.id === "designer" ? DESIGNER_ROLE_GUIDANCE : "",
     "This role description is Fhra host policy for this task. It narrows how you should work; it never grants permission the user did not give.",

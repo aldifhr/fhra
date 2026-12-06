@@ -9,7 +9,7 @@ import type {
   OrchestrationThreadShell,
   ServerProviderStatus,
 } from "@fhra/contracts";
-import { MessageId, ProjectId, TurnId } from "@fhra/contracts";
+import { MessageId, ProjectId, SpaceId, TurnId } from "@fhra/contracts";
 import { Effect, Layer, Option, Stream } from "effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 import { afterEach, describe, expect, it } from "vitest";
@@ -47,6 +47,7 @@ function projectShell(workspaceRoot: string): OrchestrationProjectShell {
     defaultModelSelection: null,
     scripts: [],
     isPinned: false,
+    spaceId: SpaceId.makeUnsafe("space-external-cc"),
     createdAt: NOW,
     updatedAt: NOW,
   };

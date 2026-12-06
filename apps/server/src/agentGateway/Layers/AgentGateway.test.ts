@@ -32,6 +32,7 @@ import {
   MessageId,
   ModelSelection,
   ProjectId,
+  SpaceId,
   THREAD_GOAL_MAX_CHARS,
   ThreadId,
   TurnId,
@@ -121,6 +122,7 @@ function makeProjectShell(
     defaultModelSelection: null,
     scripts,
     isPinned: false,
+    spaceId: SpaceId.makeUnsafe("space-1"),
     createdAt: NOW,
     updatedAt: NOW,
   };

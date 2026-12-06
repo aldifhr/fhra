@@ -39,6 +39,7 @@ import {
   DEVICE_WS_METHODS,
   ORCHESTRATION_WS_METHODS,
   ORCHESTRATION_STREAM_OVERFLOW_CODE,
+  PROJECT_MEMORY_PAGE_MAX,
   ThreadId,
   WS_BOOTSTRAP_METHOD,
   WS_BOOTSTRAP_PATH,
@@ -123,6 +124,7 @@ import {
   withLibraryRootLock,
 } from "./projectAgent/libraryGit";
 import { ProjectAgentRepository } from "./persistence/Services/ProjectAgentRepository";
+import { readProjectMemoryEntries } from "./projectMemory/store";
 import { authErrorResponse, makeEffectAuthRequest } from "./auth/effectHttp";
 import {
   decideWithBillingPolicy,
@@ -232,6 +234,8 @@ import { consumeCodexResetCreditEffect, listProviderUsage } from "./providerUsag
 import { getProviderUsageSnapshot } from "./providerUsageSnapshot";
 import { ProfileStatsQuery } from "./profileStats";
 import { RecapStatsQuery } from "./recapStats";
+import { ThreadLivenessQuery } from "./threadLiveness";
+import { ToolReportQuery } from "./toolReport";
 import { UsageAnalyticsQuery } from "./usageAnalyticsStats";
 import { ThreadSearchQuery } from "./threadSearch";
 import { redactSensitiveProcessArgs } from "./processArgumentRedaction";
@@ -638,6 +642,8 @@ const makeWsRpcHandlersLayer = () =>
       const recapStatsQuery = yield* RecapStatsQuery;
       const usageAnalyticsQuery = yield* UsageAnalyticsQuery;
       const threadSearchQuery = yield* ThreadSearchQuery;
+      const threadLivenessQuery = yield* ThreadLivenessQuery;
+      const toolReportQuery = yield* ToolReportQuery;
       const projectionReadModelQuery = yield* ProjectionSnapshotQuery;
 
       const providerAdapterRegistry = yield* ProviderAdapterRegistry;
@@ -1315,6 +1321,7 @@ const makeWsRpcHandlersLayer = () =>
                 kind: "space-removed" as const,
                 sequence: event.sequence,
                 spaceId: event.payload.spaceId,
+                reassignSpaceId: event.payload.reassignSpaceId,
                 updatedAt: event.payload.deletedAt,
               }),
             );
@@ -1646,6 +1653,10 @@ const makeWsRpcHandlersLayer = () =>
               .pipe(Effect.map(Option.getOrNull)),
             "Failed to load orchestration thread detail snapshot",
           ),
+        [ORCHESTRATION_WS_METHODS.getThreadLiveness]: (input) =>
+          rpcEffect(threadLivenessQuery.getThreadLiveness(input), "Failed to load thread liveness"),
+        [ORCHESTRATION_WS_METHODS.getToolReport]: (input) =>
+          rpcEffect(toolReportQuery.getToolReport(input), "Failed to load the tool report"),
         [ORCHESTRATION_WS_METHODS.searchThreads]: (input) =>
           rpcEffect(threadSearchQuery.searchThreads(input), "Failed to search threads"),
         [ORCHESTRATION_WS_METHODS.repairState]: () =>
@@ -3133,6 +3144,26 @@ const makeWsRpcHandlersLayer = () =>
           rpcEffect(
             projectAgentService.listSummaries(input, { kind: "user" }),
             "Failed to list project agents",
+          ),
+        [WS_METHODS.projectMemoryList]: (input) =>
+          rpcEffect(
+            Effect.gen(function* () {
+              // Hubs, chats, and studios have their own memory systems; only
+              // regular projects store notes in this file-backed store.
+              const project = yield* projectionReadModelQuery
+                .getProjectShellById(input.projectId)
+                .pipe(Effect.catch(() => Effect.succeed(Option.none())));
+              if (!Option.isSome(project) || project.value.kind !== "project") {
+                return { entries: [] };
+              }
+              const entries = yield* readProjectMemoryEntries({
+                stateDir: config.stateDir,
+                projectId: input.projectId,
+                limit: PROJECT_MEMORY_PAGE_MAX,
+              });
+              return { entries };
+            }),
+            "Failed to load project memory",
           ),
         [WS_METHODS.projectAgentConfigure]: (input) =>
           // Library fields move real directories and remotes; only the owner

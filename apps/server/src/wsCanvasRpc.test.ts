@@ -45,6 +45,9 @@ describe("canvas RPCs", () => {
     const listed = await Effect.runPromise(handlers[WS_METHODS.canvasList]({}));
     expect(listed.works.map((work) => work.id)).toEqual(["work"]);
 
+    await Effect.runPromise(handlers[WS_METHODS.canvasDelete]({ workId: "work" }));
+    expect((await Effect.runPromise(handlers[WS_METHODS.canvasList]({}))).works).toEqual([]);
+
     const events = await Effect.runPromise(
       Stream.runCollect(
         Stream.take(

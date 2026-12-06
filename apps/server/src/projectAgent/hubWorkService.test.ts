@@ -960,4 +960,34 @@ tests("Hub work provenance, ownership and lifecycle", (it) => {
       assert.deepEqual(replay.items[0]?.roleCapabilities, ["thread:read", "thread:write"]);
     }),
   );
+
+  it.effect("runs a roled task on the bot's own model", () =>
+    Effect.gen(function* () {
+      const reviewerModel = { provider: "claudeAgent" as const, model: "claude-opus-4" };
+      const roles: HubRole[] = [
+        {
+          id: "reviewer",
+          label: "Reviewer",
+          kind: "worker",
+          brief: "Reviews diffs.",
+          modelSelection: reviewerModel,
+        },
+      ];
+      const h = yield* harness("bot-model", { roles });
+      const base = {
+        ...h.input,
+        requestId: "bot-model-request",
+        tasks: [{ spec: { ...h.input.tasks[0]!.spec, taskKey: "review", roleId: "reviewer" } }],
+      };
+      const first = yield* h.service.submit(base);
+      const record = yield* h.repository.get(first.items[0]!.id);
+      // The bot owns its worker's model, so the frozen task runs on it.
+      assert.equal(record?.creationSpec.target.provider, reviewerModel.provider);
+      assert.equal(record?.creationSpec.target.model, reviewerModel.model);
+
+      // The pin applies to the work, not to the coordinator's plan: a retry that
+      // proposes the same task (with its own target) still replays the frozen one.
+      assert.equal((yield* h.service.submit(base)).replayed, true);
+    }),
+  );
 });

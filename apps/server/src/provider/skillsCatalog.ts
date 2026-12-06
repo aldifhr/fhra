@@ -546,6 +546,10 @@ const PROVIDER_SKILL_ORIGIN_PREFERENCES = {
   omp: ["omp", "agents"],
 } as const satisfies Partial<Record<ProviderKind, readonly SkillsHomeOrigin[]>>;
 
+// The endpoint runs Fhra's own turn loop, so it names no native skill home.
+const SKILL_ORIGIN_PREFERENCES_BY_KIND: Partial<Record<ProviderKind, readonly SkillsHomeOrigin[]>> =
+  PROVIDER_SKILL_ORIGIN_PREFERENCES;
+
 function homeRootsForOrigin(
   origin: SkillsHomeOrigin,
   input: SkillsCatalogDiscoveryInput,
@@ -562,7 +566,7 @@ function projectRootNamesForOrigin(origin: SkillsHomeOrigin): readonly string[] 
 function preferredOriginsForProvider(
   provider: ProviderKind | null | undefined,
 ): ReadonlyArray<SkillsHomeOrigin> {
-  return provider ? (PROVIDER_SKILL_ORIGIN_PREFERENCES[provider] ?? []) : [];
+  return provider ? (SKILL_ORIGIN_PREFERENCES_BY_KIND[provider] ?? []) : [];
 }
 
 function orderedOriginsForProvider(

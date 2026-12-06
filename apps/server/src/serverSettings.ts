@@ -284,38 +284,61 @@ export function gateBetaOnlyProviders(
 }
 
 export function resolveTextGenerationProvider(settings: ServerSettings): ServerSettings {
-  const selection = settings.textGenerationModelSelection;
+  const textGenerationModelSelection = resolveAvailableTextGenerationSelection(
+    settings,
+    settings.textGenerationModelSelection,
+  );
+  const withTextGenerationSelection =
+    textGenerationModelSelection === settings.textGenerationModelSelection
+      ? settings
+      : { ...settings, textGenerationModelSelection };
+
+  if (withTextGenerationSelection.projectMemoryModelSelection === null) {
+    return withTextGenerationSelection;
+  }
+
+  const projectMemoryModelSelection = resolveAvailableTextGenerationSelection(
+    withTextGenerationSelection,
+    withTextGenerationSelection.projectMemoryModelSelection,
+  );
+  return projectMemoryModelSelection === withTextGenerationSelection.projectMemoryModelSelection
+    ? withTextGenerationSelection
+    : { ...withTextGenerationSelection, projectMemoryModelSelection };
+}
+
+function resolveAvailableTextGenerationSelection(
+  settings: ServerSettings,
+  selection: ModelSelection,
+): ModelSelection {
   const selectedInstance = findTextGenerationSelectionInstance(settings, selection);
   if (selectedInstance?.enabled && hasDedicatedTextGenerationProvider(selectedInstance.driver)) {
     return selectedInstance.driver === selection.provider &&
       selectedInstance.instanceId === selection.instanceId
-      ? settings
-      : {
-          ...settings,
-          textGenerationModelSelection: {
-            provider: selectedInstance.driver,
-            instanceId: selectedInstance.instanceId,
-            model: selection.model,
-          } as ModelSelection,
-        };
+      ? selection
+      : ({
+          provider: selectedInstance.driver,
+          instanceId: selectedInstance.instanceId,
+          model: selection.model,
+          ...(selection.options !== undefined ? { options: selection.options } : {}),
+          ...("supportsAutoMode" in selection && selection.supportsAutoMode !== undefined
+            ? { supportsAutoMode: selection.supportsAutoMode }
+            : {}),
+        } as ModelSelection);
   }
 
   const fallback = findFallbackTextGenerationInstance(settings);
   if (!fallback) {
-    return settings;
+    return selection;
   }
 
   return {
-    ...settings,
-    textGenerationModelSelection: {
-      provider: fallback.driver,
-      instanceId: fallback.instanceId,
-      model:
-        fallback.driver === "droid"
-          ? DEFAULT_DROID_GIT_TEXT_GENERATION_MODEL
-          : DEFAULT_MODEL_BY_PROVIDER[fallback.driver],
-    } as ModelSelection,
-  };
+    provider: fallback.driver,
+    instanceId: fallback.instanceId,
+    model:
+      fallback.driver === "droid"
+        ? DEFAULT_DROID_GIT_TEXT_GENERATION_MODEL
+        : DEFAULT_MODEL_BY_PROVIDER[fallback.driver],
+  } as ModelSelection;
 }
 
 function findTextGenerationSelectionInstance(

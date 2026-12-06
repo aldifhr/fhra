@@ -12,6 +12,7 @@ import {
   type OrchestrationMessageRole,
   type OrchestrationSession,
   ProjectId,
+  SpaceId,
   ThreadId,
   TurnId,
 } from "@fhra/contracts";
@@ -156,6 +157,7 @@ const projectCreated = (
     workspaceRoot,
     defaultModelSelection: null,
     scripts: [],
+    spaceId: SpaceId.makeUnsafe("space-test"),
     createdAt,
     updatedAt: createdAt,
   },
@@ -2106,6 +2108,7 @@ it.effect("drains 2,501 file-backed events to a captured high-water fence", () =
           workspaceRoot: "/tmp/project-bootstrap-paged",
           defaultModelSelection: null,
           scripts: [],
+          spaceId: SpaceId.makeUnsafe("space-test"),
           createdAt: occurredAt,
           updatedAt: occurredAt,
         },
@@ -4422,7 +4425,7 @@ engineLayer("OrchestrationProjectionPipeline via engine dispatch", (it) => {
         FROM projection_state
         WHERE projector = 'projection.projects'
       `;
-      assert.deepEqual(projectorRows, [{ lastAppliedSequence: 1 }]);
+      assert.deepEqual(projectorRows, [{ lastAppliedSequence: 2 }]);
 
       const snapshotProjectorRows = yield* sql<{
         readonly projector: string;
@@ -4444,16 +4447,16 @@ engineLayer("OrchestrationProjectionPipeline via engine dispatch", (it) => {
         ORDER BY projector ASC
       `;
       assert.deepEqual(snapshotProjectorRows, [
-        { projector: "projection.checkpoints", lastAppliedSequence: 1 },
-        { projector: "projection.projects", lastAppliedSequence: 1 },
-        { projector: "projection.thread-activities", lastAppliedSequence: 1 },
-        { projector: "projection.thread-messages", lastAppliedSequence: 1 },
+        { projector: "projection.checkpoints", lastAppliedSequence: 2 },
+        { projector: "projection.projects", lastAppliedSequence: 2 },
+        { projector: "projection.thread-activities", lastAppliedSequence: 2 },
+        { projector: "projection.thread-messages", lastAppliedSequence: 2 },
         {
           projector: "projection.thread-proposed-plans",
-          lastAppliedSequence: 1,
+          lastAppliedSequence: 2,
         },
-        { projector: "projection.thread-sessions", lastAppliedSequence: 1 },
-        { projector: "projection.threads", lastAppliedSequence: 1 },
+        { projector: "projection.thread-sessions", lastAppliedSequence: 2 },
+        { projector: "projection.threads", lastAppliedSequence: 2 },
       ]);
     }),
   );

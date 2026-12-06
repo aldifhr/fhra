@@ -168,6 +168,9 @@ const PROVIDERS = [
   OPENCODE_PROVIDER,
   PI_PROVIDER,
   OMP_PROVIDER,
+  // A custom endpoint is a provider of its own: without it here the projection
+  // drops the endpoint's probed status and its account row waits forever.
+  "customEndpoint",
 ] as const satisfies ReadonlyArray<ProviderKind>;
 
 const providerChildKind = (provider: ProviderKind): ProviderChildKind =>
@@ -936,6 +939,9 @@ export const makeProviderUpdateEnv = (
     case "pi":
     case "omp":
       return makeProviderProbeEnv(instance.driver, environment, instance.instanceId, paths);
+    case "customEndpoint":
+      // No CLI runs for an endpoint, so there is no command environment to build.
+      return {};
   }
 };
 
@@ -3486,6 +3492,32 @@ export function makeProviderHealthLive(options?: { readonly providerUpdateTimeou
                 instance.instanceId,
                 { homeDir: serverConfig.homeDir, isolationRootDir: serverConfig.stateDir },
               ),
+            );
+          }
+          case "customEndpoint": {
+            // Nothing outside the endpoint's own settings can be probed, so a
+            // complete connection is what makes it usable.
+            const baseUrl = readInstanceConfigString(instance, "baseUrl") ?? "";
+            const model = readInstanceConfigString(instance, "model") ?? "";
+            const configured = baseUrl.length > 0 && model.length > 0;
+            return checkProviderInstanceWhenEnabled(
+              instance,
+              Effect.gen(function* () {
+                const checkedAt = yield* nowIso;
+                return {
+                  provider: "customEndpoint",
+                  instanceId: instance.instanceId,
+                  driver: "customEndpoint",
+                  status: configured ? ("ready" as const) : ("warning" as const),
+                  available: configured,
+                  installed: true,
+                  authStatus: "authenticated" as const,
+                  checkedAt,
+                  message: configured
+                    ? "The endpoint is configured and runs its turns in Fhra."
+                    : "The endpoint needs a base URL and a model before it can run.",
+                };
+              }),
             );
           }
         }

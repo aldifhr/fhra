@@ -7,6 +7,7 @@ import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   EventId,
   ProjectId,
+  SpaceId,
   ThreadId,
   type OrchestrationEvent,
 } from "@fhra/contracts";
@@ -39,6 +40,7 @@ async function createThreadReadModel(now: string) {
         workspaceRoot: "/tmp/project",
         defaultModelSelection: null,
         scripts: [],
+        spaceId: SpaceId.makeUnsafe("space-test"),
         createdAt: now,
         updatedAt: now,
       },

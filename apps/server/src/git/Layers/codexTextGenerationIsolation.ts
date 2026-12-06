@@ -67,6 +67,7 @@ function readMacManagedPreference(
         : "";
     if (
       /does not exist/i.test(stderr) ||
+      /Domain '[^']*' not found/i.test(stderr) ||
       stderr.trim() === `Error: Could not find key '${key}' in domain 'com.openai.codex'.`
     ) {
       return undefined;

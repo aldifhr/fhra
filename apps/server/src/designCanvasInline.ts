@@ -377,7 +377,7 @@ export function inlineDesignStyles(input: {
             list.push({
               property: declaration.prop,
               value: safe.value,
-              important: declaration.important,
+              important: declaration.important ?? false,
               specificity,
               order: order++,
             });
@@ -433,7 +433,7 @@ export function inlineDesignStyles(input: {
       own.push({
         property: declaration.prop,
         value: safe.value,
-        important: declaration.important,
+        important: declaration.important ?? false,
         specificity: Number.MAX_SAFE_INTEGER,
         order: order++,
       });

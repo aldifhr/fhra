@@ -183,11 +183,6 @@ export function requireSpaceNameAvailable(input: {
   readonly excludeSpaceId?: SpaceId;
 }): Effect.Effect<void, OrchestrationCommandInvariantError> {
   const normalizedName = input.name.trim().toLowerCase();
-  if (normalizedName === "void") {
-    return Effect.fail(
-      invariantError(input.command.type, "'Void' is reserved for unassigned projects."),
-    );
-  }
   const conflict = input.readModel.spaces.find(
     (space) =>
       space.deletedAt === null &&
@@ -212,8 +207,9 @@ export interface SpaceAssignmentWorkspacePaths {
  * Studio containers are excluded by kind alone, but legacy Home chat containers kept
  * `kind: "project"` — they are recognizable by the reserved home/chat workspace root plus
  * their canonical "Home" title. Those containers are reachable from every Space, so they
- * must never belong to one. The decider rejects renaming this legacy row so the signal cannot
- * drift through supported commands.
+ * are never explicitly assigned to one; every project still carries a Space id, and the
+ * container keeps whichever one it was migrated into. The decider rejects renaming this
+ * legacy row so the signal cannot drift through supported commands.
  */
 export function isLegacyHomeChatContainerRow(input: {
   readonly projectTitle: string;

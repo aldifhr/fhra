@@ -1,4 +1,4 @@
-import { SHARE_ENV, Worker } from "node:worker_threads";
+import { Worker } from "node:worker_threads";
 import { EDITORS, type EditorId } from "@fhra/contracts";
 import { Deferred, Effect } from "effect";
 
@@ -51,7 +51,7 @@ export const makeEditorDiscovery = Effect.gen(function* () {
             source ? "./editorDiscoveryWorker.ts" : "./editorDiscoveryWorker.mjs",
             import.meta.url,
           ),
-          { workerData: EDITORS, env: SHARE_ENV },
+          { workerData: EDITORS },
         );
         worker.on("message", (editors: Editors) => {
           if (!failure) finish(Effect.succeed(editors));

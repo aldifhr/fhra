@@ -84,6 +84,7 @@ import { DevinAdapter } from "../Services/DevinAdapter.ts";
 import { DroidAdapter } from "../Services/DroidAdapter.ts";
 import { GrokAdapter } from "../Services/GrokAdapter.ts";
 import { OpenCodeAdapter } from "../Services/OpenCodeAdapter.ts";
+import { CustomEndpointAdapter } from "../Services/CustomEndpointAdapter.ts";
 import { OmpAdapter } from "../Services/OmpAdapter.ts";
 import { PiAdapter } from "../Services/PiAdapter.ts";
 import { ProviderAdapterRegistryLive } from "./ProviderAdapterRegistry.ts";
@@ -1925,6 +1926,7 @@ const makeRegistrySwitchLayer = (
         Layer.succeed(OpenCodeAdapter, adapterFor("opencode")),
         Layer.succeed(OmpAdapter, adapterFor("omp")),
         Layer.succeed(PiAdapter, adapterFor("pi")),
+        Layer.succeed(CustomEndpointAdapter, adapterFor("customEndpoint")),
         settingsLayer,
       ),
     ),

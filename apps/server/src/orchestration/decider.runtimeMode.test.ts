@@ -3,6 +3,7 @@ import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   EventId,
   ProjectId,
+  SpaceId,
   ThreadId,
   type OrchestrationReadModel,
 } from "@fhra/contracts";
@@ -77,6 +78,7 @@ async function makeProjectOnlyReadModel(): Promise<OrchestrationReadModel> {
         workspaceRoot: "/tmp/project",
         defaultModelSelection: null,
         scripts: [],
+        spaceId: SpaceId.makeUnsafe("space-test"),
         createdAt: NOW,
         updatedAt: NOW,
       },

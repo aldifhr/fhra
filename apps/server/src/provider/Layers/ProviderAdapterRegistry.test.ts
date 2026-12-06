@@ -16,6 +16,10 @@ import { AntigravityAdapter, AntigravityAdapterShape } from "../Services/Antigra
 import { ClaudeAdapter, ClaudeAdapterShape } from "../Services/ClaudeAdapter.ts";
 import { CodexAdapter, CodexAdapterShape } from "../Services/CodexAdapter.ts";
 import { CursorAdapter, CursorAdapterShape } from "../Services/CursorAdapter.ts";
+import {
+  CustomEndpointAdapter,
+  CustomEndpointAdapterShape,
+} from "../Services/CustomEndpointAdapter.ts";
 import { DevinAdapter, DevinAdapterShape } from "../Services/DevinAdapter.ts";
 import { DroidAdapter, DroidAdapterShape } from "../Services/DroidAdapter.ts";
 import { GrokAdapter, GrokAdapterShape } from "../Services/GrokAdapter.ts";
@@ -190,6 +194,24 @@ const fakeOmpAdapter: OmpAdapterShape = {
   streamEvents: Stream.empty,
 };
 
+const fakeCustomEndpointAdapter: CustomEndpointAdapterShape = {
+  provider: "customEndpoint",
+  capabilities: { sessionModelSwitch: "in-session" },
+  startSession: vi.fn(),
+  sendTurn: vi.fn(),
+  interruptTurn: vi.fn(),
+  respondToRequest: vi.fn(),
+  respondToUserInput: vi.fn(),
+  stopSession: vi.fn(),
+  listSessions: vi.fn(),
+  hasSession: vi.fn(),
+  readThread: vi.fn(),
+  rollbackThread: vi.fn(),
+  stopAll: vi.fn(),
+  listModels: vi.fn(),
+  streamEvents: Stream.empty,
+};
+
 const fakeAntigravityAdapter: AntigravityAdapterShape = {
   provider: "antigravity",
   capabilities: { sessionModelSwitch: "restart-session" },
@@ -222,6 +244,7 @@ const registryLayer = (codexAdapter = fakeCodexAdapter) =>
         Layer.succeed(OpenCodeAdapter, fakeOpenCodeAdapter),
         Layer.succeed(PiAdapter, fakePiAdapter),
         Layer.succeed(OmpAdapter, fakeOmpAdapter),
+        Layer.succeed(CustomEndpointAdapter, fakeCustomEndpointAdapter),
         ServerSettingsService.layerTest({
           providerInstances: {
             codex_work: {
@@ -283,6 +306,7 @@ layer("ProviderAdapterRegistryLive", (it) => {
         "opencode",
         "omp",
         "pi",
+        "customEndpoint",
       ]);
     }),
   );

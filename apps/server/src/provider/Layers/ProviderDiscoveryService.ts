@@ -118,6 +118,8 @@ const PROVIDER_DISCOVERY_OPTION_KEYS = {
   opencode: ["binaryPath", "serverUrl", "serverPassword", "experimentalWebSockets", "environment"],
   pi: ["binaryPath", "agentDir", "environment"],
   omp: ["binaryPath", "agentDir", "environment"],
+  // Fhra runs an endpoint in process, so it takes no launch options at all.
+  customEndpoint: [],
 } as const satisfies Record<ProviderKind, readonly string[]>;
 
 const make = Effect.gen(function* () {

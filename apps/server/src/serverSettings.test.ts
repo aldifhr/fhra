@@ -1183,6 +1183,19 @@ describe("gateBetaOnlyProviders", () => {
     const projected = resolveTextGenerationProvider(gateBetaOnlyProviders(settings, ompGatedOff));
     expect(projected.textGenerationModelSelection.provider).not.toBe("omp");
   });
+
+  it("falls back to a non-gated provider for project memory", () => {
+    const settings: ServerSettings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      projectMemoryModelSelection: { provider: "omp", model: "omp-auto" },
+      providers: {
+        ...DEFAULT_SERVER_SETTINGS.providers,
+        omp: { ...DEFAULT_SERVER_SETTINGS.providers.omp, enabled: true },
+      },
+    };
+    const projected = resolveTextGenerationProvider(gateBetaOnlyProviders(settings, ompGatedOff));
+    expect(projected.projectMemoryModelSelection?.provider).not.toBe("omp");
+  });
 });
 
 describe("providerDisabledSettingsMessage", () => {

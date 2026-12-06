@@ -4,6 +4,7 @@ import {
   EventId,
   MessageId,
   ProjectId,
+  SpaceId,
   ThreadId,
   TurnId,
 } from "@fhra/contracts";
@@ -123,6 +124,7 @@ it.layer(Layer.fresh(testLayer))("099_InvalidateProjectionThreadsCursor", (it) =
             workspaceRoot: "/tmp/project-099",
             defaultModelSelection: null,
             scripts: [],
+            spaceId: SpaceId.makeUnsafe("space-test"),
             createdAt,
             updatedAt: createdAt,
           },

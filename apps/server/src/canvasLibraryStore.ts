@@ -37,6 +37,7 @@ import {
   type CanvasStreamEvent,
   type CanvasWork,
   type CanvasWorkCover,
+  type CanvasWorkInput,
   type CanvasWorkSummary,
   type DesignFrame,
   type ThreadId,
@@ -48,7 +49,11 @@ import {
   moveCanvasPageListItem,
   type CanvasPageListItem,
 } from "@fhra/shared/designCanvasPages";
-import { createFileStringExclusively, writeFileStringAtomically } from "./atomicWrite";
+import {
+  createFileStringExclusively,
+  removeFileAtomically,
+  writeFileStringAtomically,
+} from "./atomicWrite";
 import { makeCanvasTurnHistory, type CanvasTurnCaller } from "./canvasTurnHistory";
 import type { DesignLayerEditOptions } from "./designCanvasLayers";
 import { readAuthorizedFileBytes } from "./workspace/readAuthorizedFileBytes";
@@ -717,6 +722,23 @@ export function makeCanvasLibraryStore(stateDir: string) {
                 : { type: "changed" },
           },
         );
+      }),
+    delete: (input: CanvasWorkInput, authorize?: () => Promise<void>) =>
+      enqueue(async () => {
+        const index = await loadIndex();
+        const resource = index.entries.get(input.workId)?.summary;
+        if (!resource) throw new Error("Canvas not found.");
+        if (resource.kind !== "work") throw new Error("Only a canvas can be deleted.");
+        // The work's file is the document; parts of it never live anywhere else.
+        await Effect.runPromise(
+          removeFileAtomically({
+            filePath: fileFor(input.workId),
+            ...(authorize ? { beforeCommit: authorize } : {}),
+          }),
+        );
+        // The folder remains; only the work leaves the library.
+        index.entries.delete(input.workId);
+        publish({ type: "changed", scope: "library" });
       }),
     duplicate: (input: CanvasDuplicateInput, authorize?: () => Promise<void>) =>
       enqueue(async () => {

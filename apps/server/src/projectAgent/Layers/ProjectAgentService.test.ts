@@ -15,6 +15,7 @@ import {
   ProjectId,
   ProjectInboxEventId,
   ProjectTaskId,
+  SpaceId,
   ThreadId,
   TurnId,
   type HubRole,
@@ -254,7 +255,7 @@ function makeTestLayer(options?: {
           defaultModelSelection: null;
           scripts: never[];
           isPinned: boolean;
-          spaceId: null;
+          spaceId: SpaceId;
           createdAt: string;
           updatedAt: string;
         }>
@@ -269,7 +270,7 @@ function makeTestLayer(options?: {
               defaultModelSelection: null,
               scripts: [],
               isPinned: false,
-              spaceId: null,
+              spaceId: SpaceId.makeUnsafe("space-project-agent"),
               createdAt: now,
               updatedAt: now,
             }),
@@ -285,7 +286,7 @@ function makeTestLayer(options?: {
               defaultModelSelection: null,
               scripts: [],
               isPinned: false,
-              spaceId: null,
+              spaceId: SpaceId.makeUnsafe("space-project-agent"),
               createdAt: now,
               updatedAt: now,
             }),
@@ -301,7 +302,7 @@ function makeTestLayer(options?: {
               defaultModelSelection: null,
               scripts: [],
               isPinned: false,
-              spaceId: null,
+              spaceId: SpaceId.makeUnsafe("space-project-agent"),
               createdAt: now,
               updatedAt: now,
             }),
@@ -317,7 +318,7 @@ function makeTestLayer(options?: {
               defaultModelSelection: null,
               scripts: [],
               isPinned: false,
-              spaceId: null,
+              spaceId: SpaceId.makeUnsafe("space-project-agent"),
               createdAt: now,
               updatedAt: now,
             }),

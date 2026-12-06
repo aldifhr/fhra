@@ -167,6 +167,7 @@ import { ProviderDiscoveryService } from "../../provider/Services/ProviderDiscov
 import { ProviderHealth } from "../../provider/Services/ProviderHealth.ts";
 import { isServerGroupsEnabled } from "../../projectAgent/groupsBetaGate.ts";
 import { ProjectAgentService } from "../../projectAgent/Services/ProjectAgentService.ts";
+import { formatProjectMemoryContext, readProjectMemoryEntries } from "../../projectMemory/store.ts";
 import { ProjectAgentRepository } from "../../persistence/Services/ProjectAgentRepository.ts";
 import { resolveProviderDispatchAttachments } from "../../provider/providerAttachmentPaths.ts";
 import { OrchestrationEventDeliveryRepositoryLive } from "../../persistence/Layers/OrchestrationEventDeliveries.ts";
@@ -3677,6 +3678,17 @@ const make = Effect.gen(function* () {
     // budget below already reserves room for it.
     // A worktree chat edits the primary folder in its worktree, so point the model there.
     const threadProject = yield* resolveThreadWorkspaceProject(thread);
+    // Automatic notes from earlier turns of this regular project. Hubs have
+    // their own durable memory packet above; chats and studios stay stateless.
+    const projectMemoryContext =
+      threadProject?.kind === "project"
+        ? formatProjectMemoryContext(
+            yield* readProjectMemoryEntries({
+              stateDir: serverConfig.stateDir,
+              projectId: threadProject.id,
+            }),
+          )
+        : "";
     const threadWorktreePath =
       resolveThreadWorkspaceState({
         envMode: thread.envMode,
@@ -3721,7 +3733,12 @@ const make = Effect.gen(function* () {
         ),
       catch: (error) => error,
     }).pipe(Effect.catch(() => Effect.succeed("")));
-    const projectContext = [projectContextPacket, projectFoldersPreamble ?? "", canvasContext]
+    const projectContext = [
+      projectContextPacket,
+      projectMemoryContext,
+      projectFoldersPreamble ?? "",
+      canvasContext,
+    ]
       .filter((block) => block.trim().length > 0)
       .join("\n\n");
     const debugPromptOverheadChars = debugModePromptOverheadChars(input.interactionMode);

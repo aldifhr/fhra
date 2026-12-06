@@ -21,7 +21,8 @@ type ModelProviderKind =
   | "opencode"
   | "pi"
   | "devin"
-  | "omp";
+  | "omp"
+  | "customEndpoint";
 
 const NON_DROID_MODEL_SLUGS = new Set(
   Object.entries(MODEL_OPTIONS_BY_PROVIDER).flatMap(([provider, models]) =>
@@ -121,7 +122,12 @@ function inferLegacyModelProvider(provider: unknown, model: string): ModelProvid
     provider === "opencode" ||
     provider === "pi" ||
     provider === "devin" ||
-    provider === "omp"
+    provider === "omp" ||
+    // A current endpoint selection is canonical already: inferring from its
+    // model slug would move it to the built-in provider that owns a similar
+    // model name (or to codex), which is the provider switch this file exists
+    // to migrate, not to create.
+    provider === "customEndpoint"
   ) {
     return provider;
   }

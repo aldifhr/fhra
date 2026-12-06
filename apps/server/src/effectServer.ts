@@ -42,6 +42,7 @@ import { ProviderCommandReactor } from "./orchestration/Services/ProviderCommand
 import { ProjectionPendingInteractionRepository } from "./persistence/Services/ProjectionPendingInteractions";
 import { ThreadDeletionReactor } from "./orchestration/Services/ThreadDeletionReactor";
 import { ThreadSnoozeReactor } from "./orchestration/Services/ThreadSnoozeReactor";
+import { ProjectMemoryReactor } from "./orchestration/Services/ProjectMemoryReactor";
 import { UsageLimitRecoveryReactor } from "./orchestration/Services/UsageLimitRecoveryReactor";
 import {
   claimQuitResumeRecordAtStartup,
@@ -104,6 +105,7 @@ export interface ServerShape {
     | ServerSettingsService
     | ThreadDeletionReactor
     | ThreadSnoozeReactor
+    | ProjectMemoryReactor
     | UsageLimitRecoveryReactor
     | SqlClient.SqlClient
   >;
@@ -205,6 +207,7 @@ export const createEffectServer = Effect.fn(function* (
   const keepAwake = yield* KeepAwakeService;
   const threadDeletionReactor = yield* ThreadDeletionReactor;
   const threadSnoozeReactor = yield* ThreadSnoozeReactor;
+  const projectMemoryReactor = yield* ProjectMemoryReactor;
   const usageLimitRecoveryReactor = yield* UsageLimitRecoveryReactor;
   const readiness = yield* makeServerReadiness;
 
@@ -316,6 +319,7 @@ export const createEffectServer = Effect.fn(function* (
       automationRunReactor,
       threadDeletionReactor,
       threadSnoozeReactor,
+      projectMemoryReactor,
       usageLimitRecoveryReactor,
       providerSessionReaper,
       providerRuntimeReconciler,

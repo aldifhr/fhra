@@ -4,6 +4,7 @@ import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   EventId,
   ProjectId,
+  SpaceId,
   ThreadId,
 } from "@fhra/contracts";
 import { Effect } from "effect";
@@ -40,6 +41,7 @@ async function createProjectReadModel(now: string, kind: "project" | "studio" = 
         workspaceRoot: kind === "studio" ? "/tmp/Studio" : "/tmp/project",
         defaultModelSelection: null,
         scripts: [],
+        spaceId: SpaceId.makeUnsafe("space-test"),
         createdAt: now,
         updatedAt: now,
       },

@@ -230,6 +230,29 @@ describe("hub role packet text", () => {
     expect(text).toContain("never grants permission");
   });
 
+  it("names each bot's model and says the Hub applies it", () => {
+    const bots: HubRole[] = [
+      {
+        id: "reviewer",
+        label: "Reviewer",
+        kind: "worker",
+        brief: "Reviews diffs.",
+        modelSelection: { provider: "claudeAgent", model: "claude-opus-4" },
+      },
+      { id: "docs", label: "Docs", kind: "worker", brief: "Writes docs." },
+    ];
+    const rosterText = hubRoleRosterPacketText(bots);
+    expect(rosterText).toContain("reviewer (Reviewer, worker) — model claudeAgent claude-opus-4");
+    expect(rosterText).toContain("docs (Docs, worker) — model: the Hub's thread model default");
+    expect(rosterText).toContain("the Hub applies it when the task starts");
+
+    // A worker is told which bot it is instead of being left to guess its model.
+    expect(hubWorkerRolePacketText(bots[0]!)).toContain(
+      "You are this hub's Reviewer bot and this task runs on claudeAgent claude-opus-4.",
+    );
+    expect(hubWorkerRolePacketText(bots[1]!)).not.toContain("this task runs on");
+  });
+
   it("asks the designer for exactly three A/B/C layout options", () => {
     const designer = DEFAULT_HUB_ROLES.find((role) => role.id === "designer")!;
     const text = hubWorkerRolePacketText(designer);

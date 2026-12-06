@@ -248,6 +248,7 @@ const allProvidersDisabledSettings = {
     opencode: { enabled: false },
     pi: { enabled: false },
     omp: { enabled: false },
+    customEndpoint: { enabled: false },
   },
 } as const;
 
@@ -264,6 +265,7 @@ const allProvidersDisabledServerSettings = {
     opencode: { ...DEFAULT_SERVER_SETTINGS.providers.opencode, enabled: false },
     pi: { ...DEFAULT_SERVER_SETTINGS.providers.pi, enabled: false },
     omp: { ...DEFAULT_SERVER_SETTINGS.providers.omp, enabled: false },
+    customEndpoint: { ...DEFAULT_SERVER_SETTINGS.providers.customEndpoint, enabled: false },
   },
 } satisfies typeof DEFAULT_SERVER_SETTINGS;
 
@@ -740,6 +742,78 @@ it.layer(NodeServices.layer)("ProviderHealth", (it) => {
         );
       }),
     );
+  });
+
+  describe("custom endpoint statuses", () => {
+    const endpointSettings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      customProviders: [
+        {
+          id: "custom-work",
+          name: "Work endpoint",
+          baseUrl: "http://10.0.0.5:20128/v1",
+          apiKey: "sk-endpoint",
+          model: "work-model",
+          models: [],
+          enabled: true,
+          allowInsecureHttp: true,
+        },
+      ],
+    } satisfies typeof DEFAULT_SERVER_SETTINGS;
+
+    const cachedReadyEndpointStatus = {
+      provider: "customEndpoint" as const,
+      instanceId: "custom-work" as const,
+      driver: "customEndpoint" as const,
+      status: "ready" as const,
+      available: true,
+      installed: true,
+      authStatus: "authenticated" as const,
+      checkedAt: "2026-06-16T12:00:00.000Z",
+      message: "The endpoint is configured and runs its turns in Fhra.",
+    } satisfies ServerProviderStatus;
+
+    it("publishes the endpoint's own probed status", () => {
+      const statuses = projectProviderStatusesForSettings(
+        [cachedReadyEndpointStatus],
+        endpointSettings,
+        "2026-06-16T12:05:00.000Z",
+      );
+
+      const endpoint = statuses.find((status) => status.instanceId === "custom-work");
+      assert.strictEqual(endpoint?.provider, "customEndpoint");
+      assert.strictEqual(endpoint?.driver, "customEndpoint");
+      assert.strictEqual(endpoint?.displayName, "Work endpoint");
+      assert.strictEqual(endpoint?.status, "ready");
+      assert.strictEqual(endpoint?.available, true);
+      assert.strictEqual(endpoint?.authStatus, "authenticated");
+    });
+
+    it("reports an endpoint that has not been probed yet instead of dropping it", () => {
+      const statuses = projectProviderStatusesForSettings(
+        [],
+        endpointSettings,
+        "2026-06-16T12:05:00.000Z",
+      );
+
+      const endpoint = statuses.find((status) => status.instanceId === "custom-work");
+      assert.strictEqual(endpoint?.provider, "customEndpoint");
+      assert.strictEqual(endpoint?.status, "warning");
+      assert.strictEqual(endpoint?.message, "Provider instance has not been checked yet.");
+    });
+
+    it("projects no endpoint status when settings have no endpoint", () => {
+      const statuses = projectProviderStatusesForSettings(
+        [cachedReadyEndpointStatus],
+        DEFAULT_SERVER_SETTINGS,
+        "2026-06-16T12:05:00.000Z",
+      );
+
+      assert.strictEqual(
+        statuses.some((status) => status.provider === "customEndpoint"),
+        false,
+      );
+    });
   });
 
   describe("disabled provider handling", () => {

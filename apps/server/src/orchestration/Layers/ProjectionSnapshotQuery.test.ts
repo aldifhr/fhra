@@ -64,8 +64,8 @@ const seedProjectThread = (
   const model = options.modelSelection ?? '{"provider":"codex","model":"gpt-5-codex"}';
   return Effect.gen(function* () {
     yield* sql`INSERT INTO projection_projects
-      (project_id, title, workspace_root, default_model_selection_json, scripts_json, created_at, updated_at)
-      VALUES (${`project-${key}`}, ${key}, ${`/tmp/project-${key}`}, ${model}, '[]', ${at}, ${at})`;
+      (project_id, title, workspace_root, default_model_selection_json, scripts_json, space_id, created_at, updated_at)
+      VALUES (${`project-${key}`}, ${key}, ${`/tmp/project-${key}`}, ${model}, '[]', 'space-test', ${at}, ${at})`;
     yield* sql`INSERT INTO projection_threads
       (thread_id, project_id, title, model_selection_json, latest_turn_id, created_at, updated_at)
       VALUES (${`thread-${key}`}, ${`project-${key}`}, ${key}, ${model},
@@ -143,8 +143,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
         const sql = yield* SqlClient.SqlClient;
         const now = "2026-10-13T10:00:00.000Z";
         yield* sql`INSERT INTO projection_projects
-        (project_id, title, workspace_root, scripts_json, created_at, updated_at)
-        VALUES ('crash-project', 'Crash recovery', '/tmp/crash-recovery', '[]', ${now}, ${now})`;
+        (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at)
+        VALUES ('crash-project', 'Crash recovery', '/tmp/crash-recovery', '[]', 'space-test', ${now}, ${now})`;
 
         for (const [id, origin] of [
           ["human", "user"],
@@ -241,8 +241,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
         const source = { turnId: recovery.turnId, bindingKey: recovery.bindingKey, policyEpoch: 0 };
         const threadId = asThreadId("waiting-thread");
         yield* sql`INSERT INTO projection_projects
-        (project_id,title,workspace_root,scripts_json,created_at,updated_at)
-        VALUES ('wait-project','Recovery','/isolated/recovery','[]',${now},${now})`;
+        (project_id,title,workspace_root,scripts_json,space_id,created_at,updated_at)
+        VALUES ('wait-project','Recovery','/isolated/recovery','[]', 'space-test', ${now},${now})`;
         yield* sql`INSERT INTO projection_threads
         (thread_id,project_id,title,model_selection_json,created_at,updated_at,usage_limit_recovery_json,
           usage_limit_recovery_source_json,usage_limit_recovery_cancelled_at,usage_limit_recovery_cancelled_turn_id,usage_limit_recovery_last_reset_at)
@@ -268,8 +268,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       const threadId = asThreadId("durable-task-state");
       const now = "2026-10-11T10:00:00.000Z";
       yield* sql`INSERT INTO projection_projects
-        (project_id, title, workspace_root, scripts_json, created_at, updated_at)
-        VALUES ('durable-task-project', 'Tasks', '/tmp/durable-task-project', '[]', ${now}, ${now})`;
+        (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at)
+        VALUES ('durable-task-project', 'Tasks', '/tmp/durable-task-project', '[]', 'space-test', ${now}, ${now})`;
       yield* sql`INSERT INTO projection_threads
         (thread_id, project_id, title, model_selection_json, created_at, updated_at)
         VALUES (${threadId}, 'durable-task-project', 'Tasks', '{"provider":"codex","model":"gpt-5"}', ${now}, ${now})`;
@@ -391,8 +391,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       const threadId = asThreadId("task-progress-volume");
       const now = "2026-10-11T10:00:00.000Z";
       yield* sql`INSERT INTO projection_projects
-        (project_id, title, workspace_root, scripts_json, created_at, updated_at)
-        VALUES ('task-progress-project', 'Tasks', '/tmp/task-progress-project', '[]', ${now}, ${now})`;
+        (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at)
+        VALUES ('task-progress-project', 'Tasks', '/tmp/task-progress-project', '[]', 'space-test', ${now}, ${now})`;
       yield* sql`INSERT INTO projection_threads
         (thread_id, project_id, title, model_selection_json, created_at, updated_at)
         VALUES (${threadId}, 'task-progress-project', 'Tasks', '{"provider":"codex","model":"gpt-5"}', ${now}, ${now})`;
@@ -430,8 +430,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       const now = "2026-10-10T10:00:00.000Z";
       const threadId = asThreadId("persisted-fork");
       yield* sql`INSERT INTO projection_projects
-        (project_id, title, workspace_root, scripts_json, created_at, updated_at)
-        VALUES ('fork-project', 'Fork', '/tmp/fork-project', '[]', ${now}, ${now})`;
+        (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at)
+        VALUES ('fork-project', 'Fork', '/tmp/fork-project', '[]', 'space-test', ${now}, ${now})`;
       yield* sql`INSERT INTO projection_threads
         (thread_id, project_id, title, model_selection_json, fork_source_thread_id, fork_source_message_id, created_at, updated_at)
         VALUES (${threadId}, 'fork-project', 'Fork', '{"provider":"codex","model":"gpt-5"}', 'fork-source', 'selected-message', ${now}, ${now})`;
@@ -456,8 +456,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const now = "2026-10-06T10:00:00.000Z";
       yield* sql`INSERT INTO projection_projects
-        (project_id, title, workspace_root, scripts_json, additional_folders_json, created_at, updated_at)
-        VALUES ('multi-folder-project', 'Product', '/tmp/multi-web', '[]', '["/tmp/multi-api"]', ${now}, ${now})`;
+        (project_id, title, workspace_root, scripts_json, space_id, additional_folders_json, created_at, updated_at)
+        VALUES ('multi-folder-project', 'Product', '/tmp/multi-web', '[]', 'space-test', '["/tmp/multi-api"]', ${now}, ${now})`;
 
       const byRoot = yield* query.getActiveProjectByWorkspaceRoot("/tmp/multi-web");
       const shell = yield* query.getProjectShellById(asProjectId("multi-folder-project"));
@@ -480,8 +480,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
         const sql = yield* SqlClient.SqlClient;
         const now = "2026-10-05T08:10:40.000Z";
         yield* sql`INSERT INTO projection_projects
-        (project_id, title, workspace_root, scripts_json, created_at, updated_at)
-        VALUES ('failure-history-project', 'Failure history', '/tmp/failure-history', '[]', ${now}, ${now})`;
+        (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at)
+        VALUES ('failure-history-project', 'Failure history', '/tmp/failure-history', '[]', 'space-test', ${now}, ${now})`;
         for (const state of ["failed", "cancelled", "completed"]) {
           const threadId = asThreadId(`failure-history-${state}`);
           yield* sql`INSERT INTO projection_threads
@@ -527,8 +527,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const now = "2026-10-04T10:00:00.000Z";
       yield* sql`INSERT INTO projection_projects
-        (project_id, title, workspace_root, scripts_json, created_at, updated_at)
-        VALUES ('import-flag-project', 'Import flag', '/tmp/import-flag', '[]', ${now}, ${now})`;
+        (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at)
+        VALUES ('import-flag-project', 'Import flag', '/tmp/import-flag', '[]', 'space-test', ${now}, ${now})`;
       for (const [id, status] of [
         ["native-history-thread", null],
         ["imported-history-thread", "completed"],
@@ -593,8 +593,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       yield* sql`DELETE FROM projection_state`;
       yield* sql`
         INSERT INTO projection_projects (
-          project_id, title, workspace_root, scripts_json, created_at, updated_at
-        ) VALUES ('cache-review-project', 'Cache review', '/tmp/cache-review', '[]', ${now}, ${now})
+          project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at
+        ) VALUES ('cache-review-project', 'Cache review', '/tmp/cache-review', '[]', 'space-test', ${now}, ${now})
       `;
       yield* sql`
         INSERT INTO projection_threads (
@@ -655,8 +655,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
         yield* sql`DELETE FROM projection_thread_proposed_plans`;
         yield* sql`
         INSERT INTO projection_projects (
-          project_id, title, workspace_root, scripts_json, created_at, updated_at
-        ) VALUES ('latest-project', 'Latest', '/tmp/latest', '[]',
+          project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at
+        ) VALUES ('latest-project', 'Latest', '/tmp/latest', '[]', 'space-test',
           '2026-09-10T00:00:00.000Z', '2026-09-10T00:00:00.000Z')
       `;
         yield* sql`
@@ -749,8 +749,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
         const now = "2026-10-13T10:00:00.000Z";
         if (scenario.project) {
           yield* sql`INSERT INTO projection_projects
-            (project_id, title, workspace_root, kind, scripts_json, created_at, updated_at)
-            VALUES ('empty-proof-project', 'Home', '/tmp/empty-proof', 'chat', '[]', ${now}, ${now})`;
+            (project_id, title, workspace_root, kind, scripts_json, space_id, created_at, updated_at)
+            VALUES ('empty-proof-project', 'Home', '/tmp/empty-proof', 'chat', '[]', 'space-test', ${now}, ${now})`;
         }
         if (scenario.project || scenario.missingProject) {
           yield* sql`INSERT INTO orchestration_events
@@ -896,11 +896,11 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       yield* sql`DELETE FROM projection_state`;
       yield* sql`INSERT INTO projection_projects
         (project_id, title, workspace_root, default_model_selection_json, scripts_json,
-         created_at, updated_at)
+         space_id, created_at, updated_at)
         VALUES ('project-1', 'Project 1', '/tmp/project-1',
           '{"provider":"codex","model":"gpt-5-codex"}',
           '[{"id":"script-1","name":"Build","command":"bun run build","icon":"build","runOnWorktreeCreate":false}]',
-          '2026-02-24T00:00:00.000Z', '2026-02-24T00:00:01.000Z')`;
+          'space-hydrate', '2026-02-24T00:00:00.000Z', '2026-02-24T00:00:01.000Z')`;
       yield* sql`INSERT INTO projection_threads
         (thread_id, project_id, title, model_selection_json, latest_turn_id, created_at, updated_at)
         VALUES ('thread-1', 'project-1', 'Thread 1',
@@ -966,7 +966,7 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
         {
           id: asProjectId("project-1"),
           kind: "project",
-          spaceId: null,
+          spaceId: SpaceId.makeUnsafe("space-hydrate"),
           title: "Project 1",
           workspaceRoot: "/tmp/project-1",
           defaultModelSelection: {
@@ -1257,8 +1257,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
         yield* sql`DELETE FROM projection_threads`;
         yield* sql`DELETE FROM projection_thread_activities`;
         yield* sql`INSERT INTO projection_projects
-          (project_id, title, workspace_root, scripts_json, created_at, updated_at)
-          VALUES ('history-requests-project', 'History', '/tmp/history-requests', '[]', ${now}, ${now})`;
+          (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at)
+          VALUES ('history-requests-project', 'History', '/tmp/history-requests', '[]', 'space-test', ${now}, ${now})`;
         yield* sql`INSERT INTO projection_threads
           (thread_id, project_id, title, model_selection_json, created_at, updated_at)
           VALUES (${threadId}, 'history-requests-project', 'History', '{"provider":"codex","model":"gpt-5"}', ${now}, ${now})`;
@@ -1910,11 +1910,11 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       yield* clearProjection(sql);
       yield* sql`DELETE FROM projection_state`;
       yield* sql`INSERT INTO projection_projects
-        (project_id, title, workspace_root, default_model_selection_json, scripts_json,
+        (project_id, title, workspace_root, default_model_selection_json, scripts_json, space_id,
          created_at, updated_at)
         VALUES ('project-imported-shape', 'Imported Shape Project', '/tmp/imported-shape',
           '{"instanceId":"codex","model":"imported-project-model","options":[{"id":"reasoningEffort","value":"medium"}]}',
-          '[]', '2026-05-05T14:39:18.000Z', '2026-05-05T14:39:19.000Z')`;
+          '[]', 'space-test', '2026-05-05T14:39:18.000Z', '2026-05-05T14:39:19.000Z')`;
       yield* sql`INSERT INTO projection_threads
         (thread_id, project_id, title, model_selection_json, created_at, updated_at)
         VALUES ('thread-imported-shape', 'project-imported-shape', 'Imported Shape Thread',
@@ -1972,11 +1972,11 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       yield* clearProjection(sql);
       yield* sql`DELETE FROM projection_state`;
       yield* sql`INSERT INTO projection_projects
-        (project_id, kind, title, workspace_root, scripts_json, created_at, updated_at)
+        (project_id, kind, title, workspace_root, scripts_json, space_id, created_at, updated_at)
         VALUES
-          ('project-folder', 'project', 'Folder Project', '/tmp/folder-project', '[]',
+          ('project-folder', 'project', 'Folder Project', '/tmp/folder-project', '[]', 'space-test',
             '2026-02-25T00:00:00.000Z', '2026-02-25T00:00:01.000Z'),
-          ('project-chat', 'chat', 'Home', '/Users/tester', '[]',
+          ('project-chat', 'chat', 'Home', '/Users/tester', '[]', 'space-test',
             '2026-02-25T00:00:02.000Z', '2026-02-25T00:00:03.000Z')`;
 
       const expected = [
@@ -2077,11 +2077,11 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       yield* clearProjection(sql);
       const model = '{"provider":"codex","model":"gpt-5-codex"}';
       yield* sql`INSERT INTO projection_projects
-        (project_id, title, workspace_root, scripts_json, created_at, updated_at, deleted_at)
+        (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at, deleted_at)
         VALUES
-          ('project-active', 'Active Project', '/tmp/workspace', '[]',
+          ('project-active', 'Active Project', '/tmp/workspace', '[]', 'space-test',
             '2026-03-01T00:00:00.000Z', '2026-03-01T00:00:01.000Z', NULL),
-          ('project-deleted', 'Deleted Project', '/tmp/deleted', '[]',
+          ('project-deleted', 'Deleted Project', '/tmp/deleted', '[]', 'space-test',
             '2026-03-01T00:00:02.000Z', '2026-03-01T00:00:03.000Z', '2026-03-01T00:00:04.000Z')`;
       yield* sql`INSERT INTO projection_threads
         (thread_id, project_id, title, model_selection_json, created_at, updated_at, deleted_at)
@@ -2126,8 +2126,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
         const sql = yield* SqlClient.SqlClient;
         const now = "2026-11-13T10:00:00.000Z";
         yield* sql`INSERT INTO projection_projects
-          (project_id, title, workspace_root, scripts_json, created_at, updated_at)
-          VALUES ('background-count-project', 'Background', '/tmp/background-count', '[]', ${now}, ${now})`;
+          (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at)
+          VALUES ('background-count-project', 'Background', '/tmp/background-count', '[]', 'space-test', ${now}, ${now})`;
         const threads = {
           alive: asThreadId("background-count-alive"),
           finished: asThreadId("background-count-finished"),
@@ -2239,8 +2239,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
         const query = yield* ProjectionSnapshotQuery;
         const sql = yield* SqlClient.SqlClient;
         yield* sql`INSERT INTO projection_projects
-          (project_id, title, workspace_root, scripts_json, created_at, updated_at)
-          VALUES ('reply-preview-project', 'Reply preview', '/tmp/reply-preview', '[]',
+          (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at)
+          VALUES ('reply-preview-project', 'Reply preview', '/tmp/reply-preview', '[]', 'space-test',
             '2026-11-16T10:00:00.000Z', '2026-11-16T10:00:00.000Z')`;
         const threads = {
           replied: asThreadId("reply-preview-replied"),
@@ -2358,10 +2358,10 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       yield* clearProjection(sql);
       yield* sql`DELETE FROM projection_state`;
       yield* sql`INSERT INTO projection_projects
-        (project_id, title, workspace_root, default_model_selection_json, scripts_json,
+        (project_id, title, workspace_root, default_model_selection_json, scripts_json, space_id,
          created_at, updated_at)
         VALUES ('project-shell', 'Shell Project', '/tmp/project-shell',
-          '{"provider":"codex","model":"gpt-5-codex"}', '[]',
+          '{"provider":"codex","model":"gpt-5-codex"}', '[]', 'space-test',
           '2026-03-03T00:00:00.000Z', '2026-03-03T00:00:01.000Z')`;
       yield* sql`INSERT INTO projection_threads
         (thread_id, project_id, title, model_selection_json, latest_turn_id,
@@ -2486,8 +2486,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
 
       yield* clearProjection(sql);
       yield* sql`INSERT INTO projection_projects
-        (project_id, title, workspace_root, scripts_json, created_at, updated_at)
-        VALUES ('project-context', 'Context Project', '/tmp/context-workspace', '[]',
+        (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at)
+        VALUES ('project-context', 'Context Project', '/tmp/context-workspace', '[]', 'space-test',
           '2026-03-02T00:00:00.000Z', '2026-03-02T00:00:01.000Z')`;
       yield* sql`INSERT INTO projection_threads
         (thread_id, project_id, title, model_selection_json, branch, worktree_path,
@@ -2754,8 +2754,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       yield* sql`DELETE FROM projection_projects`;
       yield* sql`
         INSERT INTO projection_projects
-          (project_id, title, workspace_root, scripts_json, created_at, updated_at)
-        VALUES ('page-project', 'Paging', '/tmp/page-project', '[]', ${older}, ${older})
+          (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at)
+        VALUES ('page-project', 'Paging', '/tmp/page-project', '[]', 'space-test', ${older}, ${older})
       `;
       for (const [index, threadId] of ids.entries()) {
         const observedAt = index < 2 ? older : index < 4 ? later : fresh;
@@ -2852,10 +2852,10 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       yield* sql`
         INSERT INTO projection_projects (
           project_id, title, workspace_root, default_model_selection_json,
-          scripts_json, created_at, updated_at, deleted_at
+          scripts_json, space_id, created_at, updated_at, deleted_at
         ) VALUES (
           'project-runtime-candidates', 'Runtime candidates', '/tmp/runtime-candidates',
-          '{"provider":"codex","model":"gpt-5-codex"}', '[]',
+          '{"provider":"codex","model":"gpt-5-codex"}', '[]', 'space-test',
           '2026-07-23T00:00:00.000Z', '2026-07-23T00:00:00.000Z', NULL
         )
       `;
@@ -3238,10 +3238,10 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       yield* sql`
         INSERT INTO projection_projects (
           project_id, title, workspace_root, default_model_selection_json,
-          scripts_json, created_at, updated_at, deleted_at
+          scripts_json, space_id, created_at, updated_at, deleted_at
         ) VALUES (
           'project-worktrees', 'Worktrees', '/tmp/worktrees',
-          '{"provider":"codex","model":"gpt-5-codex"}', '[]',
+          '{"provider":"codex","model":"gpt-5-codex"}', '[]', 'space-test',
           '2026-07-24T00:00:00.000Z', '2026-07-24T00:00:00.000Z', NULL
         )
       `;
@@ -3371,10 +3371,10 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
         yield* sql`
         INSERT INTO projection_projects (
           project_id, title, workspace_root, default_model_selection_json,
-          scripts_json, created_at, updated_at, deleted_at
+          scripts_json, space_id, created_at, updated_at, deleted_at
         ) VALUES (
           'project-without-activities', 'Without activities', '/tmp/without-activities',
-          '{"provider":"codex","model":"gpt-5-codex"}', '[]',
+          '{"provider":"codex","model":"gpt-5-codex"}', '[]', 'space-test',
           '2026-10-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z', NULL
         )
       `;

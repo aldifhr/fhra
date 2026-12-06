@@ -102,6 +102,7 @@ const SIDEBAR_SEARCH_DEFAULT_KEYBINDINGS = [
   // Keep Ctrl+K on Windows/Linux (where `mod` would otherwise be Ctrl).
   { key: "cmd+k", command: "sidebar.search" },
   { key: "ctrl+k", command: "sidebar.search", when: "!isMac" },
+  { key: "mod+shift+p", command: "palette.commands", when: "!terminalFocus" },
 ] as const satisfies ReadonlyArray<KeybindingRule>;
 
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [

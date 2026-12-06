@@ -36,7 +36,7 @@ export const applyProjectMetadataProjection = (input: {
           defaultModelSelection: input.event.payload.defaultModelSelection,
           scripts: input.event.payload.scripts,
           isPinned: input.event.payload.isPinned ?? false,
-          spaceId: input.event.payload.spaceId ?? null,
+          spaceId: input.event.payload.spaceId,
           additionalFolders: input.event.payload.additionalFolders ?? [],
           createdAt: input.event.payload.createdAt,
           updatedAt: input.event.payload.updatedAt,

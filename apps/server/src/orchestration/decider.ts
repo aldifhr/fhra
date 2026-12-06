@@ -20,8 +20,8 @@ import {
   MAX_PINNED_PROJECTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   PINNED_MESSAGES_MAX_COUNT,
-  RESERVED_VOID_SPACE_ID,
   SPACES_MAX_COUNT,
+  SpaceId,
   THREAD_GOAL_ACHIEVEMENTS_MAX_COUNT,
   TurnId,
   CommandId,
@@ -915,12 +915,6 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
 
     case "space.create": {
       yield* requireSpaceAbsent({ readModel, command, spaceId: command.spaceId });
-      if (command.spaceId === RESERVED_VOID_SPACE_ID) {
-        return yield* new OrchestrationCommandInvariantError({
-          commandType: command.type,
-          detail: "The reserved Void identity cannot be used for a custom space.",
-        });
-      }
       yield* requireSpaceNameAvailable({ readModel, command, name: command.name });
       const activeSpaces = listActiveSpaces(readModel);
       if (activeSpaces.length >= SPACES_MAX_COUNT) {
@@ -1030,10 +1024,18 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
 
     case "space.delete": {
       yield* requireSpace({ readModel, command, spaceId: command.spaceId });
+      const activeSpaces = listActiveSpaces(readModel);
+      const reassignSpaceId = activeSpaces.find((space) => space.id !== command.spaceId)?.id;
+      if (reassignSpaceId === undefined) {
+        return yield* new OrchestrationCommandInvariantError({
+          commandType: command.type,
+          detail: "The last Space cannot be deleted; create another Space first.",
+        });
+      }
       const occurredAt = nowIso();
-      // The deletion event owns the re-filing invariant. Projectors clear every matching
-      // assignment in one pass, avoiding an unbounded event fanout for large spaces while
-      // still including soft-deleted projects that a recovery flow could resurrect.
+      // The deletion event owns the re-filing invariant. Projectors move every matching
+      // assignment to `reassignSpaceId` in one pass, avoiding an unbounded event fanout for
+      // large spaces while still including soft-deleted projects a recovery flow could revive.
       return {
         ...withEventBase({
           aggregateKind: "space",
@@ -1042,7 +1044,7 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
           commandId: command.commandId,
         }),
         type: "space.deleted",
-        payload: { spaceId: command.spaceId, deletedAt: occurredAt },
+        payload: { spaceId: command.spaceId, reassignSpaceId, deletedAt: occurredAt },
       };
     }
 
@@ -1184,11 +1186,13 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         staleProjectIds: new Set(staleProjects.map((project) => project.id)),
       });
 
-      // Filing a new project into the requested space is best-effort: creation must never
-      // fail because the space raced a delete, so an unusable target degrades to Void.
+      // Every project belongs to a Space. Creation must never fail because a Space raced a
+      // delete, so an unusable target falls back to the first active Space. A workspace with
+      // no Space yet gets its first one here (lazy bootstrap), named "General".
+      const activeSpaces = listActiveSpaces(readModel);
       const requestedSpace =
         command.spaceId != null ? findSpaceById(readModel, command.spaceId) : undefined;
-      const creationSpaceId =
+      const requestedSpaceUsable =
         command.spaceId != null &&
         nextProjectKind === "project" &&
         requestedSpace !== undefined &&
@@ -1197,9 +1201,33 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
           projectTitle: command.title,
           projectWorkspaceRoot: command.workspaceRoot,
           workspacePaths,
-        })
-          ? command.spaceId
-          : null;
+        });
+
+      let creationSpaceId: SpaceId;
+      if (requestedSpaceUsable && command.spaceId != null) {
+        creationSpaceId = command.spaceId;
+      } else if (activeSpaces.length > 0) {
+        creationSpaceId = activeSpaces[0]!.id;
+      } else {
+        creationSpaceId = SpaceId.makeUnsafe(crypto.randomUUID());
+        events.push({
+          ...withEventBase({
+            aggregateKind: "space",
+            aggregateId: creationSpaceId,
+            occurredAt: command.createdAt,
+            commandId: command.commandId,
+          }),
+          type: "space.created",
+          payload: {
+            spaceId: creationSpaceId,
+            name: "General",
+            icon: "bag",
+            sortOrder: 0,
+            createdAt: command.createdAt,
+            updatedAt: command.createdAt,
+          },
+        });
+      }
 
       events.push({
         ...withEventBase({
@@ -1233,14 +1261,9 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
         projectId: command.projectId,
       });
       const nextProjectKind = command.kind ?? existingProject.kind ?? "project";
-      const requestedSpaceId =
-        command.spaceId !== undefined
-          ? command.spaceId
-          : nextProjectKind !== "project" && existingProject.spaceId !== null
-            ? null
-            : undefined;
-      const effectiveSpaceId =
-        requestedSpaceId !== undefined ? requestedSpaceId : existingProject.spaceId;
+      // Every project keeps a Space. An explicit null/absent space id is a no-op, not a move
+      // out of the Space (there is no unassigned state anymore).
+      const requestedSpaceId = command.spaceId != null ? command.spaceId : undefined;
       const changedSpaceId =
         requestedSpaceId !== undefined && requestedSpaceId !== existingProject.spaceId
           ? requestedSpaceId
@@ -1294,10 +1317,11 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
           additionalFolders: command.additionalFolders ?? existingProject.additionalFolders ?? [],
         });
       }
-      if (effectiveSpaceId !== null) {
-        // Assignability is an invariant of the resulting row, not only of commands that
-        // explicitly set spaceId. Metadata-only updates must not turn an already-filed
-        // project into the legacy Home/Chats container while retaining its space.
+      // Assignability is an invariant of the resulting row, not only of commands that
+      // explicitly set spaceId. An ordinary project must not turn into the legacy
+      // Home/Chats container while keeping its Space, and the container itself must not be
+      // moved; its own metadata updates stay allowed.
+      if (!(isLegacyHomeChatContainer && changedSpaceId === undefined)) {
         yield* requireSpaceAssignableProject({
           command,
           projectTitle: command.title ?? existingProject.title,
@@ -1305,7 +1329,7 @@ const decideCommand = Effect.fn("decideOrchestrationCommand")(function* ({
           workspacePaths,
         });
       }
-      if (command.spaceId !== undefined && command.spaceId !== null) {
+      if (command.spaceId != null) {
         if (existingProject.deletedAt !== null) {
           return yield* new OrchestrationCommandInvariantError({
             commandType: command.type,

@@ -1,4 +1,4 @@
-import { ProjectId, type OrchestrationProject } from "@fhra/contracts";
+import { ProjectId, SpaceId, type OrchestrationProject } from "@fhra/contracts";
 import { Deferred, Effect, Fiber } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
@@ -18,6 +18,7 @@ const project: OrchestrationProject = {
   defaultModelSelection: null,
   scripts: [],
   isPinned: false,
+  spaceId: SpaceId.makeUnsafe("space-pull-request-ops"),
   createdAt: now,
   updatedAt: now,
   deletedAt: null,
