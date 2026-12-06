@@ -87,6 +87,7 @@ import {
 import {
   CheckboxCheckedIcon,
   CheckboxUncheckedIcon,
+  CircleQuestionIcon,
   LoaderCircleIcon,
   RefreshCwIcon,
   TemporaryThreadIcon,
@@ -335,7 +336,7 @@ import { ChatTranscriptPane } from "./chat/ChatTranscriptPane";
 import { ChatTranscriptAnnouncement } from "./chat/ChatTranscriptAnnouncement";
 import { ComposerActiveTaskListCard } from "./chat/ComposerActiveTaskListCard";
 import { ComposerBranchMismatchBanner } from "./chat/ComposerBranchMismatchBanner";
-import { ComposerCapsuleRow } from "./chat/ComposerCapsule";
+import { ComposerCapsule, ComposerCapsuleRow } from "./chat/ComposerCapsule";
 import { ComposerColumnFrame } from "./chat/ComposerColumnFrame";
 import { ComposerCommandItem, ComposerCommandMenu } from "./chat/ComposerCommandMenu";
 import { ComposerBlockedHandoffNotice } from "./chat/ComposerBlockedHandoffNotice";
@@ -930,6 +931,11 @@ export default function ChatView({
   // The usage-limit card opens on its own for each limit episode; collapsing it keeps
   // only its capsule until a new wait or reset reopens it.
   const [collapsedUsageLimitCardKey, setCollapsedUsageLimitCardKey] = useState<string | null>(null);
+  // A pending question opens on its own for each request; hiding it keeps a capsule so
+  // the transcript stays readable without answering or cancelling the question.
+  const [collapsedPendingUserInputKey, setCollapsedPendingUserInputKey] = useState<string | null>(
+    null,
+  );
   const [dismissedClaudeSwitchKey, setDismissedClaudeSwitchKey] = useState<string | null>(null);
   const [submittedClaudeSwitchKey, setSubmittedClaudeSwitchKey] = useState<string | null>(null);
   const [isModelPickerOpen, setIsModelPickerOpen] = useState(false);
@@ -1759,6 +1765,9 @@ export default function ChatView({
     setComposerTrigger,
     setComposerHighlightedItemId,
   });
+  const pendingQuestionOpen =
+    activePendingUserInputKey !== null &&
+    activePendingUserInputKey !== collapsedPendingUserInputKey;
   const activeProposedPlan = useMemo(() => {
     if (!latestTurnSettled) {
       return null;
@@ -6553,6 +6562,22 @@ export default function ChatView({
                   pullRequest={gitStatusQuery.data?.pr ?? null}
                   isWorking={isWorking}
                 />
+                {!activePendingApproval &&
+                pendingUserInputs.length > 0 &&
+                activePendingUserInputKey !== null &&
+                !pendingQuestionOpen ? (
+                  <ComposerCapsule
+                    icon={<CircleQuestionIcon aria-hidden="true" className="size-3.5 shrink-0" />}
+                    onClick={() => setCollapsedPendingUserInputKey(null)}
+                    ariaLabel={t("chat:composerPendingUserInputPanel_showQuestion")}
+                    title={activePendingQuestion?.question}
+                    contentDir="auto"
+                    testId="composer-pending-question-capsule"
+                  >
+                    {activePendingQuestion?.question ??
+                      t("chat:composerPendingUserInputPanel_questionPending")}
+                  </ComposerCapsule>
+                ) : null}
               </ComposerCapsuleRow>
               <ComposerQueuedHeader
                 queuedTurns={queuedComposerTurns}
@@ -6596,7 +6621,7 @@ export default function ChatView({
                     onRespond={onRespondToApproval}
                   />
                 </div>
-              ) : pendingUserInputs.length > 0 ? (
+              ) : pendingUserInputs.length > 0 && pendingQuestionOpen ? (
                 <div className="pb-2">
                   <ComposerPendingUserInputPanel
                     pendingUserInputs={pendingUserInputs}
@@ -6608,6 +6633,7 @@ export default function ChatView({
                     onAdvance={onAdvanceActivePendingUserInput}
                     onPrevious={onPreviousActivePendingUserInputQuestion}
                     onCancel={onCancelActivePendingUserInput}
+                    onHide={() => setCollapsedPendingUserInputKey(activePendingUserInputKey)}
                   />
                 </div>
               ) : null}
