@@ -2,9 +2,6 @@
   "files": [],
   "references": [
     {
-      "path": "apps/analytics"
-    },
-    {
       "path": "apps/desktop"
     },
     {
@@ -12,9 +9,6 @@
     },
     {
       "path": "apps/e2e"
-    },
-    {
-      "path": "apps/marketing"
     },
     {
       "path": "apps/server"

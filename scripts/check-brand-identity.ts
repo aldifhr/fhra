@@ -3,7 +3,7 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const characters = (...codes: number[]): string => String.fromCharCode(...codes);
@@ -104,6 +104,12 @@ const approvedIdentityLines: readonly ApprovedIdentityLine[] = [
     path: "apps/desktop/patches/cua-driver/0001-fhra-native.patch",
     line: `+                            + ${retiredShortName} * self.to.${axis}`,
   })),
+  // The spec tool writes this ignore block for third-party agent skill folders.
+  // The retired token here names that external tool's directory, not our identity.
+  {
+    path: ".gitignore",
+    line: `/.${retiredShortName}/skills/`,
+  },
 ];
 
 // These are existing macOS TCC fixture identities, including identities in
@@ -192,15 +198,10 @@ const approvedFixtureBundleIdentityPatterns = new Map<string, RegExp>(
   ),
 );
 
-// Raster images cannot be searched for embedded text. Keep the user-facing
-// screenshots behind reviewed digests so changing either one requires another
+// Raster images cannot be searched for embedded text. Keep any user-facing
+// screenshot behind a reviewed digest so changing it requires another
 // explicit visual identity audit instead of silently bypassing this guard.
-const approvedVisualAssetDigests = new Map<string, string>([
-  [
-    "assets/prod/fhra-hero.jpeg",
-    "07fbd00bde259b5ed2c69f404c00c1347de2fa46fa4a5e2aa70f016912dc2490",
-  ],
-]);
+const approvedVisualAssetDigests = new Map<string, string>();
 
 export interface BrandIdentityFile {
   readonly path: string;
@@ -312,7 +313,11 @@ export function readTrackedFiles(cwd = process.cwd()): BrandIdentityBinaryFile[]
   const paths = entries
     .filter((entry) => !entry.startsWith("160000 "))
     .map((entry) => entry.slice(entry.indexOf("\t") + 1));
-  return paths.map((path) => ({ path, contents: readFileSync(resolve(cwd, path)) }));
+  // A deletion that is staged but not yet committed (or a file removed from the
+  // working tree) is absent from disk even though the index still lists it.
+  return paths
+    .filter((path) => existsSync(resolve(cwd, path)))
+    .map((path) => ({ path, contents: readFileSync(resolve(cwd, path)) }));
 }
 
 function main(): void {

@@ -34,8 +34,9 @@ decoration pauses while its chat is hidden.
 ## The main surfaces
 
 - **Sidebar** — projects, spaces, tasks, and activity requiring attention. The rail
-  is a fixed column of icon tabs for Home, Spaces, Tasks, Code review, Canvas, Automations, Hubs, and
-  Settings, with the thread panel beside it and the route shown as a card inset from the window.
+  is a fixed column of icon tabs for Home, Spaces, Notes, Whiteboards, Tasks, Code review, Canvas,
+  Automations, Apps, Hubs, and Settings, with the thread panel beside it and
+  the route shown as a card inset from the window.
   The Activity view (the bell, `mod+alt+u`) leads with **Priority**: every chat waiting on an
   answer, then unseen finished or failed work, then running chats, with no cap. Rows keep their
   place while you work through them, and read rows stay until **Clear read from Priority** in
@@ -49,10 +50,10 @@ decoration pauses while its chat is hidden.
   chats stay out of message results. Every search word must match the message body;
   the server returns at most 50 hits with short excerpts. Message matching ignores ASCII letter case.
   Archiving the open thread or marking it **Done** opens the most recently used unfinished chat
-  in the active Space, ordered by its last human message (or creation time). The **Chats** list
-  and a Hub's own folder belong to no Space, so their chats count in every Space. A Hub thread in
-  a linked repository follows that repository's Space. With **Void** selected, only projects not
-  filed in any Space count. If none remains, New thread reopens an unsent draft.
+  in the active Space, ordered by its last human message (or creation time). Every project belongs
+  to a Space; the **Chats** list and a Hub's own folder belong to none, so their chats count in
+  every Space. A Hub thread in a linked repository follows that repository's Space. If no
+  unfinished chat remains, New thread reopens an unsent draft.
   Actions on other threads keep the current chat open.
   Both Archive and Done offer an **Undo** toast; undoing an action on the open thread returns to it.
   Connected-computer rows expose **Pin**, **Archive**, and **Done/Undo** on hover or keyboard focus,
@@ -85,6 +86,28 @@ decoration pauses while its chat is hidden.
   requests, and the day’s agent recap, starting at 4am. Inbox also shows today’s due and overdue
   to-dos: add one due today, or select it to edit and delegate through the same card as Tasks.
   **All tasks** opens the complete backlog in both Stable and Beta.
+- **Notes** — a searchable note list beside a plain-text editor. Notes belong to a project:
+  the list opens from the focused project (`/notes?projectId=…`), shows only that project's
+  notes, and new notes keep that scope; the Workspace section does not list Notes on Home.
+  Notes, pinning, and edits are stored on this device only, never in the project or a chat.
+- **Whiteboards** — a board list plus a pan/zoom dotted canvas with titled sections, draggable
+  sticky notes in six colors, assignee chips, and arrow connectors. Every board has a
+  human-readable id (`WB-1001`) in its `/whiteboards/$boardId` URL. Boards belong to a
+  project: the list and board open from the focused project (`/whiteboards?projectId=…`) and
+  filter to that project. The Workspace section lists them only under a focused project, not
+  on Home. Boards and board contents are stored on this device only.
+- **Apps** — a curated local catalog of workspace apps and extensions with category filters
+  and search. Built-in apps (Notes, Whiteboards, Kanban, Canvas) cannot be removed; the remaining
+  entries are catalog previews: adding one keeps it on this device and unlocks its bundled themes,
+  and nothing is downloaded. Search and category filters live in the URL so a filtered shelf can be
+  bookmarked, and installed apps sort first. Its **Themes** tab lists
+  palette packs bundled with catalog apps: a theme applies its light and dark palettes through the
+  same theme store Settings uses, and **Fhra Default** restores the stock palette. A theme from an
+  app that is not added yet offers an inline app install instead of leaving the tab. Its **Plugins**
+  tab connects MCP servers and lists the plugins each provider already exposes. Its **Skills** tab
+  searches the skill folders discovered across providers, filters and bulk-toggles enabled skills,
+  adds a skill from a reviewed `SKILL.md`, and enables or disables each skill. `/app-themes`,
+  `/plugins`, and `/skills` redirect to their merged tab.
 - **Conversation** — user messages, agent responses, plans, tools, approvals, and subagent activity.
   The composer strip shows the live turn's subagents. The Environment panel's **Subagents** row
   summarizes all of them (running, queued, and done); clicking it opens the full list in the right dock,
@@ -615,6 +638,20 @@ also suits non-code work. Delegations preserve the original request and attachme
 task cards show their queue state and progress under the request. New Hubs run up to three workers
 at once by default; the General settings allow one to eight. Read the [Hubs guide](./hubs.md) to set
 one up.
+
+## Project memory
+
+Regular projects (not hubs) keep a small automatic memory. When a turn in a project chat
+finishes successfully, Fhra summarizes the request and the outcome with the configured
+text-generation model and stores the note under the server state directory. Later turns in any
+chat of the same project receive a short, clearly marked block with the newest note from each
+recent chat as context.
+Hubs use their own durable memory and coordinator instead. Chat and Studio workspaces are not
+captured. Notes never leave the machine except as prompt context for a thread in that project,
+and they are treated as possibly stale context that the agent must verify against the
+repository. To inspect them, open a project chat's Environment panel: the read-only Project
+memory section lists the newest notes with their chat title, date, and text. The section has no
+edit or delete action; notes stay on disk until the operator removes them.
 
 ## Parallel work
 

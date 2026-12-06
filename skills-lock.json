@@ -1,0 +1,61 @@
+{
+  "skills": {
+    "baseline-ui": {
+      "commit": "aa3806d9817883d1c9d7a0a31d14d22d2da06571",
+      "computedHash": "a7336b9eab7479fb012abc59030fcd9736a31fc6c7cffc0dd9f90b36e34861aa",
+      "skillPath": "skills/baseline-ui/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
+    "create-design-md": {
+      "commit": "aa3806d9817883d1c9d7a0a31d14d22d2da06571",
+      "computedHash": "2fd65eb377fb0081ae1eb9217856f1dbe5de0f0b5607c6df8f3349708a664ecb",
+      "skillPath": "skills/create-design-md/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
+    "fixing-accessibility": {
+      "commit": "aa3806d9817883d1c9d7a0a31d14d22d2da06571",
+      "computedHash": "513cd5d869b4320bb30ff17a4a6ff7cdef821b41925cb983ecbe7640897ee8ff",
+      "skillPath": "skills/fixing-accessibility/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
+    "fixing-metadata": {
+      "commit": "aa3806d9817883d1c9d7a0a31d14d22d2da06571",
+      "computedHash": "2f66816c3b66d7d94758eca6b34e7b6f115543af6daad7375b3194ce92cd3f1c",
+      "skillPath": "skills/fixing-metadata/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
+    "fixing-motion-performance": {
+      "commit": "aa3806d9817883d1c9d7a0a31d14d22d2da06571",
+      "computedHash": "26386d0db407971928ea03eed1d316ee744498224e614374780862fc94c5e06c",
+      "skillPath": "skills/fixing-motion-performance/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
+    "improve-ui": {
+      "commit": "aa3806d9817883d1c9d7a0a31d14d22d2da06571",
+      "computedHash": "f86ffc5743a5bb0e351be9fd9575fd1c51596fe8d4bf7322c64b1cbce5f71e5c",
+      "skillPath": "skills/improve-ui/SKILL.md",
+      "source": "ibelick/skills",
+      "sourceType": "github"
+    },
+    "interface-design": {
+      "commit": "2f9be3206855bcb2d1d0af262c8bae25cba6658d",
+      "computedHash": "c36c4950e1a29d22d7a5593a099573c9920f6967dc7c48315fdaf084fff06caa",
+      "skillPath": ".claude/skills/interface-design/SKILL.md",
+      "source": "Dammyjay93/interface-design",
+      "sourceType": "github"
+    },
+    "streamdown": {
+      "commit": "8ceea367c2b59dba9f14d50e48d2960b84f9097d",
+      "computedHash": "0afa0910d93f684a5441460dfcf9157c15783c0ce84cff0bb8cb3227e1a6515b",
+      "skillPath": "skills/streamdown/SKILL.md",
+      "source": "vercel/streamdown",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

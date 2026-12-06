@@ -48,6 +48,7 @@ Shortcuts follow the character your layout types: on AZERTY, the key labelled A 
   { "key": "mod+b", "command": "sidebar.toggle", "when": "!terminalFocus" },
   { "key": "cmd+k", "command": "sidebar.search" },
   { "key": "ctrl+k", "command": "sidebar.search", "when": "!isMac" },
+  { "key": "mod+shift+p", "command": "palette.commands", "when": "!terminalFocus" },
   { "key": "mod+alt+u", "command": "sidebar.activity", "when": "!terminalFocus || isMac" },
   { "key": "mod+shift+o", "command": "sidebar.addProject", "when": "!terminalFocus" },
   { "key": "mod+i", "command": "sidebar.importThread", "when": "!terminalFocus" },

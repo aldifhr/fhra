@@ -6,18 +6,19 @@ consistent workspace.
 
 ## Supported providers
 
-| Provider                                                           | What Fhra connects to                                          |
-| ------------------------------------------------------------------ | -------------------------------------------------------------- |
-| [Claude Code](https://www.fhra.com/docs/providers/claude-code)     | Your installed Claude Code runtime and authenticated account   |
-| [Codex](https://www.fhra.com/docs/providers/codex)                 | Your installed and authenticated Codex CLI                     |
-| [OpenCode](https://www.fhra.com/docs/providers/opencode)           | Your local OpenCode runtime and configured model providers     |
-| [Cursor](https://www.fhra.com/docs/providers/cursor)               | Your local Cursor agent runtime and account                    |
-| [Devin](https://docs.devin.ai)                                     | Your installed and authenticated Devin CLI                     |
-| [Antigravity](https://www.fhra.com/docs/providers/antigravity)     | Your installed and authenticated Antigravity CLI               |
-| [Grok Build](https://www.fhra.com/docs/providers/grok)             | Your configured Grok Build runtime and access                  |
-| [Pi](https://www.fhra.com/docs/providers/pi)                       | Pi and the model providers configured through it               |
-| [Oh My Pi](https://www.fhra.com/docs/providers/omp)                | Your installed Oh My Pi runtime and configured model providers |
-| [Factory Droid](https://www.fhra.com/docs/providers/factory-droid) | Your installed and authenticated Droid runtime                 |
+| Provider                                                           | What Fhra connects to                                            |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| [Claude Code](https://www.fhra.com/docs/providers/claude-code)     | Your installed Claude Code runtime and authenticated account     |
+| [Codex](https://www.fhra.com/docs/providers/codex)                 | Your installed and authenticated Codex CLI                       |
+| [OpenCode](https://www.fhra.com/docs/providers/opencode)           | Your local OpenCode runtime and configured model providers       |
+| [Cursor](https://www.fhra.com/docs/providers/cursor)               | Your local Cursor agent runtime and account                      |
+| [Devin](https://docs.devin.ai)                                     | Your installed and authenticated Devin CLI                       |
+| [Antigravity](https://www.fhra.com/docs/providers/antigravity)     | Your installed and authenticated Antigravity CLI                 |
+| [Grok Build](https://www.fhra.com/docs/providers/grok)             | Your configured Grok Build runtime and access                    |
+| [Pi](https://www.fhra.com/docs/providers/pi)                       | Pi and the model providers configured through it                 |
+| [Oh My Pi](https://www.fhra.com/docs/providers/omp)                | Your installed Oh My Pi runtime and configured model providers   |
+| [Factory Droid](https://www.fhra.com/docs/providers/factory-droid) | Your installed and authenticated Droid runtime                   |
+| **Custom endpoints**                                               | A Settings → Providers → Custom providers entry Fhra runs itself |
 
 Provider availability can differ between the current stable release and development builds. Use the
 provider settings in your installed Fhra version as the authoritative list for that build.
@@ -26,6 +27,11 @@ Provider settings report a provider as connected when an enabled account is read
 A ready secondary account keeps the provider available when its default account is
 disabled. Implicit new-chat selection prefers a usable configured account from the
 selected provider. Explicit account picks and live sessions keep their exact account.
+
+The composer's model-source tabs follow the agent switches in Settings → Providers,
+not whether a runtime happens to be installed: every agent that is turned on keeps
+its tab, and an agent that still needs its CLI or sign-in says so inside the tab
+instead of disappearing from the strip.
 
 For Codex, the model picker's Speed menu offers Ultrafast when the selected account's
 Codex CLI catalog advertises it for that model. Availability depends on the account
@@ -383,13 +389,34 @@ and should stay off for anything but a server you own on a trusted network. Loop
 HTTP needs no opt-in.
 
 Saving an entry stores the API key in the server settings file, as the OpenCode server
-password is stored. An enabled entry with a fetched catalog registers on the Pi runtime as
-its own provider, so its models appear in the model picker under Pi as
-`custom-<name>/<model>` and a chat can run on them. Registration uses the catalog the
-last **Fetch models** stored, so a session start makes no extra request and an offline
-endpoint keeps its models. The endpoint reports no context window or output limit, so
-Fhra assumes conservative ones (`32768`/`8192`) until an endpoint advertises better
-values. Disable an entry to take its models out of the picker; its saved settings stay.
+password is stored. An endpoint never asks to sign in — it answers with the key you save
+here, so the Agents list, the Accounts page, and the model picker offer it no sign-in
+step.
+
+An enabled entry is also a provider of its own: the Agents list in Settings → Providers
+gives each endpoint its own row beside the coding-agent runtimes — the entry's own
+name, its own setup status and switch, and its config docs, with no row standing in for
+the whole endpoint driver. The Accounts page lists each endpoint as an account (opening
+it opens this same editor, and that list offers no "add account" or directory import),
+and the model picker offers its catalog under the entry's own name. An endpoint's row
+reads the state its own settings give it — ready once a base URL and a model are set,
+and needing those until then — so it never waits on a health check or asks to sign in.
+Fhra runs those turns itself: no CLI is installed and no child process is spawned for
+an endpoint session, and
+[`customOpenAiCompatible.ts`](../apps/server/src/provider/customOpenAiCompatible.ts)
+owns the turn loop against the endpoint's `/chat/completions` route. Its catalog is the
+one the last **Fetch models** stored, so starting a session makes no extra request and
+an offline endpoint keeps the models it last reported. The endpoint reports no context
+window or output limit, so Fhra assumes conservative ones (`32768`/`8192`) until an
+endpoint advertises better values. An endpoint turn answers in text: Fhra offers it no
+tools yet, so it can describe work but cannot run a command or edit a file. Disable an
+entry to take it out of the picker and out of the Agents list; its saved settings stay.
+
+A Pi package that registers the same endpoint — the `pi-9router-ext` package, for
+example — still loads inside Pi, but its copy of those models is not offered: a model
+an endpoint already owns is listed once, on the endpoint's own provider, never again
+under Pi. The package's own startup messages still appear in Pi's output, because that
+process is Pi's; remove the package from the Pi settings if you do not want it at all.
 
 An entry without an API key still registers, with a placeholder credential (`no-key`):
 Pi offers a provider's models only when the provider has one, and a local server without

@@ -6,26 +6,26 @@
 
 ### Added
 
-- The desktop file viewer opens HTML in **Source** mode and offers a sandboxed **Preview**. Inbox can list and open GitLab issues through authenticated `glab` with read-only access. [#2393](https://github.com/Emanuele-web04/fhra/pull/2393), [#2375](https://github.com/Emanuele-web04/fhra/pull/2375)
-- Delegated chats show live status in the transcript, Environment panel, and composer. Open a child thread directly when it needs review. Task lists show each step inline, including its running or completed state. [#2412](https://github.com/Emanuele-web04/fhra/pull/2412), [#2427](https://github.com/Emanuele-web04/fhra/pull/2427)
-- Search **Settings → Archive** by title or project. Reasoning effort bars support the mouse wheel and keyboard, the empty-chat backdrop has an intensity setting, and the sidebar can show up to four usage accounts. [#2396](https://github.com/Emanuele-web04/fhra/pull/2396), [#2374](https://github.com/Emanuele-web04/fhra/pull/2374), [#2343](https://github.com/Emanuele-web04/fhra/pull/2343), [#2415](https://github.com/Emanuele-web04/fhra/pull/2415)
-- Supported paired clients can approve connectors and complete compatible sign-ins. Eligible macOS worktrees created from chat show **Copying dependencies** when their lockfiles match the source. [#2379](https://github.com/Emanuele-web04/fhra/pull/2379), [#2403](https://github.com/Emanuele-web04/fhra/pull/2403)
+- The desktop file viewer opens HTML in **Source** mode and offers a sandboxed **Preview**. Inbox can list and open GitLab issues through authenticated `glab` with read-only access. [#2393](https://github.com/aldifhr/fhra/pull/2393), [#2375](https://github.com/aldifhr/fhra/pull/2375)
+- Delegated chats show live status in the transcript, Environment panel, and composer. Open a child thread directly when it needs review. Task lists show each step inline, including its running or completed state. [#2412](https://github.com/aldifhr/fhra/pull/2412), [#2427](https://github.com/aldifhr/fhra/pull/2427)
+- Search **Settings → Archive** by title or project. Reasoning effort bars support the mouse wheel and keyboard, the empty-chat backdrop has an intensity setting, and the sidebar can show up to four usage accounts. [#2396](https://github.com/aldifhr/fhra/pull/2396), [#2374](https://github.com/aldifhr/fhra/pull/2374), [#2343](https://github.com/aldifhr/fhra/pull/2343), [#2415](https://github.com/aldifhr/fhra/pull/2415)
+- Supported paired clients can approve connectors and complete compatible sign-ins. Eligible macOS worktrees created from chat show **Copying dependencies** when their lockfiles match the source. [#2379](https://github.com/aldifhr/fhra/pull/2379), [#2403](https://github.com/aldifhr/fhra/pull/2403)
 
 ### Changed
 
-- In comparable **unsigned Apple Silicon** builds, the installed app fell from **625.1 to 361.5 MiB (−42.2%)**, the DMG from **284.4 to 167.7 MiB (−41.0%)**, and the updater ZIP from **257.5 to 152.4 MiB (−40.8%)**. Fhra bundles fewer dependencies and uses the system Claude Code CLI. [#2385](https://github.com/Emanuele-web04/fhra/pull/2385)
-- In an alternating **warm-start A/B benchmark on Apple Silicon** with native helpers and a seeded workspace of 300 chats and 14,406 messages, typing was accepted after **1,858 → 1,067 ms (−42.6%)** and the transcript appeared after **1,858 → 964 ms (−48.1%)**. A separate run under lighter load reached a 962 ms median to typing. The first launch with empty caches took 2,455 ms versus 2,271 ms in a separate cold comparison. [#2383](https://github.com/Emanuele-web04/fhra/pull/2383)
-- **Import projects** scans on open and groups Claude Code and Codex history by account. Filter recent, all, or archived projects, or locate a moved folder. **Import thread** can find a conversation by ID, resume command, transcript path, or title, and puts it in its own project. Onboarding offers import when chats are found. Imported Codex copies stay in Fhra’s history, and repeating an import reopens the existing copy. [#2378](https://github.com/Emanuele-web04/fhra/pull/2378), [#2418](https://github.com/Emanuele-web04/fhra/pull/2418)
-- A parent agent can continue automatically after its delegated group finishes. Busy Hubs reserve stream capacity for transcripts so the coordinator and child chats remain available. [#2410](https://github.com/Emanuele-web04/fhra/pull/2410), [#2397](https://github.com/Emanuele-web04/fhra/pull/2397)
-- iOS Simulator input runs separately from slower device observations. macOS Computer Use reduces field-typing overhead and verifies more native action outcomes. Installer downloads can use the Cloudflare mirror when it has the current Stable release. [#2359](https://github.com/Emanuele-web04/fhra/pull/2359), [#2362](https://github.com/Emanuele-web04/fhra/pull/2362), [#2405](https://github.com/Emanuele-web04/fhra/pull/2405), [#2370](https://github.com/Emanuele-web04/fhra/pull/2370)
-- Linux follows GNOME window-button placement and resolves editor and directly launched AppImage icons more reliably. Chat chrome uses the theme accent for selection, and muted labels, tool calls, attachments, and activity previews use more consistent styling. [#2376](https://github.com/Emanuele-web04/fhra/pull/2376), [#2372](https://github.com/Emanuele-web04/fhra/pull/2372), [#2373](https://github.com/Emanuele-web04/fhra/pull/2373), [#2398](https://github.com/Emanuele-web04/fhra/pull/2398), [#2417](https://github.com/Emanuele-web04/fhra/pull/2417), [#2420](https://github.com/Emanuele-web04/fhra/pull/2420), [#2425](https://github.com/Emanuele-web04/fhra/pull/2425), [#2401](https://github.com/Emanuele-web04/fhra/pull/2401), [#2428](https://github.com/Emanuele-web04/fhra/pull/2428)
+- In comparable **unsigned Apple Silicon** builds, the installed app fell from **625.1 to 361.5 MiB (−42.2%)**, the DMG from **284.4 to 167.7 MiB (−41.0%)**, and the updater ZIP from **257.5 to 152.4 MiB (−40.8%)**. Fhra bundles fewer dependencies and uses the system Claude Code CLI. [#2385](https://github.com/aldifhr/fhra/pull/2385)
+- In an alternating **warm-start A/B benchmark on Apple Silicon** with native helpers and a seeded workspace of 300 chats and 14,406 messages, typing was accepted after **1,858 → 1,067 ms (−42.6%)** and the transcript appeared after **1,858 → 964 ms (−48.1%)**. A separate run under lighter load reached a 962 ms median to typing. The first launch with empty caches took 2,455 ms versus 2,271 ms in a separate cold comparison. [#2383](https://github.com/aldifhr/fhra/pull/2383)
+- **Import projects** scans on open and groups Claude Code and Codex history by account. Filter recent, all, or archived projects, or locate a moved folder. **Import thread** can find a conversation by ID, resume command, transcript path, or title, and puts it in its own project. Onboarding offers import when chats are found. Imported Codex copies stay in Fhra’s history, and repeating an import reopens the existing copy. [#2378](https://github.com/aldifhr/fhra/pull/2378), [#2418](https://github.com/aldifhr/fhra/pull/2418)
+- A parent agent can continue automatically after its delegated group finishes. Busy Hubs reserve stream capacity for transcripts so the coordinator and child chats remain available. [#2410](https://github.com/aldifhr/fhra/pull/2410), [#2397](https://github.com/aldifhr/fhra/pull/2397)
+- iOS Simulator input runs separately from slower device observations. macOS Computer Use reduces field-typing overhead and verifies more native action outcomes. Installer downloads can use the Cloudflare mirror when it has the current Stable release. [#2359](https://github.com/aldifhr/fhra/pull/2359), [#2362](https://github.com/aldifhr/fhra/pull/2362), [#2405](https://github.com/aldifhr/fhra/pull/2405), [#2370](https://github.com/aldifhr/fhra/pull/2370)
+- Linux follows GNOME window-button placement and resolves editor and directly launched AppImage icons more reliably. Chat chrome uses the theme accent for selection, and muted labels, tool calls, attachments, and activity previews use more consistent styling. [#2376](https://github.com/aldifhr/fhra/pull/2376), [#2372](https://github.com/aldifhr/fhra/pull/2372), [#2373](https://github.com/aldifhr/fhra/pull/2373), [#2398](https://github.com/aldifhr/fhra/pull/2398), [#2417](https://github.com/aldifhr/fhra/pull/2417), [#2420](https://github.com/aldifhr/fhra/pull/2420), [#2425](https://github.com/aldifhr/fhra/pull/2425), [#2401](https://github.com/aldifhr/fhra/pull/2401), [#2428](https://github.com/aldifhr/fhra/pull/2428)
 
 ### Fixed
 
-- Antigravity isolates credentials per account and can discover and call the full available Fhra tool catalog, including Design tools. OpenCode waits for its model catalog to settle. Windows ACP sessions have more time to start on slower machines. [#2384](https://github.com/Emanuele-web04/fhra/pull/2384), [#2386](https://github.com/Emanuele-web04/fhra/pull/2386), [#2399](https://github.com/Emanuele-web04/fhra/pull/2399), [#2361](https://github.com/Emanuele-web04/fhra/pull/2361), [#2429](https://github.com/Emanuele-web04/fhra/pull/2429)
-- Provider sessions waiting for a first turn stay active. Recovered starts avoid spurious interruption notices. Codex Workspace can generate chat titles locally when isolated generation is blocked. [#2414](https://github.com/Emanuele-web04/fhra/pull/2414), [#2413](https://github.com/Emanuele-web04/fhra/pull/2413), [#2423](https://github.com/Emanuele-web04/fhra/pull/2423)
-- Side chats can open from transcripts larger than the WebSocket payload limit. Creating a project still works when folder suggestions fail, and worktree sends can read the checkout branch without GitHub. [#2371](https://github.com/Emanuele-web04/fhra/pull/2371), [#2387](https://github.com/Emanuele-web04/fhra/pull/2387), [#2400](https://github.com/Emanuele-web04/fhra/pull/2400)
-- Remote hosts back off when unreachable, account requests can recover from transient proxy failures, and host enrollment avoids redundant account lookups. The maximized macOS right dock clears the window buttons, and long subagent model IDs leave room for status. [#2408](https://github.com/Emanuele-web04/fhra/pull/2408), [#2411](https://github.com/Emanuele-web04/fhra/pull/2411), [#2422](https://github.com/Emanuele-web04/fhra/pull/2422), [#2424](https://github.com/Emanuele-web04/fhra/pull/2424), [#2409](https://github.com/Emanuele-web04/fhra/pull/2409), [#2391](https://github.com/Emanuele-web04/fhra/pull/2391), [#2416](https://github.com/Emanuele-web04/fhra/pull/2416), [#2407](https://github.com/Emanuele-web04/fhra/pull/2407)
+- Antigravity isolates credentials per account and can discover and call the full available Fhra tool catalog, including Design tools. OpenCode waits for its model catalog to settle. Windows ACP sessions have more time to start on slower machines. [#2384](https://github.com/aldifhr/fhra/pull/2384), [#2386](https://github.com/aldifhr/fhra/pull/2386), [#2399](https://github.com/aldifhr/fhra/pull/2399), [#2361](https://github.com/aldifhr/fhra/pull/2361), [#2429](https://github.com/aldifhr/fhra/pull/2429)
+- Provider sessions waiting for a first turn stay active. Recovered starts avoid spurious interruption notices. Codex Workspace can generate chat titles locally when isolated generation is blocked. [#2414](https://github.com/aldifhr/fhra/pull/2414), [#2413](https://github.com/aldifhr/fhra/pull/2413), [#2423](https://github.com/aldifhr/fhra/pull/2423)
+- Side chats can open from transcripts larger than the WebSocket payload limit. Creating a project still works when folder suggestions fail, and worktree sends can read the checkout branch without GitHub. [#2371](https://github.com/aldifhr/fhra/pull/2371), [#2387](https://github.com/aldifhr/fhra/pull/2387), [#2400](https://github.com/aldifhr/fhra/pull/2400)
+- Remote hosts back off when unreachable, account requests can recover from transient proxy failures, and host enrollment avoids redundant account lookups. The maximized macOS right dock clears the window buttons, and long subagent model IDs leave room for status. [#2408](https://github.com/aldifhr/fhra/pull/2408), [#2411](https://github.com/aldifhr/fhra/pull/2411), [#2422](https://github.com/aldifhr/fhra/pull/2422), [#2424](https://github.com/aldifhr/fhra/pull/2424), [#2409](https://github.com/aldifhr/fhra/pull/2409), [#2391](https://github.com/aldifhr/fhra/pull/2391), [#2416](https://github.com/aldifhr/fhra/pull/2416), [#2407](https://github.com/aldifhr/fhra/pull/2407)
 
 ### Verification
 
@@ -37,24 +37,24 @@ Publication requires workspace and server checks, native packaging, artifact pro
 
 ### Added
 
-- **Fhra Design** gives Alto (Pro) subscribers a shared design canvas for agent-created layouts. Edit pages, frames and layers beside a chat or in the full editor, leave comments, restore an agent edit, and export to PNG or PDF. Subscription access is checked on the execution host. [#2345](https://github.com/Emanuele-web04/fhra/pull/2345)
-- OpenCode's native task subagents open as child threads in **Subagents**. [#2349](https://github.com/Emanuele-web04/fhra/pull/2349)
-- Create a child folder from the project picker and clone a GitHub repository into a connected computer's workspace when the host supports it. Tab completes paths in the project setup flow. [#2336](https://github.com/Emanuele-web04/fhra/pull/2336)
-- Assign shortcuts to jump directly to open chat tabs 1–9. **Settings → Chats → Conversation** can cap generated titles at 3–8 words (default 6). **Settings → Appearance → App** adds square corners with the custom title bar on Linux and Windows 11. Restart to apply the change. [#2218](https://github.com/Emanuele-web04/fhra/pull/2218), [#2316](https://github.com/Emanuele-web04/fhra/pull/2316), [#2331](https://github.com/Emanuele-web04/fhra/pull/2331)
+- **Fhra Design** gives Alto (Pro) subscribers a shared design canvas for agent-created layouts. Edit pages, frames and layers beside a chat or in the full editor, leave comments, restore an agent edit, and export to PNG or PDF. Subscription access is checked on the execution host. [#2345](https://github.com/aldifhr/fhra/pull/2345)
+- OpenCode's native task subagents open as child threads in **Subagents**. [#2349](https://github.com/aldifhr/fhra/pull/2349)
+- Create a child folder from the project picker and clone a GitHub repository into a connected computer's workspace when the host supports it. Tab completes paths in the project setup flow. [#2336](https://github.com/aldifhr/fhra/pull/2336)
+- Assign shortcuts to jump directly to open chat tabs 1–9. **Settings → Chats → Conversation** can cap generated titles at 3–8 words (default 6). **Settings → Appearance → App** adds square corners with the custom title bar on Linux and Windows 11. Restart to apply the change. [#2218](https://github.com/aldifhr/fhra/pull/2218), [#2316](https://github.com/aldifhr/fhra/pull/2316), [#2331](https://github.com/aldifhr/fhra/pull/2331)
 
 ### Changed
 
-- Fhra parks hidden terminal renderers and older idle provider sessions, batches updates for offscreen chats, and shares diff workers. On Apple Silicon with a scripted provider fixture, total resident memory fell from **2.25 GiB to 1.74 GiB (−23%)** with 10 chats and 4 streaming, and from **1.89 GiB to 1.62 GiB (−14%)** with 5 chats and 3 streaming. In the 10-chat streaming run, renderer layout time fell from **15.6 to 3.6 ms/s**. These results measure those streaming workloads. [#2348](https://github.com/Emanuele-web04/fhra/pull/2348), [#2355](https://github.com/Emanuele-web04/fhra/pull/2355)
-- Image thumbnails load near the viewport and decode asynchronously. The terminal opens without a tab bar, and the split-view chat picker filters by chat title or project. [#2224](https://github.com/Emanuele-web04/fhra/pull/2224), [#2346](https://github.com/Emanuele-web04/fhra/pull/2346)
-- The iOS Simulator pane sends live pointer gestures, keeps recent frames under load, and can request a keyframe in place. Observed actions avoid an extra settle wait when the screen remains unchanged. [#2340](https://github.com/Emanuele-web04/fhra/pull/2340), [#2358](https://github.com/Emanuele-web04/fhra/pull/2358)
-- Self-hosted servers can tune the idle provider session reaper with `FHRA_PROVIDER_SESSION_REAPER_MS` and the warm idle runtime cap with `FHRA_MAX_IDLE_PROVIDER_RUNTIMES`. [#2341](https://github.com/Emanuele-web04/fhra/pull/2341), [#2355](https://github.com/Emanuele-web04/fhra/pull/2355)
+- Fhra parks hidden terminal renderers and older idle provider sessions, batches updates for offscreen chats, and shares diff workers. On Apple Silicon with a scripted provider fixture, total resident memory fell from **2.25 GiB to 1.74 GiB (−23%)** with 10 chats and 4 streaming, and from **1.89 GiB to 1.62 GiB (−14%)** with 5 chats and 3 streaming. In the 10-chat streaming run, renderer layout time fell from **15.6 to 3.6 ms/s**. These results measure those streaming workloads. [#2348](https://github.com/aldifhr/fhra/pull/2348), [#2355](https://github.com/aldifhr/fhra/pull/2355)
+- Image thumbnails load near the viewport and decode asynchronously. The terminal opens without a tab bar, and the split-view chat picker filters by chat title or project. [#2224](https://github.com/aldifhr/fhra/pull/2224), [#2346](https://github.com/aldifhr/fhra/pull/2346)
+- The iOS Simulator pane sends live pointer gestures, keeps recent frames under load, and can request a keyframe in place. Observed actions avoid an extra settle wait when the screen remains unchanged. [#2340](https://github.com/aldifhr/fhra/pull/2340), [#2358](https://github.com/aldifhr/fhra/pull/2358)
+- Self-hosted servers can tune the idle provider session reaper with `FHRA_PROVIDER_SESSION_REAPER_MS` and the warm idle runtime cap with `FHRA_MAX_IDLE_PROVIDER_RUNTIMES`. [#2341](https://github.com/aldifhr/fhra/pull/2341), [#2355](https://github.com/aldifhr/fhra/pull/2355)
 
 ### Fixed
 
-- Hub coordinators receive one summary per worker batch, stay reachable after oversized legacy roll-ups, and wake for late Git worker Library reports. Provisional checkpoints no longer mark running workers as interrupted. Delegation waits track queued child turns and return progress before the caller's deadline. Linking an already-linked PR succeeds. [#2350](https://github.com/Emanuele-web04/fhra/pull/2350), [#2351](https://github.com/Emanuele-web04/fhra/pull/2351), [#2356](https://github.com/Emanuele-web04/fhra/pull/2356), [#2337](https://github.com/Emanuele-web04/fhra/pull/2337), [#2319](https://github.com/Emanuele-web04/fhra/pull/2319), [#2310](https://github.com/Emanuele-web04/fhra/pull/2310)
-- Compatible direct browser sign-ins survive a clean desktop quit. HTML previews render in connected-computer chats inside the desktop app. Computer Use recovers on later calls after its host restarts. [#2335](https://github.com/Emanuele-web04/fhra/pull/2335), [#2344](https://github.com/Emanuele-web04/fhra/pull/2344), [#2223](https://github.com/Emanuele-web04/fhra/pull/2223)
-- Claude clears finished background tasks and accepts ordinary chat messages while background work defers Computer setup. Antigravity consolidates repeated answered questions and can finish shutdown after storage errors. Packaged desktop builds detect Devin installed in the official CLI locations. [#2338](https://github.com/Emanuele-web04/fhra/pull/2338), [#2352](https://github.com/Emanuele-web04/fhra/pull/2352), [#2342](https://github.com/Emanuele-web04/fhra/pull/2342), [#2347](https://github.com/Emanuele-web04/fhra/pull/2347), [#2334](https://github.com/Emanuele-web04/fhra/pull/2334)
-- New chat tabs start from the project's defaults. Restored drafts near the composer width threshold keep a stable layout. [#2322](https://github.com/Emanuele-web04/fhra/pull/2322), [#2325](https://github.com/Emanuele-web04/fhra/pull/2325)
+- Hub coordinators receive one summary per worker batch, stay reachable after oversized legacy roll-ups, and wake for late Git worker Library reports. Provisional checkpoints no longer mark running workers as interrupted. Delegation waits track queued child turns and return progress before the caller's deadline. Linking an already-linked PR succeeds. [#2350](https://github.com/aldifhr/fhra/pull/2350), [#2351](https://github.com/aldifhr/fhra/pull/2351), [#2356](https://github.com/aldifhr/fhra/pull/2356), [#2337](https://github.com/aldifhr/fhra/pull/2337), [#2319](https://github.com/aldifhr/fhra/pull/2319), [#2310](https://github.com/aldifhr/fhra/pull/2310)
+- Compatible direct browser sign-ins survive a clean desktop quit. HTML previews render in connected-computer chats inside the desktop app. Computer Use recovers on later calls after its host restarts. [#2335](https://github.com/aldifhr/fhra/pull/2335), [#2344](https://github.com/aldifhr/fhra/pull/2344), [#2223](https://github.com/aldifhr/fhra/pull/2223)
+- Claude clears finished background tasks and accepts ordinary chat messages while background work defers Computer setup. Antigravity consolidates repeated answered questions and can finish shutdown after storage errors. Packaged desktop builds detect Devin installed in the official CLI locations. [#2338](https://github.com/aldifhr/fhra/pull/2338), [#2352](https://github.com/aldifhr/fhra/pull/2352), [#2342](https://github.com/aldifhr/fhra/pull/2342), [#2347](https://github.com/aldifhr/fhra/pull/2347), [#2334](https://github.com/aldifhr/fhra/pull/2334)
+- New chat tabs start from the project's defaults. Restored drafts near the composer width threshold keep a stable layout. [#2322](https://github.com/aldifhr/fhra/pull/2322), [#2325](https://github.com/aldifhr/fhra/pull/2325)
 
 ### Verification
 
@@ -66,22 +66,22 @@ Publication requires workspace and server checks, native packaging, artifact pro
 
 ### Added
 
-- New chats offer two accent-colored backdrops, **Temple** and animated **Gradient**, under **Settings → Appearance → Empty chat background**. **Off** stays selected for users who disabled the old backdrop. Reduced motion keeps the image still. A soft tray groups the composer with its controls. ([#2307](https://github.com/Emanuele-web04/fhra/pull/2307), [#2306](https://github.com/Emanuele-web04/fhra/pull/2306))
+- New chats offer two accent-colored backdrops, **Temple** and animated **Gradient**, under **Settings → Appearance → Empty chat background**. **Off** stays selected for users who disabled the old backdrop. Reduced motion keeps the image still. A soft tray groups the composer with its controls. ([#2307](https://github.com/aldifhr/fhra/pull/2307), [#2306](https://github.com/aldifhr/fhra/pull/2306))
 
 ### Changed
 
-- On Apple Silicon with Node 26.8.1, median backend cold startup against an existing database went from **505 ms to 379 ms (−25%)**. Content search across 10,321 files went from **489 ms to 367 ms (−25%)**. A mixed workload with 10 concurrent clients handled **587 vs. 474 requests/s (+24%)**. CI now enforces server bundle and startup budgets. ([#2298](https://github.com/Emanuele-web04/fhra/pull/2298))
-- In a simulated 80 ms network, median Remote reconnect with a cached credential went from **583 ms to 341 ms (−42%)**. In a separate simulated cellular fallback from an unresponsive LAN route to the relay, it went from **2.00 s to 0.74 s (−63%)**. The client's first WebSocket retry waits **100 ms** instead of 500 ms and can retry immediately when connectivity returns or the view becomes visible. ([#2298](https://github.com/Emanuele-web04/fhra/pull/2298))
-- The desktop packaging savings introduced in **1.6.6** carry forward. From 1.6.5 to 1.6.7, published installers went from **338 MB to 271 MB** for Apple Silicon DMG, **266 MB to 219 MB** for Windows x64 and **351 MB to 295 MB** for Linux x64. In a separate unsigned local Apple Silicon comparison, the updater ZIP was **21% smaller** and the installed app used **27% fewer bytes**. ([#2288](https://github.com/Emanuele-web04/fhra/pull/2288), [v1.6.5 assets](https://github.com/Emanuele-web04/fhra/releases/tag/v1.6.5), [v1.6.7 assets](https://github.com/Emanuele-web04/fhra/releases/tag/v1.6.7))
-- Empty-chat backdrop rendering does less work. In headless Chromium at 2560 × 1440, median Gradient setup fell from **65.1 ms to 51.8 ms** and the Temple ripple callback from **14.0 ms to 11.9 ms**. ([#2312](https://github.com/Emanuele-web04/fhra/pull/2312))
+- On Apple Silicon with Node 26.8.1, median backend cold startup against an existing database went from **505 ms to 379 ms (−25%)**. Content search across 10,321 files went from **489 ms to 367 ms (−25%)**. A mixed workload with 10 concurrent clients handled **587 vs. 474 requests/s (+24%)**. CI now enforces server bundle and startup budgets. ([#2298](https://github.com/aldifhr/fhra/pull/2298))
+- In a simulated 80 ms network, median Remote reconnect with a cached credential went from **583 ms to 341 ms (−42%)**. In a separate simulated cellular fallback from an unresponsive LAN route to the relay, it went from **2.00 s to 0.74 s (−63%)**. The client's first WebSocket retry waits **100 ms** instead of 500 ms and can retry immediately when connectivity returns or the view becomes visible. ([#2298](https://github.com/aldifhr/fhra/pull/2298))
+- The desktop packaging savings introduced in **1.6.6** carry forward. From 1.6.5 to 1.6.7, published installers went from **338 MB to 271 MB** for Apple Silicon DMG, **266 MB to 219 MB** for Windows x64 and **351 MB to 295 MB** for Linux x64. In a separate unsigned local Apple Silicon comparison, the updater ZIP was **21% smaller** and the installed app used **27% fewer bytes**. ([#2288](https://github.com/aldifhr/fhra/pull/2288), [v1.6.5 assets](https://github.com/aldifhr/fhra/releases/tag/v1.6.5), [v1.6.7 assets](https://github.com/aldifhr/fhra/releases/tag/v1.6.7))
+- Empty-chat backdrop rendering does less work. In headless Chromium at 2560 × 1440, median Gradient setup fell from **65.1 ms to 51.8 ms** and the Temple ripple callback from **14.0 ms to 11.9 ms**. ([#2312](https://github.com/aldifhr/fhra/pull/2312))
 
 ### Fixed
 
-- Steering a live Claude turn can move blocking foreground commands and subagents into the background while they continue running. In one live Sonnet 5 test, a steer during a long command received an answer in **9.4 s**, down from about **60 s**. A model request already in progress can still delay delivery. Claude imports also preserve the original dates of messages materialized from queued commands. ([#2308](https://github.com/Emanuele-web04/fhra/pull/2308), [#2302](https://github.com/Emanuele-web04/fhra/pull/2302))
-- The current tool run stays expandable in the transcript while the working indicator shows the active call. Long chats retain recent **Thread created** cards and delegated-task notices within their activity window. ([#2297](https://github.com/Emanuele-web04/fhra/pull/2297), [#2309](https://github.com/Emanuele-web04/fhra/pull/2309))
-- Submitting the new-branch dialog in chat keeps the action inside that dialog. ([#2306](https://github.com/Emanuele-web04/fhra/pull/2306))
-- Fresh Remote pairing proofs tolerate up to one minute of forward clock skew on the connecting device. Proof expiry, the host challenge and owner approval still apply. The local host log records rate-limited failure categories. Only Desktop Beta can report those codes when sharing is enabled. ([#2305](https://github.com/Emanuele-web04/fhra/pull/2305))
-- Service changes cover account refresh after device sign-out and aggregate Remote pairing failures by stage and HTTP status in the analytics dashboard. These changes take effect through their respective service deployments. ([#2304](https://github.com/Emanuele-web04/fhra/pull/2304), [#2303](https://github.com/Emanuele-web04/fhra/pull/2303))
+- Steering a live Claude turn can move blocking foreground commands and subagents into the background while they continue running. In one live Sonnet 5 test, a steer during a long command received an answer in **9.4 s**, down from about **60 s**. A model request already in progress can still delay delivery. Claude imports also preserve the original dates of messages materialized from queued commands. ([#2308](https://github.com/aldifhr/fhra/pull/2308), [#2302](https://github.com/aldifhr/fhra/pull/2302))
+- The current tool run stays expandable in the transcript while the working indicator shows the active call. Long chats retain recent **Thread created** cards and delegated-task notices within their activity window. ([#2297](https://github.com/aldifhr/fhra/pull/2297), [#2309](https://github.com/aldifhr/fhra/pull/2309))
+- Submitting the new-branch dialog in chat keeps the action inside that dialog. ([#2306](https://github.com/aldifhr/fhra/pull/2306))
+- Fresh Remote pairing proofs tolerate up to one minute of forward clock skew on the connecting device. Proof expiry, the host challenge and owner approval still apply. The local host log records rate-limited failure categories. Only Desktop Beta can report those codes when sharing is enabled. ([#2305](https://github.com/aldifhr/fhra/pull/2305))
+- Service changes cover account refresh after device sign-out and aggregate Remote pairing failures by stage and HTTP status in the analytics dashboard. These changes take effect through their respective service deployments. ([#2304](https://github.com/aldifhr/fhra/pull/2304), [#2303](https://github.com/aldifhr/fhra/pull/2303))
 
 ### Verification
 
@@ -94,21 +94,21 @@ Publication requires workspace and server checks, native packaging, provenance a
 ### Changed
 
 - Windows builds remove the native cookie reader and disable importing cookies from external browser profiles. Sign in directly in the Fhra browser. Saved logins and existing browser sessions remain available.
-- Linux and Windows release builds can start independently of macOS icon preparation. The release workflow overlaps native packaging with quality checks and preserves warm build caches. ([#2291](https://github.com/Emanuele-web04/fhra/pull/2291), [#2292](https://github.com/Emanuele-web04/fhra/pull/2292))
-- Project-agent lookups load rows in bulk, reducing database round trips. ([#2294](https://github.com/Emanuele-web04/fhra/pull/2294))
+- Linux and Windows release builds can start independently of macOS icon preparation. The release workflow overlaps native packaging with quality checks and preserves warm build caches. ([#2291](https://github.com/aldifhr/fhra/pull/2291), [#2292](https://github.com/aldifhr/fhra/pull/2292))
+- Project-agent lookups load rows in bulk, reducing database round trips. ([#2294](https://github.com/aldifhr/fhra/pull/2294))
 
 ### Fixed
 
-- Antigravity question cards display native choice text and send the expected identifiers for selected and custom answers. ([#2295](https://github.com/Emanuele-web04/fhra/pull/2295))
-- The macOS backend exits after shutdown even if the updater IPC channel is still open. ([#2296](https://github.com/Emanuele-web04/fhra/pull/2296))
-- Codex and Grok usage refreshes serialize concurrent refresh requests per account within the server process. ([#2294](https://github.com/Emanuele-web04/fhra/pull/2294))
+- Antigravity question cards display native choice text and send the expected identifiers for selected and custom answers. ([#2295](https://github.com/aldifhr/fhra/pull/2295))
+- The macOS backend exits after shutdown even if the updater IPC channel is still open. ([#2296](https://github.com/aldifhr/fhra/pull/2296))
+- Codex and Grok usage refreshes serialize concurrent refresh requests per account within the server process. ([#2294](https://github.com/aldifhr/fhra/pull/2294))
 
 ### Performance and size since 1.6.5
 
 1.6.7 carries forward these improvements from 1.6.6.
 
-- In headless Chromium on an Apple M5 Pro with 83 seeded chats, startup used **61 HTTP requests instead of 315** and transferred **22.5% less HTTP data**. On an emulated slow link, median splash dismissal fell from **1.58 s to 0.71 s**. ([#2266](https://github.com/Emanuele-web04/fhra/pull/2266))
-- In a local unsigned Apple Silicon packaging comparison, the DMG was **22% smaller**, the updater ZIP **21% smaller**, and the installed app used **27% fewer bytes**. ([#2288](https://github.com/Emanuele-web04/fhra/pull/2288))
+- In headless Chromium on an Apple M5 Pro with 83 seeded chats, startup used **61 HTTP requests instead of 315** and transferred **22.5% less HTTP data**. On an emulated slow link, median splash dismissal fell from **1.58 s to 0.71 s**. ([#2266](https://github.com/aldifhr/fhra/pull/2266))
+- In a local unsigned Apple Silicon packaging comparison, the DMG was **22% smaller**, the updater ZIP **21% smaller**, and the installed app used **27% fewer bytes**. ([#2288](https://github.com/aldifhr/fhra/pull/2288))
 
 ### Verification
 
@@ -120,21 +120,21 @@ Publication requires workspace checks, server tests, native packaging, artifact 
 
 ### Added
 
-- Antigravity supports projects with additional folders and shows account quota pools and reset times in **Settings → Usage** using the official CLI. The primary project or worktree remains the working directory. WSL projects require roots that the selected distribution can access. ([#2261](https://github.com/Emanuele-web04/fhra/pull/2261), [#2270](https://github.com/Emanuele-web04/fhra/pull/2270))
-- Antigravity surfaces native questions and recognized subagents in chat and supports steering when the active session advertises it. Interactive **Approval required** mode routes native tool requests through Fhra’s approval cards. **Full access** can grant permission for an individual request, and persistent grants require an explicit response. ([#2263](https://github.com/Emanuele-web04/fhra/pull/2263), [#2271](https://github.com/Emanuele-web04/fhra/pull/2271))
+- Antigravity supports projects with additional folders and shows account quota pools and reset times in **Settings → Usage** using the official CLI. The primary project or worktree remains the working directory. WSL projects require roots that the selected distribution can access. ([#2261](https://github.com/aldifhr/fhra/pull/2261), [#2270](https://github.com/aldifhr/fhra/pull/2270))
+- Antigravity surfaces native questions and recognized subagents in chat and supports steering when the active session advertises it. Interactive **Approval required** mode routes native tool requests through Fhra’s approval cards. **Full access** can grant permission for an individual request, and persistent grants require an explicit response. ([#2263](https://github.com/aldifhr/fhra/pull/2263), [#2271](https://github.com/aldifhr/fhra/pull/2271))
 
 ### Changed
 
-- Desktop packaging removes duplicate dependencies and unused assets and adds release size budgets. In a local unsigned macOS Apple Silicon packaging comparison, the DMG was **22% smaller**, the updater ZIP **21% smaller**, and the installed app used **27% fewer bytes**. These measurements compare two local builds and vary by platform. ([#2288](https://github.com/Emanuele-web04/fhra/pull/2288))
-- The web client loads fewer assets at startup, and the server does less work during streaming. In a headless Chromium benchmark on an Apple M5 Pro with 83 seeded chats, startup used **61 HTTP requests instead of 315** and transferred **22.5% less HTTP data**. On an emulated slow link, median splash dismissal fell from **1.58 s to 0.71 s**. In a separate SQLite benchmark with two streaming chats, median persistence time fell from **1.80 s to 1.66 s**. ([#2266](https://github.com/Emanuele-web04/fhra/pull/2266))
-- The agent gateway checks delegated targets against the chosen provider profile, available models, and compatible execution modes. It supports multiple batches within the turn’s existing budget and can resume the parent after the children settle when explicitly requested and the original turn context still matches. ([#2269](https://github.com/Emanuele-web04/fhra/pull/2269))
-- Stable desktop now shares product analytics by default and shows a one-time notice about the data it sends. Change the preference in **Settings → Privacy**. Events exclude prompts, chats, files, project names, and identity. Stable still excludes Beta and Remote technical diagnostics. ([#2290](https://github.com/Emanuele-web04/fhra/pull/2290))
+- Desktop packaging removes duplicate dependencies and unused assets and adds release size budgets. In a local unsigned macOS Apple Silicon packaging comparison, the DMG was **22% smaller**, the updater ZIP **21% smaller**, and the installed app used **27% fewer bytes**. These measurements compare two local builds and vary by platform. ([#2288](https://github.com/aldifhr/fhra/pull/2288))
+- The web client loads fewer assets at startup, and the server does less work during streaming. In a headless Chromium benchmark on an Apple M5 Pro with 83 seeded chats, startup used **61 HTTP requests instead of 315** and transferred **22.5% less HTTP data**. On an emulated slow link, median splash dismissal fell from **1.58 s to 0.71 s**. In a separate SQLite benchmark with two streaming chats, median persistence time fell from **1.80 s to 1.66 s**. ([#2266](https://github.com/aldifhr/fhra/pull/2266))
+- The agent gateway checks delegated targets against the chosen provider profile, available models, and compatible execution modes. It supports multiple batches within the turn’s existing budget and can resume the parent after the children settle when explicitly requested and the original turn context still matches. ([#2269](https://github.com/aldifhr/fhra/pull/2269))
+- Stable desktop now shares product analytics by default and shows a one-time notice about the data it sends. Change the preference in **Settings → Privacy**. Events exclude prompts, chats, files, project names, and identity. Stable still excludes Beta and Remote technical diagnostics. ([#2290](https://github.com/aldifhr/fhra/pull/2290))
 
 ### Fixed
 
-- Devin preserves its native CLI sign-in, passes granted connectors to new and reopened chats, and tracks the process tree on Windows so Stop can retire the session before a restart. Its ACP integration validates permission modes and retains per-command approval when later updates omit the tool kind. ([#2268](https://github.com/Emanuele-web04/fhra/pull/2268), [#2287](https://github.com/Emanuele-web04/fhra/pull/2287), [#2289](https://github.com/Emanuele-web04/fhra/pull/2289))
-- Claude Code honors the selected profile’s native Auto-compact setting and still receives an explicit context window when one is selected. ([#2272](https://github.com/Emanuele-web04/fhra/pull/2272))
-- Usage Analytics labels the local device **This Device** on Windows and Linux. ([#2260](https://github.com/Emanuele-web04/fhra/pull/2260))
+- Devin preserves its native CLI sign-in, passes granted connectors to new and reopened chats, and tracks the process tree on Windows so Stop can retire the session before a restart. Its ACP integration validates permission modes and retains per-command approval when later updates omit the tool kind. ([#2268](https://github.com/aldifhr/fhra/pull/2268), [#2287](https://github.com/aldifhr/fhra/pull/2287), [#2289](https://github.com/aldifhr/fhra/pull/2289))
+- Claude Code honors the selected profile’s native Auto-compact setting and still receives an explicit context window when one is selected. ([#2272](https://github.com/aldifhr/fhra/pull/2272))
+- Usage Analytics labels the local device **This Device** on Windows and Linux. ([#2260](https://github.com/aldifhr/fhra/pull/2260))
 
 ### Verification
 
@@ -146,19 +146,19 @@ Publication requires workspace and server checks, native packaging, artifact pro
 
 ### Added
 
-- The analytics receiver can group Remote connection failures by stage, network kind, and connection path when updated iPhone and iPad clients send those categories. Desktop Beta adds six consent-gated reliability codes for admission, authorization, tunnel provisioning, and connector exits. Payloads use fixed categories without hostnames, IP addresses, network names, or free-form errors. The receiver migration and deployment are separate from this Stable desktop release. ([#2257](https://github.com/Emanuele-web04/fhra/pull/2257))
+- The analytics receiver can group Remote connection failures by stage, network kind, and connection path when updated iPhone and iPad clients send those categories. Desktop Beta adds six consent-gated reliability codes for admission, authorization, tunnel provisioning, and connector exits. Payloads use fixed categories without hostnames, IP addresses, network names, or free-form errors. The receiver migration and deployment are separate from this Stable desktop release. ([#2257](https://github.com/aldifhr/fhra/pull/2257))
 
 ### Changed
 
-- Desktop refreshes the recorded app version for existing Remote links when reporting endpoints. The account service also gains maintenance logic to retire stale pre-Stable Remote 1.0.6 preview identities after a grace period. That cleanup runs through account service maintenance. ([#2256](https://github.com/Emanuele-web04/fhra/pull/2256))
-- Browser CI runs across nine jobs, up from six, and the 666 provider-orchestration tests from a single file now run across seven files with the same test inventory. CI starts its heavy jobs immediately, reports timing by phase, enforces per-job time budgets on warm installs, reuses React Compiler results for unchanged inputs, and removes timer waits from selected browser fixtures. ([#2241](https://github.com/Emanuele-web04/fhra/pull/2241), [#2244](https://github.com/Emanuele-web04/fhra/pull/2244), [#2247](https://github.com/Emanuele-web04/fhra/pull/2247), [#2249](https://github.com/Emanuele-web04/fhra/pull/2249), [#2251](https://github.com/Emanuele-web04/fhra/pull/2251), [#2252](https://github.com/Emanuele-web04/fhra/pull/2252), [#2253](https://github.com/Emanuele-web04/fhra/pull/2253))
-- Web Unit CI pre-bundles Effect and Fhra contracts while keeping test isolation. Across three shuffle seeds on a Mac mini with four workers, the measured suite took 27.4–28.6 s, down from 36.4–39.5 s. This measures test runtime. ([#2255](https://github.com/Emanuele-web04/fhra/pull/2255))
+- Desktop refreshes the recorded app version for existing Remote links when reporting endpoints. The account service also gains maintenance logic to retire stale pre-Stable Remote 1.0.6 preview identities after a grace period. That cleanup runs through account service maintenance. ([#2256](https://github.com/aldifhr/fhra/pull/2256))
+- Browser CI runs across nine jobs, up from six, and the 666 provider-orchestration tests from a single file now run across seven files with the same test inventory. CI starts its heavy jobs immediately, reports timing by phase, enforces per-job time budgets on warm installs, reuses React Compiler results for unchanged inputs, and removes timer waits from selected browser fixtures. ([#2241](https://github.com/aldifhr/fhra/pull/2241), [#2244](https://github.com/aldifhr/fhra/pull/2244), [#2247](https://github.com/aldifhr/fhra/pull/2247), [#2249](https://github.com/aldifhr/fhra/pull/2249), [#2251](https://github.com/aldifhr/fhra/pull/2251), [#2252](https://github.com/aldifhr/fhra/pull/2252), [#2253](https://github.com/aldifhr/fhra/pull/2253))
+- Web Unit CI pre-bundles Effect and Fhra contracts while keeping test isolation. Across three shuffle seeds on a Mac mini with four workers, the measured suite took 27.4–28.6 s, down from 36.4–39.5 s. This measures test runtime. ([#2255](https://github.com/aldifhr/fhra/pull/2255))
 
 ### Fixed
 
-- Transcript paragraphs, headings, lists, quotes, and table cells follow the dominant script of each block. Mixed Persian or Hebrew and English text gets the appropriate reading direction even when a paragraph starts with a Latin product name. Code stays left to right, and tables retain column order. ([#2239](https://github.com/Emanuele-web04/fhra/pull/2239))
-- OpenCode reasoning streamed as text deltas is retained in the activity log as a **Reasoning trace** when a turn settles. ([#2250](https://github.com/Emanuele-web04/fhra/pull/2250))
-- Antigravity requires a matching planner for explicit Orchestrator selections such as Carbon or Neon. A legacy bare Orchestrator selection can resolve automatically when the session exposes exactly one planner. ([#2240](https://github.com/Emanuele-web04/fhra/pull/2240))
+- Transcript paragraphs, headings, lists, quotes, and table cells follow the dominant script of each block. Mixed Persian or Hebrew and English text gets the appropriate reading direction even when a paragraph starts with a Latin product name. Code stays left to right, and tables retain column order. ([#2239](https://github.com/aldifhr/fhra/pull/2239))
+- OpenCode reasoning streamed as text deltas is retained in the activity log as a **Reasoning trace** when a turn settles. ([#2250](https://github.com/aldifhr/fhra/pull/2250))
+- Antigravity requires a matching planner for explicit Orchestrator selections such as Carbon or Neon. A legacy bare Orchestrator selection can resolve automatically when the session exposes exactly one planner. ([#2240](https://github.com/aldifhr/fhra/pull/2240))
 
 ### Verification
 
@@ -170,20 +170,20 @@ Publication requires workspace and server checks, native packaging, provenance, 
 
 ### Added
 
-- Antigravity sessions can use Fhra tools and connected services such as Notion and Linear. The new ACP integration streams reasoning, tool activity, context usage, and questions, and resumes existing conversations. Requires Antigravity CLI 1.5.0 or newer. Start a new session to pick up newly connected services. ([#2233](https://github.com/Emanuele-web04/fhra/pull/2233))
-- New pull requests created through Fhra include a “Created with Fhra” link by default. Turn it off in **Settings → Models & writing → Add Fhra attribution**. ([#2229](https://github.com/Emanuele-web04/fhra/pull/2229))
+- Antigravity sessions can use Fhra tools and connected services such as Notion and Linear. The new ACP integration streams reasoning, tool activity, context usage, and questions, and resumes existing conversations. Requires Antigravity CLI 1.5.0 or newer. Start a new session to pick up newly connected services. ([#2233](https://github.com/aldifhr/fhra/pull/2233))
+- New pull requests created through Fhra include a “Created with Fhra” link by default. Turn it off in **Settings → Models & writing → Add Fhra attribution**. ([#2229](https://github.com/aldifhr/fhra/pull/2229))
 
 ### Changed
 
-- Remote can catch up a cached chat using just that chat's changes, even after heavy unrelated desktop activity. In an authenticated loopback benchmark with 400 chats and 1,500 messages in the active chat, a sparse catch-up response fell from about 676 KB to 2 KB. In the same fixture, the iOS Simulator applied the update in a median of 55 ms, down from 73 ms. Full snapshots still cover dense gaps and recreated chats. ([#2234](https://github.com/Emanuele-web04/fhra/pull/2234))
-- Opening or closing the sidebar avoids per-frame chat renders when the computer preview size stays the same. In an isolated Chromium profile with four empty chat tabs, a sidebar toggle went from 14–16 React commits to 3. ([#2231](https://github.com/Emanuele-web04/fhra/pull/2231))
-- Removed the automatic APFS clone of `node_modules` introduced in 1.6.3 after it slowed down worktree creation in practice. Worktree setup scripts and manual dependency installs are available as before. ([#2230](https://github.com/Emanuele-web04/fhra/pull/2230))
+- Remote can catch up a cached chat using just that chat's changes, even after heavy unrelated desktop activity. In an authenticated loopback benchmark with 400 chats and 1,500 messages in the active chat, a sparse catch-up response fell from about 676 KB to 2 KB. In the same fixture, the iOS Simulator applied the update in a median of 55 ms, down from 73 ms. Full snapshots still cover dense gaps and recreated chats. ([#2234](https://github.com/aldifhr/fhra/pull/2234))
+- Opening or closing the sidebar avoids per-frame chat renders when the computer preview size stays the same. In an isolated Chromium profile with four empty chat tabs, a sidebar toggle went from 14–16 React commits to 3. ([#2231](https://github.com/aldifhr/fhra/pull/2231))
+- Removed the automatic APFS clone of `node_modules` introduced in 1.6.3 after it slowed down worktree creation in practice. Worktree setup scripts and manual dependency installs are available as before. ([#2230](https://github.com/aldifhr/fhra/pull/2230))
 
 ### Fixed
 
-- In narrow chats, Environment switches to a floating panel, Environment, Project, and Library overlays fit the chat column, and the composer keeps more of the model name visible. ([#2237](https://github.com/Emanuele-web04/fhra/pull/2237))
-- Codex reasoning stays inside the surrounding tool summary without adding to the tool count. App-server stderr and MCP startup failures stay in diagnostics across live and saved chats. Failed tool calls and turns still appear in the transcript. ([#2228](https://github.com/Emanuele-web04/fhra/pull/2228))
-- Antigravity tool updates from long-running processes stay on the originating turn when they arrive during a follow-up. ([#2238](https://github.com/Emanuele-web04/fhra/pull/2238))
+- In narrow chats, Environment switches to a floating panel, Environment, Project, and Library overlays fit the chat column, and the composer keeps more of the model name visible. ([#2237](https://github.com/aldifhr/fhra/pull/2237))
+- Codex reasoning stays inside the surrounding tool summary without adding to the tool count. App-server stderr and MCP startup failures stay in diagnostics across live and saved chats. Failed tool calls and turns still appear in the transcript. ([#2228](https://github.com/aldifhr/fhra/pull/2228))
+- Antigravity tool updates from long-running processes stay on the originating turn when they arrive during a follow-up. ([#2238](https://github.com/aldifhr/fhra/pull/2238))
 
 ### Verification
 
@@ -195,19 +195,19 @@ The release workflow gates publication on workspace checks, server tests, native
 
 ### Added
 
-- The chat working indicator shows the current tool call, recent failure, or a request for approval or an answer. Tool runs fold into summaries that distinguish actions such as code search and web search. ([#2220](https://github.com/Emanuele-web04/fhra/pull/2220))
-- On macOS, newly created worktrees can inherit eligible `node_modules` directories through APFS cloning when the tracked lockfiles match. Cloning is best effort and project setup scripts still run. In one Fhra checkout benchmark, cloning 13 directories took 1.9–3.2 s, compared with 6.5 s for a warm Bun install in a fresh worktree. ([#2219](https://github.com/Emanuele-web04/fhra/pull/2219))
+- The chat working indicator shows the current tool call, recent failure, or a request for approval or an answer. Tool runs fold into summaries that distinguish actions such as code search and web search. ([#2220](https://github.com/aldifhr/fhra/pull/2220))
+- On macOS, newly created worktrees can inherit eligible `node_modules` directories through APFS cloning when the tracked lockfiles match. Cloning is best effort and project setup scripts still run. In one Fhra checkout benchmark, cloning 13 directories took 1.9–3.2 s, compared with 6.5 s for a warm Bun install in a fresh worktree. ([#2219](https://github.com/aldifhr/fhra/pull/2219))
 
 ### Changed
 
-- Chats start loading on a sidebar press and reuse settled Markdown when transcript rows come back into view. In a headless Chromium A/B benchmark with seeded conversations, median first opens took 16–20% less time, and repeat scroll flings used 19–29% less scripting time across the four measured examples. Desktop connections to their own local backend also skip compression on the feature socket. ([#2215](https://github.com/Emanuele-web04/fhra/pull/2215))
-- The model picker marks the active Codex Ultrafast setting with a badge. ([5975b52](https://github.com/Emanuele-web04/fhra/commit/5975b5238114bea4f8e607ccd003569b92c361d9))
-- Updated Bun to 1.4.5 and Electron to 43.8.12. For contributors, two warm-cache PR CI runs averaged 3.4 minutes to the required gate, versus a 6.3-minute baseline median. ([#2222](https://github.com/Emanuele-web04/fhra/pull/2222), [#2212](https://github.com/Emanuele-web04/fhra/pull/2212))
+- Chats start loading on a sidebar press and reuse settled Markdown when transcript rows come back into view. In a headless Chromium A/B benchmark with seeded conversations, median first opens took 16–20% less time, and repeat scroll flings used 19–29% less scripting time across the four measured examples. Desktop connections to their own local backend also skip compression on the feature socket. ([#2215](https://github.com/aldifhr/fhra/pull/2215))
+- The model picker marks the active Codex Ultrafast setting with a badge. ([5975b52](https://github.com/aldifhr/fhra/commit/5975b5238114bea4f8e607ccd003569b92c361d9))
+- Updated Bun to 1.4.5 and Electron to 43.8.12. For contributors, two warm-cache PR CI runs averaged 3.4 minutes to the required gate, versus a 6.3-minute baseline median. ([#2222](https://github.com/aldifhr/fhra/pull/2222), [#2212](https://github.com/aldifhr/fhra/pull/2212))
 
 ### Fixed
 
-- OAuth reauthentication notices for user-configured Codex MCP servers stay in diagnostics. Failed MCP calls, Fhra-managed connector warnings and other startup failures remain visible. ([#2213](https://github.com/Emanuele-web04/fhra/pull/2213))
-- Integrated Zsh follows changes to `ZDOTDIR` across startup files, including the fallback to `HOME`, and keeps Fhra's managed CLI wrapper on `PATH` after user shell setup. ([#2221](https://github.com/Emanuele-web04/fhra/pull/2221))
+- OAuth reauthentication notices for user-configured Codex MCP servers stay in diagnostics. Failed MCP calls, Fhra-managed connector warnings and other startup failures remain visible. ([#2213](https://github.com/aldifhr/fhra/pull/2213))
+- Integrated Zsh follows changes to `ZDOTDIR` across startup files, including the fallback to `HOME`, and keeps Fhra's managed CLI wrapper on `PATH` after user shell setup. ([#2221](https://github.com/aldifhr/fhra/pull/2221))
 
 ### Verification
 
@@ -1318,7 +1318,7 @@ Existing Chrome performance measurements predate the final row-height cache repa
 
 **Easier Hub navigation, simpler conversation recovery and safer provider restarts.**
 
-This Stable patch audits all **three commits** from `v1.0.2` through `fc6fd90c1f3854719ef83fcdb3ee7e57a8437986`: PR [#1685](https://github.com/Emanuele-web04/fhra/pull/1685), the direct transcript/Hub navigation commit `52f06318f`, and PR [#1846](https://github.com/Emanuele-web04/fhra/pull/1846). Hubs remains available in Stable; diagnostics remains Beta-only. Stable and Beta retain separate identities, data homes and update feeds.
+This Stable patch audits all **three commits** from `v1.0.2` through `fc6fd90c1f3854719ef83fcdb3ee7e57a8437986`: PR [#1685](https://github.com/aldifhr/fhra/pull/1685), the direct transcript/Hub navigation commit `52f06318f`, and PR [#1846](https://github.com/aldifhr/fhra/pull/1846). Hubs remains available in Stable; diagnostics remains Beta-only. Stable and Beta retain separate identities, data homes and update feeds.
 
 ### Added
 
@@ -1615,8 +1615,8 @@ These notes audit **259 commits**, including merges, from **v1.0.1** through fea
 - Chromium: **16 passed** across multi-folder creation, Tasks navigation hints and Stable Inbox.
 - Main CI passed after rerunning one intermittent sidebar-hover geometry failure; all four variants passed locally without source changes.
 - The first two publication attempts stopped before the Windows scan on the local signature timestamp. The installed version already matched Microsoft's current release. Qualification now retries MMPC, then independently verifies the current Microsoft version when the local timestamp exceeds 24 hours. Missing, stale or unverified signatures still fail closed; protection, exclusions, detections and unchanged-artifact checks remain mandatory.
-- [Publication passed](https://github.com/Emanuele-web04/fhra/actions/runs/37850836681) on all four platforms from `f44ce959bdeedf5e2dfe117d362ef4e08386b3c3`: signed/notarized macOS, Linux and unsigned Windows packaging, provenance, packaged startup smoke and Defender. The Windows scan used definitions `1.459.629.0`, found no threats and preserved the installer bytes.
-- [v1.0.1](https://github.com/Emanuele-web04/fhra/releases/tag/v1.0.1) is public GitHub Latest with 18 assets. All four installer URLs return HTTP 200; the six updater manifests report 1.0.1 and the `fhra` aliases match `latest` byte-for-byte. Public installer digests match their source provenance; historical v0.4.2 is unchanged. A manual installed-app upgrade and Windows 11 browser-download qualification have not been exercised locally.
+- [Publication passed](https://github.com/aldifhr/fhra/actions/runs/37850836681) on all four platforms from `f44ce959bdeedf5e2dfe117d362ef4e08386b3c3`: signed/notarized macOS, Linux and unsigned Windows packaging, provenance, packaged startup smoke and Defender. The Windows scan used definitions `1.459.629.0`, found no threats and preserved the installer bytes.
+- [v1.0.1](https://github.com/aldifhr/fhra/releases/tag/v1.0.1) is public GitHub Latest with 18 assets. All four installer URLs return HTTP 200; the six updater manifests report 1.0.1 and the `fhra` aliases match `latest` byte-for-byte. Public installer digests match their source provenance; historical v0.4.2 is unchanged. A manual installed-app upgrade and Windows 11 browser-download qualification have not been exercised locally.
 - Multi-folder projects support Local mode with Codex and Claude; extra folders are outside primary-folder Git checkpoints and undo. Hubs and diagnostics remain Beta-only.
 - Windows x64 is published unsigned under the version-scoped release policy; packaging, provenance, startup smoke and Defender checks remain required.
 
@@ -2032,7 +2032,7 @@ This inventory compares the actual **v0.9.2** source with **212dd3bc8**, coverin
 - Website: 58 documentation tests, documentation integrity, lint, production build, and all 52 checked external URLs passed locally.
 - Installer packaging, macOS signing/notarization, Windows Defender/provenance/startup smoke and public publication are verified by the release workflow, separately from these local checks. Live provider/account authentication, physical audio permissions and every remote/device combination were not exercised by this release audit.
 
-[Complete commit comparison](https://github.com/Emanuele-web04/fhra/compare/v0.9.2...v1.0.0-beta.1).
+[Complete commit comparison](https://github.com/aldifhr/fhra/compare/v0.9.2...v1.0.0-beta.1).
 
 ## [0.9.2] — 2026-09-25
 
@@ -2062,7 +2062,7 @@ This inventory compares the actual **v0.9.2** source with **212dd3bc8**, coverin
 - Local `bun run fmt:check`, `bun run lint`, `bun run typecheck`, `bun run release:smoke`, `bun run build`, `bun run test`, `bun run windows-runtime:check`, and `bun run migrations:check` passed with Node 24.21.0 and Bun 1.4.2. The full suite passed 12,972 tests with 36 skipped; lint reported warnings but no errors.
 - The public website's documentation tests, external-link check, lint, and build passed locally. Packaged Windows startup, provenance, macOS signing/notarization, and public publication remain release-workflow gates.
 
-[Complete commit comparison](https://github.com/Emanuele-web04/fhra/compare/v0.9.1...v0.9.2).
+[Complete commit comparison](https://github.com/aldifhr/fhra/compare/v0.9.1...v0.9.2).
 
 ## [0.9.1] — 2026-09-22
 
@@ -2096,7 +2096,7 @@ This inventory compares the actual **v0.9.2** source with **212dd3bc8**, coverin
 - Exact-head CI then passed. The first tag release failed before Windows packaging because GNU tar treated the absolute `D:` archive path as a remote host. The importer now runs tar from the artifact directory with a relative archive name; its focused import test passed. Focused model, settings, Git contract, and web settings tests passed after changing the Git-writing default to GPT-6 Luna. Formatting, lint, typecheck, and release smoke passed again. Full release workflow validation remains pending on the corrected tag.
 - Public website documentation checks, lint and build passed locally. Windows packaging, startup smoke, provenance, and public publication remain unverified until the release workflow succeeds.
 
-[Complete commit comparison](https://github.com/Emanuele-web04/fhra/compare/v0.9.0...v0.9.1).
+[Complete commit comparison](https://github.com/aldifhr/fhra/compare/v0.9.0...v0.9.1).
 
 ## [0.9.0] — 2026-09-21
 
@@ -2179,59 +2179,59 @@ This inventory compares the actual **v0.9.2** source with **212dd3bc8**, coverin
 
 Audited all 450 commits in the complete `v0.8.4..f3cffcb66` ancestry, including merged branch commits and direct pushes. **51 merged pull requests** have merge commits in this range. #1197 is included in that historical count but was reverted. Intermediate Computer recording/replay and durable always-allow grants were removed before this release and are not shipped features.
 
-- [#1066](https://github.com/Emanuele-web04/fhra/pull/1066) — fix(codex): avoid returning history on resume
-- [#1090](https://github.com/Emanuele-web04/fhra/pull/1090) — Add scoped Computer Use with background browser control and native macOS support
-- [#1188](https://github.com/Emanuele-web04/fhra/pull/1188) — fix(web): spell pull-request dedup separators as \^@ escapes
-- [#1190](https://github.com/Emanuele-web04/fhra/pull/1190) — Keep temporary chat accent visible while hovered
-- [#1197](https://github.com/Emanuele-web04/fhra/pull/1197) — Optimize cross-platform CI setup and cut the measured critical path (reverted)
-- [#1202](https://github.com/Emanuele-web04/fhra/pull/1202) — Reduce CI setup work and shorten test lanes
-- [#1203](https://github.com/Emanuele-web04/fhra/pull/1203) — Repair mixed Codex MCP transport configuration
-- [#1205](https://github.com/Emanuele-web04/fhra/pull/1205) — Preserve runtime permissions for sidechats
-- [#1208](https://github.com/Emanuele-web04/fhra/pull/1208) — Fix Pierre editor row rendering after line insertion
-- [#1213](https://github.com/Emanuele-web04/fhra/pull/1213) — feat(codex): support non-blocking user question cards
-- [#1214](https://github.com/Emanuele-web04/fhra/pull/1214) — fix(github): preserve unlinked commit authors in PR details (repair for #1067)
-- [#1215](https://github.com/Emanuele-web04/fhra/pull/1215) — fix(profile): surface providers with turns but no token telemetry (repair for #1075)
-- [#1218](https://github.com/Emanuele-web04/fhra/pull/1218) — feat(web): default editor markdown to Preview
-- [#1225](https://github.com/Emanuele-web04/fhra/pull/1225) — fix(web): remove React Compiler delay from development loading and reloads
-- [#1226](https://github.com/Emanuele-web04/fhra/pull/1226) — fix(web): clean up AppSnap and toast development warnings
-- [#1227](https://github.com/Emanuele-web04/fhra/pull/1227) — Ambient in-chat computer preview plus foreground focus restore
-- [#1228](https://github.com/Emanuele-web04/fhra/pull/1228) — fix(opencode): support current server and model metadata
-- [#1229](https://github.com/Emanuele-web04/fhra/pull/1229) — fix(desktop): handle Linux zoom shortcuts in the main process
-- [#1230](https://github.com/Emanuele-web04/fhra/pull/1230) — fix(session): recover stop for stuck provider starts
-- [#1233](https://github.com/Emanuele-web04/fhra/pull/1233) — fix(browser): complete BetterWright 2.7.3 lease migration and regression coverage
-- [#1234](https://github.com/Emanuele-web04/fhra/pull/1234) — perf: reduce shipped desktop size without runtime or visual changes
-- [#1239](https://github.com/Emanuele-web04/fhra/pull/1239) — test(web): allow cold imports to finish
-- [#1240](https://github.com/Emanuele-web04/fhra/pull/1240) — feat(diagnostics): report Claude cache usage from local transcripts
-- [#1241](https://github.com/Emanuele-web04/fhra/pull/1241) — Preserve and display native Claude prompt-cache observations
-- [#1242](https://github.com/Emanuele-web04/fhra/pull/1242) — Persist pending Claude cache-resume reviews
-- [#1243](https://github.com/Emanuele-web04/fhra/pull/1243) — Confirm expensive Claude cache resumptions before dispatch
-- [#1244](https://github.com/Emanuele-web04/fhra/pull/1244) — Compact Claude context natively before releasing held messages
-- [#1246](https://github.com/Emanuele-web04/fhra/pull/1246) — feat: show and consume Codex banked resets
-- [#1247](https://github.com/Emanuele-web04/fhra/pull/1247) — [codex] Apply Dmgly design to macOS installer
-- [#1248](https://github.com/Emanuele-web04/fhra/pull/1248) — Restyle the command palette and recent-view switcher to match ⌘P
-- [#1249](https://github.com/Emanuele-web04/fhra/pull/1249) — fix(settings): show provider setup health and clarify theme activation
-- [#1252](https://github.com/Emanuele-web04/fhra/pull/1252) — feat(composer): tabbed model picker with starred model + effort presets
-- [#1253](https://github.com/Emanuele-web04/fhra/pull/1253) — docs(shortcuts): list missing defaults and correct workspace tab combo
-- [#1254](https://github.com/Emanuele-web04/fhra/pull/1254) — fix(web): show friendly labels for terminal and usage keybindings
-- [#1255](https://github.com/Emanuele-web04/fhra/pull/1255) — Support chat drag-and-drop mentions and pane splits
-- [#1256](https://github.com/Emanuele-web04/fhra/pull/1256) — Refresh Codex model discovery and preserve starred preset behavior
-- [#1257](https://github.com/Emanuele-web04/fhra/pull/1257) — Enrich pull request controls with status actions
-- [#1258](https://github.com/Emanuele-web04/fhra/pull/1258) — perf(web): eliminate stalled reveal frames and hidden presentation ticks
-- [#1259](https://github.com/Emanuele-web04/fhra/pull/1259) — Add Codex and Claude project import flow
-- [#1260](https://github.com/Emanuele-web04/fhra/pull/1260) — fix(claude): safely apply context budget changes and show runtime budget
-- [#1261](https://github.com/Emanuele-web04/fhra/pull/1261) — Order activity by the latest human message
-- [#1262](https://github.com/Emanuele-web04/fhra/pull/1262) — Show pull request links in chat hover cards
-- [#1263](https://github.com/Emanuele-web04/fhra/pull/1263) — bench: cloud Electron energy proxy
-- [#1266](https://github.com/Emanuele-web04/fhra/pull/1266) — fix: relocate imported projects without losing thread context
-- [#1270](https://github.com/Emanuele-web04/fhra/pull/1270) — fix(process): guard invalid signals and captured process identities
-- [#1271](https://github.com/Emanuele-web04/fhra/pull/1271) — Add Claude Artifacts support and project import onboarding
-- [#1273](https://github.com/Emanuele-web04/fhra/pull/1273) — Render GitHub-style alerts in chat markdown
-- [#1274](https://github.com/Emanuele-web04/fhra/pull/1274) — Fold the live tool run into one accordion line
-- [#1276](https://github.com/Emanuele-web04/fhra/pull/1276) — feat: passively return delegated gateway task results
-- [#1285](https://github.com/Emanuele-web04/fhra/pull/1285) — fix: allow cancelling blocking questions with choices
-- [#1286](https://github.com/Emanuele-web04/fhra/pull/1286) — Improve computer typing and same-process window targeting
+- [#1066](https://github.com/aldifhr/fhra/pull/1066) — fix(codex): avoid returning history on resume
+- [#1090](https://github.com/aldifhr/fhra/pull/1090) — Add scoped Computer Use with background browser control and native macOS support
+- [#1188](https://github.com/aldifhr/fhra/pull/1188) — fix(web): spell pull-request dedup separators as \^@ escapes
+- [#1190](https://github.com/aldifhr/fhra/pull/1190) — Keep temporary chat accent visible while hovered
+- [#1197](https://github.com/aldifhr/fhra/pull/1197) — Optimize cross-platform CI setup and cut the measured critical path (reverted)
+- [#1202](https://github.com/aldifhr/fhra/pull/1202) — Reduce CI setup work and shorten test lanes
+- [#1203](https://github.com/aldifhr/fhra/pull/1203) — Repair mixed Codex MCP transport configuration
+- [#1205](https://github.com/aldifhr/fhra/pull/1205) — Preserve runtime permissions for sidechats
+- [#1208](https://github.com/aldifhr/fhra/pull/1208) — Fix Pierre editor row rendering after line insertion
+- [#1213](https://github.com/aldifhr/fhra/pull/1213) — feat(codex): support non-blocking user question cards
+- [#1214](https://github.com/aldifhr/fhra/pull/1214) — fix(github): preserve unlinked commit authors in PR details (repair for #1067)
+- [#1215](https://github.com/aldifhr/fhra/pull/1215) — fix(profile): surface providers with turns but no token telemetry (repair for #1075)
+- [#1218](https://github.com/aldifhr/fhra/pull/1218) — feat(web): default editor markdown to Preview
+- [#1225](https://github.com/aldifhr/fhra/pull/1225) — fix(web): remove React Compiler delay from development loading and reloads
+- [#1226](https://github.com/aldifhr/fhra/pull/1226) — fix(web): clean up AppSnap and toast development warnings
+- [#1227](https://github.com/aldifhr/fhra/pull/1227) — Ambient in-chat computer preview plus foreground focus restore
+- [#1228](https://github.com/aldifhr/fhra/pull/1228) — fix(opencode): support current server and model metadata
+- [#1229](https://github.com/aldifhr/fhra/pull/1229) — fix(desktop): handle Linux zoom shortcuts in the main process
+- [#1230](https://github.com/aldifhr/fhra/pull/1230) — fix(session): recover stop for stuck provider starts
+- [#1233](https://github.com/aldifhr/fhra/pull/1233) — fix(browser): complete BetterWright 2.7.3 lease migration and regression coverage
+- [#1234](https://github.com/aldifhr/fhra/pull/1234) — perf: reduce shipped desktop size without runtime or visual changes
+- [#1239](https://github.com/aldifhr/fhra/pull/1239) — test(web): allow cold imports to finish
+- [#1240](https://github.com/aldifhr/fhra/pull/1240) — feat(diagnostics): report Claude cache usage from local transcripts
+- [#1241](https://github.com/aldifhr/fhra/pull/1241) — Preserve and display native Claude prompt-cache observations
+- [#1242](https://github.com/aldifhr/fhra/pull/1242) — Persist pending Claude cache-resume reviews
+- [#1243](https://github.com/aldifhr/fhra/pull/1243) — Confirm expensive Claude cache resumptions before dispatch
+- [#1244](https://github.com/aldifhr/fhra/pull/1244) — Compact Claude context natively before releasing held messages
+- [#1246](https://github.com/aldifhr/fhra/pull/1246) — feat: show and consume Codex banked resets
+- [#1247](https://github.com/aldifhr/fhra/pull/1247) — [codex] Apply Dmgly design to macOS installer
+- [#1248](https://github.com/aldifhr/fhra/pull/1248) — Restyle the command palette and recent-view switcher to match ⌘P
+- [#1249](https://github.com/aldifhr/fhra/pull/1249) — fix(settings): show provider setup health and clarify theme activation
+- [#1252](https://github.com/aldifhr/fhra/pull/1252) — feat(composer): tabbed model picker with starred model + effort presets
+- [#1253](https://github.com/aldifhr/fhra/pull/1253) — docs(shortcuts): list missing defaults and correct workspace tab combo
+- [#1254](https://github.com/aldifhr/fhra/pull/1254) — fix(web): show friendly labels for terminal and usage keybindings
+- [#1255](https://github.com/aldifhr/fhra/pull/1255) — Support chat drag-and-drop mentions and pane splits
+- [#1256](https://github.com/aldifhr/fhra/pull/1256) — Refresh Codex model discovery and preserve starred preset behavior
+- [#1257](https://github.com/aldifhr/fhra/pull/1257) — Enrich pull request controls with status actions
+- [#1258](https://github.com/aldifhr/fhra/pull/1258) — perf(web): eliminate stalled reveal frames and hidden presentation ticks
+- [#1259](https://github.com/aldifhr/fhra/pull/1259) — Add Codex and Claude project import flow
+- [#1260](https://github.com/aldifhr/fhra/pull/1260) — fix(claude): safely apply context budget changes and show runtime budget
+- [#1261](https://github.com/aldifhr/fhra/pull/1261) — Order activity by the latest human message
+- [#1262](https://github.com/aldifhr/fhra/pull/1262) — Show pull request links in chat hover cards
+- [#1263](https://github.com/aldifhr/fhra/pull/1263) — bench: cloud Electron energy proxy
+- [#1266](https://github.com/aldifhr/fhra/pull/1266) — fix: relocate imported projects without losing thread context
+- [#1270](https://github.com/aldifhr/fhra/pull/1270) — fix(process): guard invalid signals and captured process identities
+- [#1271](https://github.com/aldifhr/fhra/pull/1271) — Add Claude Artifacts support and project import onboarding
+- [#1273](https://github.com/aldifhr/fhra/pull/1273) — Render GitHub-style alerts in chat markdown
+- [#1274](https://github.com/aldifhr/fhra/pull/1274) — Fold the live tool run into one accordion line
+- [#1276](https://github.com/aldifhr/fhra/pull/1276) — feat: passively return delegated gateway task results
+- [#1285](https://github.com/aldifhr/fhra/pull/1285) — fix: allow cancelling blocking questions with choices
+- [#1286](https://github.com/aldifhr/fhra/pull/1286) — Improve computer typing and same-process window targeting
 
-[Complete commit comparison](https://github.com/Emanuele-web04/fhra/compare/v0.8.4...v0.9.0) includes direct pushes, follow-up repairs, native-driver iterations and test/documentation changes.
+[Complete commit comparison](https://github.com/aldifhr/fhra/compare/v0.8.4...v0.9.0) includes direct pushes, follow-up repairs, native-driver iterations and test/documentation changes.
 
 ## 0.8.4 - 2026-09-14
 
@@ -2241,142 +2241,142 @@ Audited all 450 commits in the complete `v0.8.4..f3cffcb66` ancestry, including 
 
 #### Workspace editing, diffs and documents
 
-- Edit workspace text files directly from Explorer and the full editor; edit the working side directly from supported Git diff views. The editors use the same Pierre/Shiki stack as Fhra's diff rendering, including app fonts, theme and syntax highlighting. Explorer uses a numbered plain-text fallback for larger files; the full file and diff editors continue to use Pierre. ([#561](https://github.com/Emanuele-web04/fhra/pull/561), [#1123](https://github.com/Emanuele-web04/fhra/pull/1123))
-- Undo, redo and undoable revert-all header controls, an immediate Save action and configurable Cmd/Ctrl+S binding. ([#561](https://github.com/Emanuele-web04/fhra/pull/561))
-- Shared file drafts and writer across Explorer, file editor and diff editor. Autosave follows a 400 ms typing pause; switching files/pages and sending prompts wait for pending writes. Successful edits refresh Unstaged changes without staging files. ([#1186](https://github.com/Emanuele-web04/fhra/pull/1186))
-- Conflict-aware saves preserve original encoding and line endings; failed/conflicting saves retain the draft, expose errors, stop automatic retries and offer explicit recovery. In-flight saves finish before leaving; new typing during a disk reload is protected. Reload/discard and explicit full-editor Overwrite are distinct recovery choices. ([#561](https://github.com/Emanuele-web04/fhra/pull/561), [#1186](https://github.com/Emanuele-web04/fhra/pull/1186))
-- Compare the working tree against another branch or commit, with compare scopes remembered per repository and correct branch merge-base or index comparison where appropriate. ([#561](https://github.com/Emanuele-web04/fhra/pull/561))
-- Click supported diff lines to view Git blame; new/untracked files and empty repositories receive uncommitted attribution. Deleted lines are attributed against the displayed base, including old rename paths. Blame is intentionally scoped away from staged/unstaged and turn diff line numbering. ([#561](https://github.com/Emanuele-web04/fhra/pull/561))
-- Navigate changed files with next/previous actions, scrollbar change markers and Alt+Up/Down shortcuts; file-tree and jump-menu selection follow the visible file as you scroll. ([#561](https://github.com/Emanuele-web04/fhra/pull/561))
-- Word-level highlighting within modified lines and change gutters in file previews. ([#561](https://github.com/Emanuele-web04/fhra/pull/561))
-- File and document preview panes can maximize across the chat area and restore their split layout; closing the last maximized pane returns to chat. ([#1023](https://github.com/Emanuele-web04/fhra/pull/1023))
-- Basic workspace Wiki links in Markdown: `[[notes/design]]`, `[[notes/design|Design notes]]`, and explicitly extended file links such as `[[guide.pdf]]`. Wiki paths start at the workspace root; normal Markdown links remain relative to their document. ([#1023](https://github.com/Emanuele-web04/fhra/pull/1023))
+- Edit workspace text files directly from Explorer and the full editor; edit the working side directly from supported Git diff views. The editors use the same Pierre/Shiki stack as Fhra's diff rendering, including app fonts, theme and syntax highlighting. Explorer uses a numbered plain-text fallback for larger files; the full file and diff editors continue to use Pierre. ([#561](https://github.com/aldifhr/fhra/pull/561), [#1123](https://github.com/aldifhr/fhra/pull/1123))
+- Undo, redo and undoable revert-all header controls, an immediate Save action and configurable Cmd/Ctrl+S binding. ([#561](https://github.com/aldifhr/fhra/pull/561))
+- Shared file drafts and writer across Explorer, file editor and diff editor. Autosave follows a 400 ms typing pause; switching files/pages and sending prompts wait for pending writes. Successful edits refresh Unstaged changes without staging files. ([#1186](https://github.com/aldifhr/fhra/pull/1186))
+- Conflict-aware saves preserve original encoding and line endings; failed/conflicting saves retain the draft, expose errors, stop automatic retries and offer explicit recovery. In-flight saves finish before leaving; new typing during a disk reload is protected. Reload/discard and explicit full-editor Overwrite are distinct recovery choices. ([#561](https://github.com/aldifhr/fhra/pull/561), [#1186](https://github.com/aldifhr/fhra/pull/1186))
+- Compare the working tree against another branch or commit, with compare scopes remembered per repository and correct branch merge-base or index comparison where appropriate. ([#561](https://github.com/aldifhr/fhra/pull/561))
+- Click supported diff lines to view Git blame; new/untracked files and empty repositories receive uncommitted attribution. Deleted lines are attributed against the displayed base, including old rename paths. Blame is intentionally scoped away from staged/unstaged and turn diff line numbering. ([#561](https://github.com/aldifhr/fhra/pull/561))
+- Navigate changed files with next/previous actions, scrollbar change markers and Alt+Up/Down shortcuts; file-tree and jump-menu selection follow the visible file as you scroll. ([#561](https://github.com/aldifhr/fhra/pull/561))
+- Word-level highlighting within modified lines and change gutters in file previews. ([#561](https://github.com/aldifhr/fhra/pull/561))
+- File and document preview panes can maximize across the chat area and restore their split layout; closing the last maximized pane returns to chat. ([#1023](https://github.com/aldifhr/fhra/pull/1023))
+- Basic workspace Wiki links in Markdown: `[[notes/design]]`, `[[notes/design|Design notes]]`, and explicitly extended file links such as `[[guide.pdf]]`. Wiki paths start at the workspace root; normal Markdown links remain relative to their document. ([#1023](https://github.com/aldifhr/fhra/pull/1023))
 
 #### Browser sessions and application capture
 
-- Replace the former desktop browser automation implementation with BetterWright; agents retain navigation, snapshots, screenshots, scripting and related browser actions through Fhra's browser tools. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114))
-- Import existing site login cookies into the current embedded browser site and restore eligible imported sessions across restarts using protected local storage. Current-site import is scoped to the visible destination and guarded against navigation during the operation. All sites in this profile is also available with an explicit consent checkbox. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114))
-- Browser cookies and sign-ins are shared across tasks. Saved Logins interface with save/update prompts, optional autosaving of accepted logins, account list, deletion, lock/unlock and password reveal protected by a master password. Agent access is optional account metadata discovery only. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114))
-- Popups open as tabs inside Fhra, supporting in-app sign-in flows without losing the browser context. Popup navigation and downloads retain their existing guards. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114))
-- Floating browser previews expand into the interactive browser panel. Collapsed previews are deliberately noninteractive; automation still operates against its own target and hidden browser execution remains responsive. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114))
-- Refreshed Safari import setup with app icon, Finder flow and macOS Full Disk Access explanation, preserving previous onboarding choices and providing a way to reopen setup. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114), commit 3b16d6d00)
-- AppSnap window picker: attach a chosen open application window, with app icons/titles, capture readiness, bounded retries and target validation. ([#1141](https://github.com/Emanuele-web04/fhra/pull/1141))
-- Composer + menu can capture the frontmost application document window in one click; a trailing arrow/ArrowRight opens the full window list. It prefers a titled document over an untitled auxiliary window from the same app. ([#1177](https://github.com/Emanuele-web04/fhra/pull/1177))
+- Replace the former desktop browser automation implementation with BetterWright; agents retain navigation, snapshots, screenshots, scripting and related browser actions through Fhra's browser tools. ([#1114](https://github.com/aldifhr/fhra/pull/1114))
+- Import existing site login cookies into the current embedded browser site and restore eligible imported sessions across restarts using protected local storage. Current-site import is scoped to the visible destination and guarded against navigation during the operation. All sites in this profile is also available with an explicit consent checkbox. ([#1114](https://github.com/aldifhr/fhra/pull/1114))
+- Browser cookies and sign-ins are shared across tasks. Saved Logins interface with save/update prompts, optional autosaving of accepted logins, account list, deletion, lock/unlock and password reveal protected by a master password. Agent access is optional account metadata discovery only. ([#1114](https://github.com/aldifhr/fhra/pull/1114))
+- Popups open as tabs inside Fhra, supporting in-app sign-in flows without losing the browser context. Popup navigation and downloads retain their existing guards. ([#1114](https://github.com/aldifhr/fhra/pull/1114))
+- Floating browser previews expand into the interactive browser panel. Collapsed previews are deliberately noninteractive; automation still operates against its own target and hidden browser execution remains responsive. ([#1114](https://github.com/aldifhr/fhra/pull/1114))
+- Refreshed Safari import setup with app icon, Finder flow and macOS Full Disk Access explanation, preserving previous onboarding choices and providing a way to reopen setup. ([#1114](https://github.com/aldifhr/fhra/pull/1114), commit 3b16d6d00)
+- AppSnap window picker: attach a chosen open application window, with app icons/titles, capture readiness, bounded retries and target validation. ([#1141](https://github.com/aldifhr/fhra/pull/1141))
+- Composer + menu can capture the frontmost application document window in one click; a trailing arrow/ArrowRight opens the full window list. It prefers a titled document over an untitled auxiliary window from the same app. ([#1177](https://github.com/aldifhr/fhra/pull/1177))
 
 #### Onboarding, composer and selected context
 
-- Interactive first-run setup covering provider discovery/enablement and sign-in terminal, appearance/theme selection, feature tour and project creation. Project setup accepts dropped folders. ([#1031](https://github.com/Emanuele-web04/fhra/pull/1031))
-- Replay setup from Settings; completion is installation-specific, persisted locally first and reconciled to the server. Existing installs do not unexpectedly reopen onboarding after removing their final project or restoring defaults. ([#1031](https://github.com/Emanuele-web04/fhra/pull/1031))
-- Assistant selection toolbar provides Add to Chat, Add to Side and Add to new Chat. A shared mini composer creates a new task with selected context, with queued-send failures retained for recovery and retry bounds. ([#1130](https://github.com/Emanuele-web04/fhra/pull/1130))
-- Side chats can select provider/model before their first real turn even when they contain imported fork history; `/side <provider>` works with the provider argument still present in the composer. ([#1055](https://github.com/Emanuele-web04/fhra/pull/1055))
-- Model effort uses a stepped slider by default, with supported effort levels, Fast toggle and reset. A composer setting controls the new layout. Magnetic snapping, drag cursor feedback, corrected minimum fill and a flush thumb make the interaction clearer. ([#1120](https://github.com/Emanuele-web04/fhra/pull/1120), 3b16d6d00, abb797240, a311a844a)
+- Interactive first-run setup covering provider discovery/enablement and sign-in terminal, appearance/theme selection, feature tour and project creation. Project setup accepts dropped folders. ([#1031](https://github.com/aldifhr/fhra/pull/1031))
+- Replay setup from Settings; completion is installation-specific, persisted locally first and reconciled to the server. Existing installs do not unexpectedly reopen onboarding after removing their final project or restoring defaults. ([#1031](https://github.com/aldifhr/fhra/pull/1031))
+- Assistant selection toolbar provides Add to Chat, Add to Side and Add to new Chat. A shared mini composer creates a new task with selected context, with queued-send failures retained for recovery and retry bounds. ([#1130](https://github.com/aldifhr/fhra/pull/1130))
+- Side chats can select provider/model before their first real turn even when they contain imported fork history; `/side <provider>` works with the provider argument still present in the composer. ([#1055](https://github.com/aldifhr/fhra/pull/1055))
+- Model effort uses a stepped slider by default, with supported effort levels, Fast toggle and reset. A composer setting controls the new layout. Magnetic snapping, drag cursor feedback, corrected minimum fill and a flush thumb make the interaction clearer. ([#1120](https://github.com/aldifhr/fhra/pull/1120), 3b16d6d00, abb797240, a311a844a)
 - Model selection closes the nested model menu but leaves the effort slider open for the next adjustment. (31ed6b9ae)
-- Composer + menu becomes a shared flat command panel above the composer, with file attachments, AppSnap, Goal insertion and toggleable Plan, Debug and supported Fast modes. Literal goal text is preserved. ([#1146](https://github.com/Emanuele-web04/fhra/pull/1146), [#1177](https://github.com/Emanuele-web04/fhra/pull/1177))
-- Agent-authored standalone and dedicated automations can specify exact provider/model/options, validated against executable provider availability and the target workspace. They may be created disabled for staged review. Lists and create responses expose the chosen model; updates preserve omitted selections. ([#1167](https://github.com/Emanuele-web04/fhra/pull/1167))
+- Composer + menu becomes a shared flat command panel above the composer, with file attachments, AppSnap, Goal insertion and toggleable Plan, Debug and supported Fast modes. Literal goal text is preserved. ([#1146](https://github.com/aldifhr/fhra/pull/1146), [#1177](https://github.com/aldifhr/fhra/pull/1177))
+- Agent-authored standalone and dedicated automations can specify exact provider/model/options, validated against executable provider availability and the target workspace. They may be created disabled for staged review. Lists and create responses expose the chosen model; updates preserve omitted selections. ([#1167](https://github.com/aldifhr/fhra/pull/1167))
 
 ### Changed
 
 #### Pull requests and project organization
 
-- Pull request context cards can be added to a draft from PR Repair/Add to Chat actions and expanded in sent user messages. Context survives drafts, queues, sends and retries. ([#1071](https://github.com/Emanuele-web04/fhra/pull/1071))
+- Pull request context cards can be added to a draft from PR Repair/Add to Chat actions and expanded in sent user messages. Context survives drafts, queues, sends and retries. ([#1071](https://github.com/aldifhr/fhra/pull/1071))
 - Thread pull request chips open the right-hand dock; modifier-click retains navigation to GitHub. (2e98e50b5)
-- Merge actions remain disabled until capabilities/details load and are rechecked at confirmation. PR popup submenu placement and trailing-value alignment are corrected. ([#1071](https://github.com/Emanuele-web04/fhra/pull/1071))
-- Environment PR status updates immediately after a successful action; late/in-flight fetches cannot roll back the confirmed result. ([#1126](https://github.com/Emanuele-web04/fhra/pull/1126))
-- Merged and closed PR status remains visible for the branch in Environment. ([#1103](https://github.com/Emanuele-web04/fhra/pull/1103))
-- Each project remembers its Local or Worktree choice for subsequent new chats. ([#1105](https://github.com/Emanuele-web04/fhra/pull/1105))
-- Configured project display names remain visible in narrow sidebar rows; the redundant muted folder suffix was removed. ([#1086](https://github.com/Emanuele-web04/fhra/pull/1086), fixes [#1000](https://github.com/Emanuele-web04/fhra/issues/1000))
-- Project/environment/branch pickers share compact menu styling, width behavior and typography. Environment menu is labeled Work in; landing composer tray spans the composer without background tint. ([#1108](https://github.com/Emanuele-web04/fhra/pull/1108) plus 03368a072, 7aa0ecb1a)
+- Merge actions remain disabled until capabilities/details load and are rechecked at confirmation. PR popup submenu placement and trailing-value alignment are corrected. ([#1071](https://github.com/aldifhr/fhra/pull/1071))
+- Environment PR status updates immediately after a successful action; late/in-flight fetches cannot roll back the confirmed result. ([#1126](https://github.com/aldifhr/fhra/pull/1126))
+- Merged and closed PR status remains visible for the branch in Environment. ([#1103](https://github.com/aldifhr/fhra/pull/1103))
+- Each project remembers its Local or Worktree choice for subsequent new chats. ([#1105](https://github.com/aldifhr/fhra/pull/1105))
+- Configured project display names remain visible in narrow sidebar rows; the redundant muted folder suffix was removed. ([#1086](https://github.com/aldifhr/fhra/pull/1086), fixes [#1000](https://github.com/aldifhr/fhra/issues/1000))
+- Project/environment/branch pickers share compact menu styling, width behavior and typography. Environment menu is labeled Work in; landing composer tray spans the composer without background tint. ([#1108](https://github.com/aldifhr/fhra/pull/1108) plus 03368a072, 7aa0ecb1a)
 - Sidebar PR badges become consistent square icon controls, retaining PR numbers in accessible labels. (348a1dfb9)
 
 #### Visual polish
 
-- Refined sidebar glass/translucency, background blur, selected-row colors and neutral surface washes in light and dark themes. Final selected rows reuse the secondary/user-message surface. ([#1089](https://github.com/Emanuele-web04/fhra/pull/1089) plus 690a9ac4e, a08a0c854, d8bbe9086, 77a09d6f7, c6328f62f, f4d1ee81f, 4a62652ee, 71862f9b2)
+- Refined sidebar glass/translucency, background blur, selected-row colors and neutral surface washes in light and dark themes. Final selected rows reuse the secondary/user-message surface. ([#1089](https://github.com/aldifhr/fhra/pull/1089) plus 690a9ac4e, a08a0c854, d8bbe9086, 77a09d6f7, c6328f62f, f4d1ee81f, 4a62652ee, 71862f9b2)
 - Refined user message bubble corner smoothing, seam contrast, compact final spacing and notification surfaces. (4362f6ea4, 49d24f4c0, 3b18b8fa3, e307d251d, b335765c4)
 - Raised-surface borders are softer. (79bd48963)
 - Picker controls, autocomplete labels and branch-create actions follow configured UI font size/family. (cfa32ece5)
-- Toast actions use consistent font-matched ghost buttons. ([#1176](https://github.com/Emanuele-web04/fhra/pull/1176))
-- Native context menus render properly sized rasterized icons on macOS; icon metadata survives IPC and web fallback rendering. ([#1183](https://github.com/Emanuele-web04/fhra/pull/1183))
+- Toast actions use consistent font-matched ghost buttons. ([#1176](https://github.com/aldifhr/fhra/pull/1176))
+- Native context menus render properly sized rasterized icons on macOS; icon metadata survives IPC and web fallback rendering. ([#1183](https://github.com/aldifhr/fhra/pull/1183))
 - Compact text-selection controls and mini composer, with action labels no longer clipped at supported font sizes. (abb797240, ac68cd0f5)
 - Shared PanelLeft sidebar trigger icon. (6ae3a6937)
 
 #### Providers, accounting and process lifetime
 
 - GPT-6 Astra is added and becomes the default Codex model, with Low, Medium(default), High, Extra High, Max and Ultra effort options; `astra`, `6`, `gpt-6` aliases resolve to it. (5a25d5c81)
-- Model display names normalize consistently across providers without changing executable model IDs: canonical brand casing/version punctuation and provider-discovered labels are retained. Devin alias discovery keeps SWE-1.6 Fast distinct. ([#1016](https://github.com/Emanuele-web04/fhra/pull/1016), [#1139](https://github.com/Emanuele-web04/fhra/pull/1139))
-- Codex Fast mode can be reset correctly and selected skill input is no longer duplicated. ([#1125](https://github.com/Emanuele-web04/fhra/pull/1125))
-- Codex startup can be retried after a confirmed failed process teardown; uncertain native liveness is not falsely certified as clean. ([#1074](https://github.com/Emanuele-web04/fhra/pull/1074))
-- Codex uses a single actual SQLite home rather than symlinking databases/WAL sidecars through the overlay, preventing divergent WAL paths and resume database corruption, particularly on Windows. Old overlay symlinks are cleaned while regular files and explicit CODEX_SQLITE_HOME overrides are preserved. ([#1062](https://github.com/Emanuele-web04/fhra/pull/1062))
-- Claude pending questions recover after server restarts and expired sessions, including duplicate submission handling. ([#1113](https://github.com/Emanuele-web04/fhra/pull/1113))
-- Claude request tokens count once per response rather than once per repeated SDK content block; per-result model totals distinguish cumulative usage, caches and subagents. Context usage, processed totals and Profile Stats have distinct, corrected scopes. ([#1127](https://github.com/Emanuele-web04/fhra/pull/1127))
-- Verified Claude usage is versioned; Profile Stats excludes unverifiable historical totals and explains that old history can be incomplete. Retained legacy main-loop evidence is preserved by migration, but purged totals are not invented or retroactively halved. ([#1127](https://github.com/Emanuele-web04/fhra/pull/1127))
-- Claude overage telemetry is mapped to the Fable weekly sublimit. ([#1104](https://github.com/Emanuele-web04/fhra/pull/1104))
-- Per-turn provider usage/cache baselines survive session changes correctly; successful native fork resumes avoid redundantly prepending transcript recaps. Antigravity usage projection remains deferred where unverifiable. ([#1024](https://github.com/Emanuele-web04/fhra/pull/1024))
-- Cursor ACP Task calls appear as active subagent work with description/prompt, and quiet subagents remain Working rather than falsely Idle. ([#1119](https://github.com/Emanuele-web04/fhra/pull/1119))
-- Pi mid-turn sends queue as follow-ups instead of raw Agent is already processing errors. Dispatch is serialized per task; cancellation during prompt preflight is retained and dispatched/stopping/aborted races settle correctly. ([#1135](https://github.com/Emanuele-web04/fhra/pull/1135))
-- Pi transient auto-retry errors display inline warnings, retaining the active turn and autonomous goal; End task cancels retry backoff instead of freezing. ([#1061](https://github.com/Emanuele-web04/fhra/pull/1061))
-- Pi extension terminal status is excluded from the tool timeline while meaningful notifications and plain text remain. ([#1093](https://github.com/Emanuele-web04/fhra/pull/1093))
-- Antigravity final print output/completion and terminal outcomes are preserved and duplicate tool events reconciled, including recovered first turns. ([#1021](https://github.com/Emanuele-web04/fhra/pull/1021))
-- Antigravity transcript-discovered background commands stay alive after the model's Stop hook; completion/kill, delayed hooks, anonymous and qualified IDs, concurrent commands and turn changes are reconciled without resurrecting settled work. ([#1170](https://github.com/Emanuele-web04/fhra/pull/1170))
-- OpenCode pools normalize executable/workspace identity without destroying parent-directory traversal semantics. ([#1169](https://github.com/Emanuele-web04/fhra/pull/1169))
-- Desktop backend lifetime follows the owning Electron parent through stdin EOF, invokes normal cleanup on parent loss and terminates only the backend if cleanup hangs; CLI stdin behavior is preserved. ([#1154](https://github.com/Emanuele-web04/fhra/pull/1154))
-- Provider teardown and callback ownership are tightened: failed idle teardown can retry; Claude keeps ownership during failed installation; ACP callback buffers are bounded; copied snapshots avoid mutation leaks; OpenCode/Pi drop redundant retained state; dock/terminal runtimes dispose with their hosts. ([#1097](https://github.com/Emanuele-web04/fhra/pull/1097))
-- Orchestration command dispatch stays responsive when subscribers are slow. ([#1115](https://github.com/Emanuele-web04/fhra/pull/1115))
+- Model display names normalize consistently across providers without changing executable model IDs: canonical brand casing/version punctuation and provider-discovered labels are retained. Devin alias discovery keeps SWE-1.6 Fast distinct. ([#1016](https://github.com/aldifhr/fhra/pull/1016), [#1139](https://github.com/aldifhr/fhra/pull/1139))
+- Codex Fast mode can be reset correctly and selected skill input is no longer duplicated. ([#1125](https://github.com/aldifhr/fhra/pull/1125))
+- Codex startup can be retried after a confirmed failed process teardown; uncertain native liveness is not falsely certified as clean. ([#1074](https://github.com/aldifhr/fhra/pull/1074))
+- Codex uses a single actual SQLite home rather than symlinking databases/WAL sidecars through the overlay, preventing divergent WAL paths and resume database corruption, particularly on Windows. Old overlay symlinks are cleaned while regular files and explicit CODEX_SQLITE_HOME overrides are preserved. ([#1062](https://github.com/aldifhr/fhra/pull/1062))
+- Claude pending questions recover after server restarts and expired sessions, including duplicate submission handling. ([#1113](https://github.com/aldifhr/fhra/pull/1113))
+- Claude request tokens count once per response rather than once per repeated SDK content block; per-result model totals distinguish cumulative usage, caches and subagents. Context usage, processed totals and Profile Stats have distinct, corrected scopes. ([#1127](https://github.com/aldifhr/fhra/pull/1127))
+- Verified Claude usage is versioned; Profile Stats excludes unverifiable historical totals and explains that old history can be incomplete. Retained legacy main-loop evidence is preserved by migration, but purged totals are not invented or retroactively halved. ([#1127](https://github.com/aldifhr/fhra/pull/1127))
+- Claude overage telemetry is mapped to the Fable weekly sublimit. ([#1104](https://github.com/aldifhr/fhra/pull/1104))
+- Per-turn provider usage/cache baselines survive session changes correctly; successful native fork resumes avoid redundantly prepending transcript recaps. Antigravity usage projection remains deferred where unverifiable. ([#1024](https://github.com/aldifhr/fhra/pull/1024))
+- Cursor ACP Task calls appear as active subagent work with description/prompt, and quiet subagents remain Working rather than falsely Idle. ([#1119](https://github.com/aldifhr/fhra/pull/1119))
+- Pi mid-turn sends queue as follow-ups instead of raw Agent is already processing errors. Dispatch is serialized per task; cancellation during prompt preflight is retained and dispatched/stopping/aborted races settle correctly. ([#1135](https://github.com/aldifhr/fhra/pull/1135))
+- Pi transient auto-retry errors display inline warnings, retaining the active turn and autonomous goal; End task cancels retry backoff instead of freezing. ([#1061](https://github.com/aldifhr/fhra/pull/1061))
+- Pi extension terminal status is excluded from the tool timeline while meaningful notifications and plain text remain. ([#1093](https://github.com/aldifhr/fhra/pull/1093))
+- Antigravity final print output/completion and terminal outcomes are preserved and duplicate tool events reconciled, including recovered first turns. ([#1021](https://github.com/aldifhr/fhra/pull/1021))
+- Antigravity transcript-discovered background commands stay alive after the model's Stop hook; completion/kill, delayed hooks, anonymous and qualified IDs, concurrent commands and turn changes are reconciled without resurrecting settled work. ([#1170](https://github.com/aldifhr/fhra/pull/1170))
+- OpenCode pools normalize executable/workspace identity without destroying parent-directory traversal semantics. ([#1169](https://github.com/aldifhr/fhra/pull/1169))
+- Desktop backend lifetime follows the owning Electron parent through stdin EOF, invokes normal cleanup on parent loss and terminates only the backend if cleanup hangs; CLI stdin behavior is preserved. ([#1154](https://github.com/aldifhr/fhra/pull/1154))
+- Provider teardown and callback ownership are tightened: failed idle teardown can retry; Claude keeps ownership during failed installation; ACP callback buffers are bounded; copied snapshots avoid mutation leaks; OpenCode/Pi drop redundant retained state; dock/terminal runtimes dispose with their hosts. ([#1097](https://github.com/aldifhr/fhra/pull/1097))
+- Orchestration command dispatch stays responsive when subscribers are slow. ([#1115](https://github.com/aldifhr/fhra/pull/1115))
 
 ### Fixed
 
 #### Transcript, turn ordering and recovery
 
 - Preserve embedded NUL characters and the following Unicode text through completion, segments, restart and resume on Node 24 SQLite. The full release suite exposed this truncation; the existing JSON fallback now covers NULs as well as unmatched surrogate code units.
-- Invisible Codex provider events no longer split adjacent Markdown text into broken chunks; saved adjacent segments coalesce while real work/turn boundaries remain intact. ([#1155](https://github.com/Emanuele-web04/fhra/pull/1155))
-- Tool calls remain visible and correctly attached after steering. Effective native versus emulated-steer boundaries persist across reloads; providers without native steering create their separate queued turn correctly. ([#1124](https://github.com/Emanuele-web04/fhra/pull/1124))
-- Tool/work activity ordering remains stable between live events and snapshots, including late background updates retaining their original chronological position instead of moving underneath later user prompts. ([#1019](https://github.com/Emanuele-web04/fhra/pull/1019) and [#1114](https://github.com/Emanuele-web04/fhra/pull/1114))
-- Real message changes and geometry changes are separated in tail anchoring so tool-only work does not prolong live-output follow/quiet holds. Streaming preserves partially visible rows and deferred layout settles correctly. ([#1077](https://github.com/Emanuele-web04/fhra/pull/1077), [#1064](https://github.com/Emanuele-web04/fhra/pull/1064), [#1155](https://github.com/Emanuele-web04/fhra/pull/1155))
-- Context compaction appears as a transcript progress row with an icon. ([#1129](https://github.com/Emanuele-web04/fhra/pull/1129))
-- Session restart/context-loss rail markers use plain language and explain when interruption escalation caused a restart; recovery acceptance preserves the relevant cause until the provider accepts it. ([#1058](https://github.com/Emanuele-web04/fhra/pull/1058))
-- First task startup no longer flickers while the initial turn/session is being established. ([#1084](https://github.com/Emanuele-web04/fhra/pull/1084))
-- Bracketed display math, numeric inline formulas and literal dollar signs before Markdown links render correctly. ([#1020](https://github.com/Emanuele-web04/fhra/pull/1020))
-- Inspected input images are no longer mislabeled as newly generated outputs. ([#1100](https://github.com/Emanuele-web04/fhra/pull/1100))
-- Existing simulator screenshot previews outside standard allowed roots can recover via authenticated per-file grants; expansion/download renews grants and transient transports can retry without background polling. ([#1153](https://github.com/Emanuele-web04/fhra/pull/1153))
-- Simulator attachment keeps the canvas mounted for the first frame, preventing an idle screen from leaving the pane stuck Connecting; UDID device identity and decoder error reporting are preserved. ([#1164](https://github.com/Emanuele-web04/fhra/pull/1164))
-- Windows directory links, including workspace paths in Markdown, navigate through Explorer correctly. ([#1085](https://github.com/Emanuele-web04/fhra/pull/1085))
-- Malformed percent encoding in pasted theme share strings reports the normal readable validation error instead of a raw URIError. ([#1168](https://github.com/Emanuele-web04/fhra/pull/1168))
-- Duplicate/racing approval responses reconcile without stale undo callbacks or orphaned interaction handlers. ([#1102](https://github.com/Emanuele-web04/fhra/pull/1102))
-- Runtime journal acknowledgement retries do not duplicate buffered assistant output; cached completion text survives missing projected detail. ([#1097](https://github.com/Emanuele-web04/fhra/pull/1097)/[#1098](https://github.com/Emanuele-web04/fhra/pull/1098) and 95b3101c2, 12706a9aa)
+- Invisible Codex provider events no longer split adjacent Markdown text into broken chunks; saved adjacent segments coalesce while real work/turn boundaries remain intact. ([#1155](https://github.com/aldifhr/fhra/pull/1155))
+- Tool calls remain visible and correctly attached after steering. Effective native versus emulated-steer boundaries persist across reloads; providers without native steering create their separate queued turn correctly. ([#1124](https://github.com/aldifhr/fhra/pull/1124))
+- Tool/work activity ordering remains stable between live events and snapshots, including late background updates retaining their original chronological position instead of moving underneath later user prompts. ([#1019](https://github.com/aldifhr/fhra/pull/1019) and [#1114](https://github.com/aldifhr/fhra/pull/1114))
+- Real message changes and geometry changes are separated in tail anchoring so tool-only work does not prolong live-output follow/quiet holds. Streaming preserves partially visible rows and deferred layout settles correctly. ([#1077](https://github.com/aldifhr/fhra/pull/1077), [#1064](https://github.com/aldifhr/fhra/pull/1064), [#1155](https://github.com/aldifhr/fhra/pull/1155))
+- Context compaction appears as a transcript progress row with an icon. ([#1129](https://github.com/aldifhr/fhra/pull/1129))
+- Session restart/context-loss rail markers use plain language and explain when interruption escalation caused a restart; recovery acceptance preserves the relevant cause until the provider accepts it. ([#1058](https://github.com/aldifhr/fhra/pull/1058))
+- First task startup no longer flickers while the initial turn/session is being established. ([#1084](https://github.com/aldifhr/fhra/pull/1084))
+- Bracketed display math, numeric inline formulas and literal dollar signs before Markdown links render correctly. ([#1020](https://github.com/aldifhr/fhra/pull/1020))
+- Inspected input images are no longer mislabeled as newly generated outputs. ([#1100](https://github.com/aldifhr/fhra/pull/1100))
+- Existing simulator screenshot previews outside standard allowed roots can recover via authenticated per-file grants; expansion/download renews grants and transient transports can retry without background polling. ([#1153](https://github.com/aldifhr/fhra/pull/1153))
+- Simulator attachment keeps the canvas mounted for the first frame, preventing an idle screen from leaving the pane stuck Connecting; UDID device identity and decoder error reporting are preserved. ([#1164](https://github.com/aldifhr/fhra/pull/1164))
+- Windows directory links, including workspace paths in Markdown, navigate through Explorer correctly. ([#1085](https://github.com/aldifhr/fhra/pull/1085))
+- Malformed percent encoding in pasted theme share strings reports the normal readable validation error instead of a raw URIError. ([#1168](https://github.com/aldifhr/fhra/pull/1168))
+- Duplicate/racing approval responses reconcile without stale undo callbacks or orphaned interaction handlers. ([#1102](https://github.com/aldifhr/fhra/pull/1102))
+- Runtime journal acknowledgement retries do not duplicate buffered assistant output; cached completion text survives missing projected detail. ([#1097](https://github.com/aldifhr/fhra/pull/1097)/[#1098](https://github.com/aldifhr/fhra/pull/1098) and 95b3101c2, 12706a9aa)
 
 #### Browser automation integration
 
 - Empty browser vaults and session stores defer OS key creation until first use, avoiding unnecessary Keychain access during first launch. Existing encrypted data keeps its established decryption path; password-save consent and encryption remain required.
-- Browser target input stays out of the chat composer, restoring prior focus without overriding subsequent human focus changes; concurrent targets and cancellation are isolated. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114))
-- Hidden browser captures and Retina/zoom screenshot dimensions/input are corrected. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114))
-- Clipboard copy preserves user operations, native keyboard safety policies cover additional aliases/accelerators, and workspace upload staging cleans up failed uploads. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114))
-- Navigation waits follow client redirects; empty results and sign-in failures produce clearer feedback. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114))
-- Browser runtimes survive panel mounting, recover stale CDP sessions only after confirmed teardown, and release canceled/failed target setup. Webview remount crashes and ASAR executable-resolution races are fixed. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114))
-- Agents receive screenshot-proof and on-demand browser E2E review guidance. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114))
+- Browser target input stays out of the chat composer, restoring prior focus without overriding subsequent human focus changes; concurrent targets and cancellation are isolated. ([#1114](https://github.com/aldifhr/fhra/pull/1114))
+- Hidden browser captures and Retina/zoom screenshot dimensions/input are corrected. ([#1114](https://github.com/aldifhr/fhra/pull/1114))
+- Clipboard copy preserves user operations, native keyboard safety policies cover additional aliases/accelerators, and workspace upload staging cleans up failed uploads. ([#1114](https://github.com/aldifhr/fhra/pull/1114))
+- Navigation waits follow client redirects; empty results and sign-in failures produce clearer feedback. ([#1114](https://github.com/aldifhr/fhra/pull/1114))
+- Browser runtimes survive panel mounting, recover stale CDP sessions only after confirmed teardown, and release canceled/failed target setup. Webview remount crashes and ASAR executable-resolution races are fixed. ([#1114](https://github.com/aldifhr/fhra/pull/1114))
+- Agents receive screenshot-proof and on-demand browser E2E review guidance. ([#1114](https://github.com/aldifhr/fhra/pull/1114))
 
 #### Live diffs and large repositories
 
-- Mounted Git views and blame/gutters refresh after editor saves, external watched file changes, Git operations and branch movement. ([#561](https://github.com/Emanuele-web04/fhra/pull/561), [#1175](https://github.com/Emanuele-web04/fhra/pull/1175))
-- Oversized aggregate/untracked Git patches return bounded partial output and explicit truncation metadata rather than failing the entire Review panel at the size cap; partial-patch consumers handle incomplete content safely. ([#1138](https://github.com/Emanuele-web04/fhra/pull/1138))
-- Rename, binary, symlink, submodule, SHA-256 repository, empty repository and compare-ref added/untracked edge cases are corrected. Unsafe editor actions are hidden and unsupported file formats remain read-only. ([#561](https://github.com/Emanuele-web04/fhra/pull/561))
-- Compare refs use a temporary index to correctly represent recreated files and force-added ignored files against the chosen reference; unresolved revisions fail visibly rather than opening a false empty base. ([#561](https://github.com/Emanuele-web04/fhra/pull/561))
+- Mounted Git views and blame/gutters refresh after editor saves, external watched file changes, Git operations and branch movement. ([#561](https://github.com/aldifhr/fhra/pull/561), [#1175](https://github.com/aldifhr/fhra/pull/1175))
+- Oversized aggregate/untracked Git patches return bounded partial output and explicit truncation metadata rather than failing the entire Review panel at the size cap; partial-patch consumers handle incomplete content safely. ([#1138](https://github.com/aldifhr/fhra/pull/1138))
+- Rename, binary, symlink, submodule, SHA-256 repository, empty repository and compare-ref added/untracked edge cases are corrected. Unsafe editor actions are hidden and unsupported file formats remain read-only. ([#561](https://github.com/aldifhr/fhra/pull/561))
+- Compare refs use a temporary index to correctly represent recreated files and force-added ignored files against the chosen reference; unresolved revisions fail visibly rather than opening a false empty base. ([#561](https://github.com/aldifhr/fhra/pull/561))
 
 ### Removed and data migrations
 
-- Saved transcript highlights and underlines are removed, including marker UI and obsolete docs. Migration 101 removes stored marker payloads and the projection marker column while preserving event IDs, sequence/replay continuity and timestamps. Stored highlight and underline data is deleted; message history, pins and notes remain. ([#1131](https://github.com/Emanuele-web04/fhra/pull/1131))
-- Migration 100 adds append-only streamed-text chunks while preserving existing history/cursors, without a completed-history backfill. ([#1097](https://github.com/Emanuele-web04/fhra/pull/1097))
-- Migration 102 stores effective user-message turn boundaries for stable steering replay. ([#1124](https://github.com/Emanuele-web04/fhra/pull/1124))
-- Migration 103 adds versioned Claude deleted-token snapshots and retained legacy main-loop evidence, leaving immutable history unchanged and acknowledging unrecoverable gaps. ([#1127](https://github.com/Emanuele-web04/fhra/pull/1127))
-- The old browser-automation implementation is replaced by BetterWright; the final workspace editor uses Pierre and the Explorer plain-text fallback. ([#1114](https://github.com/Emanuele-web04/fhra/pull/1114), [#561](https://github.com/Emanuele-web04/fhra/pull/561))
+- Saved transcript highlights and underlines are removed, including marker UI and obsolete docs. Migration 101 removes stored marker payloads and the projection marker column while preserving event IDs, sequence/replay continuity and timestamps. Stored highlight and underline data is deleted; message history, pins and notes remain. ([#1131](https://github.com/aldifhr/fhra/pull/1131))
+- Migration 100 adds append-only streamed-text chunks while preserving existing history/cursors, without a completed-history backfill. ([#1097](https://github.com/aldifhr/fhra/pull/1097))
+- Migration 102 stores effective user-message turn boundaries for stable steering replay. ([#1124](https://github.com/aldifhr/fhra/pull/1124))
+- Migration 103 adds versioned Claude deleted-token snapshots and retained legacy main-loop evidence, leaving immutable history unchanged and acknowledging unrecoverable gaps. ([#1127](https://github.com/aldifhr/fhra/pull/1127))
+- The old browser-automation implementation is replaced by BetterWright; the final workspace editor uses Pierre and the Explorer plain-text fallback. ([#1114](https://github.com/aldifhr/fhra/pull/1114), [#561](https://github.com/aldifhr/fhra/pull/561))
 
 ### Development and verification infrastructure
 
-- CI test parallelism/partitioning, browser hydration pre-transform and Windows dependency restoration improve reliability/critical path. ([#1140](https://github.com/Emanuele-web04/fhra/pull/1140))
-- React ChatView structure and storage schema machinery are consolidated; structural refactoring is a maintainability improvement. ([#1144](https://github.com/Emanuele-web04/fhra/pull/1144))
-- Performance runner closes Electron when firstWindow fails. ([#1078](https://github.com/Emanuele-web04/fhra/pull/1078))
-- Typecheck benchmark docs now qualify contracts/shared full-check methodology. ([#1008](https://github.com/Emanuele-web04/fhra/pull/1008))
-- Docs-only CI classification excludes all .github images. ([#1014](https://github.com/Emanuele-web04/fhra/pull/1014))
-- Shared AGENTS/CLAUDE instructions refreshed; real-provider E2E guidance, isolated port/auth preflight clarified. ([#1171](https://github.com/Emanuele-web04/fhra/pull/1171), f668f5be2)
-- Stray Devin wedge investigation report removed; personal asset context document added. These are repository maintenance changes. ([#1149](https://github.com/Emanuele-web04/fhra/pull/1149), 5e65a8871)
+- CI test parallelism/partitioning, browser hydration pre-transform and Windows dependency restoration improve reliability/critical path. ([#1140](https://github.com/aldifhr/fhra/pull/1140))
+- React ChatView structure and storage schema machinery are consolidated; structural refactoring is a maintainability improvement. ([#1144](https://github.com/aldifhr/fhra/pull/1144))
+- Performance runner closes Electron when firstWindow fails. ([#1078](https://github.com/aldifhr/fhra/pull/1078))
+- Typecheck benchmark docs now qualify contracts/shared full-check methodology. ([#1008](https://github.com/aldifhr/fhra/pull/1008))
+- Docs-only CI classification excludes all .github images. ([#1014](https://github.com/aldifhr/fhra/pull/1014))
+- Shared AGENTS/CLAUDE instructions refreshed; real-provider E2E guidance, isolated port/auth preflight clarified. ([#1171](https://github.com/aldifhr/fhra/pull/1171), f668f5be2)
+- Stray Devin wedge investigation report removed; personal asset context document added. These are repository maintenance changes. ([#1149](https://github.com/aldifhr/fhra/pull/1149), 5e65a8871)
 
 ### Measured performance
 
@@ -2406,7 +2406,7 @@ Synthetic history with 6,000 messages and 6,000 tool activities, each with a 16 
 | Bulk activities          |            255.92 → 115.16 MiB |         55.0% |                  19.15 → 7.21 ms |
 | Single-thread activities |            379.66 → 275.58 MiB |         27.4% |                177.51 → 19.22 ms |
 
-RSS includes the query worker and warmup; it is not the whole Fhra footprint. Returned JavaScript heap is essentially unchanged. These short samples do not measure peak application RAM, crash frequency or leak freedom. [Historical report](https://github.com/Emanuele-web04/fhra/blob/325779db29cad03a8da9e81f409fd211dc848357/docs/performance/2026-09-09-memory-crash/report.md), [baseline samples](https://github.com/Emanuele-web04/fhra/blob/325779db29cad03a8da9e81f409fd211dc848357/docs/performance/2026-09-09-memory-crash/baseline.json), [optimized samples](https://github.com/Emanuele-web04/fhra/blob/325779db29cad03a8da9e81f409fd211dc848357/docs/performance/2026-09-09-memory-crash/optimized.json).
+RSS includes the query worker and warmup; it is not the whole Fhra footprint. Returned JavaScript heap is essentially unchanged. These short samples do not measure peak application RAM, crash frequency or leak freedom. [Historical report](https://github.com/aldifhr/fhra/blob/325779db29cad03a8da9e81f409fd211dc848357/docs/performance/2026-09-09-memory-crash/report.md), [baseline samples](https://github.com/aldifhr/fhra/blob/325779db29cad03a8da9e81f409fd211dc848357/docs/performance/2026-09-09-memory-crash/baseline.json), [optimized samples](https://github.com/aldifhr/fhra/blob/325779db29cad03a8da9e81f409fd211dc848357/docs/performance/2026-09-09-memory-crash/optimized.json).
 
 #### Provider retained memory
 
@@ -2414,7 +2414,7 @@ RSS includes the query worker and warmup; it is not the whole Fhra footprint. Re
 - A separate 256-update cumulative-output fixture: **32.50 → 0.59 MiB** extra heap, retaining the latest part while dropping obsolete snapshots. This is a different mechanism and sample; do not add its saving to the preceding result.
 - ACP callback buffers are bounded, Pi keeps current tool snapshots, failed startup retains process ownership, idle teardown retries, and host/dock terminals dispose their xterm runtimes. These fixes have correctness coverage but no universal MiB saving.
 
-These experiments exclude complete SDK sessions, providers and Electron. A proposed history-eviction policy was rejected and is not part of this release. [Retention evidence](https://github.com/Emanuele-web04/fhra/blob/325779db29cad03a8da9e81f409fd211dc848357/docs/performance/2026-09-09-memory-crash/implementation-2026-09-10.md).
+These experiments exclude complete SDK sessions, providers and Electron. A proposed history-eviction policy was rejected and is not part of this release. [Retention evidence](https://github.com/aldifhr/fhra/blob/325779db29cad03a8da9e81f409fd211dc848357/docs/performance/2026-09-09-memory-crash/implementation-2026-09-10.md).
 
 #### Streaming persistence and write amplification
 
@@ -2432,7 +2432,7 @@ Production engine, Effect SQL and real migrations in fresh file databases and fr
 - A 1,000-event journal fixture falls **26.3 → 21.9 KB/event** with 128-row pages; with no backlog it remains 26.3 KB/event. A notification-drain regression checks at most four cursor transactions for 32 queued notifications, previously 32.
 - Engine WAL excludes the runtime journal and provider processes and does not equal physical SSD writes. The two stages are separate experiments, so their arithmetic is not presented as one paired 76% end-to-end gain. Small single-sample cases are directional. Engine sampled RSS/heap did not establish a RAM reduction.
 
-[Append-only measurements](https://github.com/Emanuele-web04/fhra/blob/325779db29cad03a8da9e81f409fd211dc848357/docs/performance/2026-09-09-memory-crash/implementation-2026-09-10.md), [raw summary](https://github.com/Emanuele-web04/fhra/blob/325779db29cad03a8da9e81f409fd211dc848357/docs/performance/2026-09-09-memory-crash/implementation-summary.json), [write-floor follow-up](https://github.com/Emanuele-web04/fhra/blob/93fb8975b0ec47f09f6f23ea8bc0b6c1af895e39/docs/performance/2026-09-09-memory-crash/write-floor-2026-09-10.md). The investigation documents were intentionally removed before merge; these links point to their immutable historical versions.
+[Append-only measurements](https://github.com/aldifhr/fhra/blob/325779db29cad03a8da9e81f409fd211dc848357/docs/performance/2026-09-09-memory-crash/implementation-2026-09-10.md), [raw summary](https://github.com/aldifhr/fhra/blob/325779db29cad03a8da9e81f409fd211dc848357/docs/performance/2026-09-09-memory-crash/implementation-summary.json), [write-floor follow-up](https://github.com/aldifhr/fhra/blob/93fb8975b0ec47f09f6f23ea8bc0b6c1af895e39/docs/performance/2026-09-09-memory-crash/write-floor-2026-09-10.md). The investigation documents were intentionally removed before merge; these links point to their immutable historical versions.
 
 #### Warm chat opening and latest-turn lookup
 
@@ -2441,7 +2441,7 @@ Production engine, Effect SQL and real migrations in fresh file databases and fr
 | 10 messages, 20 activities    |      570.5 ms |     374.5 ms |     34.4% |
 | 81 messages, 1,609 activities |      595.3 ms |     326.3 ms |     45.2% |
 
-Six samples per variant and fixture, alternating batches, warm modules and fresh router, real CSS, mocked RPC, Chromium development build on one unthrottled Mac. This measures storage-schema reuse inside the refactored route, including frame waits; it is not original-monolith-to-final, cold startup, model latency or a mounted-shell chat switch. Workflow timer ticks additionally cause zero parent transcript renders instead of ten over ten seconds. [Benchmark and tradeoffs](https://github.com/Emanuele-web04/fhra/pull/1144).
+Six samples per variant and fixture, alternating batches, warm modules and fresh router, real CSS, mocked RPC, Chromium development build on one unthrottled Mac. This measures storage-schema reuse inside the refactored route, including frame waits; it is not original-monolith-to-final, cold startup, model latency or a mounted-shell chat switch. Workflow timer ticks additionally cause zero parent transcript renders instead of ten over ten seconds. [Benchmark and tradeoffs](https://github.com/aldifhr/fhra/pull/1144).
 
 A retained synthetic Node SQLite result for **600 chats / 300,000 historical turns** records latest-turn query medians **253.79 → 21.03 ms (91.7%)**, returning **300,000 → 600 rows**. The release archives the [original result](docs/performance/2026-09-14-release/latest-turn-query.json) with its [limited provenance](docs/performance/2026-09-14-release/README.md): hardware, repetition counts and dispersion were not retained, and this has not been rerun for the release. It is operation-level evidence, not whole startup.
 
@@ -2477,106 +2477,106 @@ A retained synthetic Node SQLite result for **600 chats / 300,000 historical tur
 
 ### Complete change index
 
-[All development and release-preparation commits and the complete diff](https://github.com/Emanuele-web04/fhra/compare/v0.8.3...v0.8.4). The following first-parent index includes merged pull requests and direct changes, newest first; intermediate commits inside merged branches are available in the comparison.
+[All development and release-preparation commits and the complete diff](https://github.com/aldifhr/fhra/compare/v0.8.3...v0.8.4). The following first-parent index includes merged pull requests and direct changes, newest first; intermediate commits inside merged branches are available in the comparison.
 
 <details>
 <summary>Expand the complete mainline change list</summary>
 
-- [0eaf3831e](https://github.com/Emanuele-web04/fhra/commit/0eaf3831e) Improve workspace editor autosave and dirty-state handling (#1186)
-- [91ad50f9c](https://github.com/Emanuele-web04/fhra/commit/91ad50f9c) Update verify skill with real-provider E2E guidance (#1171)
-- [eb34fc538](https://github.com/Emanuele-web04/fhra/commit/eb34fc538) docs(perf): qualify cold/incremental methodology for contracts and shared (#1008)
-- [3b021c681](https://github.com/Emanuele-web04/fhra/commit/3b021c681) fix(web): separate message and geometry signals in tail anchor scroll (#1077)
-- [2f93cd4c1](https://github.com/Emanuele-web04/fhra/commit/2f93cd4c1) fix(perf): close Electron app when firstWindow fails in status runner (#1078)
-- [c0f999df1](https://github.com/Emanuele-web04/fhra/commit/c0f999df1) Add correctly sized icons to native context menus (#1183)
-- [2e9819ea2](https://github.com/Emanuele-web04/fhra/commit/2e9819ea2) Refine composer extras menu (#1177)
-- [4db0e34bd](https://github.com/Emanuele-web04/fhra/commit/4db0e34bd) Standardize toast actions as font-matched ghost buttons (#1176)
-- [12ee8f937](https://github.com/Emanuele-web04/fhra/commit/12ee8f937) Refresh Git diff views after editor saves and file changes (#1175)
-- [c9c09b0a8](https://github.com/Emanuele-web04/fhra/commit/c9c09b0a8) fix(antigravity): register background tasks from transcript before the stop hook (#1170)
-- [3a0d491df](https://github.com/Emanuele-web04/fhra/commit/3a0d491df) Allow exact provider targets for agent-authored automations (#1167)
-- [478b38660](https://github.com/Emanuele-web04/fhra/commit/478b38660) fix: normalize OpenCode server pool identity (#1169)
-- [99d7dd117](https://github.com/Emanuele-web04/fhra/commit/99d7dd117) fix(web): reject malformed percent-encoding in theme share strings (#1168)
-- [6ae3a6937](https://github.com/Emanuele-web04/fhra/commit/6ae3a6937) Use shared PanelLeft icon for sidebar trigger
-- [c21645a25](https://github.com/Emanuele-web04/fhra/commit/c21645a25) Redesign composer extras as a shared command panel (#1146)
-- [939d93c35](https://github.com/Emanuele-web04/fhra/commit/939d93c35) Fix simulator pane stuck connecting after its first frame (#1164)
-- [889eb4212](https://github.com/Emanuele-web04/fhra/commit/889eb4212) Fix simulator screenshot previews and downloads in chat (#1153)
-- [5d068e088](https://github.com/Emanuele-web04/fhra/commit/5d068e088) Fix desktop backend lifetime after parent exit (#1154)
-- [2d05ebf0a](https://github.com/Emanuele-web04/fhra/commit/2d05ebf0a) Keep Codex Markdown together across text segments (#1155)
-- [f668f5be2](https://github.com/Emanuele-web04/fhra/commit/f668f5be2) docs: refresh shared agent guidance and remove conflicting policies
-- [5a25d5c81](https://github.com/Emanuele-web04/fhra/commit/5a25d5c81) Add GPT-6 Astra as the default Codex model
-- [7126c9803](https://github.com/Emanuele-web04/fhra/commit/7126c9803) Merge pull request #1149 from kartikkabadi/chore/remove-devin-cli-wedge-report
-- [5e65a8871](https://github.com/Emanuele-web04/fhra/commit/5e65a8871) Add personal asset context document
-- [a355cf200](https://github.com/Emanuele-web04/fhra/commit/a355cf200) Refactor ChatView and reuse storage schema machinery (#1144)
-- [31ed6b9ae](https://github.com/Emanuele-web04/fhra/commit/31ed6b9ae) Keep effort slider open after model selection
-- [ac68cd0f5](https://github.com/Emanuele-web04/fhra/commit/ac68cd0f5) Prevent transcript action labels from clipping
-- [abb797240](https://github.com/Emanuele-web04/fhra/commit/abb797240) Compact selection controls and fix empty slider fill
-- [79bd48963](https://github.com/Emanuele-web04/fhra/commit/79bd48963) Soften raised surface borders
-- [a311a844a](https://github.com/Emanuele-web04/fhra/commit/a311a844a) Keep effort slider thumb flush and soften its shadow
-- [48699c1e7](https://github.com/Emanuele-web04/fhra/commit/48699c1e7) fix(pi): queue mid-turn sends as follow-ups instead of erroring (#1135)
-- [c72b2cf4e](https://github.com/Emanuele-web04/fhra/commit/c72b2cf4e) Optimize CI test parallelism and reduce critical-path runtime (#1140)
-- [c317f5949](https://github.com/Emanuele-web04/fhra/commit/c317f5949) [codex] Fix Claude token accounting and verified usage stats (#1127)
-- [65309b9e2](https://github.com/Emanuele-web04/fhra/commit/65309b9e2) [codex] Fix immediate PR status updates in Environment (#1126)
-- [98783f7f8](https://github.com/Emanuele-web04/fhra/commit/98783f7f8) feat(desktop): add safe AppSnap window picker (#1141)
-- [bf5efc58f](https://github.com/Emanuele-web04/fhra/commit/bf5efc58f) truncate oversized working-tree patches instead of hard-failing (#1138)
-- [0e44fd59d](https://github.com/Emanuele-web04/fhra/commit/0e44fd59d) Canonicalize model display names through one shared humanizer (#1139)
-- [53668e185](https://github.com/Emanuele-web04/fhra/commit/53668e185) [codex] Fix missing tool calls after steering (#1124)
-- [f65f34260](https://github.com/Emanuele-web04/fhra/commit/f65f34260) Remove saved transcript highlights and underlines (#1131)
-- [df9c90577](https://github.com/Emanuele-web04/fhra/commit/df9c90577) Add selection actions and a shared mini chat composer (#1130)
-- [870c9d2e9](https://github.com/Emanuele-web04/fhra/commit/870c9d2e9) [codex] Show context compaction progress with an icon (#1129)
-- [4457f5f40](https://github.com/Emanuele-web04/fhra/commit/4457f5f40) [codex] Fix Fast mode reset and duplicate skill input (#1125)
-- [ad8db6fdb](https://github.com/Emanuele-web04/fhra/commit/ad8db6fdb) Remove effort level description from composer slider
-- [b335765c4](https://github.com/Emanuele-web04/fhra/commit/b335765c4) Tighten user message bubble spacing
-- [3b16d6d00](https://github.com/Emanuele-web04/fhra/commit/3b16d6d00) Refresh Safari onboarding and add magnetic effort slider
-- [021090808](https://github.com/Emanuele-web04/fhra/commit/021090808) feat(browser): BetterWright browser automation with saved logins and embedded popups (#1114)
-- [0b82e2196](https://github.com/Emanuele-web04/fhra/commit/0b82e2196) feat(web): combine highlighted Explorer editing with a fast numbered fallback (#1123)
-- [3b531ad0d](https://github.com/Emanuele-web04/fhra/commit/3b531ad0d) Add slider-based composer effort control (#1120)
-- [1de0ab31a](https://github.com/Emanuele-web04/fhra/commit/1de0ab31a) Render Cursor ACP Task calls as active subagent runs (#1119)
-- [e307d251d](https://github.com/Emanuele-web04/fhra/commit/e307d251d) Increase user message bubble horizontal padding
-- [3b18b8fa3](https://github.com/Emanuele-web04/fhra/commit/3b18b8fa3) Reduce user message bubble horizontal padding
-- [49d24f4c0](https://github.com/Emanuele-web04/fhra/commit/49d24f4c0) Refine chat bubbles and notification surfaces
-- [4362f6ea4](https://github.com/Emanuele-web04/fhra/commit/4362f6ea4) Refine chat bubble corners and seam contrast
-- [cfa32ece5](https://github.com/Emanuele-web04/fhra/commit/cfa32ece5) Align picker controls with app typography settings
-- [df82e80a7](https://github.com/Emanuele-web04/fhra/commit/df82e80a7) Merge pull request #1108 from Emanuele-web04/fhra/refine-project-picker-menus
-- [2e98e50b5](https://github.com/Emanuele-web04/fhra/commit/2e98e50b5) Open thread pull requests in the right dock
-- [7aa0ecb1a](https://github.com/Emanuele-web04/fhra/commit/7aa0ecb1a) Unfill composer landing tray in both themes
-- [738a3ce71](https://github.com/Emanuele-web04/fhra/commit/738a3ce71) Keep orchestration dispatch responsive under slow subscribers (#1115)
-- [c680c24b2](https://github.com/Emanuele-web04/fhra/commit/c680c24b2) Recover pending Claude questions across restarts and expired sessions (#1113)
-- [3d71dcee8](https://github.com/Emanuele-web04/fhra/commit/3d71dcee8) fix(approvals): reconcile duplicate response races (#1102)
-- [16f63051c](https://github.com/Emanuele-web04/fhra/commit/16f63051c) fix(pi): keep extension status out of tool timeline (#1093)
-- [a30dc14ff](https://github.com/Emanuele-web04/fhra/commit/a30dc14ff) Merge pull request #1098 from Emanuele-web04/perf/streaming-write-floor
-- [d724d3ccc](https://github.com/Emanuele-web04/fhra/commit/d724d3ccc) Merge pull request #1097 from Emanuele-web04/perf/streaming-chunks-memory-cleanup
-- [dd028735a](https://github.com/Emanuele-web04/fhra/commit/dd028735a) fix(images): keep inspected images out of generated outputs (#1100)
-- [d9e0b0ba3](https://github.com/Emanuele-web04/fhra/commit/d9e0b0ba3) Keep branch PR status visible after merge or close (#1103)
-- [becd74977](https://github.com/Emanuele-web04/fhra/commit/becd74977) Remember each project's Local or Worktree chat preference (#1105)
-- [0036f6afc](https://github.com/Emanuele-web04/fhra/commit/0036f6afc) Map Claude overage telemetry to the Fable weekly sublimit (#1104)
-- [348a1dfb9](https://github.com/Emanuele-web04/fhra/commit/348a1dfb9) Render pull request badges as icon-only sidebar controls
-- [71862f9b2](https://github.com/Emanuele-web04/fhra/commit/71862f9b2) Lighten translucent sidebar surfaces
-- [4a62652ee](https://github.com/Emanuele-web04/fhra/commit/4a62652ee) Increase translucent sidebar blur to 4px
-- [f4d1ee81f](https://github.com/Emanuele-web04/fhra/commit/f4d1ee81f) Deepen dark translucent sidebar surface
-- [c6328f62f](https://github.com/Emanuele-web04/fhra/commit/c6328f62f) Make dark translucent sidebar surfaces sheerer
-- [77a09d6f7](https://github.com/Emanuele-web04/fhra/commit/77a09d6f7) Neutralize theme washes and lighten dark sidebar glass
-- [d8bbe9086](https://github.com/Emanuele-web04/fhra/commit/d8bbe9086) Match selected sidebar rows to the secondary surface
-- [a08a0c854](https://github.com/Emanuele-web04/fhra/commit/a08a0c854) Align sidebar selection with themed ink washes
-- [690a9ac4e](https://github.com/Emanuele-web04/fhra/commit/690a9ac4e) Reduce sidebar translucency and backdrop blur
-- [1e94e7a65](https://github.com/Emanuele-web04/fhra/commit/1e94e7a65) Fix Windows workspace directory links (#1085)
-- [699de4f5d](https://github.com/Emanuele-web04/fhra/commit/699de4f5d) Refine sidebar translucency and accent-tinted selection (#1089)
-- [3b21b4c97](https://github.com/Emanuele-web04/fhra/commit/3b21b4c97) fix(web): show configured project name in sidebar (#1000) (#1086)
-- [59db80a17](https://github.com/Emanuele-web04/fhra/commit/59db80a17) feat: maximize document previews and resolve workspace wiki links (#1023)
-- [65eb5b90c](https://github.com/Emanuele-web04/fhra/commit/65eb5b90c) feat: polish session restart / context-loss rail markers (#1058)
-- [3aff699f8](https://github.com/Emanuele-web04/fhra/commit/3aff699f8) fix: preserve bracketed math and numeric inline formulas (#1020)
-- [428f07e5e](https://github.com/Emanuele-web04/fhra/commit/428f07e5e) Diff view upgrades: live updates, blame, compare-with-ref, change navigation, and in-app editing (#561)
-- [5651de17d](https://github.com/Emanuele-web04/fhra/commit/5651de17d) [codex] Fix first-thread startup flicker (#1084)
-- [4bb3dccfa](https://github.com/Emanuele-web04/fhra/commit/4bb3dccfa) Allow retries after confirmed Codex startup failures (#1074)
-- [bdfa181c8](https://github.com/Emanuele-web04/fhra/commit/bdfa181c8) Add interactive first-run onboarding flow (#1031)
-- [7fe2a9032](https://github.com/Emanuele-web04/fhra/commit/7fe2a9032) Add pull request context cards to composer and transcript (#1071)
-- [91e454b62](https://github.com/Emanuele-web04/fhra/commit/91e454b62) fix(server): preserve Antigravity print output and terminal states (#1021)
-- [bbfcd9387](https://github.com/Emanuele-web04/fhra/commit/bbfcd9387) fix(server): correct provider usage and native fork resumes (#1024)
-- [ede5961c5](https://github.com/Emanuele-web04/fhra/commit/ede5961c5) fix: preserve activity ordering across live updates and snapshots (#1019)
-- [fd309cb8d](https://github.com/Emanuele-web04/fhra/commit/fd309cb8d) fix(server): handle Pi auto-retry as inline warnings, keep End task responsive (#1061)
-- [d3f6b1b67](https://github.com/Emanuele-web04/fhra/commit/d3f6b1b67) Optimize status animations and timeline resource usage (#1064)
-- [bbae09b75](https://github.com/Emanuele-web04/fhra/commit/bbae09b75) fix(models): normalize provider model display names (#1016)
-- [c3685a487](https://github.com/Emanuele-web04/fhra/commit/c3685a487) feat(web): let Side chats pick provider/model before first turn (#1055)
-- [28ae187d1](https://github.com/Emanuele-web04/fhra/commit/28ae187d1) ci: exclude all .github images from the docs-only filter (#1014)
-- [e6b1aef22](https://github.com/Emanuele-web04/fhra/commit/e6b1aef22) fix(server): stop mirroring Codex SQLite state into the home overlay (#1062)
+- [0eaf3831e](https://github.com/aldifhr/fhra/commit/0eaf3831e) Improve workspace editor autosave and dirty-state handling (#1186)
+- [91ad50f9c](https://github.com/aldifhr/fhra/commit/91ad50f9c) Update verify skill with real-provider E2E guidance (#1171)
+- [eb34fc538](https://github.com/aldifhr/fhra/commit/eb34fc538) docs(perf): qualify cold/incremental methodology for contracts and shared (#1008)
+- [3b021c681](https://github.com/aldifhr/fhra/commit/3b021c681) fix(web): separate message and geometry signals in tail anchor scroll (#1077)
+- [2f93cd4c1](https://github.com/aldifhr/fhra/commit/2f93cd4c1) fix(perf): close Electron app when firstWindow fails in status runner (#1078)
+- [c0f999df1](https://github.com/aldifhr/fhra/commit/c0f999df1) Add correctly sized icons to native context menus (#1183)
+- [2e9819ea2](https://github.com/aldifhr/fhra/commit/2e9819ea2) Refine composer extras menu (#1177)
+- [4db0e34bd](https://github.com/aldifhr/fhra/commit/4db0e34bd) Standardize toast actions as font-matched ghost buttons (#1176)
+- [12ee8f937](https://github.com/aldifhr/fhra/commit/12ee8f937) Refresh Git diff views after editor saves and file changes (#1175)
+- [c9c09b0a8](https://github.com/aldifhr/fhra/commit/c9c09b0a8) fix(antigravity): register background tasks from transcript before the stop hook (#1170)
+- [3a0d491df](https://github.com/aldifhr/fhra/commit/3a0d491df) Allow exact provider targets for agent-authored automations (#1167)
+- [478b38660](https://github.com/aldifhr/fhra/commit/478b38660) fix: normalize OpenCode server pool identity (#1169)
+- [99d7dd117](https://github.com/aldifhr/fhra/commit/99d7dd117) fix(web): reject malformed percent-encoding in theme share strings (#1168)
+- [6ae3a6937](https://github.com/aldifhr/fhra/commit/6ae3a6937) Use shared PanelLeft icon for sidebar trigger
+- [c21645a25](https://github.com/aldifhr/fhra/commit/c21645a25) Redesign composer extras as a shared command panel (#1146)
+- [939d93c35](https://github.com/aldifhr/fhra/commit/939d93c35) Fix simulator pane stuck connecting after its first frame (#1164)
+- [889eb4212](https://github.com/aldifhr/fhra/commit/889eb4212) Fix simulator screenshot previews and downloads in chat (#1153)
+- [5d068e088](https://github.com/aldifhr/fhra/commit/5d068e088) Fix desktop backend lifetime after parent exit (#1154)
+- [2d05ebf0a](https://github.com/aldifhr/fhra/commit/2d05ebf0a) Keep Codex Markdown together across text segments (#1155)
+- [f668f5be2](https://github.com/aldifhr/fhra/commit/f668f5be2) docs: refresh shared agent guidance and remove conflicting policies
+- [5a25d5c81](https://github.com/aldifhr/fhra/commit/5a25d5c81) Add GPT-6 Astra as the default Codex model
+- [7126c9803](https://github.com/aldifhr/fhra/commit/7126c9803) Merge pull request #1149 from kartikkabadi/chore/remove-devin-cli-wedge-report
+- [5e65a8871](https://github.com/aldifhr/fhra/commit/5e65a8871) Add personal asset context document
+- [a355cf200](https://github.com/aldifhr/fhra/commit/a355cf200) Refactor ChatView and reuse storage schema machinery (#1144)
+- [31ed6b9ae](https://github.com/aldifhr/fhra/commit/31ed6b9ae) Keep effort slider open after model selection
+- [ac68cd0f5](https://github.com/aldifhr/fhra/commit/ac68cd0f5) Prevent transcript action labels from clipping
+- [abb797240](https://github.com/aldifhr/fhra/commit/abb797240) Compact selection controls and fix empty slider fill
+- [79bd48963](https://github.com/aldifhr/fhra/commit/79bd48963) Soften raised surface borders
+- [a311a844a](https://github.com/aldifhr/fhra/commit/a311a844a) Keep effort slider thumb flush and soften its shadow
+- [48699c1e7](https://github.com/aldifhr/fhra/commit/48699c1e7) fix(pi): queue mid-turn sends as follow-ups instead of erroring (#1135)
+- [c72b2cf4e](https://github.com/aldifhr/fhra/commit/c72b2cf4e) Optimize CI test parallelism and reduce critical-path runtime (#1140)
+- [c317f5949](https://github.com/aldifhr/fhra/commit/c317f5949) [codex] Fix Claude token accounting and verified usage stats (#1127)
+- [65309b9e2](https://github.com/aldifhr/fhra/commit/65309b9e2) [codex] Fix immediate PR status updates in Environment (#1126)
+- [98783f7f8](https://github.com/aldifhr/fhra/commit/98783f7f8) feat(desktop): add safe AppSnap window picker (#1141)
+- [bf5efc58f](https://github.com/aldifhr/fhra/commit/bf5efc58f) truncate oversized working-tree patches instead of hard-failing (#1138)
+- [0e44fd59d](https://github.com/aldifhr/fhra/commit/0e44fd59d) Canonicalize model display names through one shared humanizer (#1139)
+- [53668e185](https://github.com/aldifhr/fhra/commit/53668e185) [codex] Fix missing tool calls after steering (#1124)
+- [f65f34260](https://github.com/aldifhr/fhra/commit/f65f34260) Remove saved transcript highlights and underlines (#1131)
+- [df9c90577](https://github.com/aldifhr/fhra/commit/df9c90577) Add selection actions and a shared mini chat composer (#1130)
+- [870c9d2e9](https://github.com/aldifhr/fhra/commit/870c9d2e9) [codex] Show context compaction progress with an icon (#1129)
+- [4457f5f40](https://github.com/aldifhr/fhra/commit/4457f5f40) [codex] Fix Fast mode reset and duplicate skill input (#1125)
+- [ad8db6fdb](https://github.com/aldifhr/fhra/commit/ad8db6fdb) Remove effort level description from composer slider
+- [b335765c4](https://github.com/aldifhr/fhra/commit/b335765c4) Tighten user message bubble spacing
+- [3b16d6d00](https://github.com/aldifhr/fhra/commit/3b16d6d00) Refresh Safari onboarding and add magnetic effort slider
+- [021090808](https://github.com/aldifhr/fhra/commit/021090808) feat(browser): BetterWright browser automation with saved logins and embedded popups (#1114)
+- [0b82e2196](https://github.com/aldifhr/fhra/commit/0b82e2196) feat(web): combine highlighted Explorer editing with a fast numbered fallback (#1123)
+- [3b531ad0d](https://github.com/aldifhr/fhra/commit/3b531ad0d) Add slider-based composer effort control (#1120)
+- [1de0ab31a](https://github.com/aldifhr/fhra/commit/1de0ab31a) Render Cursor ACP Task calls as active subagent runs (#1119)
+- [e307d251d](https://github.com/aldifhr/fhra/commit/e307d251d) Increase user message bubble horizontal padding
+- [3b18b8fa3](https://github.com/aldifhr/fhra/commit/3b18b8fa3) Reduce user message bubble horizontal padding
+- [49d24f4c0](https://github.com/aldifhr/fhra/commit/49d24f4c0) Refine chat bubbles and notification surfaces
+- [4362f6ea4](https://github.com/aldifhr/fhra/commit/4362f6ea4) Refine chat bubble corners and seam contrast
+- [cfa32ece5](https://github.com/aldifhr/fhra/commit/cfa32ece5) Align picker controls with app typography settings
+- [df82e80a7](https://github.com/aldifhr/fhra/commit/df82e80a7) Merge pull request #1108 from Emanuele-web04/fhra/refine-project-picker-menus
+- [2e98e50b5](https://github.com/aldifhr/fhra/commit/2e98e50b5) Open thread pull requests in the right dock
+- [7aa0ecb1a](https://github.com/aldifhr/fhra/commit/7aa0ecb1a) Unfill composer landing tray in both themes
+- [738a3ce71](https://github.com/aldifhr/fhra/commit/738a3ce71) Keep orchestration dispatch responsive under slow subscribers (#1115)
+- [c680c24b2](https://github.com/aldifhr/fhra/commit/c680c24b2) Recover pending Claude questions across restarts and expired sessions (#1113)
+- [3d71dcee8](https://github.com/aldifhr/fhra/commit/3d71dcee8) fix(approvals): reconcile duplicate response races (#1102)
+- [16f63051c](https://github.com/aldifhr/fhra/commit/16f63051c) fix(pi): keep extension status out of tool timeline (#1093)
+- [a30dc14ff](https://github.com/aldifhr/fhra/commit/a30dc14ff) Merge pull request #1098 from Emanuele-web04/perf/streaming-write-floor
+- [d724d3ccc](https://github.com/aldifhr/fhra/commit/d724d3ccc) Merge pull request #1097 from Emanuele-web04/perf/streaming-chunks-memory-cleanup
+- [dd028735a](https://github.com/aldifhr/fhra/commit/dd028735a) fix(images): keep inspected images out of generated outputs (#1100)
+- [d9e0b0ba3](https://github.com/aldifhr/fhra/commit/d9e0b0ba3) Keep branch PR status visible after merge or close (#1103)
+- [becd74977](https://github.com/aldifhr/fhra/commit/becd74977) Remember each project's Local or Worktree chat preference (#1105)
+- [0036f6afc](https://github.com/aldifhr/fhra/commit/0036f6afc) Map Claude overage telemetry to the Fable weekly sublimit (#1104)
+- [348a1dfb9](https://github.com/aldifhr/fhra/commit/348a1dfb9) Render pull request badges as icon-only sidebar controls
+- [71862f9b2](https://github.com/aldifhr/fhra/commit/71862f9b2) Lighten translucent sidebar surfaces
+- [4a62652ee](https://github.com/aldifhr/fhra/commit/4a62652ee) Increase translucent sidebar blur to 4px
+- [f4d1ee81f](https://github.com/aldifhr/fhra/commit/f4d1ee81f) Deepen dark translucent sidebar surface
+- [c6328f62f](https://github.com/aldifhr/fhra/commit/c6328f62f) Make dark translucent sidebar surfaces sheerer
+- [77a09d6f7](https://github.com/aldifhr/fhra/commit/77a09d6f7) Neutralize theme washes and lighten dark sidebar glass
+- [d8bbe9086](https://github.com/aldifhr/fhra/commit/d8bbe9086) Match selected sidebar rows to the secondary surface
+- [a08a0c854](https://github.com/aldifhr/fhra/commit/a08a0c854) Align sidebar selection with themed ink washes
+- [690a9ac4e](https://github.com/aldifhr/fhra/commit/690a9ac4e) Reduce sidebar translucency and backdrop blur
+- [1e94e7a65](https://github.com/aldifhr/fhra/commit/1e94e7a65) Fix Windows workspace directory links (#1085)
+- [699de4f5d](https://github.com/aldifhr/fhra/commit/699de4f5d) Refine sidebar translucency and accent-tinted selection (#1089)
+- [3b21b4c97](https://github.com/aldifhr/fhra/commit/3b21b4c97) fix(web): show configured project name in sidebar (#1000) (#1086)
+- [59db80a17](https://github.com/aldifhr/fhra/commit/59db80a17) feat: maximize document previews and resolve workspace wiki links (#1023)
+- [65eb5b90c](https://github.com/aldifhr/fhra/commit/65eb5b90c) feat: polish session restart / context-loss rail markers (#1058)
+- [3aff699f8](https://github.com/aldifhr/fhra/commit/3aff699f8) fix: preserve bracketed math and numeric inline formulas (#1020)
+- [428f07e5e](https://github.com/aldifhr/fhra/commit/428f07e5e) Diff view upgrades: live updates, blame, compare-with-ref, change navigation, and in-app editing (#561)
+- [5651de17d](https://github.com/aldifhr/fhra/commit/5651de17d) [codex] Fix first-thread startup flicker (#1084)
+- [4bb3dccfa](https://github.com/aldifhr/fhra/commit/4bb3dccfa) Allow retries after confirmed Codex startup failures (#1074)
+- [bdfa181c8](https://github.com/aldifhr/fhra/commit/bdfa181c8) Add interactive first-run onboarding flow (#1031)
+- [7fe2a9032](https://github.com/aldifhr/fhra/commit/7fe2a9032) Add pull request context cards to composer and transcript (#1071)
+- [91e454b62](https://github.com/aldifhr/fhra/commit/91e454b62) fix(server): preserve Antigravity print output and terminal states (#1021)
+- [bbfcd9387](https://github.com/aldifhr/fhra/commit/bbfcd9387) fix(server): correct provider usage and native fork resumes (#1024)
+- [ede5961c5](https://github.com/aldifhr/fhra/commit/ede5961c5) fix: preserve activity ordering across live updates and snapshots (#1019)
+- [fd309cb8d](https://github.com/aldifhr/fhra/commit/fd309cb8d) fix(server): handle Pi auto-retry as inline warnings, keep End task responsive (#1061)
+- [d3f6b1b67](https://github.com/aldifhr/fhra/commit/d3f6b1b67) Optimize status animations and timeline resource usage (#1064)
+- [bbae09b75](https://github.com/aldifhr/fhra/commit/bbae09b75) fix(models): normalize provider model display names (#1016)
+- [c3685a487](https://github.com/aldifhr/fhra/commit/c3685a487) feat(web): let Side chats pick provider/model before first turn (#1055)
+- [28ae187d1](https://github.com/aldifhr/fhra/commit/28ae187d1) ci: exclude all .github images from the docs-only filter (#1014)
+- [e6b1aef22](https://github.com/aldifhr/fhra/commit/e6b1aef22) fix(server): stop mirroring Codex SQLite state into the home overlay (#1062)
 
 </details>
 

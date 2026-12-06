@@ -1,5 +1,4 @@
 <div align="center">
-  <img src="./assets/prod/logo.svg" width="112" alt="Fhra logo">
   <h1>Fhra</h1>
   <p><strong>A focused workspace for coding agents.</strong><br>
   Projects, provider sessions, execution surfaces, and review tools in one local-first desktop application.</p>
@@ -13,10 +12,6 @@
     <a href="https://github.com/aldifhr/fhra/issues/new/choose">Report an issue</a>
   </p>
 </div>
-
-<p align="center">
-  <img src="./assets/prod/readme-workspace-light.png" width="1200" alt="Fhra workspace with an agent conversation and pull request review side by side">
-</p>
 
 <details open>
   <summary><strong>Table of contents</strong></summary>
@@ -58,25 +53,22 @@ The tools surrounding an agent session remain available from the same task surfa
 
 Keep an active conversation alongside the surface it is changing. Split views, browser previews, and device previews make the result part of the working context.
 
-<p align="center">
-  <img src="./assets/prod/readme-split-view-dark.png" width="900" alt="Fhra split view with an agent thread and iOS simulator preview">
-</p>
-
 ### 4. Provider-native integrations
 
 Fhra connects to coding-agent runtimes that are installed and authenticated locally. The current development build includes the following integrations:
 
-| Runtime         | Local integration                           |
-| --------------- | ------------------------------------------- |
-| **Codex**       | Codex CLI / app-server                      |
-| **Claude**      | Claude Code                                 |
-| **Cursor**      | Cursor agent runtime                        |
-| **Antigravity** | Antigravity CLI                             |
-| **Grok**        | Grok Build                                  |
-| **Droid**       | Factory Droid                               |
-| **OpenCode**    | OpenCode and its configured model providers |
-| **Pi**          | Pi and its configured model providers       |
-| **Devin**       | Devin CLI                                   |
+| Runtime              | Local integration                                                |
+| -------------------- | ---------------------------------------------------------------- |
+| **Codex**            | Codex CLI / app-server                                           |
+| **Claude**           | Claude Code                                                      |
+| **Cursor**           | Cursor agent runtime                                             |
+| **Antigravity**      | Antigravity CLI                                                  |
+| **Grok**             | Grok Build                                                       |
+| **Droid**            | Factory Droid                                                    |
+| **OpenCode**         | OpenCode and its configured model providers                      |
+| **Pi**               | Pi and its configured model providers                            |
+| **Devin**            | Devin CLI                                                        |
+| **Custom endpoints** | Settings → Providers → Custom providers; Fhra runs the turn loop |
 
 ### 5. Isolated parallel work
 
@@ -96,10 +88,6 @@ See [External MCP integrations](./docs/external-mcp.md) for setup, pairing, proj
 ### 7. Appearance and workspace preferences
 
 Configure the shell to match the way you work with light and dark themes, typography controls, density preferences, and workspace settings.
-
-<p align="center">
-  <img src="./assets/prod/readme-appearance-dark.png" width="900" alt="Fhra Appearance settings with theme, typography, and density controls">
-</p>
 
 ### Additional capabilities
 
