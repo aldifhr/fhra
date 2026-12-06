@@ -13,6 +13,8 @@
 
 const BOOT_SPLASH_ELEMENT_ID = "app-boot-splash";
 const BOOT_SPLASH_LEAVING_CLASS = "app-boot-splash--leaving";
+/** Drops the boot face's fill once the app is painted (and themed) under it. */
+const BOOT_SPLASH_ADOPTED_CLASS = "app-boot-splash--adopted";
 
 /** The fade index.html applies to `.app-boot-splash--leaving`. */
 const BOOT_SPLASH_FADE_MS = 200;
@@ -51,6 +53,9 @@ export function claimBootSplash(): boolean {
     phase = "gone";
     return false;
   }
+  // The route splash proves the app has painted under this face, so let the app's surface
+  // through for the rest of the hold.
+  element.classList.add(BOOT_SPLASH_ADOPTED_CLASS);
   phase = "adopted";
   return true;
 }

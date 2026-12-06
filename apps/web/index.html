@@ -4,22 +4,30 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!--
-      Resolve the theme variant before the first paint. The app's CSS falls back to the
-      light palette until the theme module toggles the `dark` class during boot, so a
+      Resolve the theme before the first paint. The app's CSS falls back to the light
+      palette until the theme module toggles the `dark` class during boot, so a
       dark-mode user would flash black → paper → dark. This mirrors the resolution in
-      src/hooks/useTheme.ts (stored mode, system when unset) — keep the storage key and
-      modes in sync with it.
+      src/hooks/useTheme.ts (stored mode, system when unset) and reads the applied pack's
+      surface and ink so the boot face matches the app theme, not the OS appearance. Keep
+      the storage key, modes and pack shape in sync with src/theme/theme.logic.ts.
     -->
     <script>
       (() => {
+        const root = document.documentElement;
         let mode = "system";
+        let stored = null;
         try {
           const raw = localStorage.getItem("fhra:theme");
           if (raw === "light" || raw === "dark" || raw === "system") {
             mode = raw;
           } else if (raw) {
-            const stored = JSON.parse(raw);
-            if (stored && typeof stored.mode === "string") mode = stored.mode;
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") {
+              stored = parsed;
+              if (parsed.mode === "light" || parsed.mode === "dark" || parsed.mode === "system") {
+                mode = parsed.mode;
+              }
+            }
           }
         } catch {
           // Unreadable storage keeps the system appearance, as the store does.
@@ -27,7 +35,24 @@
         const dark =
           mode === "dark" ||
           (mode !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.classList.toggle("dark", dark);
+        root.classList.toggle("dark", dark);
+        // The applied theme pack lives next to the mode, so the boot face can already wear
+        // its surface and ink instead of the OS window appearance. Fhra's seed colors are
+        // the fallback for a first run, a legacy stored mode, or an unreadable pack.
+        const variant = dark ? "dark" : "light";
+        const fallback = dark
+          ? { surface: "#171410", ink: "#f0e7d7" }
+          : { surface: "#f3ecdf", ink: "#1c1812" };
+        const pack = stored?.chromeThemes?.[variant];
+        const readColor = (value, fallbackColor) =>
+          typeof value === "string" &&
+          typeof CSS !== "undefined" &&
+          typeof CSS.supports === "function" &&
+          CSS.supports("color", value)
+            ? value
+            : fallbackColor;
+        root.style.setProperty("--boot-splash-surface", readColor(pack?.surface, fallback.surface));
+        root.style.setProperty("--boot-splash-ink", readColor(pack?.ink, fallback.ink));
       })();
     </script>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -95,8 +120,15 @@
         pointer-events: none;
         /* Faded out by bootSplash.ts once the app has a route to show. */
         transition: opacity 200ms ease-out;
-        /* The wordmark follows the system appearance until the app's theme applies. */
-        color: light-dark(#1c1812, #f0e7d7);
+        /* The stored theme pack's surface and ink, resolved by the script above, so the boot
+           face matches the app instead of the OS window appearance. */
+        background: var(--boot-splash-surface, transparent);
+        color: var(--boot-splash-ink, light-dark(#1c1812, #f0e7d7));
+      }
+      /* A route splash owns the face once the app has painted under it: drop the boot fill so
+         the route's own surface, rail and glass show through instead of a flat theme color. */
+      .app-boot-splash--adopted {
+        background: transparent;
       }
       /* The wordmark is an editorial serif lockup that inks in once. Its face, size, weight
          and tracking are a copy of FHRA_WORDMARK_* in FhraLoadingWordmark, which paints the
