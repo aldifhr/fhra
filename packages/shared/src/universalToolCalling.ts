@@ -59,11 +59,28 @@ export type UniversalToolCallingEvent =
   | { readonly type: "reasoning-delta"; readonly text: string }
   | { readonly type: "tool-call"; readonly call: UniversalToolCall }
   | {
+      readonly type: "tool-result";
+      readonly result: UniversalToolResult;
+    }
+  | {
       readonly type: "usage";
       readonly inputTokens: number | null;
       readonly outputTokens: number | null;
     }
+  /** The SDK's own messages for this turn, so the caller keeps the exact transcript. */
+  | {
+      readonly type: "messages";
+      readonly messages: ReadonlyArray<UniversalToolCallingMessage>;
+    }
   | { readonly type: "done"; readonly finishReason: string | null };
+
+/** One executed call's output, already settled to text. */
+export interface UniversalToolResult {
+  readonly id: string;
+  readonly name: string;
+  readonly output: string;
+  readonly isError?: boolean;
+}
 
 /** One transport (one wire protocol) behind the shared turn loop. */
 export interface UniversalToolCallingAdapter {

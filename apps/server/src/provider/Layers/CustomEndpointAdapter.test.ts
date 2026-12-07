@@ -5,9 +5,18 @@
 // Layer: Server provider tests
 // Exports: Vitest suites for CustomEndpointAdapter.ts
 
-import { ThreadId, TurnId, type ProviderRuntimeEvent } from "@fhra/contracts";
+import {
+  ApprovalRequestId,
+  ThreadId,
+  TurnId,
+  type ProviderApprovalDecision,
+  type ProviderRuntimeEvent,
+} from "@fhra/contracts";
 import { Deferred, Effect, Exit, Layer, Scope, ServiceMap, Stream } from "effect";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ServerSettingsService } from "../../serverSettings.ts";
 import type { ProviderAdapterShape } from "../Services/ProviderAdapter.ts";
@@ -97,15 +106,29 @@ function withAdapter<A>(
 function collectTurn(
   adapter: ProviderAdapterShape<unknown>,
   run: Effect.Effect<unknown, unknown>,
+  options: { readonly approve?: ProviderApprovalDecision } = {},
 ): Effect.Effect<ReadonlyArray<ProviderRuntimeEvent>, unknown> {
   return Effect.gen(function* () {
     const completed = yield* Deferred.make<ReadonlyArray<ProviderRuntimeEvent>>();
     const collected: ProviderRuntimeEvent[] = [];
     yield* Stream.runForEach(adapter.streamEvents, (event) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         collected.push(event);
         if (event.type === "turn.completed") {
           Deferred.doneUnsafe(completed, Effect.succeed([...collected]));
+        }
+        if (
+          event.type === "request.opened" &&
+          event.requestId !== undefined &&
+          options.approve !== undefined
+        ) {
+          yield* adapter
+            .respondToRequest(
+              threadId,
+              ApprovalRequestId.makeUnsafe(String(event.requestId)),
+              options.approve,
+            )
+            .pipe(Effect.catch(() => Effect.void));
         }
       }),
     ).pipe(Effect.forkScoped);
@@ -329,6 +352,244 @@ describe("CustomEndpointAdapter turns", () => {
         expect(completion?.type === "turn.completed" ? completion.payload.state : null).toBe(
           "interrupted",
         );
+      }),
+    );
+  });
+});
+
+function toolCallResponse(name: string, args: Record<string, unknown>): Response {
+  return sseResponse([
+    completionChunk({
+      choices: [
+        {
+          index: 0,
+          delta: {
+            tool_calls: [
+              {
+                index: 0,
+                id: "call_1",
+                type: "function",
+                function: { name, arguments: JSON.stringify(args) },
+              },
+            ],
+          },
+          finish_reason: null,
+        },
+      ],
+    }),
+    completionChunk({ choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] }),
+    DONE,
+  ]);
+}
+
+describe("CustomEndpointAdapter workspace tools", () => {
+  let workspace: string;
+
+  beforeAll(async () => {
+    workspace = await mkdtemp(join(tmpdir(), "fhra-endpoint-tools-"));
+  });
+
+  afterAll(async () => {
+    await rm(workspace, { recursive: true, force: true });
+  });
+
+  it("executes a tool call and keeps its result in the transcript", async () => {
+    await writeFile(join(workspace, "note.txt"), "hello from the file\n", "utf8");
+    const bodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return bodies.length === 1
+          ? toolCallResponse("read", { path: "note.txt" })
+          : textResponse("The file says hello.");
+      }),
+    );
+
+    await withAdapter((adapter) =>
+      Effect.gen(function* () {
+        yield* adapter.startSession({ ...startInput(), cwd: workspace });
+        const events = yield* collectTurn(
+          adapter,
+          adapter.sendTurn({ threadId, input: "read note.txt" }).pipe(Effect.asVoid),
+        );
+
+        const completed = events.find(
+          (event) => event.type === "item.completed" && event.itemId === "call_1",
+        );
+        expect(completed).toMatchObject({
+          payload: {
+            itemType: "dynamic_tool_call",
+            status: "completed",
+            detail: expect.stringContaining("hello from the file"),
+          },
+        });
+        expect(bodies).toHaveLength(2);
+        expect(JSON.stringify(bodies[1]?.messages)).toContain("hello from the file");
+        expect(events.at(-1)).toMatchObject({
+          type: "turn.completed",
+          payload: { state: "completed" },
+        });
+      }),
+    );
+  });
+
+  it("offers every tool when the session requires approval, gating each call", async () => {
+    const offered: Array<Array<string>> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as {
+          tools?: Array<{ function?: { name?: string } }>;
+        };
+        offered.push((body.tools ?? []).map((tool) => tool.function?.name ?? ""));
+        return textResponse("ok");
+      }),
+    );
+
+    await withAdapter((adapter) =>
+      Effect.gen(function* () {
+        yield* adapter.startSession({
+          ...startInput(),
+          cwd: workspace,
+          runtimeMode: "approval-required",
+        });
+        yield* collectTurn(
+          adapter,
+          adapter.sendTurn({ threadId, input: "hi" }).pipe(Effect.asVoid),
+        );
+        expect(offered[0]).toEqual([
+          "read",
+          "grep",
+          "glob",
+          "write",
+          "edit",
+          "apply_patch",
+          "bash",
+          "bash_output",
+          "webfetch",
+        ]);
+      }),
+    );
+  });
+
+  it("asks before a write and applies it after approval", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return bodies.length === 1
+          ? toolCallResponse("write", { path: "approved.txt", content: "approved content" })
+          : textResponse("written");
+      }),
+    );
+
+    await withAdapter((adapter) =>
+      Effect.gen(function* () {
+        yield* adapter.startSession({
+          ...startInput(),
+          cwd: workspace,
+          runtimeMode: "approval-required",
+        });
+        const events = yield* collectTurn(
+          adapter,
+          adapter.sendTurn({ threadId, input: "write it" }).pipe(Effect.asVoid),
+          { approve: "accept" },
+        );
+
+        const opened = events.find((event) => event.type === "request.opened");
+        expect(opened).toMatchObject({
+          payload: { requestType: "file_change_approval" },
+        });
+        expect(events.some((event) => event.type === "request.resolved")).toBe(true);
+        const written = yield* Effect.promise(() =>
+          readFile(join(workspace, "approved.txt"), "utf8"),
+        );
+        expect(written).toBe("approved content");
+      }),
+    );
+  });
+
+  it("does not write when the user declines", async () => {
+    let request = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        request += 1;
+        return request === 1
+          ? toolCallResponse("write", { path: "declined.txt", content: "nope" })
+          : textResponse("understood");
+      }),
+    );
+
+    await withAdapter((adapter) =>
+      Effect.gen(function* () {
+        yield* adapter.startSession({
+          ...startInput(),
+          cwd: workspace,
+          runtimeMode: "approval-required",
+        });
+        const events = yield* collectTurn(
+          adapter,
+          adapter.sendTurn({ threadId, input: "write it" }).pipe(Effect.asVoid),
+          { approve: "decline" },
+        );
+
+        const completed = events.find((event) => event.type === "item.completed");
+        expect(JSON.stringify(completed)).toContain("declined");
+        const declined = yield* Effect.promise(() =>
+          readFile(join(workspace, "declined.txt"), "utf8").then(
+            () => "exists",
+            () => "missing",
+          ),
+        );
+        expect(declined).toBe("missing");
+      }),
+    );
+  });
+
+  it("stops a model that repeats the same call", async () => {
+    await writeFile(join(workspace, "repeat.txt"), "repeat me\n", "utf8");
+    let request = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        request += 1;
+        return request <= 5
+          ? toolCallResponse("read", { path: "repeat.txt" })
+          : textResponse("done");
+      }),
+    );
+
+    await withAdapter((adapter) =>
+      Effect.gen(function* () {
+        yield* adapter.startSession({ ...startInput(), cwd: workspace });
+        const events = yield* collectTurn(
+          adapter,
+          adapter.sendTurn({ threadId, input: "read it" }).pipe(Effect.asVoid),
+        );
+
+        const results = events.filter((event) => event.type === "item.completed");
+        expect(results.some((event) => JSON.stringify(event).includes("Stop repeating it"))).toBe(
+          true,
+        );
+      }),
+    );
+  });
+
+  it("rejects an approval response for an unknown request", async () => {
+    await withAdapter((adapter) =>
+      Effect.gen(function* () {
+        yield* adapter.startSession({ ...startInput(), cwd: workspace });
+        const exit = yield* Effect.exit(
+          adapter.respondToRequest(
+            threadId,
+            ApprovalRequestId.makeUnsafe("missing-request"),
+            "accept",
+          ),
+        );
+        expect(exit._tag).toBe("Failure");
       }),
     );
   });

@@ -2,7 +2,8 @@
 // Purpose: Runs a Settings → Providers → Custom providers endpoint as a live
 //          provider session. Fhra owns the turn loop (customOpenAiCompatible), so
 //          no CLI process is spawned: the adapter keeps the transcript and
-//          streams the endpoint's text, usage, and completion as runtime events.
+//          streams the endpoint's text, tool calls, usage, and completion as
+//          runtime events.
 // Layer: Server provider adapter (in-process, no child process)
 // Exports: CustomEndpointAdapterLive
 
@@ -10,10 +11,14 @@ import crypto from "node:crypto";
 
 import {
   EventId,
+  RuntimeItemId,
+  RuntimeRequestId,
   ThreadId,
   TurnId,
+  type CanonicalRequestType,
   type CustomEndpointProviderStartOptions,
   type CustomProvider,
+  type ProviderApprovalDecision,
   type ProviderRuntimeEvent,
   type ProviderSession,
   type ProviderSessionStartInput,
@@ -23,7 +28,17 @@ import type { UniversalToolCallingMessage } from "@fhra/shared/universalToolCall
 import { DateTime, Effect, Layer, Option, PubSub, Random, Stream } from "effect";
 
 import { ServerSettingsService } from "../../serverSettings.ts";
-import { streamCustomProviderTurn } from "../customOpenAiCompatible.ts";
+import {
+  BackgroundShellRegistry,
+  customEndpointToolDefinitions,
+  endpointToolApproval,
+  executeCustomEndpointTool,
+  type CustomEndpointToolHost,
+} from "../customEndpointTools.ts";
+import {
+  streamCustomProviderTurn,
+  type CustomProviderToolExecution,
+} from "../customOpenAiCompatible.ts";
 import {
   ProviderAdapterRequestError,
   ProviderAdapterSessionNotFoundError,
@@ -45,9 +60,19 @@ interface EndpointConnection {
   model: string;
 }
 
+interface PendingApproval {
+  readonly requestType: CanonicalRequestType;
+  readonly resolve: (decision: ProviderApprovalDecision) => void;
+}
+
 interface EndpointSession {
   session: ProviderSession;
   readonly connection: EndpointConnection;
+  /**
+   * The workspace and policy the turn's tools resolve against, captured at
+   * start so a later turn reads the same sandbox decision.
+   */
+  toolHost: CustomEndpointToolHost;
   /**
    * The transcript this turn loop continues. An OpenAI-compatible endpoint keeps
    * no server-side session, so Fhra owns the conversation the model reads.
@@ -57,6 +82,52 @@ interface EndpointSession {
   activeTurnId: TurnId | null;
   inputTokens: number;
   outputTokens: number;
+  /** Approval requests waiting for `respondToRequest`, keyed by their runtime id. */
+  readonly pendingApprovals: Map<RuntimeRequestId, PendingApproval>;
+  /** Tools the user approved for the rest of this session (`acceptForSession`). */
+  readonly sessionApprovedTools: Set<string>;
+}
+
+/** Repeats of one identical call before the turn loop is told to stop. */
+const MAX_IDENTICAL_TOOL_CALLS = 3;
+/** Total calls one turn may run, so a looping model cannot run forever. */
+const MAX_TOOL_CALLS_PER_TURN = 200;
+/** Consecutive failures that earn an explicit recovery hint. */
+const CONSECUTIVE_FAILURE_HINT = 3;
+
+function stableArgsKey(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableArgsKey).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    return `{${Object.entries(value as Record<string, unknown>)
+      .toSorted(([left], [right]) => left.localeCompare(right))
+      .map(([key, entry]) => `${JSON.stringify(key)}:${stableArgsKey(entry)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+function summarizeToolArgs(args: Readonly<Record<string, unknown>>): string {
+  const summary = stableArgsKey(args);
+  return summary.length > 300 ? `${summary.slice(0, 300)}…` : summary;
+}
+
+function toolResultFailed(result: string): boolean {
+  if (result.startsWith("Error:")) return true;
+  const exit = /^exit code: (\d+)/u.exec(result);
+  return exit !== null && exit[1] !== "0";
+}
+
+function approvalRequestTypeFor(toolName: string): CanonicalRequestType {
+  switch (toolName) {
+    case "bash":
+      return "command_execution_approval";
+    case "write":
+    case "edit":
+    case "apply_patch":
+      return "file_change_approval";
+    default:
+      return "tool_approval";
+  }
 }
 
 function endpointFromStartOptions(
@@ -153,6 +224,106 @@ const makeCustomEndpointAdapter = Effect.gen(function* () {
       context.activeTurnId = turnId;
       context.messages = [...context.messages, { role: "user", content: prompt }];
       let answer = "";
+      // Set once the SDK's own message history arrived; appending the streamed
+      // text again would duplicate the assistant message.
+      let sdkTranscriptReceived = false;
+      const guardrails = { repeats: new Map<string, number>(), failures: 0, total: 0 };
+
+      /** Publishes one approval request and waits for the UI's decision. */
+      const askForApproval = async (
+        call: CustomProviderToolExecution,
+        requestType: CanonicalRequestType,
+      ): Promise<ProviderApprovalDecision> => {
+        const requestId = RuntimeRequestId.makeUnsafe(crypto.randomUUID());
+        const decided = new Promise<ProviderApprovalDecision>((resolve) => {
+          context.pendingApprovals.set(requestId, { requestType, resolve });
+        });
+        await Effect.runPromise(
+          offer({
+            eventId: EventId.makeUnsafe(crypto.randomUUID()),
+            createdAt: new Date().toISOString(),
+            provider: PROVIDER,
+            threadId,
+            turnId,
+            requestId,
+            type: "request.opened",
+            payload: {
+              requestType,
+              detail: `${call.name}: ${summarizeToolArgs(call.args)}`,
+              args: { toolName: call.name, input: call.args },
+            },
+          } as ProviderRuntimeEvent),
+        );
+        const decision = await decided;
+        context.pendingApprovals.delete(requestId);
+        await Effect.runPromise(
+          offer({
+            eventId: EventId.makeUnsafe(crypto.randomUUID()),
+            createdAt: new Date().toISOString(),
+            provider: PROVIDER,
+            threadId,
+            turnId,
+            requestId,
+            type: "request.resolved",
+            payload: { requestType, decision },
+          } as ProviderRuntimeEvent),
+        );
+        return decision;
+      };
+
+      /**
+       * One executed call: repeat and volume caps first, then the session's
+       * approval policy, then the tool itself. A failure is a tool result the
+       * model reads, with a recovery hint after repeated failures.
+       */
+      const runToolCall = async (call: CustomProviderToolExecution): Promise<string> => {
+        const signature = `${call.name}:${stableArgsKey(call.args)}`;
+        const repeats = guardrails.repeats.get(signature) ?? 0;
+        if (repeats >= MAX_IDENTICAL_TOOL_CALLS) {
+          return `Error: this exact ${call.name} call already ran ${repeats} times with identical arguments. Stop repeating it and change your approach.`;
+        }
+        guardrails.repeats.set(signature, repeats + 1);
+        guardrails.total += 1;
+        if (guardrails.total > MAX_TOOL_CALLS_PER_TURN) {
+          return `Error: this turn reached its limit of ${MAX_TOOL_CALLS_PER_TURN} tool calls. Summarize progress and ask the user how to continue.`;
+        }
+
+        let approved =
+          endpointToolApproval(context.toolHost, call.name) === "never" ||
+          context.sessionApprovedTools.has(call.name);
+        if (
+          endpointToolApproval(context.toolHost, call.name) === "ask" &&
+          !context.sessionApprovedTools.has(call.name)
+        ) {
+          const decision = await askForApproval(call, approvalRequestTypeFor(call.name));
+          if (decision === "decline") {
+            return "The user declined this tool call. Do not retry it; ask what to do instead.";
+          }
+          if (decision === "cancel") {
+            return "The user cancelled this tool call. Stop and wait for new instructions.";
+          }
+          if (decision === "acceptForSession") {
+            context.sessionApprovedTools.add(call.name);
+          }
+          approved = true;
+        }
+
+        const result = await executeCustomEndpointTool(context.toolHost, {
+          name: call.name,
+          args: call.args,
+          signal: controller.signal,
+          approved,
+        });
+        if (toolResultFailed(result)) {
+          guardrails.failures += 1;
+          if (guardrails.failures >= CONSECUTIVE_FAILURE_HINT) {
+            return `${result}\n\n[guardrail] ${guardrails.failures} consecutive tool failures. Re-read the error and change your approach before retrying.`;
+          }
+        } else {
+          guardrails.failures = 0;
+        }
+        return result;
+      };
 
       const events = Stream.fromAsyncIterable(
         streamCustomProviderTurn({
@@ -163,10 +334,8 @@ const makeCustomEndpointAdapter = Effect.gen(function* () {
           },
           model: context.connection.model,
           messages: context.messages,
-          // No tools are offered yet: an endpoint turn answers in text, so a
-          // call the model still invents is reported, never executed.
-          tools: [],
-          executeTool: async () => "No tools are available in this session.",
+          tools: customEndpointToolDefinitions(context.toolHost),
+          executeTool: runToolCall,
           signal: controller.signal,
         }),
         (cause) =>
@@ -232,11 +401,49 @@ const makeCustomEndpointAdapter = Effect.gen(function* () {
               return;
             }
             case "tool-call": {
-              yield* Effect.logWarning("custom endpoint answered with an unavailable tool", {
-                provider: PROVIDER,
-                threadId,
-                tool: event.call.name,
-              });
+              const itemId = RuntimeItemId.makeUnsafe(event.call.id);
+              yield* offer(
+                (yield* stampEvent({
+                  type: "item.started",
+                  provider: PROVIDER,
+                  threadId,
+                  turnId,
+                  itemId,
+                  payload: {
+                    itemType: "dynamic_tool_call",
+                    status: "inProgress",
+                    title: event.call.name,
+                    detail: event.call.arguments,
+                  },
+                })) as ProviderRuntimeEvent,
+              );
+              return;
+            }
+            case "tool-result": {
+              const itemId = RuntimeItemId.makeUnsafe(event.result.id);
+              yield* offer(
+                (yield* stampEvent({
+                  type: "item.completed",
+                  provider: PROVIDER,
+                  threadId,
+                  turnId,
+                  itemId,
+                  payload: {
+                    itemType: "dynamic_tool_call",
+                    status: event.result.isError === true ? "failed" : "completed",
+                    title: event.result.name,
+                    detail: event.result.output,
+                  },
+                })) as ProviderRuntimeEvent,
+              );
+              return;
+            }
+            case "messages": {
+              // The SDK's history carries this turn's tool calls and results
+              // exactly as the model saw them; the prompt is already in the
+              // transcript, so append rather than replace.
+              context.messages = [...context.messages, ...event.messages];
+              sdkTranscriptReceived = true;
               return;
             }
             case "done":
@@ -248,7 +455,13 @@ const makeCustomEndpointAdapter = Effect.gen(function* () {
         Effect.catch((error) => Effect.succeed<ProviderAdapterError | null>(error)),
       );
 
-      // A forked turn releases its own ownership, whichever way it ended.
+      // A forked turn releases its own ownership, whichever way it ended. An
+      // approval still waiting (the stream was aborted around it) is cancelled
+      // so its tool promise settles instead of hanging the SDK loop.
+      if (context.pendingApprovals.size > 0) {
+        for (const pending of context.pendingApprovals.values()) pending.resolve("cancel");
+        context.pendingApprovals.clear();
+      }
       context.controller = null;
       context.activeTurnId = null;
       const updatedAt = yield* nowIso;
@@ -274,7 +487,7 @@ const makeCustomEndpointAdapter = Effect.gen(function* () {
         return;
       }
 
-      if (answer.length > 0) {
+      if (answer.length > 0 && !sdkTranscriptReceived) {
         context.messages = [...context.messages, { role: "assistant", content: answer }];
       }
       yield* offer(
@@ -333,6 +546,14 @@ const makeCustomEndpointAdapter = Effect.gen(function* () {
         activeTurnId: null,
         inputTokens: 0,
         outputTokens: 0,
+        pendingApprovals: new Map(),
+        sessionApprovedTools: new Set(),
+        toolHost: {
+          cwd: input.cwd ?? "",
+          runtimeMode: input.runtimeMode,
+          sandboxMode: input.sandboxMode,
+          shells: new BackgroundShellRegistry(),
+        },
       });
       yield* offer(
         (yield* stampEvent({
@@ -410,20 +631,33 @@ const makeCustomEndpointAdapter = Effect.gen(function* () {
 
   const interruptTurn: ProviderAdapterShape<ProviderAdapterError>["interruptTurn"] = (threadId) =>
     Effect.sync(() => {
-      sessions.get(threadId)?.controller?.abort();
+      const context = sessions.get(threadId);
+      if (!context) return;
+      context.controller?.abort();
+      // A tool waiting on the user must settle too, or the SDK loop never ends.
+      for (const pending of context.pendingApprovals.values()) pending.resolve("cancel");
+      context.pendingApprovals.clear();
     });
 
   const respondToRequest: ProviderAdapterShape<ProviderAdapterError>["respondToRequest"] = (
     threadId,
     requestId,
+    decision,
   ) =>
-    Effect.fail(
-      new ProviderAdapterValidationError({
-        provider: PROVIDER,
-        operation: "respondToRequest",
-        issue: `No approval is pending for ${requestId} in ${threadId}`,
-      }),
-    );
+    Effect.gen(function* () {
+      const context = yield* requireSession(threadId);
+      const key = RuntimeRequestId.makeUnsafe(requestId);
+      const pending = context.pendingApprovals.get(key);
+      if (pending === undefined) {
+        return yield* new ProviderAdapterValidationError({
+          provider: PROVIDER,
+          operation: "respondToRequest",
+          issue: `No approval is pending for ${requestId} in ${threadId}`,
+        });
+      }
+      context.pendingApprovals.delete(key);
+      pending.resolve(decision);
+    });
 
   const respondToUserInput: ProviderAdapterShape<ProviderAdapterError>["respondToUserInput"] = (
     threadId,
@@ -442,6 +676,9 @@ const makeCustomEndpointAdapter = Effect.gen(function* () {
       const context = sessions.get(threadId);
       if (!context) return;
       context.controller?.abort();
+      for (const pending of context.pendingApprovals.values()) pending.resolve("cancel");
+      context.pendingApprovals.clear();
+      context.toolHost.shells?.stopAll();
       sessions.delete(threadId);
       yield* offer(
         (yield* stampEvent({
@@ -497,6 +734,9 @@ const makeCustomEndpointAdapter = Effect.gen(function* () {
     Effect.sync(() => {
       for (const context of sessions.values()) {
         context.controller?.abort();
+        for (const pending of context.pendingApprovals.values()) pending.resolve("cancel");
+        context.pendingApprovals.clear();
+        context.toolHost.shells?.stopAll();
       }
       sessions.clear();
     });

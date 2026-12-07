@@ -3,7 +3,8 @@
 //          AI SDK: streaming, tool calls, and Fhra's tool executor. Fhra owns the tool
 //          catalog and approval; the SDK owns the wire protocol and the turn loop.
 // Layer: Server provider support (no session, no process)
-// Exports: customProviderModel, streamCustomProviderTurn, CustomProviderTurnInput
+// Exports: customProviderModel, streamCustomProviderTurn, CustomProviderTurnInput,
+//          toCustomProviderModelMessages, toUniversalMessages
 
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { CustomProvider } from "@fhra/contracts";
@@ -121,6 +122,72 @@ export function toCustomProviderModelMessages(
   return translated;
 }
 
+/**
+ * Translates the SDK's response messages back to Fhra's transcript, so the next
+ * turn continues from exactly the tool calls and results the model saw.
+ */
+export function toUniversalMessages(
+  messages: ReadonlyArray<ModelMessage>,
+): UniversalToolCallingMessage[] {
+  const translated: UniversalToolCallingMessage[] = [];
+  for (const message of messages) {
+    if (message.role === "system") {
+      translated.push({ role: "system", content: message.content });
+      continue;
+    }
+    if (message.role === "user") {
+      const text =
+        typeof message.content === "string"
+          ? message.content
+          : message.content.map((part) => (part.type === "text" ? part.text : "")).join("");
+      if (text) translated.push({ role: "user", content: text });
+      continue;
+    }
+    if (message.role === "assistant") {
+      const parts = typeof message.content === "string" ? [] : message.content;
+      const text =
+        typeof message.content === "string"
+          ? message.content
+          : parts.map((part) => (part.type === "text" ? part.text : "")).join("");
+      const toolCalls = parts.flatMap((part) =>
+        part.type === "tool-call"
+          ? [
+              {
+                id: part.toolCallId,
+                name: part.toolName,
+                arguments: JSON.stringify(part.input ?? {}),
+              },
+            ]
+          : [],
+      );
+      if (text || toolCalls.length > 0) {
+        translated.push({
+          role: "assistant",
+          content: text,
+          ...(toolCalls.length > 0 ? { toolCalls } : {}),
+        });
+      }
+      continue;
+    }
+    for (const part of message.content) {
+      if (part.type !== "tool-result") continue;
+      const output = part.output;
+      translated.push({
+        role: "tool",
+        toolCallId: part.toolCallId,
+        content:
+          output.type === "text"
+            ? output.value
+            : output.type === "error-text"
+              ? `Error: ${output.value}`
+              : JSON.stringify(output),
+        ...(output.type === "error-text" ? { isError: true } : {}),
+      });
+    }
+  }
+  return translated;
+}
+
 function toToolSet(input: CustomProviderTurnInput): ToolSet {
   const tools: ToolSet = {};
   for (const definition of input.tools) {
@@ -142,6 +209,20 @@ function toToolSet(input: CustomProviderTurnInput): ToolSet {
     });
   }
   return tools;
+}
+
+/**
+ * The SDK JSON-encodes a text result for tools without an output schema, while
+ * the stored transcript keeps the raw value. Unwrap only a JSON string so both
+ * views agree; any other text is returned untouched.
+ */
+function textToolOutput(value: string): string {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return typeof parsed === "string" ? parsed : value;
+  } catch {
+    return value;
+  }
 }
 
 /**
@@ -188,10 +269,31 @@ export async function* streamCustomProviderTurn(
           },
         };
         break;
+      case "tool-result": {
+        const output = part.output;
+        yield {
+          type: "tool-result",
+          result: {
+            id: part.toolCallId,
+            name: part.toolName,
+            output:
+              output.type === "text"
+                ? textToolOutput(output.value)
+                : output.type === "error-text"
+                  ? `Error: ${output.value}`
+                  : JSON.stringify(output),
+            ...(output.type === "error-text" ? { isError: true } : {}),
+          },
+        };
+        break;
+      }
       default:
         break;
     }
   }
 
+  // The SDK's own message history carries every tool call and result exactly as
+  // the model saw them; the caller continues from this instead of rebuilding it.
+  yield { type: "messages", messages: toUniversalMessages(await result.responseMessages) };
   yield { type: "done", finishReason: await result.finishReason };
 }

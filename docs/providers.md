@@ -408,8 +408,19 @@ owns the turn loop against the endpoint's `/chat/completions` route. Its catalog
 one the last **Fetch models** stored, so starting a session makes no extra request and
 an offline endpoint keeps the models it last reported. The endpoint reports no context
 window or output limit, so Fhra assumes conservative ones (`32768`/`8192`) until an
-endpoint advertises better values. An endpoint turn answers in text: Fhra offers it no
-tools yet, so it can describe work but cannot run a command or edit a file. Disable an
+endpoint advertises better values. An endpoint session gets Fhra's own workspace tools from
+[`customEndpointTools.ts`](../apps/server/src/provider/customEndpointTools.ts): `read`,
+`grep` and `glob` always, `write`, `edit`, `apply_patch` and `bash` unless the session runs
+read-only, and `webfetch`. `bash` can start a command in the background; `bash_output`
+reads its output, writes to its stdin, or stops it, and stopping the session stops every
+command it started. Because an in-process shell cannot be sandboxed, a call that
+writes, runs a command or reaches the network asks for approval unless the session runs
+full access: approval-required asks for each of them, `auto` asks only for `bash` and
+`webfetch`, and a declined call returns a refusal to the model instead of running.
+`webfetch` refuses private and loopback addresses. Every
+file path is canonicalized and refused outside the workspace; tool calls and their results
+stay in the transcript the next turn reads, and a model that repeats one identical call is
+stopped after three attempts. Disable an
 entry to take it out of the picker and out of the Agents list; its saved settings stay.
 
 A Pi package that registers the same endpoint — the `pi-9router-ext` package, for
