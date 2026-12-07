@@ -20,9 +20,11 @@ import {
   type ComposerTrigger,
 } from "../../composer-logic";
 import {
+  buildPartialPendingUserInputAnswers,
   buildPendingUserInputAnswers,
   derivePendingUserInputProgress,
   hasCompletePendingUserInputAnswers,
+  nextUnansweredQuestionIndex,
   omitNullPendingUserInputAnswers,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
@@ -458,52 +460,80 @@ export function useChatPendingInteractions({
     ],
   );
 
+  // Merge pending overrides into the draft map once, persisting the result so the
+  // chips and the next question read the same answers.
+  const mergeActivePendingDraftAnswers = useCallback(
+    (
+      answerOverrides?: Record<string, PendingUserInputDraftAnswer>,
+      fallback?: Record<string, PendingUserInputDraftAnswer>,
+    ): Record<string, PendingUserInputDraftAnswer> | null => {
+      if (!activePendingUserInputKey) {
+        return null;
+      }
+      const existing =
+        pendingUserInputAnswersByRequestIdRef.current[activePendingUserInputKey] ?? fallback ?? {};
+      if (!answerOverrides || Object.keys(answerOverrides).length === 0) {
+        return existing;
+      }
+      const nextAnswers = { ...existing, ...answerOverrides };
+      pendingUserInputAnswersByRequestIdRef.current = {
+        ...pendingUserInputAnswersByRequestIdRef.current,
+        [activePendingUserInputKey]: nextAnswers,
+      };
+      setPendingUserInputAnswersByRequestId((current) => ({
+        ...current,
+        [activePendingUserInputKey]: nextAnswers,
+      }));
+      return nextAnswers;
+    },
+    [
+      activePendingUserInputKey,
+      pendingUserInputAnswersByRequestIdRef,
+      setPendingUserInputAnswersByRequestId,
+    ],
+  );
+
   const onAdvanceActivePendingUserInput = useCallback(
-    (answerOverrides?: Record<string, PendingUserInputDraftAnswer>): boolean => {
+    (
+      answerOverrides?: Record<string, PendingUserInputDraftAnswer>,
+      options?: { allowSubmit?: boolean },
+    ): boolean => {
       if (!activePendingUserInput || !activePendingUserInputKey || !activePendingProgress) {
         return false;
       }
-      const pendingDraftAnswers =
-        answerOverrides && Object.keys(answerOverrides).length > 0
-          ? {
-              ...pendingUserInputAnswersByRequestIdRef.current[activePendingUserInputKey],
-              ...answerOverrides,
-            }
-          : (pendingUserInputAnswersByRequestIdRef.current[activePendingUserInputKey] ??
-            activePendingDraftAnswers);
-      if (answerOverrides && Object.keys(answerOverrides).length > 0) {
-        pendingUserInputAnswersByRequestIdRef.current = {
-          ...pendingUserInputAnswersByRequestIdRef.current,
-          [activePendingUserInputKey]: pendingDraftAnswers,
-        };
-        setPendingUserInputAnswersByRequestId((existing) => ({
-          ...existing,
-          [activePendingUserInputKey]: pendingDraftAnswers,
-        }));
+      const pendingDraftAnswers = mergeActivePendingDraftAnswers(
+        answerOverrides,
+        activePendingDraftAnswers,
+      );
+      if (!pendingDraftAnswers) {
+        return false;
       }
+      const allowSubmit = options?.allowSubmit ?? true;
       const resolvedAnswers = buildPendingUserInputAnswers(
         activePendingUserInput.questions,
         pendingDraftAnswers,
       );
-      if (activePendingProgress.isLastQuestion) {
-        if (resolvedAnswers) {
-          void onRespondToUserInput(
-            activePendingUserInput.requestId,
-            resolvedAnswers,
-            activePendingUserInput.lifecycleGeneration,
-          );
-          return true;
-        }
+      // Enter (allowSubmit) submits once every question has an answer. Picking an
+      // option and the Next control only navigate, so a click never sends a turn.
+      if (allowSubmit && resolvedAnswers) {
+        void onRespondToUserInput(
+          activePendingUserInput.requestId,
+          resolvedAnswers,
+          activePendingUserInput.lifecycleGeneration,
+        );
+        return true;
+      }
+      // Otherwise move to the next question that still needs an answer, wrapping
+      // once. Staying put means nothing is left to answer on this card.
+      const nextIndex = nextUnansweredQuestionIndex(
+        activePendingUserInput.questions,
+        pendingDraftAnswers,
+        activePendingProgress.questionIndex,
+      );
+      if (nextIndex === null) {
         return false;
       }
-      const activeQuestionId = activePendingProgress.activeQuestion?.id ?? null;
-      const hasActiveOverride = activeQuestionId
-        ? answerOverrides?.[activeQuestionId] !== undefined
-        : false;
-      if (!activePendingProgress.canAdvance && !hasActiveOverride) {
-        return false;
-      }
-      setActivePendingUserInputQuestionIndex(activePendingProgress.questionIndex + 1);
+      setActivePendingUserInputQuestionIndex(nextIndex);
       return true;
     },
     [
@@ -511,11 +541,65 @@ export function useChatPendingInteractions({
       activePendingProgress,
       activePendingUserInput,
       activePendingUserInputKey,
+      mergeActivePendingDraftAnswers,
       onRespondToUserInput,
       setActivePendingUserInputQuestionIndex,
-      setPendingUserInputAnswersByRequestId,
-      pendingUserInputAnswersByRequestIdRef,
     ],
+  );
+
+  // ⌘/Ctrl+Enter sends only the questions that already have an answer. The live
+  // composer text still counts as the active question's custom answer.
+  const onSubmitActivePendingUserInputPartially = useCallback((): boolean => {
+    if (!activePendingUserInput || !activePendingUserInputKey) {
+      return false;
+    }
+    const activeQuestion = activePendingProgress?.activeQuestion ?? null;
+    const liveComposerText = promptRef.current;
+    const pendingDraftAnswers = mergeActivePendingDraftAnswers(
+      activeQuestion && liveComposerText.trim().length > 0
+        ? {
+            [activeQuestion.id]: setPendingUserInputCustomAnswer(
+              pendingUserInputAnswersByRequestIdRef.current[activePendingUserInputKey]?.[
+                activeQuestion.id
+              ],
+              liveComposerText,
+            ),
+          }
+        : undefined,
+      activePendingDraftAnswers,
+    );
+    if (!pendingDraftAnswers) {
+      return false;
+    }
+    const { answers } = buildPartialPendingUserInputAnswers(
+      activePendingUserInput.questions,
+      pendingDraftAnswers,
+    );
+    if (Object.keys(answers).length === 0) {
+      return false;
+    }
+    void onRespondToUserInput(
+      activePendingUserInput.requestId,
+      answers,
+      activePendingUserInput.lifecycleGeneration,
+    );
+    return true;
+  }, [
+    activePendingDraftAnswers,
+    activePendingProgress?.activeQuestion,
+    activePendingUserInput,
+    activePendingUserInputKey,
+    mergeActivePendingDraftAnswers,
+    onRespondToUserInput,
+    pendingUserInputAnswersByRequestIdRef,
+    promptRef,
+  ]);
+
+  const onSelectActivePendingUserInputQuestion = useCallback(
+    (questionIndex: number) => {
+      setActivePendingUserInputQuestionIndex(questionIndex);
+    },
+    [setActivePendingUserInputQuestionIndex],
   );
 
   const onPreviousActivePendingUserInputQuestion = useCallback(() => {
@@ -546,6 +630,8 @@ export function useChatPendingInteractions({
     onToggleActivePendingUserInputOption,
     onChangeActivePendingUserInputCustomAnswer,
     onAdvanceActivePendingUserInput,
+    onSubmitActivePendingUserInputPartially,
+    onSelectActivePendingUserInputQuestion,
     onPreviousActivePendingUserInputQuestion,
   };
 }

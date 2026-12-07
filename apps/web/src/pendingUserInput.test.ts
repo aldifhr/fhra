@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildPartialPendingUserInputAnswers,
   buildPendingUserInputAnswers,
   derivePendingUserInputProgress,
   hasCompletePendingUserInputAnswers,
+  nextUnansweredQuestionIndex,
   resolvePendingUserInputAnswer,
   setPendingUserInputCustomAnswer,
   splitRecommendedOptionLabel,
@@ -154,6 +156,95 @@ describe("buildPendingUserInputAnswers", () => {
   });
 });
 
+describe("buildPartialPendingUserInputAnswers", () => {
+  const questions = [
+    {
+      id: "scope",
+      header: "Scope",
+      question: "What should the plan target first?",
+      options: [{ label: "Orchestration-first", description: "Focus on orchestration first" }],
+    },
+    {
+      id: "compat",
+      header: "Compat",
+      question: "How strict should compatibility be?",
+      options: [{ label: "Keep current envelope", description: "Preserve current wire format" }],
+    },
+    {
+      id: "rollout",
+      header: "Rollout",
+      question: "How should this roll out?",
+      options: [{ label: "Behind a flag", description: "Gate behind a feature flag" }],
+    },
+  ] as const;
+
+  it("includes only answered questions and reports the rest as missing", () => {
+    expect(
+      buildPartialPendingUserInputAnswers(questions, {
+        scope: { selectedOptionLabels: ["Orchestration-first"] },
+        rollout: { customAnswer: "Ship to beta first" },
+      }),
+    ).toEqual({
+      answers: {
+        scope: "Orchestration-first",
+        rollout: "Ship to beta first",
+      },
+      missingQuestionIds: ["compat"],
+    });
+  });
+
+  it("returns no answers when nothing is answered", () => {
+    expect(buildPartialPendingUserInputAnswers(questions, {})).toEqual({
+      answers: {},
+      missingQuestionIds: ["scope", "compat", "rollout"],
+    });
+  });
+});
+
+describe("nextUnansweredQuestionIndex", () => {
+  const questions = [
+    { id: "a", header: "A", question: "First?", options: [] },
+    { id: "b", header: "B", question: "Second?", options: [] },
+    { id: "c", header: "C", question: "Third?", options: [] },
+  ] as const;
+
+  it("skips answered questions after the current index", () => {
+    expect(
+      nextUnansweredQuestionIndex(
+        questions,
+        {
+          a: { customAnswer: "one" },
+          b: { customAnswer: "two" },
+        },
+        0,
+      ),
+    ).toBe(2);
+  });
+
+  it("wraps back to the first unanswered question", () => {
+    expect(nextUnansweredQuestionIndex(questions, { b: { customAnswer: "two" } }, -1)).toBe(0);
+    expect(nextUnansweredQuestionIndex(questions, { a: { customAnswer: "one" } }, 2)).toBe(1);
+  });
+
+  it("returns null when every question is answered", () => {
+    expect(
+      nextUnansweredQuestionIndex(
+        questions,
+        {
+          a: { customAnswer: "one" },
+          b: { customAnswer: "two" },
+          c: { customAnswer: "three" },
+        },
+        0,
+      ),
+    ).toBeNull();
+  });
+
+  it("returns null for an empty question list", () => {
+    expect(nextUnansweredQuestionIndex([], {}, -1)).toBeNull();
+  });
+});
+
 describe("hasCompletePendingUserInputAnswers", () => {
   it("accepts non-empty string and array answers", () => {
     expect(
@@ -221,6 +312,23 @@ describe("pending user input question progress", () => {
       isLastQuestion: false,
       isComplete: false,
       canAdvance: true,
+      firstUnansweredQuestionIndex: 1,
+    });
+  });
+
+  it("tracks the first unanswered question across the card", () => {
+    expect(
+      derivePendingUserInputProgress(
+        questions,
+        {
+          scope: { selectedOptionLabels: ["Orchestration-first"] },
+          compat: { selectedOptionLabels: ["Keep current envelope"] },
+        },
+        1,
+      ),
+    ).toMatchObject({
+      isComplete: true,
+      firstUnansweredQuestionIndex: null,
     });
   });
 });

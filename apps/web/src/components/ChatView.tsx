@@ -371,6 +371,7 @@ import {
   type ClaudeCacheReviewDecision,
 } from "./chat/ComposerClaudeCacheReviewPanel";
 import { ComposerPendingUserInputPanel } from "./chat/ComposerPendingUserInputPanel";
+import { ComposerPendingUserInputPicks } from "./chat/ComposerPendingUserInputPicks";
 import { ComposerQueuedHeader } from "./chat/ComposerQueuedHeader";
 import {
   COMPUTER_CONTROL_HINT_EFFORT,
@@ -1754,6 +1755,8 @@ export default function ChatView({
     onToggleActivePendingUserInputOption,
     onChangeActivePendingUserInputCustomAnswer,
     onAdvanceActivePendingUserInput,
+    onSubmitActivePendingUserInputPartially,
+    onSelectActivePendingUserInputQuestion,
     onPreviousActivePendingUserInputQuestion,
   } = useChatPendingInteractions({
     threadId,
@@ -5600,6 +5603,7 @@ export default function ChatView({
     composerMenuItemsRef,
     activeComposerMenuItemRef,
     activePendingProgress,
+    onSubmitPendingUserInputPartially: onSubmitActivePendingUserInputPartially,
     isComposerApprovalState,
     pendingUserInputs,
     composerDraft,
@@ -6800,6 +6804,15 @@ export default function ChatView({
                         />
                       )}
                     </div>
+                  ) : null}
+                  {!isComposerApprovalState && activePendingUserInput ? (
+                    <ComposerPendingUserInputPicks
+                      questions={activePendingUserInput.questions}
+                      answers={activePendingDraftAnswers}
+                      activeQuestionIndex={activePendingQuestionIndex}
+                      isResponding={activePendingIsResponding}
+                      onSelectQuestion={onSelectActivePendingUserInputQuestion}
+                    />
                   ) : null}
                   {!isComposerApprovalState &&
                     pendingUserInputs.length === 0 &&

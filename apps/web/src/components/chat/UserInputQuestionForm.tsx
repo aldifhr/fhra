@@ -41,7 +41,10 @@ export function UserInputQuestionForm({
   answers: Record<string, PendingUserInputDraftAnswer>;
   questionIndex: number;
   onToggleOption: (questionId: string, optionLabel: string) => PendingUserInputDraftAnswer | null;
-  onAdvance: (answerOverrides?: Record<string, PendingUserInputDraftAnswer>) => void;
+  onAdvance: (
+    answerOverrides?: Record<string, PendingUserInputDraftAnswer>,
+    options?: { allowSubmit?: boolean },
+  ) => void | boolean;
   onPrevious: () => void;
   onCancel?: () => void;
   onHide?: () => void;
@@ -82,7 +85,11 @@ export function UserInputQuestionForm({
     }
     autoAdvanceTimerRef.current = window.setTimeout(() => {
       autoAdvanceTimerRef.current = null;
-      onAdvanceRef.current(nextDraftAnswer ? { [questionId]: nextDraftAnswer } : undefined);
+      // Picking only moves to the next unanswered question; submitting stays an
+      // explicit Enter / Submit action so a click never sends a turn.
+      onAdvanceRef.current(nextDraftAnswer ? { [questionId]: nextDraftAnswer } : undefined, {
+        allowSubmit: false,
+      });
     }, 200);
   };
   const handleCancel = () => {
@@ -185,7 +192,7 @@ export function UserInputQuestionForm({
                 <button
                   type="button"
                   disabled={!canGoForward || isResponding}
-                  onClick={() => onAdvance()}
+                  onClick={() => onAdvance(undefined, { allowSubmit: false })}
                   className={NAV_BUTTON_CLASS_NAME}
                   aria-label={t("chat:composerPendingUserInputPanel_nextQuestion")}
                 >
@@ -263,10 +270,16 @@ export function UserInputQuestionForm({
               </span>
               <span className="flex items-center gap-1">
                 <Kbd className={HINT_KBD_CLASS_NAME}>↵</Kbd>
-                {progress.isLastQuestion
+                {progress.isComplete
                   ? t("chat:composerPendingUserInputPanel_submitHint")
                   : t("chat:composerPendingUserInputPanel_nextHint")}
               </span>
+              {progress.answeredQuestionCount > 0 && !progress.isComplete ? (
+                <span className="flex items-center gap-1">
+                  <Kbd className={HINT_KBD_CLASS_NAME}>⌘↵</Kbd>
+                  {t("chat:composerPendingUserInputPanel_sendAnsweredHint")}
+                </span>
+              ) : null}
             </div>
           ) : null}
           {onCancel ? (

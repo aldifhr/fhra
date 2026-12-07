@@ -56,6 +56,7 @@ export interface LateComposerSendHandlers {
   readonly submitPlanFollowUp: (submission: PlanFollowUpSubmission) => Promise<boolean>;
   readonly advanceActivePendingUserInput: (
     answerOverrides?: Record<string, PendingUserInputDraftAnswer>,
+    options?: { allowSubmit?: boolean },
   ) => boolean;
   readonly handleStandaloneSlashCommand: (trimmedPrompt: string) => Promise<boolean>;
 }

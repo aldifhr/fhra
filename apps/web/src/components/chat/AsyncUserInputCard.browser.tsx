@@ -49,7 +49,7 @@ describe("AsyncUserInputCard", () => {
         <textarea aria-label="Conversation composer" />
       </div>,
     );
-    const capsule = screen.getByRole("button", { name: "2 questions", exact: true });
+    const capsule = screen.getByRole("button", { name: /Question \d of 2/ });
     await expect.element(capsule).toHaveAttribute("aria-expanded", "false");
     await expect.element(screen.getByRole("form")).not.toBeInTheDocument();
     await capsule.click();
@@ -59,6 +59,9 @@ describe("AsyncUserInputCard", () => {
     expect(onRespond).not.toHaveBeenCalled();
     await screen.getByRole("button", { name: /On reconnect/ }).click();
     await screen.getByRole("button", { name: "Next", exact: true }).click();
+    await expect
+      .element(screen.getByRole("button", { name: "Question 2 of 2", exact: true }))
+      .toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Send answer" })).toBeDisabled();
     await screen
       .getByRole("textbox", { name: "Answer: Any other details?" })
@@ -129,7 +132,7 @@ describe("AsyncUserInputCard", () => {
         onRespond={onRespond}
       />,
     );
-    await screen.getByRole("button", { name: "2 questions", exact: true }).click();
+    await screen.getByRole("button", { name: "Question 1 of 2", exact: true }).click();
     const first = screen.getByRole("textbox", { name: "Answer: First?" });
     await first.click();
     await userEvent.keyboard("Line one{Shift>}{Enter}{/Shift}Line two");

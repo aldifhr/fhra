@@ -378,7 +378,9 @@ export function useChatTurnSubmission({
             [activePendingUserInputKey]: nextRequestAnswers,
           }));
         }
-        return lateSendHandlers.advanceActivePendingUserInput(answerOverrides);
+        return lateSendHandlers.advanceActivePendingUserInput(answerOverrides, {
+          allowSubmit: true,
+        });
       }
       const queuedChatTurn = queuedTurn ?? null;
       let dispatchSettings = resolveQueuedTurnDispatchSettings(
