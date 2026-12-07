@@ -11,7 +11,7 @@ export default mergeConfig(
   defineConfig({
     // Prebundle direct hook dependencies so restored caches cannot reload tests mid-run.
     optimizeDeps: {
-      include: ["react-dom/client", "zustand/vanilla/shallow", "@lexical/react/useLexicalEditable"],
+      include: ["react-dom/client", "zustand/vanilla/shallow"],
     },
     resolve: {
       alias: {
