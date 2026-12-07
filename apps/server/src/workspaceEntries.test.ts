@@ -618,7 +618,7 @@ describe("resolveWorkspaceEntry", () => {
   });
 
   it("classifies relative files, directories and missing paths", async () => {
-    const cwd = makeTempDir("synara-workspace-resolve-entry-");
+    const cwd = makeTempDir("fhra-workspace-resolve-entry-");
     writeFile(cwd, "src/app.ts", "export {};");
     fs.mkdirSync(path.join(cwd, "docs"), { recursive: true });
 
@@ -628,8 +628,8 @@ describe("resolveWorkspaceEntry", () => {
   });
 
   it("classifies absolute paths and keeps relative escapes missing", async () => {
-    const cwd = makeTempDir("synara-workspace-resolve-entry-");
-    const outside = makeTempDir("synara-workspace-resolve-entry-outside-");
+    const cwd = makeTempDir("fhra-workspace-resolve-entry-");
+    const outside = makeTempDir("fhra-workspace-resolve-entry-outside-");
     fs.mkdirSync(path.join(outside, "folder"), { recursive: true });
     writeFile(outside, "note.txt", "outside");
 
@@ -645,8 +645,8 @@ describe("resolveWorkspaceEntry", () => {
   it.skipIf(process.platform === "win32")(
     "resolves only directory aliases inside the workspace",
     async () => {
-      const cwd = makeTempDir("synara-workspace-resolve-entry-");
-      const outside = makeTempDir("synara-workspace-resolve-entry-outside-");
+      const cwd = makeTempDir("fhra-workspace-resolve-entry-");
+      const outside = makeTempDir("fhra-workspace-resolve-entry-outside-");
       fs.mkdirSync(path.join(cwd, "docs"));
       fs.symlinkSync(path.join(cwd, "docs"), path.join(cwd, "docs-alias"));
       fs.symlinkSync(outside, path.join(cwd, "external-alias"));

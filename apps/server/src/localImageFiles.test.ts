@@ -495,7 +495,7 @@ describe("createLocalPreviewGrant relative recovery", () => {
   });
 
   it("rejects an existing directory with a typed directory error", async () => {
-    const directory = makeTempDir("synara-preview-directory-");
+    const directory = makeTempDir("fhra-preview-directory-");
     await assert.rejects(
       createLocalPreviewGrant({ requestedPath: directory }),
       (error: unknown) => {
