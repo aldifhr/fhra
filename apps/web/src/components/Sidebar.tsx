@@ -445,7 +445,10 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "./ui/sidebar";
-import { SidebarLeadingControlsSlot } from "./SidebarHeaderNavigationControls";
+import {
+  LeadingControlsHoverRegion,
+  SidebarLeadingControlsSlot,
+} from "./SidebarHeaderNavigationControls";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import {
   excludeHiddenProjectAgentCoordinatorThreads,
@@ -8266,15 +8269,19 @@ export default function Sidebar() {
           portaled into the shell instead. */}
       {isMobile || !panelOpen ? null : (
         // The panel's window-chrome row: drag region, sidebar toggle, and route arrows.
-        // It sits above the scrolling content so it never scrolls away.
-        <div
+        // It sits above the scrolling content so it never scrolls away. The window strip
+        // above it is reserved only where a window has chrome there (see
+        // .app-rail-panel-chrome), so a browser panel keeps no dead band over the title.
+        // Hovering the strip is what reveals the toggle, so an idle panel keeps its
+        // top-left corner quiet (see SidebarLeadingControls).
+        <LeadingControlsHoverRegion
           className={cn(
-            "app-top-bar drag-region flex h-11 shrink-0 items-center px-4",
+            "app-top-bar app-rail-panel-chrome drag-region flex h-11 shrink-0 items-center px-4",
             panelChromeGutterClassName,
           )}
         >
           <SidebarLeadingControlsSlot />
-        </div>
+        </LeadingControlsHoverRegion>
       )}
       <div className={isMobile ? "flex min-h-0 flex-1" : "contents"}>
         {isMobile ? (

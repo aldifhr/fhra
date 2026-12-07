@@ -9,6 +9,7 @@ import { render } from "vitest-browser-react";
 import { useSyncDesktopTopBarTrafficLightGutterZoom } from "~/hooks/useDesktopTopBarGutter";
 import { deferred } from "~/lib/pullRequestReactQuery.testUtils";
 import {
+  LeadingControlsHoverRegion,
   SidebarHeaderNavigationControls,
   SidebarLeadingControlsDock,
   SidebarLeadingControlsSlot,
@@ -75,20 +76,21 @@ function RailShell({ threadTabs }: { threadTabs?: ReactNode }) {
         <div data-slot="sidebar" data-side="left" data-state={open ? "expanded" : "collapsed"} />
       </div>
       {open && !isMobile ? (
-        <header
+        <LeadingControlsHoverRegion
+          aria-label="Thread panel strip"
           className="drag-region"
           style={{
             position: "absolute",
             left: 90,
             top: 12,
-            width: 200,
+            width: 320,
             height: 44,
             display: "flex",
             alignItems: "center",
           }}
         >
           <SidebarLeadingControlsSlot />
-        </header>
+        </LeadingControlsHoverRegion>
       ) : null}
       <main ref={setRoute} className="chat-content-card relative min-w-0 flex-1">
         <RouteSurfaceHeader
@@ -287,6 +289,38 @@ describe("sidebar leading controls dock", () => {
           .element(screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!)
           .toHaveAttribute("data-state", count % 2 === 0 ? "collapsed" : "expanded");
       }
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("waits for the panel strip to be hovered before showing the toggle", async () => {
+    await page.viewport(1280, 800);
+    const screen = await render(
+      <SidebarProvider defaultOpen data-sidebar-layout="rail">
+        <RailShell />
+      </SidebarProvider>,
+    );
+    try {
+      const toggle = page.getByRole("button", { name: "Toggle thread sidebar" });
+      const opacity = () => getComputedStyle(toggle.element()).opacity;
+      await expect.poll(opacity).toBe("0");
+
+      // Aiming at the strip away from the cluster reveals the control in place.
+      await userEvent.hover(screen.getByLabelText("Thread panel strip"));
+      await expect.poll(opacity).toBe("1");
+
+      await userEvent.unhover(screen.getByLabelText("Thread panel strip"));
+      await expect.poll(opacity).toBe("0");
+
+      // The painted cluster is its own hover target, so the revealed toggle stays put
+      // while the pointer travels from the strip onto it.
+      await userEvent.hover(toggle);
+      await expect.poll(opacity).toBe("1");
+
+      // A collapsed panel always shows the affordance that brings it back.
+      await toggle.click();
+      await expect.poll(opacity).toBe("1");
     } finally {
       await screen.unmount();
     }
