@@ -11613,6 +11613,66 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
+  it("lands on the Hubs list when a hub's coordinator chat is deleted", async () => {
+    const groupProjectId = "project-group-alpha" as ProjectId;
+    const snapshot = createSnapshotForTargetUser({
+      targetMessageId: "msg-hub-coordinator-deleted" as MessageId,
+      targetText: "hub coordinator chat",
+    });
+    const groupSnapshot: OrchestrationReadModel = {
+      ...snapshot,
+      projects: [
+        ...snapshot.projects,
+        {
+          id: groupProjectId,
+          kind: "group",
+          title: "Team Alpha",
+          workspaceRoot: "/Users/tester/Groups/team-alpha",
+          defaultModelSelection: { provider: "codex", model: "gpt-5" },
+          scripts: [],
+          spaceId: TEST_SPACE_ID,
+          createdAt: NOW_ISO,
+          updatedAt: NOW_ISO,
+          deletedAt: null,
+        },
+      ],
+      threads: snapshot.threads.map((thread) =>
+        thread.id === THREAD_ID ? Object.assign({}, thread, { projectId: groupProjectId }) : thread,
+      ),
+    };
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: groupSnapshot,
+      initialEntry: `/hub/${groupProjectId}`,
+      configureFixture: (nextFixture) => {
+        nextFixture.welcome = {
+          ...nextFixture.welcome,
+          homeDir: "/Users/tester",
+          chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
+          studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
+          groupsWorkspaceRoot: "/Users/tester/Groups",
+        };
+        nextFixture.projectAgentOverviews[groupProjectId] = createCoordinatorOverview(
+          groupProjectId,
+          THREAD_ID,
+        );
+      },
+    });
+    try {
+      // Deleting a hub project clears its threads before the project row, so the
+      // missing-thread fallback owns the landing route: the Hubs list, not Home.
+      useStore.getState().removeDeletedThreadFromClientState(THREAD_ID);
+      await waitForURL(
+        mounted.router,
+        (path) => path === "/hubs",
+        "A hub route whose coordinator chat is deleted should land on the Hubs list.",
+      );
+      await expect.element(page.getByRole("heading", { name: "Hubs" })).toBeInTheDocument();
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
   it("can detach an empty project draft back to a normal chat before first send", async () => {
     const mounted = await mountChatView({
       viewport: DEFAULT_VIEWPORT,

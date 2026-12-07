@@ -134,7 +134,13 @@ function HubDetailRouteView() {
   // A set-up hub is its coordinator conversation: the transcript and its composer
   // live here, with the Hubs panel beside them for workers, threads, and settings.
   if (conversationThreadId !== null) {
-    return <ChatThreadRouteView threadId={conversationThreadId} search={search} />;
+    return (
+      <ChatThreadRouteView
+        threadId={conversationThreadId}
+        search={search}
+        missingThreadFallbackTo="/hubs"
+      />
+    );
   }
 
   const appearance = resolveCoordinatorAppearance({
