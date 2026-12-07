@@ -5,7 +5,9 @@
 // Exports: SurfaceTabBar, SurfaceTab
 
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { motion } from "framer-motion";
 
+import { MOTION_TRANSITION } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import { COARSE_HIT_AREA_CLASS_NAME, FOCUS_RING_CLASS_NAME } from "~/touchTargetStyles";
 
@@ -38,6 +40,7 @@ export function SurfaceTabBar<T extends string>({
   const fallbackId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const tabId = (id: T) => `${panelId ?? fallbackId}-tab-${id}`;
+  const indicatorLayoutId = `${fallbackId}-active-tab`;
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const currentIndex = tabs.findIndex((tab) => tab.id === active);
@@ -89,15 +92,21 @@ export function SurfaceTabBar<T extends string>({
             aria-controls={panelId}
             tabIndex={selected ? 0 : -1}
             className={cn(
-              "inline-flex h-10 items-center gap-1.5 rounded-t-sm border-b-2 px-1 text-ui-lg font-medium transition-colors",
+              "relative inline-flex h-10 items-center gap-1.5 rounded-t-sm border-b-2 border-transparent px-1 text-ui-lg font-medium transition-colors",
               FOCUS_RING_CLASS_NAME,
               COARSE_HIT_AREA_CLASS_NAME,
-              selected
-                ? "border-foreground text-foreground"
-                : "border-transparent text-muted-foreground hover:text-muted-foreground",
+              selected ? "text-foreground" : "text-muted-foreground hover:text-muted-foreground",
             )}
             onClick={() => onSelect(tab.id)}
           >
+            {selected ? (
+              <motion.span
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-foreground"
+                layoutId={indicatorLayoutId}
+                transition={MOTION_TRANSITION}
+              />
+            ) : null}
             {tab.label}
             {tab.hint === undefined ? null : (
               <span className="text-ui-xs font-normal text-muted-foreground">{tab.hint}</span>

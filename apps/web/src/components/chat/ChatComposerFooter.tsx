@@ -246,7 +246,8 @@ export function ChatComposerFooter({
         {pendingInput?.progress ? (
           row ? (
             // The single-row composer keeps its round send button; the question card above
-            // spells out what Enter does.
+            // spells out what Enter does. Submit once every question is answered, otherwise
+            // the button moves to the next unanswered one.
             <Button
               type="submit"
               variant="prominent"
@@ -254,21 +255,19 @@ export function ChatComposerFooter({
               className={COMPOSER_ACTION_CIRCLE_CLASS_NAME}
               disabled={
                 pendingInput.responding ||
-                (pendingInput.progress.isLastQuestion
-                  ? !pendingInput.answersComplete
-                  : !pendingInput.progress.canAdvance)
+                (!pendingInput.answersComplete && !pendingInput.progress.canAdvance)
               }
               aria-label={
                 pendingInput.responding
                   ? t("chat:submitting2")
-                  : pendingInput.progress.isLastQuestion
+                  : pendingInput.answersComplete
                     ? t("chat:submitAnswers")
                     : t("chat:composerPendingUserInputPanel_nextQuestion")
               }
             >
               {pendingInput.responding ? (
                 <SendButtonSpinner />
-              ) : pendingInput.progress.isLastQuestion ? (
+              ) : pendingInput.answersComplete ? (
                 <ComposerSendArrowIcon
                   aria-hidden="true"
                   className="size-5 shrink-0 translate-y-px"
@@ -284,14 +283,12 @@ export function ChatComposerFooter({
               className="rounded-full px-4"
               disabled={
                 pendingInput.responding ||
-                (pendingInput.progress.isLastQuestion
-                  ? !pendingInput.answersComplete
-                  : !pendingInput.progress.canAdvance)
+                (!pendingInput.answersComplete && !pendingInput.progress.canAdvance)
               }
             >
               {pendingInput.responding
                 ? t("chat:submitting2")
-                : pendingInput.progress.isLastQuestion
+                : pendingInput.answersComplete
                   ? t("chat:submitAnswers")
                   : t("chat:composerPendingUserInputPanel_nextQuestion")}
             </Button>

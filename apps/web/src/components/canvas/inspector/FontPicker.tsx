@@ -163,14 +163,14 @@ export function FontPicker({
     return (
       <span
         role="button"
-        tabIndex={-1}
+        tabIndex={0}
         aria-pressed={on}
         aria-label={t(
           on ? "workspace:canvasInspectorUnfavoriteFont" : "workspace:canvasInspectorFavoriteFont",
           { name: family },
         )}
         className={cn(
-          "ms-auto flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground",
+          "ms-auto flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
           !on && "opacity-0 group-hover/font:opacity-100 group-data-highlighted/font:opacity-100",
         )}
         onPointerDown={stopRowEvent}
@@ -179,6 +179,13 @@ export function FontPicker({
         onClick={(event) => {
           stopRowEvent(event);
           toggleFavorite(family);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleFavorite(family);
+          }
         }}
       >
         {/* Filled while the font is a favourite. */}

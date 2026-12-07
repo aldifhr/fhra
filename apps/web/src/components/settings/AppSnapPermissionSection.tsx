@@ -326,7 +326,14 @@ export function AppSnapPermissionSection({
                       if (nextPane) {
                         void window.desktopBridge?.appSnap
                           ?.openPermissionSettings(pane)
-                          .catch(() => undefined);
+                          .catch((error) => {
+                            toastManager.add({
+                              type: "error",
+                              title: t("settings:unableToOpenSystemSettings"),
+                              description:
+                                error instanceof Error ? error.message : t("common:pleaseTryAgain"),
+                            });
+                          });
                       }
                     }}
                   >
@@ -345,7 +352,14 @@ export function AppSnapPermissionSection({
                   onOpenSettings={() => {
                     void window.desktopBridge?.appSnap
                       ?.openPermissionSettings(pane)
-                      .catch(() => undefined);
+                      .catch((error) => {
+                        toastManager.add({
+                          type: "error",
+                          title: t("settings:unableToOpenSystemSettings"),
+                          description:
+                            error instanceof Error ? error.message : t("common:pleaseTryAgain"),
+                        });
+                      });
                   }}
                   onRestart={() => {
                     void window.desktopBridge?.appSnap?.restartApp();

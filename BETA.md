@@ -35,8 +35,7 @@ the existing Fhra artwork; Beta's blue artwork remains specific to Beta.
 Remote enables the existing non-Stable feature gates and runs diagnostics with
 `flavor: "remote"`, without raw crash dumps. It starts with its own local data:
 no Stable/Beta import or Try Beta installation/removal action runs from Remote.
-Signing in to the same account preserves access to account-owned cloud data and paired computers;
-local conversations remain owned by their original app home.
+Remote is local-only: there is no Fhra account sign-in, and each installation owns its own data.
 
 Remote .14 also supplies its hosted account API on a normal launch; no shell
 environment setup is needed. An explicit `FHRA_ACCOUNT_URL` still overrides
@@ -60,12 +59,6 @@ under [Diagnostics](#diagnostics).
 Remote .15 retries temporary enrollment refusals without permanently disabling the host or revoking approved devices. Opening a populated remote home no longer constructs an empty chat ID. An update cannot distinguish a previously revoked pairing from deliberate revocation: pair that device normally again if needed; never restore trust by editing the database. The Remote updater prepares downloads in the background and installs only through its normal restart action.
 
 Remote .16 extends that recovery to temporary proof rejection and API/proxy failures. Ownership denials close admission immediately, but only repeated denials spanning five minutes permanently retire local trust. A successful authorization snapshot resets that confirmation window. Source-launched Remote/Beta use separate development bundle identities; installed identities, homes and feeds are unchanged.
-
-Signing out preserves that local database. Signing in as another account on the
-same installation does not create a separate local history: the account profile
-and saved Inbox stay account-scoped, but usage sync backfills the installation's
-history for the newly signed-in account. Per-account local conversation ownership
-is not implemented; do not use account switching as local history isolation.
 
 ## The short version
 
@@ -391,7 +384,7 @@ HTTP-hosted clients retain native component visuals but never execute HTML. The 
 bootstrap removes WebRTC capabilities before page scripts and stops parsing if that boundary
 cannot be enforced. HTML messages cannot open external URLs through the host.
 
-Account profiles, saved Inbox history, MCP Connectors and the native editor are available
+MCP Connectors and the native editor are available
 in Stable and Beta. Remote connections use their separate runtime activation policy.
 
 Diagnostics follow their separate [sender policy](#diagnostics).
@@ -456,13 +449,6 @@ was accepted or the model had none. Older session data also treated failed attem
 settled, so the new storage starts fresh. This can also make previously accepted turns eligible again.
 The `server.getEnvironment` descriptor advertises RPC support as
 `capabilities.composerPredictions`. Older servers may omit the capability.
-
-`accountInbox` is the account-saved Inbox history. In Stable, Beta and Remote, a signed-in computer
-automatically saves account/workspace-owned daily snapshots, including project names,
-and catches up its local history; **Save privately** requests an immediate update. Saved
-history can be read from the account API while its source computers are offline and
-survives source removal. Deleting a recap prevents automatic re-creation; an explicit
-Save can restore it. This history is separate from aggregate usage sync.
 
 `pull-request-auto-fix` enables the opt-in **Auto-fix CI** action in a pull
 request's menu. The server watches checks for an enabled PR and can ask its

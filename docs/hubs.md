@@ -256,6 +256,16 @@ The sidebar's attention indicator includes the Hub's owned workers in linked rep
 workers whose recovery needs your help. For a closed Hub, recovery attention refreshes on return
 to the window and within 30 seconds while the window is visible.
 
+### Task briefs
+
+Each brief the coordinator gives a worker is self-contained: the target repository or folder, the
+deliverable, the constraints and what the worker may edit, and the evidence that proves the work is
+done. A check the worker ran that failed is reported as a result; it does not by itself fail the
+task — the coordinator judges the task by whether the deliverable landed, and never marks a
+reported failure as completed. Queued tasks start on a free slot, not on another task finishing:
+when work depends on an earlier result, the coordinator starts the dependent task itself after
+reading that report, so fixes go back to the same worker thread instead of spawning a replacement.
+
 ## How monitoring works
 
 Monitoring is done by the Fhra server, by fixed rules. It does not depend on the model

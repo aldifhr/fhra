@@ -20,11 +20,6 @@ import {
   CanvasChatSelectionInput,
   CanvasTurnActivityInput,
 } from "./canvasLibrary";
-import {
-  AccountSaveInboxRecapInput,
-  ListSavedInboxRecapsInput,
-  SavedInboxRecapIdInput,
-} from "./inboxRecaps";
 import { RemoteAgentCall } from "./remoteAgentGateway";
 import { RemoteAccessInput } from "./remotePairing";
 import { Schema, Struct } from "effect";
@@ -46,24 +41,11 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas";
 
-import {
-  ACCOUNT_NAME_MAX_LENGTH,
-  AccountHost,
-  AccountDeleteInput,
-  AccountAuthenticateOtpInput,
-  AccountBeginSsoInput,
-  AccountCompleteSsoInput,
-  AccountOpenVerificationUrlInput,
-  AccountSendOtpInput,
-  AccountUpdateProfileInput,
-  AccountUploadAvatarInput,
-} from "./account";
+import { ACCOUNT_NAME_MAX_LENGTH, AccountHost } from "./account";
 import { LinkDeviceApproveRequest } from "./hostAuth";
 import { EndHostSessionInput } from "./hostSessions";
 import { HostsConnectInput, HostsDisconnectInput } from "./hostConnection";
 import { ConfirmSyncKeyPairingRequest, SyncKeyPairingRequest } from "./hostSecrets";
-import { AccountUsageSummaryInput } from "./accountUsage";
-import { AccountBillingCheckoutRequest } from "./accountBilling";
 import {
   AutomationCancelRunInput,
   AutomationArchiveRunInput,
@@ -474,27 +456,6 @@ export const WS_METHODS = {
   providerListModels: "provider.listModels",
   providerListAgents: "provider.listAgents",
 
-  // Account (Fhra account session brokered by the server)
-  accountStatus: "account.status",
-  accountBillingStatus: "account.billingStatus",
-  accountBillingCheckout: "account.billingCheckout",
-  accountBillingPortal: "account.billingPortal",
-  accountSendOtp: "account.sendOtp",
-  accountAuthenticateOtp: "account.authenticateOtp",
-  accountBeginSso: "account.beginSso",
-  accountCompleteSso: "account.completeSso",
-  accountCancelSso: "account.cancelSso",
-  accountUsageSummary: "account.usageSummary",
-  accountSaveInboxRecap: "account.saveInboxRecap",
-  accountListInboxRecaps: "account.listInboxRecaps",
-  accountDeleteInboxRecap: "account.deleteInboxRecap",
-  accountUpdateProfile: "account.updateProfile",
-  accountUploadAvatar: "account.uploadAvatar",
-  accountDeleteAvatar: "account.deleteAvatar",
-  accountDelete: "account.delete",
-  accountSignOut: "account.signOut",
-  accountOpenVerificationUrl: "account.openVerificationUrl",
-
   // Hosts (owner-only account state brokered by the server)
   hostsList: "hosts.list",
   hostsUpdate: "hosts.update",
@@ -858,27 +819,6 @@ const WebSocketRequestBody = Schema.Union([
   ),
   tagRequestBody(WS_METHODS.providerListModels, ProviderListModelsInput),
   tagRequestBody(WS_METHODS.providerListAgents, ProviderListAgentsInput),
-
-  // Account
-  tagRequestBody(WS_METHODS.accountStatus, Schema.Struct({})),
-  tagRequestBody(WS_METHODS.accountBillingStatus, Schema.Struct({})),
-  tagRequestBody(WS_METHODS.accountBillingCheckout, AccountBillingCheckoutRequest),
-  tagRequestBody(WS_METHODS.accountBillingPortal, Schema.Struct({})),
-  tagRequestBody(WS_METHODS.accountSendOtp, AccountSendOtpInput),
-  tagRequestBody(WS_METHODS.accountAuthenticateOtp, AccountAuthenticateOtpInput),
-  tagRequestBody(WS_METHODS.accountBeginSso, AccountBeginSsoInput),
-  tagRequestBody(WS_METHODS.accountCompleteSso, AccountCompleteSsoInput),
-  tagRequestBody(WS_METHODS.accountCancelSso, AccountCompleteSsoInput),
-  tagRequestBody(WS_METHODS.accountUsageSummary, AccountUsageSummaryInput),
-  tagRequestBody(WS_METHODS.accountSaveInboxRecap, AccountSaveInboxRecapInput),
-  tagRequestBody(WS_METHODS.accountListInboxRecaps, ListSavedInboxRecapsInput),
-  tagRequestBody(WS_METHODS.accountDeleteInboxRecap, SavedInboxRecapIdInput),
-  tagRequestBody(WS_METHODS.accountUpdateProfile, AccountUpdateProfileInput),
-  tagRequestBody(WS_METHODS.accountUploadAvatar, AccountUploadAvatarInput),
-  tagRequestBody(WS_METHODS.accountDeleteAvatar, Schema.Struct({})),
-  tagRequestBody(WS_METHODS.accountDelete, AccountDeleteInput),
-  tagRequestBody(WS_METHODS.accountSignOut, Schema.Struct({})),
-  tagRequestBody(WS_METHODS.accountOpenVerificationUrl, AccountOpenVerificationUrlInput),
 
   tagRequestBody(WS_METHODS.agentGatewayCall, RemoteAgentCall),
 

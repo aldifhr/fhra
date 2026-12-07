@@ -4,10 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import WebSocket, { WebSocketServer } from "ws";
 import { controllerProtocol, type DialedSession } from "./dialer";
 import { HostConnectionRegistry } from "./registry";
-import { makeHostConnectionsPort } from "./port";
-import { superviseHostConnections } from "./supervisor";
 import { RemoteHostTrustError } from "./failure";
-import { SessionExpiredError } from "../accountAuth";
 import { forwardBoundedRelayResponses, MAX_RELAY_RESPONSE_BYTES } from "../relaySocket";
 
 const cleanups: Array<() => void> = [];
@@ -240,7 +237,7 @@ async function fixture(
 }
 
 describe("renderer remote streams", () => {
-  it("keeps a healthy renderer through another dial failure without bypassing changed account scope", async () => {
+  it("keeps a healthy renderer through another dial failure", async () => {
     const f = await fixture();
     f.registry.remove("host");
     let scope: RemoteExecutionScope = {
@@ -262,67 +259,10 @@ describe("renderer remote streams", () => {
     expect(retryAt).toBeGreaterThan(Date.now());
     await expect(f.registry.prepare("host", controllerProtocol)).rejects.toThrow("retry deadline");
     expect(dial).toHaveBeenCalledTimes(2);
-
-    const dialIdentity = vi.fn(async (): Promise<never> => {
-      throw new Error("Replacement dial stopped by fixture");
-    });
-    const port = makeHostConnectionsPort({
-      registry: f.registry,
-      accountSession: {
-        listHosts: async () => ({
-          hosts: [
-            {
-              id: "host",
-              name: "Mini",
-              environmentId: EnvironmentId.makeUnsafe("remote-environment"),
-              platform: "darwin",
-              kind: "local",
-              endpoints: [],
-              ownerUserId: "owner",
-              discoverable: false,
-              linked: true,
-              keyGeneration: 1,
-              mine: true,
-              createdAt: "2026-10-30T00:00:00Z",
-              lastSeenAt: "2026-10-30T00:00:00Z",
-            },
-          ],
-        }),
-        dialIdentity,
-        requestGrant: async () => {
-          throw new Error("Unexpected grant request");
-        },
-      },
-      readTrust: async () => ({
-        environmentId: "remote-environment",
-        rootCertificate: "fixture",
-        rootFingerprint: "fixture",
-        executionScope: scope,
-      }),
-      setDesired: async () => {},
-      listPaired: async () => [],
-      listDesired: async () => [
-        { hostId: "host", environmentId: "remote-environment", label: "Mini" },
-      ],
-    });
-    const connect = vi.spyOn(port, "connect");
-    const stop = superviseHostConnections(port, f.registry);
-    cleanups.push(stop);
-    await vi.advanceTimersByTimeAsync(4_000);
-    expect(connect).not.toHaveBeenCalled();
-    expect(await port.connect({ hostId: "host" })).toBe(f.registry.get("host"));
-    expect(dialIdentity).not.toHaveBeenCalled();
     const echo = once(renderer, "message");
     renderer.send("healthy renderer survives");
     expect((await echo)[0].toString()).toBe("healthy renderer survives");
     expect(f.counts()).toEqual({ hostOpens: 1, hostCloses: 0, externalCloseEvents: 0 });
-
-    // An OPEN socket never overrides fresh controller verification of its owner.
-    scope = { ...scope, organizationId: "changed-organization" };
-    const closed = once(renderer, "close");
-    await expect(port.connect({ hostId: "host" })).rejects.toThrow("Replacement dial stopped");
-    expect((await closed)[0]).toBe(1000);
-    expect(dialIdentity).toHaveBeenCalledOnce();
   });
 
   it("does not treat an unused prepared stream as a healthy renderer after another dial fails", async () => {
@@ -338,7 +278,6 @@ describe("renderer remote streams", () => {
 
   it.each([
     [new RemoteHostTrustError("Remote trust changed"), "revoked"],
-    [new SessionExpiredError(), "needs-sign-in"],
     [
       new WsCompatibilityError({
         message: "Host protocol changed",

@@ -13,6 +13,7 @@ import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { readWorkspaceFrame } from "./lib/hosts/workspaceFrame";
 import { readDesktopWindowTranslucency } from "./lib/desktopWindowTranslucency";
 import { installGlassOverlayCutout } from "./lib/glassOverlayCutout";
+import { MotionProvider } from "./lib/motion";
 import { installRendererErrorDiagnostics } from "./lib/rendererErrorDiagnostics";
 const disposeRendererDiagnostics = installRendererErrorDiagnostics();
 if (import.meta.hot) import.meta.hot.dispose(() => disposeRendererDiagnostics?.());
@@ -46,6 +47,8 @@ if (isDesktopPresentation) {
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    <RouterProvider router={router} />
+    <MotionProvider>
+      <RouterProvider router={router} />
+    </MotionProvider>
   </React.StrictMode>,
 );

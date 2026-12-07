@@ -33,6 +33,7 @@ import {
   isCollapsedCursorAdjacentToInlineToken,
   type ComposerCommandKey,
 } from "~/composer-logic";
+import type { HubBotMentionSource } from "~/composer-editor-mentions";
 import type { TerminalContextDraft } from "~/lib/terminalContext";
 import { createComposerThreadMentionSourcesSelector } from "~/storeSelectors";
 import { resolveThreadDisplayProvider } from "~/lib/threadDisplayProvider";
@@ -58,6 +59,7 @@ import {
 import { createComposerBehaviorExtension } from "./composer-tiptap/composerBehavior";
 
 const EMPTY_MENTION_REFERENCES: ReadonlyArray<ProviderMentionReference> = [];
+const EMPTY_HUB_BOTS: readonly HubBotMentionSource[] = [];
 
 function terminalContextSignature(contexts: ReadonlyArray<TerminalContextDraft>): string {
   return contexts
@@ -78,6 +80,10 @@ function terminalContextSignature(contexts: ReadonlyArray<TerminalContextDraft>)
 
 function mentionReferencesSignature(mentions: ReadonlyArray<ProviderMentionReference>): string {
   return mentions.map((mention) => `${mention.name}\u0000${mention.path}`).join("\u0001");
+}
+
+function hubBotsSignature(bots: readonly HubBotMentionSource[]): string {
+  return bots.map((bot) => `${bot.id}\u0000${bot.label}`).join("\u0001");
 }
 
 function clampExpandedCursor(value: string, cursor: number): number {
@@ -107,6 +113,12 @@ export interface ComposerPromptEditorProps {
   cursor: number;
   terminalContexts: ReadonlyArray<TerminalContextDraft>;
   mentionReferences?: ReadonlyArray<ProviderMentionReference> | undefined;
+  /**
+   * Hub bots for `@Bot` chips: a token matching one of these labels renders as a
+   * bot chip (robot icon) instead of a file/folder mention. Only set in Hub
+   * coordinator chats, where the roster is known.
+   */
+  hubBots?: readonly HubBotMentionSource[] | undefined;
   disabled: boolean;
   placeholder: string;
   /**
@@ -154,6 +166,7 @@ function ComposerPromptEditorInner({
   cursor,
   terminalContexts,
   mentionReferences,
+  hubBots,
   disabled,
   placeholder,
   prediction,
@@ -168,12 +181,14 @@ function ComposerPromptEditorInner({
   editorRef,
 }: ComposerPromptEditorProps & { editorRef: Ref<ComposerPromptEditorHandle> }) {
   const mentions = mentionReferences ?? EMPTY_MENTION_REFERENCES;
+  const bots = hubBots ?? EMPTY_HUB_BOTS;
   const initialCursor = clampCollapsedComposerCursor(value, cursor);
   const terminalContextsSignature = terminalContextSignature(terminalContexts);
   const mentionsSignature = mentionReferencesSignature(mentions);
+  const botsSignature = hubBotsSignature(bots);
 
   const [initialContent] = useState(() =>
-    buildComposerDocJsonContent(value, terminalContexts, mentions),
+    buildComposerDocJsonContent(value, terminalContexts, mentions, bots),
   );
 
   const editorInstanceRef = useRef<ReturnType<typeof useEditor>>(null);
@@ -194,6 +209,7 @@ function ComposerPromptEditorInner({
   });
   const terminalContextsSignatureRef = useRef(terminalContextsSignature);
   const mentionsSignatureRef = useRef(mentionsSignature);
+  const botsSignatureRef = useRef(botsSignature);
   const initializedSelectionRef = useRef(false);
   const restoreFocusOnEnableRef = useRef(false);
   const previousDisabledRef = useRef(disabled);
@@ -444,11 +460,13 @@ function ComposerPromptEditorInner({
     const previous = snapshotRef.current;
     const contextsChanged = terminalContextsSignatureRef.current !== terminalContextsSignature;
     const mentionsChanged = mentionsSignatureRef.current !== mentionsSignature;
+    const botsChanged = botsSignatureRef.current !== botsSignature;
     if (
       previous.value === value &&
       previous.cursor === normalizedCursor &&
       !contextsChanged &&
-      !mentionsChanged
+      !mentionsChanged &&
+      !botsChanged
     ) {
       return;
     }
@@ -462,15 +480,23 @@ function ComposerPromptEditorInner({
     };
     terminalContextsSignatureRef.current = terminalContextsSignature;
     mentionsSignatureRef.current = mentionsSignature;
+    botsSignatureRef.current = botsSignature;
 
     const root = editor.view.dom;
     const isFocused = Boolean(root && document.hasFocus() && document.activeElement === root);
-    const shouldRewrite = previous.value !== value || contextsChanged || mentionsChanged;
+    const shouldRewrite =
+      previous.value !== value || contextsChanged || mentionsChanged || botsChanged;
     if (!shouldRewrite && !isFocused) return;
 
     const tr = editor.state.tr;
     if (shouldRewrite) {
-      const nextDoc = buildComposerDoc(editor.state.schema, value, terminalContexts, mentions);
+      const nextDoc = buildComposerDoc(
+        editor.state.schema,
+        value,
+        terminalContexts,
+        mentions,
+        bots,
+      );
       tr.replaceWith(0, editor.state.doc.content.size, nextDoc.content);
     }
     if (shouldRewrite || isFocused) {
@@ -493,6 +519,8 @@ function ComposerPromptEditorInner({
     mentionsSignature,
     terminalContexts,
     terminalContextsSignature,
+    bots,
+    botsSignature,
   ]);
 
   const focusAt = useCallback((nextCursor: number) => {
@@ -612,6 +640,7 @@ export const ComposerPromptEditor = forwardRef<
     cursor,
     terminalContexts,
     mentionReferences,
+    hubBots,
     disabled,
     placeholder,
     prediction,
@@ -632,6 +661,7 @@ export const ComposerPromptEditor = forwardRef<
       cursor={cursor}
       terminalContexts={terminalContexts}
       mentionReferences={mentionReferences}
+      hubBots={hubBots}
       disabled={disabled}
       placeholder={placeholder}
       prediction={prediction}

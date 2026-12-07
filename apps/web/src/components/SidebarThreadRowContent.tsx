@@ -11,6 +11,7 @@ import { SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME } from "../sidebarRowStyles";
 import type { SidebarThreadSummary } from "../types";
 import { TerminalIcon } from "../lib/icons";
 import { cn } from "../lib/utils";
+import { ProviderIcon } from "./ProviderIcon";
 import { SidebarGlyph } from "./sidebarGlyphs";
 import { SidebarDraftGlyph } from "./SidebarStatusTrailingGlyph";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
@@ -30,8 +31,8 @@ const TERMINAL_STATUS_LABEL_KEYS: Record<SidebarThreadTerminalStatus["label"], s
 
 /**
  * A thread's terminal signal, in the row's leading slot: how many terminals are open, or
- * the one that needs attention. Rows carry no provider branding, so this is the only
- * leading glyph a thread row shows besides its terminal entry point.
+ * the one that needs attention. It outranks the row's provider glyph, so a row with a live
+ * terminal keeps showing that instead of branding.
  */
 function ThreadTerminalGlyph({
   terminalStatus,
@@ -65,7 +66,7 @@ function ThreadTerminalGlyph({
             {terminalCount > 1 ? (
               <span
                 className={cn(
-                  "text-[9px] font-semibold leading-none tabular-nums",
+                  "text-ui-2xs font-semibold leading-none tabular-nums",
                   badgeColorClass,
                 )}
               >
@@ -110,11 +111,23 @@ export function SidebarThreadRowContent({
 }) {
   const hasPendingDraft = useThreadHasPendingDraft(thread.id);
 
+  const provider = thread.session?.provider ?? thread.modelSelection.provider;
+
   const leadingGlyph = terminalEntryPoint ? (
     <SidebarGlyph icon={TerminalIcon} variant="chrome" />
   ) : terminalCount > 1 || terminalStatus !== null ? (
     <ThreadTerminalGlyph terminalStatus={terminalStatus} terminalCount={terminalCount} />
-  ) : null;
+  ) : (
+    <span data-slot="thread-provider-icon" className="inline-flex shrink-0 items-center">
+      <ProviderIcon
+        provider={provider}
+        className="size-3 shrink-0"
+        fallback={
+          <span className="size-3 shrink-0 rounded-full border border-dashed border-muted-foreground/40" />
+        }
+      />
+    </span>
+  );
 
   return (
     <>

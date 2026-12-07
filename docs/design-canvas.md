@@ -193,7 +193,8 @@ per frame (inline SVG included; at most 1,000 layers in one SVG), 200 comment th
 
 The library (`CanvasLibraryView.tsx`, `/canvas`). It opens from the focused project's **Canvas**
 Workspace row and carries that project in the URL (`/canvas?projectId=…`), listing only that
-project's works; Home does not list Canvas.
+project's works; Home does not list Canvas. A work created while the library carries a project
+stays in that project, so the New canvas dialog does not offer the project field.
 
 - **Sections:** Recent (every work that is not archived, from every folder, latest change
   first), Files (one folder at a time: its folders, then its

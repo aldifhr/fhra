@@ -22,6 +22,7 @@ import {
 } from "react";
 
 import { ProviderIcon } from "~/components/ProviderIcon";
+import { openExternalLink } from "~/lib/linkChips";
 import { DisclosureRegion } from "~/components/ui/DisclosureRegion";
 import { Input } from "~/components/ui/input";
 import { Spinner } from "~/components/ui/spinner";
@@ -340,9 +341,7 @@ function ProviderSignInAttempt(
 
   const openLink = () => {
     if (!output.url) return;
-    void ensureNativeApi()
-      .shell.openExternal(output.url)
-      .catch(() => undefined);
+    openExternalLink(output.url);
   };
 
   const title = {

@@ -22,6 +22,7 @@ import {
 } from "~/hooks/useDesktopTopBarGutter";
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { AppNavigationButtons } from "./AppNavigationButtons";
+import { ChevronLeftIcon } from "~/lib/icons";
 import {
   SIDEBAR_OFFCANVAS_MOTION_CLASS,
   SidebarTrigger,
@@ -311,6 +312,37 @@ export function SidebarLeadingControlsSlot() {
   );
 }
 
+/**
+ * Browser-only collapse affordance: a chevron chip straddling the panel's right seam at
+ * mid-height. The panel carries no leading-controls slot in a browser, so this button owns
+ * the toggle while the panel is open; collapsed, it unmounts and the dock paints the
+ * cluster into the route header instead. It stays visible: the browser has no window strip
+ * to keep quiet, so the seam is its home. Electron hosts keep the chrome-row slot unchanged.
+ */
+export function SidebarSeamCollapseToggle() {
+  const { t } = useTranslation();
+  const { isMobile, open, toggleSidebar } = useSidebar();
+
+  if (isMobile || !open || isDesktopPresentation) {
+    return null;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={toggleSidebar}
+      aria-label={t("workspace:sidebar_toggleThreadSidebar")}
+      className={cn(
+        "absolute top-1/2 left-0 z-[26] flex size-6 -translate-x-1/2 -translate-y-1/2",
+        "items-center justify-center rounded-full border border-border bg-background",
+        "text-muted-foreground shadow-sm transition-colors hover:text-foreground",
+        "motion-reduce:transition-none",
+      )}
+    >
+      <ChevronLeftIcon aria-hidden className="size-4" />
+    </button>
+  );
+}
 /**
  * Host-header variant: only appears once the strip over the panel is gone (sidebar
  * collapsed, or mobile where the drawer floats over content).

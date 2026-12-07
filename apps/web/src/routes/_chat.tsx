@@ -24,7 +24,10 @@ import {
   resolveAppNavigationState,
 } from "../appNavigation";
 import { AppRailSlotProvider } from "../components/AppRail";
-import { SidebarLeadingControlsDock } from "../components/SidebarHeaderNavigationControls";
+import {
+  SidebarLeadingControlsDock,
+  SidebarSeamCollapseToggle,
+} from "../components/SidebarHeaderNavigationControls";
 import { resolveSelectableProviderInstanceId, useAppSettings } from "../appSettings";
 import { RecentViewSwitcher } from "../components/RecentViewSwitcher";
 
@@ -707,6 +710,7 @@ function ChatRouteLayout() {
       {isEditorView ? null : (
         <SidebarInstanceProvider side="left" resizable={THREAD_SIDEBAR_RESIZABLE}>
           <SidebarRail placement="content-seam" />
+          <SidebarSeamCollapseToggle />
         </SidebarInstanceProvider>
       )}
       {routeOutlet}
@@ -746,7 +750,9 @@ function ChatRouteLayout() {
             sidebarElement
           ) : (
             <div className="flex min-h-0 shrink-0">
-              <div ref={setRailSlot} className="drag-region flex shrink-0 pt-11" />
+              {/* The masthead clears the window-chrome zone only where one exists (see
+                  .app-rail-chrome-slot): a browser window has no traffic lights there. */}
+              <div ref={setRailSlot} className="drag-region app-rail-chrome-slot flex shrink-0" />
               <div className="app-rail-panel relative flex shrink-0 overflow-hidden [contain:paint]">
                 {sidebarElement}
               </div>

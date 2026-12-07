@@ -208,7 +208,7 @@ The command identifiers are defined by [`STATIC_KEYBINDING_COMMANDS`](packages/c
 | `sidebar.addProject`                                     | Open the Create project dialog to import a local folder.                                             |
 | `sidebar.importThread`                                   | Open thread import.                                                                                  |
 | `space.previous`, `space.next`                           | Switch project spaces and restore the last working context.                                          |
-| `space.jump.1` … `space.jump.9`                          | Select a space by its visual tab order; the first slot is Void.                                      |
+| `space.jump.1` … `space.jump.9`                          | Select a space by its visual tab order.                                                              |
 | `terminal.toggle`                                        | Show or hide the active thread's terminal surface.                                                   |
 | `terminal.new`                                           | Open or focus the thread's terminal panel.                                                           |
 | `terminal.close`                                         | Close the thread's terminal session.                                                                 |

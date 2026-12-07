@@ -782,7 +782,9 @@ export function resolveThreadRowClassName(input: {
   isSnoozeReminder?: boolean;
 }): string {
   // The in-flow trailing cluster keeps metadata and shortcut hints clear of the title.
-  const baseClassName = SIDEBAR_THREAD_ROW_BASE_CLASS_NAME;
+  // `pl-2` replaces the base `pl-8`: `SIDEBAR_THREAD_ROW_PADDING_PX` is where the provider
+  // glyph starts, and the title follows it instead of sitting behind a 32px gutter.
+  const baseClassName = cn(SIDEBAR_THREAD_ROW_BASE_CLASS_NAME, "pl-2");
 
   if (input.isSelected && input.isActive) {
     return cn(baseClassName, SIDEBAR_ROW_ACTIVE_CLASS_NAME);

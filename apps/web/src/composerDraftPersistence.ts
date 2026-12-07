@@ -60,6 +60,7 @@ import {
 import { normalizeAssistantSelectionAttachment } from "./lib/assistantSelections";
 import { type BrowserAnnotationDraft, normalizeBrowserAnnotations } from "./lib/browserAnnotations";
 import { normalizePastedTextContent } from "./lib/composerPastedText";
+import { normalizeComposerReplyQuote } from "./lib/replyQuote";
 import {
   isPullRequestContextScope,
   normalizePullRequestContexts,
@@ -193,6 +194,24 @@ const PersistedAssistantSelectionDraft = Schema.Struct({
 
 type PersistedAssistantSelectionDraft = typeof PersistedAssistantSelectionDraft.Type;
 
+const PersistedReplyQuoteDraft = Schema.Struct({
+  messageId: Schema.String,
+  text: Schema.String,
+});
+
+type PersistedReplyQuoteDraft = typeof PersistedReplyQuoteDraft.Type;
+
+function normalizePersistedReplyQuote(value: unknown): PersistedReplyQuoteDraft | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+  const candidate = value as Record<string, unknown>;
+  if (typeof candidate.messageId !== "string" || typeof candidate.text !== "string") {
+    return null;
+  }
+  return normalizeComposerReplyQuote({ messageId: candidate.messageId, text: candidate.text });
+}
+
 const PersistedBrowserAnnotationDraft = Schema.Struct({
   id: Schema.String,
   ordinal: Schema.Number,
@@ -225,6 +244,7 @@ const PersistedQueuedComposerChatTurn = Schema.Struct({
   fileComments: Schema.optionalKey(Schema.Array(PersistedFileCommentDraft)),
   pastedTexts: Schema.optionalKey(Schema.Array(PersistedPastedTextDraft)),
   pullRequestContexts: Schema.optionalKey(Schema.Array(PersistedPullRequestContextDraft)),
+  replyQuote: Schema.optionalKey(PersistedReplyQuoteDraft),
   skills: Schema.Array(ProviderSkillReference),
   mentions: Schema.Array(ProviderMentionReference),
   selectedProvider: ProviderKind,
@@ -281,6 +301,7 @@ const PersistedComposerPromptHistorySavedDraft = Schema.Union([
     fileComments: Schema.optionalKey(Schema.Array(PersistedFileCommentDraft)),
     pastedTexts: Schema.optionalKey(Schema.Array(PersistedPastedTextDraft)),
     pullRequestContexts: Schema.optionalKey(Schema.Array(PersistedPullRequestContextDraft)),
+    replyQuote: Schema.optionalKey(PersistedReplyQuoteDraft),
     skills: Schema.optionalKey(Schema.Array(ProviderSkillReference)),
     mentions: Schema.optionalKey(Schema.Array(ProviderMentionReference)),
   }),
@@ -310,6 +331,7 @@ const PersistedComposerThreadDraftState = Schema.Struct({
   fileComments: Schema.optionalKey(Schema.Array(PersistedFileCommentDraft)),
   pastedTexts: Schema.optionalKey(Schema.Array(PersistedPastedTextDraft)),
   pullRequestContexts: Schema.optionalKey(Schema.Array(PersistedPullRequestContextDraft)),
+  replyQuote: Schema.optionalKey(PersistedReplyQuoteDraft),
   skills: Schema.optionalKey(Schema.Array(ProviderSkillReference)),
   mentions: Schema.optionalKey(Schema.Array(ProviderMentionReference)),
   queuedTurns: Schema.optionalKey(Schema.Array(PersistedQueuedComposerTurn)),
@@ -465,6 +487,7 @@ function normalizePersistedPromptHistorySavedDraft(
   const mentions = Array.isArray(candidate.mentions)
     ? candidate.mentions.filter(Schema.is(ProviderMentionReference))
     : [];
+  const replyQuote = normalizePersistedReplyQuote(candidate.replyQuote);
   return {
     prompt,
     attachments,
@@ -474,6 +497,7 @@ function normalizePersistedPromptHistorySavedDraft(
     ...(fileComments.length > 0 ? { fileComments } : {}),
     ...(pastedTexts.length > 0 ? { pastedTexts } : {}),
     ...(pullRequestContexts.length > 0 ? { pullRequestContexts } : {}),
+    ...(replyQuote ? { replyQuote } : {}),
     ...(skills.length > 0 ? { skills } : {}),
     ...(mentions.length > 0 ? { mentions } : {}),
   };
@@ -770,6 +794,7 @@ function normalizePersistedQueuedTurns(
       const mentions = Array.isArray(candidate.mentions)
         ? candidate.mentions.filter(Schema.is(ProviderMentionReference))
         : [];
+      const replyQuote = normalizePersistedReplyQuote(candidate.replyQuote);
       const interactionMode = Schema.is(ProviderInteractionMode)(candidate.interactionMode)
         ? candidate.interactionMode
         : null;
@@ -793,6 +818,7 @@ function normalizePersistedQueuedTurns(
         ...(fileComments.length > 0 ? { fileComments } : {}),
         ...(pastedTexts.length > 0 ? { pastedTexts } : {}),
         ...(pullRequestContexts.length > 0 ? { pullRequestContexts } : {}),
+        ...(replyQuote ? { replyQuote } : {}),
         skills: [...skills],
         mentions: [...mentions],
         selectedProvider,
@@ -1045,6 +1071,7 @@ function normalizePersistedDraftsByThreadId(
     const mentions = Array.isArray(draftCandidate.mentions)
       ? draftCandidate.mentions.filter(Schema.is(ProviderMentionReference))
       : [];
+    const replyQuote = normalizePersistedReplyQuote(draftCandidate.replyQuote);
     const queuedTurns = normalizePersistedQueuedTurns(draftCandidate.queuedTurns);
     const runtimeMode = Schema.is(RuntimeMode)(draftCandidate.runtimeMode)
       ? draftCandidate.runtimeMode
@@ -1149,6 +1176,7 @@ function normalizePersistedDraftsByThreadId(
       fileComments.length === 0 &&
       pastedTexts.length === 0 &&
       pullRequestContexts.length === 0 &&
+      replyQuote === null &&
       !hasReferenceData &&
       !hasQueuedTurns &&
       restoredSourceProposedPlan === null &&
@@ -1172,6 +1200,7 @@ function normalizePersistedDraftsByThreadId(
       ...(fileComments.length > 0 ? { fileComments } : {}),
       ...(pastedTexts.length > 0 ? { pastedTexts } : {}),
       ...(pullRequestContexts.length > 0 ? { pullRequestContexts } : {}),
+      ...(replyQuote ? { replyQuote } : {}),
       ...(skills.length > 0 ? { skills } : {}),
       ...(mentions.length > 0 ? { mentions } : {}),
       ...(hasQueuedTurns ? { queuedTurns: normalizedQueuedTurns } : {}),
@@ -1281,6 +1310,14 @@ export function partializeComposerDraftStoreState(
                 ),
               }
             : {}),
+          ...(queuedTurn.replyQuote
+            ? {
+                replyQuote: {
+                  messageId: queuedTurn.replyQuote.messageId,
+                  text: queuedTurn.replyQuote.text,
+                },
+              }
+            : {}),
           skills: [...queuedTurn.skills],
           mentions: [...queuedTurn.mentions],
           selectedProvider: queuedTurn.selectedProvider,
@@ -1355,6 +1392,7 @@ export function partializeComposerDraftStoreState(
       draft.fileComments.length === 0 &&
       draft.pastedTexts.length === 0 &&
       draft.pullRequestContexts.length === 0 &&
+      draft.replyQuote == null &&
       !hasReferenceData &&
       !hasQueuedTurns &&
       draft.restoredSourceProposedPlan == null &&
@@ -1438,6 +1476,14 @@ export function partializeComposerDraftStoreState(
                     ),
                   }
                 : {}),
+              ...(draft.promptHistorySavedDraft.replyQuote
+                ? {
+                    replyQuote: {
+                      messageId: draft.promptHistorySavedDraft.replyQuote.messageId,
+                      text: draft.promptHistorySavedDraft.replyQuote.text,
+                    },
+                  }
+                : {}),
               ...(draft.promptHistorySavedDraft.skills.length > 0
                 ? { skills: [...draft.promptHistorySavedDraft.skills] }
                 : {}),
@@ -1498,6 +1544,14 @@ export function partializeComposerDraftStoreState(
       ...(draft.pullRequestContexts.length > 0
         ? {
             pullRequestContexts: draft.pullRequestContexts.map(toPersistedPullRequestContext),
+          }
+        : {}),
+      ...(draft.replyQuote
+        ? {
+            replyQuote: {
+              messageId: draft.replyQuote.messageId,
+              text: draft.replyQuote.text,
+            },
           }
         : {}),
       ...(draft.skills.length > 0 ? { skills: [...draft.skills] } : {}),
@@ -1632,6 +1686,9 @@ function hydrateQueuedTurnsFromPersisted(
         fileComments: normalizeFileComments(queuedTurn.fileComments ?? []),
         pastedTexts: hydratePastedTextsFromPersisted(queuedTurn.pastedTexts),
         pullRequestContexts: normalizePullRequestContexts(queuedTurn.pullRequestContexts ?? []),
+        replyQuote: queuedTurn.replyQuote
+          ? normalizeComposerReplyQuote(queuedTurn.replyQuote)
+          : null,
         skills: [...queuedTurn.skills],
         mentions: [...queuedTurn.mentions],
       };
@@ -1659,6 +1716,7 @@ function hydratePromptHistorySavedDraft(
       fileComments: [],
       pastedTexts: [],
       pullRequestContexts: [],
+      replyQuote: null,
       skills: [],
       mentions: [],
     };
@@ -1680,6 +1738,7 @@ function hydratePromptHistorySavedDraft(
     fileComments: normalizeFileComments(savedDraft.fileComments ?? []),
     pastedTexts: hydratePastedTextsFromPersisted(savedDraft.pastedTexts),
     pullRequestContexts: normalizePullRequestContexts(savedDraft.pullRequestContexts ?? []),
+    replyQuote: savedDraft.replyQuote ? normalizeComposerReplyQuote(savedDraft.replyQuote) : null,
     skills: [...(savedDraft.skills ?? [])],
     mentions: [...(savedDraft.mentions ?? [])],
   };
@@ -1722,6 +1781,9 @@ export function toHydratedThreadDraft(
     fileComments: normalizeFileComments(persistedDraft.fileComments ?? []),
     pastedTexts: hydratePastedTextsFromPersisted(persistedDraft.pastedTexts),
     pullRequestContexts: normalizePullRequestContexts(persistedDraft.pullRequestContexts ?? []),
+    replyQuote: persistedDraft.replyQuote
+      ? normalizeComposerReplyQuote(persistedDraft.replyQuote)
+      : null,
     skills: [...(persistedDraft.skills ?? [])],
     mentions: [...(persistedDraft.mentions ?? [])],
     queuedTurns: hydrateQueuedTurnsFromPersisted(threadId, persistedDraft.queuedTurns),

@@ -43,7 +43,7 @@ const PlanSidebar = function PlanSidebar({
   const planTitle = planMarkdown ? proposedPlanTitle(planMarkdown) : null;
 
   return (
-    <div className="flex h-full w-[340px] shrink-0 flex-col border-l border-[color:var(--color-border)]">
+    <div className="flex h-full w-[min(340px,45vw)] max-w-full shrink-0 flex-col border-l border-[color:var(--color-border)]">
       {/* Header */}
       <DockPaneHeader
         title={

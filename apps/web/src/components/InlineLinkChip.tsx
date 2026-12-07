@@ -7,6 +7,7 @@
 import { type MouseEvent, useContext } from "react";
 
 import { describeLinkChip, openExternalLink } from "~/lib/linkChips";
+import { cn } from "~/lib/utils";
 import {
   ChatLinkActionsContext,
   resolveGitHubItemClickOpener,
@@ -84,12 +85,22 @@ export function InlineLinkChip({
 
   return (
     <span
-      className={chipClassName}
+      className={cn(
+        chipClassName,
+        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+      )}
       title={url}
       contentEditable={false}
       suppressContentEditableWarning
       spellCheck={false}
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onClick?.(event as unknown as React.MouseEvent<HTMLSpanElement>);
+        }
+      }}
       role="link"
     >
       {content}

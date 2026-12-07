@@ -1,6 +1,6 @@
 // FILE: queries.test.ts
 // Purpose: The remote-host queries fail with a nameable error on an old
-//          server, stay disabled while signed out, and do not poll.
+//          server and do not poll.
 // Layer: Web remote-access feature tests.
 
 import { describe, expect, it, vi } from "vitest";
@@ -85,7 +85,7 @@ describe("query options", () => {
 
   // "Your server is too old" is actionable; a generic failure is not.
   it("fails with a nameable error when the shell has no hosts namespace", async () => {
-    nativeApiMock.current = { account: {} };
+    nativeApiMock.current = {};
 
     for (const options of [
       hostsQueryOptions(),

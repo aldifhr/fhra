@@ -86,15 +86,6 @@ import {
   verifyServerRuntime,
 } from "./externalMcp/bridge";
 import { externalMcpLauncher, externalMcpShellCommand } from "./externalMcp/launcher";
-import {
-  ACCOUNT_URL_ENV_NAME,
-  resolveAccountUrl,
-  resolveAuthLoginAccountUrl,
-  runAuthLogin,
-  runDeviceCodeHostLink,
-  runAuthLogout,
-  runStatus,
-} from "./accountAuth";
 import { canvasTurnEndedThread, endCanvasAgentTurn } from "./agentGateway/canvasLibraryTools";
 import { fetchFhraServerStatus, formatFhraServerStatus } from "./serverStatusCli";
 import {
@@ -204,9 +195,6 @@ const CliEnvConfig = Config.all({
   ),
   allowInsecureRemote: optionalBooleanEnvironmentConfig("FHRA_ALLOW_INSECURE_REMOTE"),
   noBrowser: optionalBooleanEnvironmentConfig("FHRA_NO_BROWSER"),
-  remoteBillingPolicyRequired: optionalBooleanEnvironmentConfig(
-    "FHRA_REMOTE_BILLING_POLICY_REQUIRED",
-  ),
   authToken: Config.string("FHRA_AUTH_TOKEN").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
@@ -397,7 +385,6 @@ const ServerConfigLive = (input: CliInput) =>
         sshForwardPort,
         allowInsecureRemote,
         noBrowser,
-        remoteBillingPolicyRequired: env.remoteBillingPolicyRequired ?? false,
         authToken,
         desktopShutdownToken,
         migrationDivergenceConsent,
@@ -829,117 +816,6 @@ const mcpCommand = Command.make("mcp").pipe(
   Command.withSubcommands([mcpServeCommand, mcpPairCommand]),
 );
 
-const accountUrlFlag = Flag.string("account-url").pipe(
-  Flag.withDescription(`Fhra account server to talk to (overrides ${ACCOUNT_URL_ENV_NAME}).`),
-  Flag.optional,
-);
-
-const requireAccountUrl = (flag: Option.Option<string>) =>
-  Effect.gen(function* () {
-    const accountUrl = resolveAccountUrl({ flag: Option.getOrUndefined(flag) });
-    if (!accountUrl) {
-      return yield* new StartupError({
-        message: `Account features are not configured — set ${ACCOUNT_URL_ENV_NAME} or pass --account-url.`,
-      });
-    }
-    return accountUrl;
-  });
-
-// `--account-url` lives only on the base `auth` command: the Effect CLI rejects
-// a flag declared on both a parent and its subcommand, so `logout` reads the
-// parsed value out of the parent's context (same shape as `--home-dir` above).
-const baseAuthCommand = Command.make("auth", {
-  accountUrl: accountUrlFlag,
-  deviceCode: Flag.boolean("device-code").pipe(
-    Flag.withDescription("Link a headless host using a browser approval code."),
-  ),
-}).pipe(Command.withDescription("Link this machine as an account host."));
-
-const authLogoutCommand = Command.make("logout", {}, () =>
-  Effect.gen(function* () {
-    const root = yield* baseServerCommand;
-    const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(root.fhraHome));
-    // No `--account-url` gate: logout uses the URL stored at login, so it must
-    // keep working after the ambient env var is unset.
-    yield* Effect.tryPromise({
-      try: () => runAuthLogout({ baseDir }),
-      catch: (cause) => new StartupError({ message: "Sign-out failed.", cause }),
-    });
-  }),
-).pipe(
-  Command.withDescription(
-    "Sign this machine out, deregistering the host and deleting credentials.",
-  ),
-);
-
-const authCommand = baseAuthCommand.pipe(
-  Command.withHandler(({ accountUrl, deviceCode }) =>
-    Effect.gen(function* () {
-      const root = yield* baseServerCommand;
-      const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(root.fhraHome));
-      if (deviceCode) {
-        const resolved = yield* requireAccountUrl(accountUrl);
-        yield* Effect.tryPromise({
-          try: () =>
-            runDeviceCodeHostLink({
-              accountUrl: resolved,
-              baseDir,
-              ...(Option.isSome(root.devUrl) ? { devUrl: root.devUrl.value } : {}),
-            }),
-          catch: (cause) => new StartupError({ message: "Device-code host link failed.", cause }),
-        });
-        return;
-      }
-      // Once a session exists, the URL stored at sign-in wins (as refresh,
-      // status, and logout already do): the stored tokens belong to THAT
-      // service, and a conflicting explicit URL is refused rather than
-      // silently sending them elsewhere. Only with no session does the
-      // explicit flag/env requirement below apply.
-      const sessionUrl = yield* Effect.tryPromise({
-        try: () =>
-          resolveAuthLoginAccountUrl({
-            baseDir,
-            explicitUrl: resolveAccountUrl({ flag: Option.getOrUndefined(accountUrl) }),
-          }),
-        catch: (cause) =>
-          new StartupError({
-            message: cause instanceof Error ? cause.message : "Host registration failed.",
-            cause,
-          }),
-      });
-      const resolved = sessionUrl !== undefined ? sessionUrl : yield* requireAccountUrl(accountUrl);
-      yield* Effect.tryPromise({
-        try: () =>
-          runAuthLogin({
-            accountUrl: resolved,
-            baseDir,
-            ...(Option.isSome(root.devUrl) ? { devUrl: root.devUrl.value } : {}),
-          }),
-        catch: (cause) => new StartupError({ message: "Host registration failed.", cause }),
-      });
-    }),
-  ),
-  Command.withSubcommands([authLogoutCommand]),
-);
-
-const statusCommand = Command.make("status", { accountUrl: accountUrlFlag }, ({ accountUrl }) =>
-  Effect.gen(function* () {
-    const parent = yield* baseServerCommand;
-    const baseDir = resolveExternalMcpBaseDir(Option.getOrUndefined(parent.fhraHome));
-    yield* Effect.tryPromise({
-      try: () =>
-        runStatus({
-          accountUrl: resolveAccountUrl({ flag: Option.getOrUndefined(accountUrl) }),
-          baseDir,
-          ...(Option.isSome(parent.devUrl) ? { devUrl: parent.devUrl.value } : {}),
-        }),
-      catch: (cause) => new StartupError({ message: "Failed to read account status.", cause }),
-    });
-  }),
-).pipe(
-  Command.withDescription("Show the signed-in account, this host, and every registered host."),
-);
-
 const remoteListCommand = Command.make("list", {}, () =>
   Effect.gen(function* () {
     const parent = yield* baseServerCommand;
@@ -1031,13 +907,7 @@ const remoteCommand = Command.make("remote").pipe(
 
 const serverCommand = baseServerCommand.pipe(
   Command.withHandler((input) => makeServerProgram(input)),
-  Command.withSubcommands([
-    serverToolsCommand,
-    mcpCommand,
-    authCommand,
-    statusCommand,
-    remoteCommand,
-  ]),
+  Command.withSubcommands([serverToolsCommand, mcpCommand, remoteCommand]),
 );
 
 export const fhraCli = serverCommand;

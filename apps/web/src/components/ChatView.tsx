@@ -97,6 +97,7 @@ import { getLocalFolderBrowseRootPath } from "~/lib/localFolderMentions";
 import { findProviderStatus, resolveVoiceTranscriptionTarget } from "~/lib/providerAvailability";
 import { resolveProviderInstanceLabel } from "~/lib/providerInstancePresentation";
 import { holdQueuedComposerTurnsForStop } from "~/lib/queuedComposerDrain";
+import { createComposerReplyQuote } from "~/lib/replyQuote";
 import { resolveAuxiliaryTextGenerationSelection } from "~/lib/textGenerationCapabilities";
 import { cn, isMacNavigatorPlatform, newCommandId, newThreadId, randomUUID } from "~/lib/utils";
 import { readNativeApi } from "~/nativeApi";
@@ -142,14 +143,10 @@ import {
 import { stripDiffSearchParams } from "../diffRouteSearch";
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { useFeatureFlags } from "../featureFlags";
-import {
-  resolveThreadMentionForThreadId,
-  useComposerCommandMenuItems,
-} from "../hooks/useComposerCommandMenuItems";
+import { useComposerCommandMenuItems } from "../hooks/useComposerCommandMenuItems";
 import { MCP_CONNECTORS_ON } from "../betaFeatures";
 import { mcpConnectorsQueryOptions } from "../lib/mcpConnectorsReactQuery";
 import { providerSupportsMcpConnectors } from "@fhra/shared/mcpConnectors";
-import { useComposerThreadMentionDrop } from "../hooks/useComposerThreadMentionDrop";
 import { splitComposerDropzoneFiles, useComposerDropzone } from "../hooks/useComposerDropzone";
 import { useComposerImageIntake } from "../hooks/useComposerImageIntake";
 import { useComposerSlashCommands } from "../hooks/useComposerSlashCommands";
@@ -315,8 +312,9 @@ import { hasUnseenSnoozeReturn, resolveThreadProjectLabel } from "./Sidebar.logi
 import { SidebarHeaderNavigationControls } from "./SidebarHeaderNavigationControls";
 import { EmptyChatBackdrop } from "./chat/EmptyChatBackdrop";
 import { EmptyLandingGreeting } from "./chat/EmptyLandingGreeting";
-import { EmptyLandingOverview } from "./chat/EmptyLandingOverview";
+import { EmptyLandingDesk } from "./chat/EmptyLandingDesk";
 import {
+  selectOverviewAttention,
   selectOverviewThreads,
   summarizeOverviewActivity,
   type LandingOverviewCounts,
@@ -342,6 +340,7 @@ import { ComposerCommandItem, ComposerCommandMenu } from "./chat/ComposerCommand
 import { ComposerBlockedHandoffNotice } from "./chat/ComposerBlockedHandoffNotice";
 import { ComposerExpiredUserInputNotice } from "./chat/ComposerExpiredUserInputNotice";
 import { ComposerExtrasPanel } from "./chat/ComposerExtrasPanel";
+import { ComposerEmojiPicker } from "./chat/ComposerEmojiPicker";
 import { ComposerExtrasTrigger } from "./chat/ComposerExtrasTrigger";
 import { ComposerGoalHeader } from "./chat/ComposerGoalHeader";
 import {
@@ -382,6 +381,7 @@ import { ComposerTipRow } from "./chat/ComposerTipRow";
 import { COMPOSER_STACKED_PANEL_ICON_CLASS_NAME } from "./chat/composerStackedPanelStyles";
 import { ComposerPullRequestAutoFixHint } from "./chat/ComposerPullRequestAutoFixHint";
 import { ComposerReferenceAttachments } from "./chat/ComposerReferenceAttachments";
+import { ComposerReplyQuoteCard } from "./chat/ComposerReplyQuoteCard";
 import { ComposerSlashStatusDialog } from "./chat/ComposerSlashStatusDialog";
 import {
   scanSubagentRunCards,
@@ -459,6 +459,7 @@ import {
   CHAT_COLUMN_FRAME_CLASS_NAME,
   CHAT_COLUMN_GUTTER_CLASS_NAME,
   COMPOSER_COLUMN_FRAME_CLASS_NAME,
+  COMPOSER_MAX_WIDTH_CLASS_NAME,
   COMPOSER_COMMAND_MENU_FLOATING_WRAPPER_CLASS_NAME,
   COMPOSER_EDITOR_PADDING_CLASS_NAME,
   COMPOSER_TOOLBAR_CHIP_TRIGGER_CLASS_NAME,
@@ -750,6 +751,9 @@ export default function ChatView({
     composerTerminalContexts,
     composerPastedTexts,
     composerPullRequestContexts,
+    composerReplyQuote,
+    setComposerReplyQuote,
+    clearComposerReplyQuote,
     composerSkills,
     composerMentions,
     queuedComposerTurns,
@@ -768,6 +772,7 @@ export default function ChatView({
     enqueueQueuedComposerTurn,
     insertQueuedComposerTurn,
     removeQueuedComposerTurnFromDraft,
+    moveQueuedComposerTurn,
     removeComposerDraftFile,
     addComposerDraftBrowserAnnotations,
     insertComposerDraftTerminalContext,
@@ -1746,7 +1751,6 @@ export default function ChatView({
     activePendingQuestionIndex,
     activePendingProgress,
     activePendingQuestion,
-    activePendingResolvedAnswers,
     activePendingIsResponding,
     activePendingApproval,
     onRespondToApproval,
@@ -2377,11 +2381,21 @@ export default function ChatView({
       landingOverviewProjectNames.set(project.id, project.name);
     }
   }
+  const landingOverviewAttention = isHomeLandingOverview
+    ? selectOverviewAttention(sidebarThreadSummaries, landingOverviewProjectKindById)
+    : EMPTY_LANDING_OVERVIEW_THREADS;
+  // The strip already carries these rows; repeating them in the lists would make the page
+  // look busier without saying anything new.
+  const landingOverviewAttentionIds = new Set(landingOverviewAttention.map((thread) => thread.id));
   const landingOverviewThreads = isHomeLandingOverview
-    ? selectOverviewThreads(sidebarThreadSummaries, landingOverviewProjectKindById, "thread")
+    ? selectOverviewThreads(sidebarThreadSummaries, landingOverviewProjectKindById, "thread", {
+        excludeIds: landingOverviewAttentionIds,
+      })
     : EMPTY_LANDING_OVERVIEW_THREADS;
   const landingOverviewChats = isHomeLandingOverview
-    ? selectOverviewThreads(sidebarThreadSummaries, landingOverviewProjectKindById, "chat")
+    ? selectOverviewThreads(sidebarThreadSummaries, landingOverviewProjectKindById, "chat", {
+        excludeIds: landingOverviewAttentionIds,
+      })
     : EMPTY_LANDING_OVERVIEW_THREADS;
   const landingOverviewCounts = isHomeLandingOverview
     ? summarizeOverviewActivity(sidebarThreadSummaries)
@@ -2687,6 +2701,13 @@ export default function ChatView({
   const hubBots = isCoordinatorConversation
     ? (summaryFor(activeThread?.projectId)?.hubRoles ?? [])
     : [];
+  const hubBotMentionSources = useMemo(
+    () =>
+      hubBots
+        .filter((role) => role.kind === "worker")
+        .map((role) => ({ id: role.id, label: role.label })),
+    [hubBots],
+  );
   const normalComposerMenuItems = useComposerCommandMenuItems({
     composerTrigger: effectiveComposerTrigger,
     provider: selectedProvider,
@@ -2707,11 +2728,6 @@ export default function ChatView({
     providerArtifacts,
     dynamicAgents,
     hubBots,
-    threadMentionSources: {
-      threads: composerThreadSummaries,
-      projects: composerThreadProjects,
-      currentThreadId: threadId,
-    },
     connectors: mentionableConnectors,
   });
   const composerMenuItems = useMemo(() => {
@@ -3131,6 +3147,18 @@ export default function ChatView({
       focusComposer();
     });
   }, [pendingComposerFocusRef, focusComposer]);
+  // Stable identity for the memoized timeline, like the pin/fork handlers above.
+  const handleReplyToMessage = useCallback(
+    (messageId: MessageId, text: string) => {
+      const quote = createComposerReplyQuote({ messageId, text });
+      if (!quote) {
+        return;
+      }
+      setComposerReplyQuote(quote);
+      scheduleComposerFocus();
+    },
+    [scheduleComposerFocus, setComposerReplyQuote],
+  );
   const { change: handleComputerControlModeChange, sequence: computerControlChangeSequence } =
     useComputerControlModeChange({
       threadId,
@@ -4486,35 +4514,6 @@ export default function ChatView({
     setIsDragOverComposer,
   });
 
-  // Dropping a sidebar/activity chat row on the composer references it exactly
-  // like picking it from the `@` menu: token in the prompt + mention binding.
-  const { isThreadDragOverComposer, threadMentionDropzoneProps } = useComposerThreadMentionDrop({
-    disabled: isComposerEditorDisabled,
-    currentThreadId: threadId,
-    onDropThread: (droppedThreadId) => {
-      const mention = resolveThreadMentionForThreadId({
-        threads: composerThreadSummaries,
-        projects: composerThreadProjects,
-        currentThreadId: threadId,
-        threadId: droppedThreadId,
-      });
-      if (!mention) {
-        toastManager.add({
-          type: "error",
-          title: t("chat:couldNotReferenceThisChat"),
-          description: t("chat:thisChatIsUnavailableOrCannotBeMentionedHere"),
-        });
-        return;
-      }
-      discardPromptHistoryNavigationForComposerMutation();
-      appendComposerPromptText(threadId, formatComposerMentionToken(mention.name));
-      updateSelectedComposerMentions((existing) => [
-        ...existing.filter((existingMention) => existingMention.name !== mention.name),
-        mention,
-      ]);
-    },
-  });
-
   const onRevertToTurnCount = useCallback(
     async (turnCount: number) => {
       const api = readNativeApi();
@@ -4751,6 +4750,7 @@ export default function ChatView({
     removeQueuedComposerTurn,
     onSteerQueuedComposerTurn,
     onEditQueuedComposerTurn,
+    onMoveQueuedComposerTurn,
     queuePause,
     onResumeQueuedComposerTurns,
     onEditPausedQueuedComposerTurn,
@@ -4770,6 +4770,7 @@ export default function ChatView({
     addComposerTerminalContextsToDraft,
     addComposerPastedTextsToDraft,
     addComposerPullRequestContextsToDraft,
+    setComposerReplyQuote,
     updateSelectedComposerSkills,
     updateSelectedComposerMentions,
     setRestoredQueuedSourceProposedPlan,
@@ -4782,6 +4783,7 @@ export default function ChatView({
     setComposerTrigger,
     scheduleComposerFocus,
     removeQueuedComposerTurnFromDraft,
+    moveQueuedComposerTurn,
     lateComposerSendHandlersRef,
     insertQueuedComposerTurn,
     phase,
@@ -4913,6 +4915,7 @@ export default function ChatView({
     composerTerminalContexts,
     composerPastedTexts,
     composerPullRequestContexts,
+    composerReplyQuote,
     restoredQueuedSourceProposedPlanRef,
     enqueueQueuedComposerTurn,
     setComposerDraftPrompt,
@@ -5359,6 +5362,7 @@ export default function ChatView({
     applyComposerTriggerReplacement,
     handleSelectLocalDirectoryMention,
     handleNavigateLocalFolder,
+    insertComposerText,
     setComposerPromptValue,
     clearComposerSlashDraft,
   } = useChatComposerEditing({
@@ -6066,6 +6070,9 @@ export default function ChatView({
       }}
     />
   );
+  // Sits beside the `+` so both insert actions live together: the picker hands the caret
+  // back to the editor after an emoji lands in the draft.
+  const composerEmojiPicker = <ComposerEmojiPicker onPick={insertComposerText} />;
   const composerContextMeter =
     (composerStatusBelow || (!isVoiceRecording && !isVoiceTranscribing)) &&
     runtimeUsageContextWindow &&
@@ -6101,6 +6108,7 @@ export default function ChatView({
   const renderComposerLeadingControls = (options: { iconOnly: boolean }) => (
     <>
       {composerExtrasTrigger}
+      {composerEmojiPicker}
       {!isVoiceRecording && !isVoiceTranscribing ? (
         <RuntimeUsageControls
           {...runtimeUsageControlsProps}
@@ -6588,6 +6596,7 @@ export default function ChatView({
                 onSteer={onSteerQueuedComposerTurn}
                 onRemove={removeQueuedComposerTurn}
                 onEdit={onEditQueuedComposerTurn}
+                onMove={onMoveQueuedComposerTurn}
                 pause={queuePause}
                 onResume={onResumeQueuedComposerTurns}
                 resumeDisabled={activeThread?.usageLimitRecovery != null}
@@ -6691,18 +6700,27 @@ export default function ChatView({
                   }}
                 />
               ) : null}
+              {/* Reply quote floats outside the composer, like the approval/question cards. */}
+              {!isComposerApprovalState &&
+              pendingUserInputs.length === 0 &&
+              composerReplyQuote != null ? (
+                <div className="pb-2">
+                  <ComposerReplyQuoteCard
+                    quote={composerReplyQuote}
+                    onRemove={clearComposerReplyQuote}
+                  />
+                </div>
+              ) : null}
             </div>
             <div
               className={cn(
                 COMPOSER_INPUT_SHELL_CLASS_NAME,
                 composerProviderState.composerFrameClassName,
                 composerOverlayOpen && !isComposerApprovalState && "overflow-visible",
-                isThreadDragOverComposer && "ring-1 ring-info/65",
               )}
               // Soft grey tray behind the composer (new chat and started threads alike).
               data-composer-tray=""
               data-composer-layout={composerSingleRow ? "row" : undefined}
-              {...threadMentionDropzoneProps}
             >
               {emptyLandingControls}
               <div
@@ -6879,6 +6897,7 @@ export default function ChatView({
                         : []
                     }
                     mentionReferences={selectedComposerMentions}
+                    hubBots={hubBotMentionSources}
                     onRemoveTerminalContext={removeComposerTerminalContextFromDraft}
                     onChange={handlePromptChange}
                     onCommandKeyDown={handleComposerCommandKey}
@@ -6965,7 +6984,7 @@ export default function ChatView({
                         ? {
                             progress: activePendingProgress,
                             responding: activePendingIsResponding,
-                            answersComplete: Boolean(activePendingResolvedAnswers),
+                            answersComplete: activePendingProgress.isComplete,
                           }
                         : null
                     }
@@ -7239,102 +7258,114 @@ export default function ChatView({
                     intensity={settings.emptyChatBackdropIntensity}
                   />
                 ) : null}
-                {/* The heading floats centered in the space above the composer, which is
-                    anchored to the bottom of the pane (with its workspace-tools rail
-                    stacked on top of the input) so starting a chat keeps the composer
-                    where it lives for the rest of the conversation. */}
-                <div className="relative flex min-h-0 flex-1 items-center justify-center">
+                {/* Home opens as a desk: a compact masthead over the day's work, the
+                    question, then one sheet holding what needs the user beside today's
+                    tallies and the checkout. Every other landing keeps the centered hero
+                    above the composer. */}
+                {isHomeLandingOverview ? (
                   <div
-                    // The dithered backdrop keeps a clear zone behind the heading for contrast.
-                    data-empty-chat-backdrop-quiet=""
-                    className={cn(
-                      "flex flex-col items-center gap-4 px-6 text-center select-none",
-                      CHAT_COLUMN_FRAME_CLASS_NAME,
-                    )}
+                    className="relative flex min-h-0 flex-1 flex-col overflow-y-auto"
+                    style={
+                      environmentAppliesContentInset
+                        ? { paddingRight: ENVIRONMENT_DOCKED_CONTENT_INSET_PX }
+                        : undefined
+                    }
                   >
-                    {/* The hour's greeting sits above the mark: a quiet masthead that
+                    <div
+                      // The dithered backdrop keeps a clear zone behind the text for contrast.
+                      data-empty-chat-backdrop-quiet=""
+                      className={cn(
+                        "mx-auto flex w-full flex-col pt-8 pb-10 sm:pt-12",
+                        COMPOSER_MAX_WIDTH_CLASS_NAME,
+                      )}
+                    >
+                      <EmptyLandingDesk
+                        attention={landingOverviewAttention}
+                        threads={landingOverviewThreads}
+                        chats={landingOverviewChats}
+                        counts={landingOverviewCounts}
+                        projectNameById={landingOverviewProjectNames}
+                        changes={landingOverviewChanges}
+                        onOpenThread={onNavigateToThread}
+                        onNewChat={openLandingChat}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative flex min-h-0 flex-1 items-center justify-center">
+                    <div
+                      // The dithered backdrop keeps a clear zone behind the heading for contrast.
+                      data-empty-chat-backdrop-quiet=""
+                      className={cn(
+                        "flex flex-col items-center gap-4 px-6 text-center select-none",
+                        CHAT_COLUMN_FRAME_CLASS_NAME,
+                      )}
+                    >
+                      {/* The hour's greeting sits above the mark: a quiet masthead that
                         changes across the day, while the wordmark and the question stay
                         the stable lockup. */}
-                    <EmptyLandingGreeting />
-                    {/* The loading face inks in above the question, slowly: the pane
+                      <EmptyLandingGreeting />
+                      {/* The loading face inks in above the question, slowly: the pane
                         is where a chat starts, so the mark rests rather than spins. Sized
                         to the question rather than to the route splash, and pulled up into
                         one lockup with it (the column keeps a 16px gap of its own). */}
-                    <FhraLoadingWordmark
-                      className="text-foreground"
-                      sizePx={26}
-                      rewriteAfterMs={FHRA_LANDING_REWRITE_MS}
-                    />
-                    <h2
-                      data-testid="empty-landing-heading"
-                      // A combobox contributes its (empty) value, not its text, to the
-                      // heading's name, which read as "What should we do in ?".
-                      aria-label={
-                        isEmptyChatLanding
-                          ? undefined
-                          : t("chat:whatShouldWeDoIn", {
-                              value0: activeProjectDisplayName ?? t("chat:emptyState_thisFolder"),
-                            })
-                      }
-                      className="font-display text-[32px] font-normal leading-[1.02] tracking-[-0.015em] text-foreground sm:text-[44px]"
-                    >
-                      {isEmptyChatLanding ? (
-                        t("chat:emptyState_whatToWorkOn")
-                      ) : (
-                        <Translation
-                          message="chat:emptyLandingProjectHeading"
-                          components={{
-                            project: showEmptyLandingProjectPicker ? (
-                              <ProjectPicker
-                                align="center"
-                                side="bottom"
-                                selectionMode="project"
-                                selectedProjectId={activeProject.id}
-                                selectedWorkspaceRoot={activeProject.cwd}
-                                showResetToHome
-                                onSelectProject={handleSelectProjectForEmptyDraft}
-                                onCreateProjectFromPath={handleCreateProjectFromPickerPath}
-                                onResetToHome={handleResetWorkspaceToHome}
-                                renderTrigger={
-                                  <button
-                                    type="button"
-                                    data-testid="empty-landing-heading-project-trigger"
-                                    className="cursor-pointer rounded-sm text-inherit underline decoration-dotted decoration-[1.5px] underline-offset-[6px] transition-colors duration-150 ease-out hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
-                                  >
-                                    {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
-                                  </button>
-                                }
-                              />
-                            ) : (
-                              <span className="text-inherit">
-                                {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
-                              </span>
-                            ),
-                          }}
-                        />
-                      )}
-                    </h2>
-                    {/* Home reports the last work instead of offering an input: the project
-                        threads and home chats touched recently, what still runs, and what the
-                        last checkout has uncommitted, with one chip to start a fresh chat. */}
-                    {isHomeLandingOverview ? (
-                      <div
-                        data-testid="empty-landing-overview"
-                        className="mt-2 flex w-full justify-center"
+                      <FhraLoadingWordmark
+                        className="text-foreground"
+                        sizePx={26}
+                        rewriteAfterMs={FHRA_LANDING_REWRITE_MS}
+                      />
+                      <h2
+                        data-testid="empty-landing-heading"
+                        // A combobox contributes its (empty) value, not its text, to the
+                        // heading's name, which read as "What should we do in ?".
+                        aria-label={
+                          isEmptyChatLanding
+                            ? undefined
+                            : t("chat:whatShouldWeDoIn", {
+                                value0: activeProjectDisplayName ?? t("chat:emptyState_thisFolder"),
+                              })
+                        }
+                        className="font-display text-[32px] font-normal leading-[1.02] tracking-[-0.015em] text-foreground sm:text-[44px]"
                       >
-                        <EmptyLandingOverview
-                          threads={landingOverviewThreads}
-                          chats={landingOverviewChats}
-                          counts={landingOverviewCounts}
-                          projectNameById={landingOverviewProjectNames}
-                          changes={landingOverviewChanges}
-                          onOpenThread={onNavigateToThread}
-                          onNewChat={openLandingChat}
-                        />
-                      </div>
-                    ) : null}
+                        {isEmptyChatLanding ? (
+                          t("chat:emptyState_whatToWorkOn")
+                        ) : (
+                          <Translation
+                            message="chat:emptyLandingProjectHeading"
+                            components={{
+                              project: showEmptyLandingProjectPicker ? (
+                                <ProjectPicker
+                                  align="center"
+                                  side="bottom"
+                                  selectionMode="project"
+                                  selectedProjectId={activeProject.id}
+                                  selectedWorkspaceRoot={activeProject.cwd}
+                                  showResetToHome
+                                  onSelectProject={handleSelectProjectForEmptyDraft}
+                                  onCreateProjectFromPath={handleCreateProjectFromPickerPath}
+                                  onResetToHome={handleResetWorkspaceToHome}
+                                  renderTrigger={
+                                    <button
+                                      type="button"
+                                      data-testid="empty-landing-heading-project-trigger"
+                                      className="cursor-pointer rounded-sm text-inherit underline decoration-dotted decoration-[1.5px] underline-offset-[6px] transition-colors duration-150 ease-out hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
+                                    >
+                                      {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
+                                    </button>
+                                  }
+                                />
+                              ) : (
+                                <span className="text-inherit">
+                                  {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
+                                </span>
+                              ),
+                            }}
+                          />
+                        )}
+                      </h2>
+                    </div>
                   </div>
-                </div>
+                )}
                 {/* Docked at the page foot: the suggestion chip row and the composer share one
                     printed band whose fill runs edge to edge across the content pane. */}
                 <div
@@ -7425,6 +7456,7 @@ export default function ChatView({
                     canPinMessage={canPinMessage}
                     onTogglePinMessage={handleTogglePinMessageGuarded}
                     onForkFromMessage={handleForkFromMessage}
+                    onReplyToMessage={handleReplyToMessage}
                     goalAchievements={goalAchievements}
                     enteringUserMessageIds={enteringUserMessageIds}
                     tailAnchorMessageId={
@@ -7446,6 +7478,7 @@ export default function ChatView({
                     turnTimingByTurnId={turnTimingByTurnId}
                     conversationOnly={isCoordinatorConversation}
                     hubWorkItemsByMessageId={hubWorkItemsByMessageId}
+                    hubBots={hubBotMentionSources}
                     threadError={activeThread?.error ?? null}
                     recoverableTurnId={
                       activeLatestTurnState === "error" ? activeLatestTurnId : null

@@ -1,15 +1,16 @@
 // FILE: HubsEmptyState.tsx
-// Purpose: The Hubs page when no hub exists yet. Renders on the shared route card, like
-//          the Automations landing, so the panel seam, surface fill, and route header match
-//          every other view instead of floating on the bare shell.
+// Purpose: The Hubs page body when no hub exists yet: a quiet framed panel that
+//          explains what a hub is and offers the New hub action. The page around it
+//          owns the route chrome and the title, so this renders as content only.
 // Layer: Route UI component
 // Exports: HubsEmptyState
-// Depends on: RouteInsetSurface, RouteSurface, Button.
+// Depends on: the shared Empty primitives, Button, and the Hubs glyph.
 
-import { RouteInsetSurface } from "./RouteInsetSurface";
-import { RouteSurface, RouteSurfaceHeader } from "./RouteSurface";
-import { Button } from "./ui/button";
+import { AddPlusIcon, HubIcon } from "~/lib/icons";
 import { useTranslation } from "~/i18n";
+
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "./ui/empty";
+import { Button } from "./ui/button";
 
 export function HubsEmptyState({
   canCreate = false,
@@ -23,29 +24,24 @@ export function HubsEmptyState({
   const { t } = useTranslation();
 
   return (
-    <RouteInsetSurface>
-      <RouteSurface>
-        <RouteSurfaceHeader />
-        <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 px-6 pb-16 text-center">
-          <p className="text-ui-lg font-medium text-foreground">{t("common:noHubsYet")}</p>
-          <p className="text-ui text-muted-foreground">
-            {onCreate
-              ? t("workspace:createAHubToCoordinateWorkAcrossThreads")
-              : t("common:createOneFromTheSidebarToCoordinateWorkAcross")}
-          </p>
-          {onCreate ? (
-            <Button
-              type="button"
-              size="sm"
-              className="mt-4"
-              disabled={!canCreate}
-              onClick={onCreate}
-            >
-              {t("workspace:newHub")}
-            </Button>
-          ) : null}
-        </main>
-      </RouteSurface>
-    </RouteInsetSurface>
+    <Empty className="min-h-[18rem] rounded-xl border border-dashed border-[color:var(--color-border)]">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <HubIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>{t("common:noHubsYet")}</EmptyTitle>
+        <EmptyDescription>
+          {onCreate
+            ? t("workspace:createAHubToCoordinateWorkAcrossThreads")
+            : t("common:createOneFromTheSidebarToCoordinateWorkAcross")}
+        </EmptyDescription>
+      </EmptyHeader>
+      {onCreate ? (
+        <Button type="button" size="sm" variant="subtle" disabled={!canCreate} onClick={onCreate}>
+          <AddPlusIcon className="size-3.5" aria-hidden="true" />
+          {t("workspace:newHub")}
+        </Button>
+      ) : null}
+    </Empty>
   );
 }

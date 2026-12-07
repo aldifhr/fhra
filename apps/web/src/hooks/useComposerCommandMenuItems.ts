@@ -33,14 +33,11 @@ import {
   shouldHideProviderNativeCommandFromComposerMenu,
 } from "../composerSlashCommands";
 import { mcpConnectorMentionPath } from "@fhra/shared/mcpConnectors";
-import { threadMentionPathForThreadId } from "@fhra/shared/threadMentions";
-import { isGroupContainerKind } from "@fhra/shared/projectContainers";
 
 import type { ComposerCommandItem } from "../components/chat/ComposerCommandMenu";
 import type { ProviderModelOption } from "../providerModelOptions";
 import { getClaudeArtifactCommandNotice } from "../lib/claudeArtifactCommands";
 import { compareProvidersByOrder } from "../providerOrdering";
-import type { ComposerThreadMentionSource, Project } from "../types";
 import { t, useTranslation } from "~/i18n";
 
 type ComposerPluginSuggestion = {
@@ -59,201 +56,6 @@ export type SearchableModelOption = {
   searchProvider: string;
   searchUpstreamProvider: string;
 };
-
-const THREAD_MENTION_SUGGESTION_LIMIT = 20;
-
-function threadSuggestionTitle(title: string): string {
-  return title.trim() || "Untitled thread";
-}
-
-function threadSuggestionContainerName(
-  project: Project | undefined,
-  translate?: (message: string) => string,
-): string {
-  // Serialized mention names retain their original source names across language changes.
-  // Only the suggestion description supplies a translator for localized display.
-  if (!project) return translate?.("workspace:list_unknownProject") ?? "Unknown project";
-  if (project.kind === "chat") return translate?.("workspace:general_chats") ?? "Chats";
-  // Group containers (legacy "studio" included) use their own title in mentions.
-  if (isGroupContainerKind(project.kind)) {
-    return project.name.trim() || (translate?.("common:hubs") ?? "Hubs");
-  }
-  return (
-    project.name.trim() ||
-    project.folderName.trim() ||
-    (translate?.("workspace:searchPalette_untitledProject") ?? "Untitled project")
-  );
-}
-
-function threadSuggestionRecency(thread: ComposerThreadMentionSource): string {
-  return thread.latestUserMessageAt ?? thread.lastVisitedAt ?? thread.createdAt;
-}
-
-interface ThreadMentionCandidate {
-  readonly thread: ComposerThreadMentionSource;
-  readonly title: string;
-  readonly projectName: string;
-  readonly mentionName: string;
-}
-
-function mentionNameKey(value: string): string {
-  return value.trim().toLowerCase();
-}
-
-function makeUniqueMentionName(input: {
-  readonly preferredName: string;
-  readonly threadId: string;
-  readonly reservedNames: ReadonlySet<string>;
-  readonly usedNames: ReadonlySet<string>;
-}): string {
-  let attempt = 0;
-  while (true) {
-    const suffix =
-      attempt === 0
-        ? input.threadId.slice(-6) || input.threadId
-        : attempt === 1
-          ? input.threadId
-          : `${input.threadId}:${attempt}`;
-    const candidate = `${input.preferredName} (${suffix})`;
-    const key = mentionNameKey(candidate);
-    if (!input.reservedNames.has(key) && !input.usedNames.has(key)) {
-      return candidate;
-    }
-    attempt += 1;
-  }
-}
-
-// Mention tokens/chips resolve back to their reference by name, so two chats
-// sharing a title would be indistinguishable once inserted (wrong provider
-// icon, ambiguous context). Build friendly project-qualified names first, then
-// guarantee uniqueness across the final serialized names with a stable id suffix.
-function withDisambiguatedMentionNames(
-  candidates: ReadonlyArray<Omit<ThreadMentionCandidate, "mentionName">>,
-): ThreadMentionCandidate[] {
-  const titleCounts = new Map<string, number>();
-  const qualifiedCounts = new Map<string, number>();
-  for (const candidate of candidates) {
-    titleCounts.set(candidate.title, (titleCounts.get(candidate.title) ?? 0) + 1);
-  }
-  for (const candidate of candidates) {
-    if ((titleCounts.get(candidate.title) ?? 0) > 1) {
-      const qualified = `${candidate.title} (${candidate.projectName})`;
-      qualifiedCounts.set(qualified, (qualifiedCounts.get(qualified) ?? 0) + 1);
-    }
-  }
-  const preferredCandidates = candidates.map((candidate) => {
-    const qualified = `${candidate.title} (${candidate.projectName})`;
-    const preferredName =
-      (titleCounts.get(candidate.title) ?? 0) <= 1
-        ? candidate.title
-        : (qualifiedCounts.get(qualified) ?? 0) > 1
-          ? `${candidate.title} (${candidate.projectName}, ${candidate.thread.id.slice(-6)})`
-          : qualified;
-    return {
-      thread: candidate.thread,
-      title: candidate.title,
-      projectName: candidate.projectName,
-      preferredName,
-    };
-  });
-  const preferredNameCounts = new Map<string, number>();
-  for (const candidate of preferredCandidates) {
-    const key = mentionNameKey(candidate.preferredName);
-    preferredNameCounts.set(key, (preferredNameCounts.get(key) ?? 0) + 1);
-  }
-  const reservedNames = new Set(preferredNameCounts.keys());
-  const usedNames = new Set<string>();
-
-  return preferredCandidates.map((candidate) => {
-    const preferredKey = mentionNameKey(candidate.preferredName);
-    const mentionName =
-      (preferredNameCounts.get(preferredKey) ?? 0) === 1 && !usedNames.has(preferredKey)
-        ? candidate.preferredName
-        : makeUniqueMentionName({
-            preferredName: candidate.preferredName,
-            threadId: candidate.thread.id,
-            reservedNames,
-            usedNames,
-          });
-    usedNames.add(mentionNameKey(mentionName));
-    return {
-      thread: candidate.thread,
-      title: candidate.title,
-      projectName: candidate.projectName,
-      mentionName,
-    };
-  });
-}
-
-function buildThreadMentionCandidates(input: {
-  readonly threads: readonly ComposerThreadMentionSource[];
-  readonly projects: readonly Project[];
-  readonly currentThreadId: string | null;
-}): ThreadMentionCandidate[] {
-  const projectById = new Map(input.projects.map((project) => [project.id, project]));
-  return withDisambiguatedMentionNames(
-    input.threads
-      .filter(
-        (thread) => thread.id !== input.currentThreadId && (thread.archivedAt ?? null) === null,
-      )
-      .map((thread) => ({
-        thread,
-        title: threadSuggestionTitle(thread.title),
-        projectName: threadSuggestionContainerName(projectById.get(thread.projectId)),
-      })),
-  );
-}
-
-// Resolves the mention a dropped chat row should insert: the exact name/path the
-// `@` menu would produce, or null when that chat is not mentionable here.
-export function resolveThreadMentionForThreadId(input: {
-  readonly threads: readonly ComposerThreadMentionSource[];
-  readonly projects: readonly Project[];
-  readonly currentThreadId: string | null;
-  readonly threadId: string;
-}): { name: string; path: string } | null {
-  const candidate = buildThreadMentionCandidates(input).find(
-    ({ thread }) => thread.id === input.threadId,
-  );
-  if (!candidate) return null;
-  return {
-    name: candidate.mentionName,
-    path: threadMentionPathForThreadId(candidate.thread.id),
-  };
-}
-
-export function buildThreadMentionComposerItems(
-  input: {
-    readonly threads: readonly ComposerThreadMentionSource[];
-    readonly projects: readonly Project[];
-    readonly currentThreadId: string | null;
-    readonly query: string;
-  },
-  translate: typeof t = t,
-): ComposerCommandItem[] {
-  const candidates = buildThreadMentionCandidates(input);
-  const query = normalizeProviderDiscoveryText(input.query);
-  const ranked = (
-    query
-      ? rankProviderDiscoveryItems(candidates, query, ({ title }) => [{ value: title }])
-      : candidates.toSorted((left, right) =>
-          threadSuggestionRecency(right.thread).localeCompare(threadSuggestionRecency(left.thread)),
-        )
-  ).slice(0, THREAD_MENTION_SUGGESTION_LIMIT);
-
-  return ranked.map(({ thread, title, mentionName }) => ({
-    id: `thread:${thread.id}`,
-    type: "thread" as const,
-    threadId: thread.id,
-    provider: thread.provider,
-    mention: { name: mentionName, path: threadMentionPathForThreadId(thread.id) },
-    label: thread.title.trim() ? title : translate("workspace:searchPalette_untitledThread"),
-    description: threadSuggestionContainerName(
-      input.projects.find((project) => project.id === thread.projectId),
-      translate,
-    ),
-  }));
-}
 
 export function buildHubBotComposerItems(
   roles: readonly HubRole[] | undefined,
@@ -338,11 +140,6 @@ export function useComposerCommandMenuItems(input: {
   dynamicAgents: readonly ProviderAgentDescriptor[];
   /** Bots offered as `@Name` mentions in a Hub coordinator composer. */
   hubBots?: readonly HubRole[] | undefined;
-  threadMentionSources?: {
-    readonly threads: readonly ComposerThreadMentionSource[];
-    readonly projects: readonly Project[];
-    readonly currentThreadId: string | null;
-  };
   /** Connected connectors this provider's sessions receive. */
   connectors?: readonly McpConnector[];
 }): ComposerCommandItem[] {
@@ -365,7 +162,6 @@ export function useComposerCommandMenuItems(input: {
     providerArtifacts,
     dynamicAgents,
     hubBots,
-    threadMentionSources,
     connectors,
   } = input;
 
@@ -451,24 +247,15 @@ export function useComposerCommandMenuItems(input: {
       label: basenameOfPath(entry.path),
       description: entry.parentPath ?? "",
     }));
-    const threadItems = threadMentionSources
-      ? buildThreadMentionComposerItems(
-          {
-            ...threadMentionSources,
-            query: composerTrigger.query,
-          },
-          t,
-        )
-      : [];
     const roleItems = buildHubBotComposerItems(hubBots, composerTrigger.query, t);
-    // Keep mention suggestions ordered by primary intent: a Hub bot first (it
-    // routes the whole request), then connectors, plugins, chats, local
-    // context, and finally subagent delegation targets.
+    // Mention suggestions ordered by intent: Hub bots first (they route the
+    // whole request, and only a Hub coordinator composer feeds them), then
+    // connectors, plugins, local context (files/folders), then subagents.
+    // Chats are intentionally not offered here.
     return [
       ...roleItems,
       ...connectorItems,
       ...pluginItems,
-      ...threadItems,
       ...localRootItems,
       ...pathItems,
       ...agentItems,

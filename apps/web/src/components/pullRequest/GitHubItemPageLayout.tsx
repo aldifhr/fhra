@@ -21,7 +21,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { ExternalLinkIcon, LinkIcon } from "~/lib/icons";
 import { PinStatusIcon, pinActionLabel } from "~/lib/pin";
 import { cn } from "~/lib/utils";
-import { ensureNativeApi } from "~/nativeApi";
+import { openExternalLink } from "~/lib/linkChips";
 import { GitHubItemBackButton } from "./GitHubItemHeader";
 import type { GitHubItemInfoVariant } from "./GitHubItemInfo";
 import { copyPullRequestLink } from "./PullRequestConfirmActionDialog";
@@ -143,7 +143,7 @@ export function GitHubItemPageIconActions({
         label={openLabel}
         tooltip={openLabel}
         tooltipSide="bottom"
-        onClick={() => void ensureNativeApi().shell.openExternal(url)}
+        onClick={() => openExternalLink(url)}
       >
         <ExternalLinkIcon className="size-4" />
       </IconButton>

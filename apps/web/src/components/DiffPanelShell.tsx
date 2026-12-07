@@ -37,7 +37,7 @@ export function DiffPanelShell(props: {
         "flex h-full min-w-0 flex-col",
         props.mode === "floating" ? "bg-transparent" : CHAT_BACKGROUND_CLASS_NAME,
         props.mode === "inline"
-          ? "w-[42vw] min-w-[360px] max-w-[560px] shrink-0 border-l border-border"
+          ? "w-[min(42vw,560px)] min-w-[min(360px,45vw)] max-w-full shrink-0 border-l border-border"
           : "w-full",
       )}
     >

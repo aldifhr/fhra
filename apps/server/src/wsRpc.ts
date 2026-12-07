@@ -547,58 +547,39 @@ function isShellRelevantEvent(event: OrchestrationEvent): boolean {
   );
 }
 
-const localOnlyAccountAndHostsUnavailable = () =>
+const localOnlyHostsUnavailable = () =>
   Effect.fail(
     new WsRpcError({
-      message: "Account and remote-access features are unavailable in this local-only build.",
+      message: "Remote-access features are unavailable in this local-only build.",
       retryable: false,
     }),
   );
 
-// This build removes the account/sign-in and remote-host surface. The contract
-// group still declares those methods, so register inert refusals to keep the
-// handler map complete without wiring an account session, host trust, device
-// trust, or remote connectivity. Remove these keys together with the contract
-// methods when @fhra/contracts drops the account/hosts RPCs.
-const localOnlyAccountAndHostsRpcHandlers = {
-  [WS_METHODS.accountStatus]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountBillingStatus]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountBillingCheckout]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountBillingPortal]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountSendOtp]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountAuthenticateOtp]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountBeginSso]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountCompleteSso]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountCancelSso]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountUsageSummary]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountSaveInboxRecap]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountListInboxRecaps]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountDeleteInboxRecap]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountUpdateProfile]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountUploadAvatar]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountDeleteAvatar]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountDelete]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountSignOut]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountOpenVerificationUrl]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsList]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsUpdate]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsDelete]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsListDevices]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsRevokeDevice]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsApproveDeviceLink]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsRequestGrant]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsEnrollment]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsUnlinkLocalHost]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsListSessions]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsEndSession]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsBeginSyncKeyPairing]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsOfferSyncKey]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsReceiveSyncKey]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsConfirmSyncKey]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsRemoteAccess]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsConnect]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsDisconnect]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsListConnections]: localOnlyAccountAndHostsUnavailable,
+// This build removes the remote-host surface. The contract group still
+// declares those methods, so register inert refusals to keep the handler map
+// complete without wiring host trust, device trust, or remote connectivity.
+// Remove these keys together with the contract methods when @fhra/contracts
+// drops the hosts RPCs.
+const localOnlyHostsRpcHandlers = {
+  [WS_METHODS.hostsList]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsUpdate]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsDelete]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsListDevices]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsRevokeDevice]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsApproveDeviceLink]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsRequestGrant]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsEnrollment]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsUnlinkLocalHost]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsListSessions]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsEndSession]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsBeginSyncKeyPairing]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsOfferSyncKey]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsReceiveSyncKey]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsConfirmSyncKey]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsRemoteAccess]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsConnect]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsDisconnect]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsListConnections]: localOnlyHostsUnavailable,
 };
 
 const makeWsRpcHandlersLayer = () =>
@@ -3145,7 +3126,7 @@ const makeWsRpcHandlersLayer = () =>
           rpcEffect(providerDiscoveryService.listModels(input), "Failed to list models"),
         [WS_METHODS.providerListAgents]: (input) =>
           rpcEffect(providerDiscoveryService.listAgents(input), "Failed to list agents"),
-        ...localOnlyAccountAndHostsRpcHandlers,
+        ...localOnlyHostsRpcHandlers,
         [WS_METHODS.automationList]: (input) =>
           rpcEffect(automationService.list(input), "Failed to list automations"),
         [WS_METHODS.automationGetMemory]: ({ automationId }) =>

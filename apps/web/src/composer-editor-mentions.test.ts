@@ -54,6 +54,21 @@ describe("matchComposerSlashCommandChipToken", () => {
 });
 
 describe("splitPromptIntoComposerSegments", () => {
+  it("resolves a known hub bot label to a hub-bot mention, not a folder path", () => {
+    expect(
+      splitPromptIntoComposerSegments(
+        "ask @Frontend to fix this",
+        [],
+        [],
+        [{ id: "frontend", label: "Frontend" }],
+      ),
+    ).toEqual([
+      { type: "text", text: "ask " },
+      { type: "hub-bot-mention", botId: "frontend", label: "Frontend", tokenLength: 9 },
+      { type: "text", text: " to fix this" },
+    ]);
+  });
+
   it("marks structured thread mentions as thread chips", () => {
     expect(
       splitPromptIntoComposerSegments(

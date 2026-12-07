@@ -14,7 +14,7 @@ import {
   type MentionChipKind,
 } from "~/lib/composerMentions";
 import { CentralIcon, createCentralIconElement } from "~/lib/central-icons";
-import { MessageCircleIcon, PluginIcon, FolderIcon } from "~/lib/icons";
+import { AGENT_ROBOT_ICON_NAME, MessageCircleIcon, PluginIcon, FolderIcon } from "~/lib/icons";
 import { COMPOSER_INLINE_MENTION_CHIP_ICON_CLASS_NAME } from "../composerInlineChip";
 import type { ProviderMentionReference } from "@fhra/contracts";
 import { threadIdFromThreadMentionPath } from "@fhra/shared/threadMentions";
@@ -30,6 +30,9 @@ function composerMentionChipCentralIconName(
   path: string,
   kind: MentionChipKind = "path",
 ): string | null {
+  if (kind === "hub-bot") {
+    return AGENT_ROBOT_ICON_NAME;
+  }
   if (kind === "plugin" || path.startsWith("plugin://")) {
     return "puzzle";
   }
@@ -78,6 +81,9 @@ export const MentionChipIcon = function MentionChipIcon(props: {
   }
   if (resolvedKind === "plugin") {
     return <PluginIcon className={className} />;
+  }
+  if (resolvedKind === "hub-bot") {
+    return <CentralIcon name={AGENT_ROBOT_ICON_NAME} className={className} />;
   }
   if (resolvedKind === "connector") {
     return <ConnectorIcon name={props.path} className={className} />;

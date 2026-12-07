@@ -153,6 +153,18 @@ export function useChatComposerEditing({
     };
   }, [promptRef, composerEditorRef, composerCursor, composerTerminalContexts]);
 
+  // Inserts plain text (an emoji from the composer picker) at the caret through the same
+  // replacement path as a picker selection, so a pending question's draft answer, the caret,
+  // and the trigger bookkeeping stay identical to typing.
+  const insertComposerText = useCallback(
+    (text: string) => {
+      if (text.length === 0) return;
+      const { cursor } = readComposerSnapshot();
+      applyPromptReplacement(cursor, cursor, text);
+    },
+    [applyPromptReplacement, readComposerSnapshot],
+  );
+
   const resolveActiveComposerTrigger = useCallback((): {
     snapshot: {
       value: string;
@@ -296,6 +308,7 @@ export function useChatComposerEditing({
     applyComposerTriggerReplacement,
     handleSelectLocalDirectoryMention,
     handleNavigateLocalFolder,
+    insertComposerText,
     setComposerPromptValue,
     clearComposerSlashDraft,
   };

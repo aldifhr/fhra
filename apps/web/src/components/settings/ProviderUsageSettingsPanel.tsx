@@ -26,6 +26,7 @@ import {
 } from "~/components/settings/SettingsPanelPrimitives";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
+import { toastManager } from "~/components/ui/toast";
 import { useProviderUsageSummary } from "~/hooks/useProviderUsageSummary";
 import { readWorkspaceFrame } from "~/lib/hosts/workspaceFrame";
 import { RotateCcwIcon, TriangleAlertIcon } from "~/lib/icons";
@@ -200,6 +201,13 @@ export function ProviderUsageSettingsPanel() {
       // The batch owns account membership. Keeping omitted previous snapshots
       // would restore accounts that were removed or disabled since the last fetch.
       setProviderUsageQueryData(queryClient, data);
+    },
+    onError: (error) => {
+      toastManager.add({
+        type: "error",
+        title: t("common:pleaseTryAgain"),
+        description: error instanceof Error ? error.message : undefined,
+      });
     },
   });
 

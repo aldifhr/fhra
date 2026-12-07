@@ -35,13 +35,6 @@ import {
   ServerDesktopUpdateResult,
   ServerDesktopUpdateStatus,
 } from "./desktopUpdate";
-import {
-  AccountSaveInboxRecapInput,
-  SavedInboxRecap,
-  ListSavedInboxRecapsInput,
-  ListSavedInboxRecapsResponse,
-  SavedInboxRecapIdInput,
-} from "./inboxRecaps";
 import { RemoteAgentCall, RemoteAgentResult } from "./remoteAgentGateway";
 import { RemoteAccessInput, RemoteAccessResult } from "./remotePairing";
 import {
@@ -57,28 +50,8 @@ import { EditorIntelligenceInput, EditorIntelligenceResult } from "./editorIntel
 import * as Rpc from "effect/unstable/rpc/Rpc";
 import * as RpcGroup from "effect/unstable/rpc/RpcGroup";
 
-import {
-  AccountHost,
-  AccountDeleteInput,
-  AccountAuthenticateOtpInput,
-  AccountBeginSsoInput,
-  AccountBeginSsoResult,
-  AccountCompleteSsoInput,
-  AccountMe,
-  AccountOpenVerificationUrlInput,
-  AccountSendOtpInput,
-  AccountSendOtpResult,
-  AccountStatus,
-  AccountUpdateProfileInput,
-  AccountUploadAvatarInput,
-} from "./account";
+import { AccountHost } from "./account";
 import { GrantResponse, ListDevicesResponse } from "./hostAuth";
-import { AccountUsageSummaryInput, UsageSummary } from "./accountUsage";
-import {
-  AccountBillingCheckoutRequest,
-  AccountBillingRedirect,
-  AccountBillingStatus,
-} from "./accountBilling";
 import {
   AutomationCancelRunInput,
   AutomationCancelRunResult,
@@ -1946,136 +1919,6 @@ export const WsProviderListAgentsRpc = Rpc.make(WS_METHODS.providerListAgents, {
   error: WsRpcError,
 });
 
-export const WsAccountStatusRpc = Rpc.make(WS_METHODS.accountStatus, {
-  payload: Schema.Struct({}),
-  success: AccountStatus,
-  error: WsRpcError,
-});
-
-export const WsAccountBillingStatusRpc = Rpc.make(WS_METHODS.accountBillingStatus, {
-  payload: Schema.Struct({}),
-  success: AccountBillingStatus,
-  error: WsRpcError,
-});
-export const WsAccountBillingCheckoutRpc = Rpc.make(WS_METHODS.accountBillingCheckout, {
-  payload: AccountBillingCheckoutRequest,
-  success: AccountBillingRedirect,
-  error: WsRpcError,
-});
-export const WsAccountBillingPortalRpc = Rpc.make(WS_METHODS.accountBillingPortal, {
-  payload: Schema.Struct({}),
-  success: AccountBillingRedirect,
-  error: WsRpcError,
-});
-
-/**
- * Asks WorkOS to email the caller a 6-digit sign-in code. Deliberately
- * answers the same shape whether or not the address has an account.
- */
-export const WsAccountSendOtpRpc = Rpc.make(WS_METHODS.accountSendOtp, {
-  payload: AccountSendOtpInput,
-  success: AccountSendOtpResult,
-  error: WsRpcError,
-});
-
-/**
- * In-app OTP sign-in — redeems the emailed 6-digit code. The payload is a
- * credential, so it must never be logged by transport-level request tracing;
- * see the note on {@link OtpAuthenticateRequest}.
- */
-export const WsAccountAuthenticateOtpRpc = Rpc.make(WS_METHODS.accountAuthenticateOtp, {
-  payload: AccountAuthenticateOtpInput,
-  success: AccountStatus,
-  error: WsRpcError,
-});
-
-/**
- * In-app email verification — redeems the emailed 6-digit code plus the
- * pending token from an `email_verification_required` refusal. The payload is
- * a bearer-ish secret pair, so it takes the same no-logging rule as the OTP
- * RPC above.
- */
-export const WsAccountBeginSsoRpc = Rpc.make(WS_METHODS.accountBeginSso, {
-  payload: AccountBeginSsoInput,
-  success: AccountBeginSsoResult,
-  error: WsRpcError,
-});
-
-/**
- * Long-running by design: the server waits on the loopback browser callback
- * for as long as the attempt lives. Clients must not impose their usual RPC
- * timeout on it.
- */
-export const WsAccountCompleteSsoRpc = Rpc.make(WS_METHODS.accountCompleteSso, {
-  payload: AccountCompleteSsoInput,
-  success: AccountStatus,
-  error: WsRpcError,
-});
-
-export const WsAccountCancelSsoRpc = Rpc.make(WS_METHODS.accountCancelSso, {
-  payload: AccountCompleteSsoInput,
-  success: Schema.Void,
-  error: WsRpcError,
-});
-
-export const WsAccountUsageSummaryRpc = Rpc.make(WS_METHODS.accountUsageSummary, {
-  payload: AccountUsageSummaryInput,
-  success: UsageSummary,
-  error: WsRpcError,
-});
-
-export const WsAccountSaveInboxRecapRpc = Rpc.make(WS_METHODS.accountSaveInboxRecap, {
-  payload: AccountSaveInboxRecapInput,
-  success: SavedInboxRecap,
-  error: WsRpcError,
-});
-export const WsAccountListInboxRecapsRpc = Rpc.make(WS_METHODS.accountListInboxRecaps, {
-  payload: ListSavedInboxRecapsInput,
-  success: ListSavedInboxRecapsResponse,
-  error: WsRpcError,
-});
-export const WsAccountDeleteInboxRecapRpc = Rpc.make(WS_METHODS.accountDeleteInboxRecap, {
-  payload: SavedInboxRecapIdInput,
-  success: Schema.Void,
-  error: WsRpcError,
-});
-
-export const WsAccountUpdateProfileRpc = Rpc.make(WS_METHODS.accountUpdateProfile, {
-  payload: AccountUpdateProfileInput,
-  success: AccountMe,
-  error: WsRpcError,
-});
-
-export const WsAccountUploadAvatarRpc = Rpc.make(WS_METHODS.accountUploadAvatar, {
-  payload: AccountUploadAvatarInput,
-  success: AccountMe,
-  error: WsRpcError,
-});
-
-export const WsAccountDeleteAvatarRpc = Rpc.make(WS_METHODS.accountDeleteAvatar, {
-  payload: Schema.Struct({}),
-  success: AccountMe,
-  error: WsRpcError,
-});
-
-export const WsAccountDeleteRpc = Rpc.make(WS_METHODS.accountDelete, {
-  payload: AccountDeleteInput,
-  success: Schema.Void,
-  error: WsRpcError,
-});
-
-export const WsAccountSignOutRpc = Rpc.make(WS_METHODS.accountSignOut, {
-  payload: Schema.Struct({}),
-  success: Schema.Void,
-  error: WsRpcError,
-});
-
-export const WsAccountOpenVerificationUrlRpc = Rpc.make(WS_METHODS.accountOpenVerificationUrl, {
-  payload: AccountOpenVerificationUrlInput,
-  success: Schema.Void,
-  error: WsRpcError,
-});
-
 export const WsHostsListRpc = Rpc.make(WS_METHODS.hostsList, {
   payload: Schema.Struct({}),
   success: ListHostsResponse,
@@ -2781,25 +2624,6 @@ export type WsFeatureRpc =
   | typeof WsProviderReadPluginRpc
   | typeof WsProviderListModelsRpc
   | typeof WsProviderListAgentsRpc
-  | typeof WsAccountStatusRpc
-  | typeof WsAccountBillingStatusRpc
-  | typeof WsAccountBillingCheckoutRpc
-  | typeof WsAccountBillingPortalRpc
-  | typeof WsAccountSendOtpRpc
-  | typeof WsAccountAuthenticateOtpRpc
-  | typeof WsAccountBeginSsoRpc
-  | typeof WsAccountCompleteSsoRpc
-  | typeof WsAccountCancelSsoRpc
-  | typeof WsAccountUsageSummaryRpc
-  | typeof WsAccountSaveInboxRecapRpc
-  | typeof WsAccountListInboxRecapsRpc
-  | typeof WsAccountDeleteInboxRecapRpc
-  | typeof WsAccountUpdateProfileRpc
-  | typeof WsAccountUploadAvatarRpc
-  | typeof WsAccountDeleteAvatarRpc
-  | typeof WsAccountDeleteRpc
-  | typeof WsAccountSignOutRpc
-  | typeof WsAccountOpenVerificationUrlRpc
   | typeof WsHostsListRpc
   | typeof WsHostsUpdateRpc
   | typeof WsHostsDeleteRpc
@@ -3025,25 +2849,6 @@ const wsApplicationRpcGroup = RpcGroup.make(
   WsProviderReadPluginRpc,
   WsProviderListModelsRpc,
   WsProviderListAgentsRpc,
-  WsAccountStatusRpc,
-  WsAccountBillingStatusRpc,
-  WsAccountBillingCheckoutRpc,
-  WsAccountBillingPortalRpc,
-  WsAccountSendOtpRpc,
-  WsAccountAuthenticateOtpRpc,
-  WsAccountBeginSsoRpc,
-  WsAccountCompleteSsoRpc,
-  WsAccountCancelSsoRpc,
-  WsAccountUsageSummaryRpc,
-  WsAccountSaveInboxRecapRpc,
-  WsAccountListInboxRecapsRpc,
-  WsAccountDeleteInboxRecapRpc,
-  WsAccountUpdateProfileRpc,
-  WsAccountUploadAvatarRpc,
-  WsAccountDeleteAvatarRpc,
-  WsAccountDeleteRpc,
-  WsAccountSignOutRpc,
-  WsAccountOpenVerificationUrlRpc,
   WsHostsListRpc,
   WsHostsUpdateRpc,
   WsHostsDeleteRpc,

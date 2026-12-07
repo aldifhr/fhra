@@ -10,7 +10,6 @@ import { type SplitDirection, type SplitDropSide } from "../../splitViewStore";
 import {
   getActiveThreadDragId,
   isThreadDragTransfer,
-  isWithinThreadMentionDropzone,
   readThreadDragPayload,
   type ThreadDragPayload,
 } from "../../lib/threadDrag";
@@ -204,17 +203,8 @@ export function ChatPaneDropOverlay(props: ChatPaneDropOverlayProps) {
     return zone;
   };
 
-  // The composer turns a thread drop into an @mention; it owns the event there,
-  // so only drop the split preview left over from the surrounding pane.
-  const deferToMentionDropzone = (event: ReactDragEvent<HTMLDivElement>): boolean => {
-    if (!isWithinThreadMentionDropzone(event.target)) return false;
-    setPreviewZone(null);
-    return true;
-  };
-
   const handleDragEnter = (event: ReactDragEvent<HTMLDivElement>) => {
     if (!isThreadDrag(event)) return;
-    if (deferToMentionDropzone(event)) return;
     event.preventDefault();
     event.stopPropagation();
     rectRef.current = wrapperRef.current?.getBoundingClientRect() ?? null;
@@ -226,7 +216,6 @@ export function ChatPaneDropOverlay(props: ChatPaneDropOverlayProps) {
 
   const handleDragOver = (event: ReactDragEvent<HTMLDivElement>) => {
     if (!isThreadDrag(event)) return;
-    if (deferToMentionDropzone(event)) return;
     event.preventDefault();
     event.stopPropagation();
     const zone = getAllowedZoneForEvent(event);
@@ -245,10 +234,6 @@ export function ChatPaneDropOverlay(props: ChatPaneDropOverlayProps) {
 
   const handleDrop = (event: ReactDragEvent<HTMLDivElement>) => {
     if (!isThreadDrag(event)) return;
-    if (deferToMentionDropzone(event)) {
-      resetOverlayState();
-      return;
-    }
     event.preventDefault();
     event.stopPropagation();
     const zone = getZoneForEvent(event);

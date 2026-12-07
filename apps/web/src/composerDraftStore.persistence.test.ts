@@ -216,6 +216,30 @@ describe("composerDraftStore persisted-state hydration", () => {
     ]);
   });
 
+  it("persists reply quotes on drafts and queued chat turns", () => {
+    resetComposerDraftStore();
+    const threadId = ThreadId.makeUnsafe("thread-reply-quote");
+    const store = useComposerDraftStore.getState();
+    store.setReplyQuote(threadId, { messageId: "msg-1", text: "the agent answer" });
+    store.enqueueQueuedTurn(threadId, {
+      ...makeQueuedChatTurn("reply-queue"),
+      replyQuote: { messageId: "msg-2", text: "queued answer" },
+    });
+
+    const persisted = normalizeCurrentPersistedComposerDraftStoreState(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+    );
+    const hydrated = toHydratedThreadDraft(threadId, persisted.draftsByThreadId[threadId]!);
+
+    expect(hydrated.replyQuote).toEqual({ messageId: "msg-1", text: "the agent answer" });
+    expect(hydrated.queuedTurns[0]).toMatchObject({
+      id: "reply-queue",
+      replyQuote: { messageId: "msg-2", text: "queued answer" },
+    });
+  });
+
   it("preserves AI-reviewed auto mode during hydration", () => {
     const projectId = ProjectId.makeUnsafe("project-auto-mode");
     const threadId = ThreadId.makeUnsafe("thread-auto-mode");

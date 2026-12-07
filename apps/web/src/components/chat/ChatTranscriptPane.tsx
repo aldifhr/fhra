@@ -91,6 +91,7 @@ interface ChatTranscriptPaneProps {
   canPinMessage?: (messageId: MessageId) => boolean;
   onTogglePinMessage?: (messageId: MessageId) => void;
   onForkFromMessage?: (messageId: MessageId) => void;
+  onReplyToMessage?: (messageId: MessageId, text: string) => void;
   goalAchievements?: ComponentProps<typeof MessagesTimeline>["goalAchievements"];
   enteringUserMessageIds?: ComponentProps<typeof MessagesTimeline>["enteringUserMessageIds"];
   tailAnchorMessageId?: ComponentProps<typeof MessagesTimeline>["tailAnchorMessageId"];
@@ -136,6 +137,7 @@ interface ChatTranscriptPaneProps {
   timelineEntries: ComponentProps<typeof MessagesTimeline>["timelineEntries"];
   messageChangeSignal?: ComponentProps<typeof MessagesTimeline>["messageChangeSignal"];
   hubWorkItemsByMessageId?: ComponentProps<typeof MessagesTimeline>["hubWorkItemsByMessageId"];
+  hubBots?: ComponentProps<typeof MessagesTimeline>["hubBots"];
   timestampFormat: TimestampFormat;
   /** Sound the message trail moves with (macOS desktop setting). */
   messageTrailAudioSource?: MessageTrailAudioSource;
@@ -197,6 +199,7 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
   canPinMessage,
   onTogglePinMessage,
   onForkFromMessage,
+  onReplyToMessage,
   goalAchievements,
   enteringUserMessageIds,
   tailAnchorMessageId,
@@ -240,6 +243,7 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
   timelineEntries,
   messageChangeSignal,
   hubWorkItemsByMessageId,
+  hubBots,
   timestampFormat,
   messageTrailAudioSource,
   messageTrailMicrophoneId,
@@ -435,6 +439,7 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
               canPinMessage={canActOnMessage}
               {...(onTogglePinMessage ? { onTogglePinMessage } : {})}
               {...(onForkFromMessage ? { onForkFromMessage } : {})}
+              {...(onReplyToMessage ? { onReplyToMessage } : {})}
               {...(goalAchievements ? { goalAchievements } : {})}
               {...(enteringUserMessageIds ? { enteringUserMessageIds } : {})}
               tailAnchorMessageId={tailAnchorMessageId ?? null}
@@ -448,6 +453,7 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
               {...(onContinueFailedTurn ? { onContinueFailedTurn } : {})}
               {...(onChangeRecoveryModel ? { onChangeRecoveryModel } : {})}
               hubWorkItemsByMessageId={hubWorkItemsByMessageId}
+              {...(hubBots ? { hubBots } : {})}
               messageChangeSignal={messageChangeSignal ?? timelineEntries}
               turnDiffSummaryByAssistantMessageId={turnDiffSummaryByAssistantMessageId}
               turnTimingByTurnId={turnTimingByTurnId}

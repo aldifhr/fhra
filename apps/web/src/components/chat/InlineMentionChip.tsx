@@ -16,6 +16,7 @@ import { openWorkspaceFileReference, useWorkspaceFileOpener } from "~/lib/worksp
 import {
   COMPOSER_INLINE_MENTION_CHIP_CLASS_NAME,
   COMPOSER_INLINE_MENTION_CHIP_INTERACTIVE_CLASS_NAME,
+  formatComposerBotMentionLabel,
 } from "../composerInlineChip";
 import { InlineChipContent } from "../InlineChip";
 import { MentionChipIcon, type MentionChipKind } from "./MentionChipIcon";
@@ -46,7 +47,9 @@ export function InlineMentionChip(props: InlineMentionChipProps) {
     props.label ??
     (resolvedKind === "thread" || resolvedKind === "connector"
       ? props.path
-      : basenameOfPath(props.path));
+      : resolvedKind === "hub-bot"
+        ? formatComposerBotMentionLabel(props.path)
+        : basenameOfPath(props.path));
   const inner = (
     <InlineChipContent
       icon={

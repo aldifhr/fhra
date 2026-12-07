@@ -12,7 +12,10 @@ import {
   INLINE_TERMINAL_CONTEXT_PLACEHOLDER,
   type TerminalContextDraft,
 } from "~/lib/terminalContext";
-import { splitPromptIntoComposerSegments } from "~/composer-editor-mentions";
+import {
+  splitPromptIntoComposerSegments,
+  type HubBotMentionSource,
+} from "~/composer-editor-mentions";
 import { useStore } from "~/store";
 import { resolveThreadDisplayProvider } from "~/lib/threadDisplayProvider";
 import {
@@ -46,6 +49,7 @@ function collectComposerDocSegments(
   prompt: string,
   terminalContexts: ReadonlyArray<TerminalContextDraft>,
   mentionReferences: ReadonlyArray<ProviderMentionReference> = [],
+  hubBots: readonly HubBotMentionSource[] = [],
 ): ComposerDocSegment[] {
   const segments: ComposerDocSegment[] = [];
   if (!prompt) return segments;
@@ -54,6 +58,7 @@ function collectComposerDocSegments(
     prompt,
     terminalContexts,
     mentionReferences,
+    hubBots,
   )) {
     if (segment.type === "mention") {
       const thread = segment.threadId
@@ -100,6 +105,13 @@ function collectComposerDocSegments(
       }
       continue;
     }
+    if (segment.type === "hub-bot-mention") {
+      segments.push({
+        type: "token",
+        attrs: { kind: "mention", path: segment.label, mentionKind: "hub-bot" },
+      });
+      continue;
+    }
     if (segment.type === "agent-mention") {
       segments.push({
         type: "token",
@@ -128,9 +140,10 @@ export function buildComposerInlineNodes(
   prompt: string,
   terminalContexts: ReadonlyArray<TerminalContextDraft>,
   mentionReferences: ReadonlyArray<ProviderMentionReference> = [],
+  hubBots: readonly HubBotMentionSource[] = [],
 ): PMNode[] {
-  return collectComposerDocSegments(prompt, terminalContexts, mentionReferences).map((segment) =>
-    segmentToNode(schema, segment),
+  return collectComposerDocSegments(prompt, terminalContexts, mentionReferences, hubBots).map(
+    (segment) => segmentToNode(schema, segment),
   );
 }
 
@@ -139,11 +152,12 @@ export function buildComposerDoc(
   prompt: string,
   terminalContexts: ReadonlyArray<TerminalContextDraft>,
   mentionReferences: ReadonlyArray<ProviderMentionReference> = [],
+  hubBots: readonly HubBotMentionSource[] = [],
 ): PMNode {
   return nodeType(schema, "doc").create(null, [
     nodeType(schema, "paragraph").create(
       null,
-      buildComposerInlineNodes(schema, prompt, terminalContexts, mentionReferences),
+      buildComposerInlineNodes(schema, prompt, terminalContexts, mentionReferences, hubBots),
     ),
   ]);
 }
@@ -159,15 +173,19 @@ export function buildComposerDocJsonContent(
   prompt: string,
   terminalContexts: ReadonlyArray<TerminalContextDraft>,
   mentionReferences: ReadonlyArray<ProviderMentionReference> = [],
+  hubBots: readonly HubBotMentionSource[] = [],
 ): JSONContent {
   return {
     type: "doc",
     content: [
       {
         type: "paragraph",
-        content: collectComposerDocSegments(prompt, terminalContexts, mentionReferences).map(
-          segmentToJson,
-        ),
+        content: collectComposerDocSegments(
+          prompt,
+          terminalContexts,
+          mentionReferences,
+          hubBots,
+        ).map(segmentToJson),
       },
     ],
   };

@@ -12,7 +12,7 @@ import { Button } from "./ui/button";
 import { useTranslation } from "~/i18n";
 
 export function SpaceEmptyState(props: {
-  /** `null` is the brief window before the first Space arrives from the server. */
+  /** `null` only before the first Space arrives from the server. */
   space: Space | null;
   /** Whether any project exists outside this Space — i.e. whether there is anything to file. */
   hasProjectsElsewhere: boolean;
@@ -20,31 +20,24 @@ export function SpaceEmptyState(props: {
 }) {
   const { t } = useTranslation();
 
-  // Before the first project exists, every Space is empty for the same reason and the
-  // only move is to create one. Naming the Space here would dress a global "nothing yet"
-  // up as a per-Space problem, and the bulk-move action below would open a picker with
-  // nothing in it.
-  if (!props.hasProjectsElsewhere) {
+  // A workspace with no Space yet, or no projects at all, has nothing to file. Naming an
+  // empty state here would dress a global "nothing yet" up as a per-Space problem, and the
+  // bulk-move action below would open a picker with nothing in it.
+  if (!props.space || !props.hasProjectsElsewhere) {
     return <p className={SIDEBAR_EMPTY_STATE_CLASS_NAME}>{t("common:emptyStates_noProjects")}</p>;
   }
 
-  const title = props.space
-    ? t("common:isEmpty", { value0: props.space.name })
-    : t("workspace:noSpace");
-
   return (
     <div className="px-2 pt-4 pb-1 text-center">
-      <p className="text-ui text-muted-foreground">{title}</p>
-      <p className="mx-auto mt-1 max-w-52 text-ui-xs leading-4 text-[var(--color-text-foreground-tertiary)]">
-        {props.space
-          ? t("common:moveProjectsHereOrRightClickAProjectTo")
-          : t("common:emptyStates_noProjects")}
+      <p className="text-ui text-muted-foreground">
+        {t("common:isEmpty", { value0: props.space.name })}
       </p>
-      {props.space ? (
-        <Button size="xs" variant="outline" className="mt-3" onClick={props.onMoveProjects}>
-          {t("common:moveProjectsHere")}
-        </Button>
-      ) : null}
+      <p className="mx-auto mt-1 max-w-52 text-ui-xs leading-4 text-[var(--color-text-foreground-tertiary)]">
+        {t("common:moveProjectsHereOrRightClickAProjectTo")}
+      </p>
+      <Button size="xs" variant="outline" className="mt-3" onClick={props.onMoveProjects}>
+        {t("common:moveProjectsHere")}
+      </Button>
     </div>
   );
 }

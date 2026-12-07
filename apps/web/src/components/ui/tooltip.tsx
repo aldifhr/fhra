@@ -70,7 +70,7 @@ function TooltipPopup({
         align={align}
         anchor={anchor}
         className={cn(
-          "z-50 h-(--positioner-height) w-(--positioner-width) max-w-(--available-width) transition-[top,left,right,bottom,transform] data-instant:transition-none",
+          "z-[210] h-(--positioner-height) w-(--positioner-width) max-w-(--available-width) transition-[top,left,right,bottom,transform] data-instant:transition-none",
           positionerClassName,
         )}
         data-slot="tooltip-positioner"

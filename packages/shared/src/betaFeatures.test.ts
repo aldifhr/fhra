@@ -22,7 +22,7 @@ import {
 } from "./desktopIdentity";
 
 describe("isBetaFeatureEnabled", () => {
-  it.each(["inbox", "pull-request-auto-fix", "tasks", "accountProfileSync", "accountInbox"])(
+  it.each(["inbox", "pull-request-auto-fix", "tasks"])(
     "offers %s in Stable and Beta",
     (feature) => {
       expect(isBetaFeatureEnabled(feature, "production")).toBe(true);

@@ -20,7 +20,7 @@ import { useStore } from "~/store";
 import { requestShellSnapshotRefresh } from "~/routeRestoreRefreshCoordinator";
 
 type PendingProjectSpaceMove = {
-  readonly spaceId: SpaceId | null;
+  readonly spaceId: SpaceId;
   readonly receipt: Promise<{ readonly sequence: number }>;
 };
 const pendingProjectSpaceMoves = new Map<ProjectId, PendingProjectSpaceMove>();
@@ -28,7 +28,7 @@ const pendingProjectSpaceMoves = new Map<ProjectId, PendingProjectSpaceMove>();
 // Receipts precede shell pushes; keep only unconfirmed membership, not a second project store.
 async function trackProjectSpaceMove(
   projectIds: readonly ProjectId[],
-  spaceId: SpaceId | null,
+  spaceId: SpaceId,
   receipt: Promise<{ readonly sequence: number }>,
 ): Promise<void> {
   const move = { spaceId, receipt };
@@ -58,8 +58,7 @@ export async function reconcilePendingProjectSpaceMoves(): Promise<boolean> {
     ([projectId, move], index) =>
       receipts[index]?.status === "fulfilled" &&
       pendingProjectSpaceMoves.get(projectId) === move &&
-      (!projectById.has(projectId) ||
-        (projectById.get(projectId)?.spaceId ?? null) !== move.spaceId),
+      (!projectById.has(projectId) || projectById.get(projectId)?.spaceId !== move.spaceId),
   );
   if (needsRefresh) {
     try {
@@ -85,10 +84,10 @@ export async function reconcilePendingProjectSpaceMoves(): Promise<boolean> {
 
 /**
  * Spaces organize ordinary projects only: the Chats and Groups containers are reachable
- * from every Space and so belong to none. This is the membership rule the whole feature
- * turns on — the sidebar list, the tab activity dots, the pickers, and the shortcut
- * targets all have to agree on it, so it lives here rather than being spelled out again
- * at each call site.
+ * from every Space regardless of the Space they are filed in. This is the membership rule
+ * the whole feature turns on — the sidebar list, the tab activity dots, the pickers, and
+ * the shortcut targets all have to agree on it, so it lives here rather than being spelled
+ * out again at each call site.
  */
 export function isOrdinarySpaceProject(
   project: Project | null | undefined,
@@ -161,7 +160,7 @@ export async function reorderSpaces(input: {
 export async function moveProjectToSpace(input: {
   api: NativeApi;
   projectId: ProjectId;
-  spaceId: SpaceId | null;
+  spaceId: SpaceId;
 }): Promise<void> {
   await trackProjectSpaceMove(
     [input.projectId],

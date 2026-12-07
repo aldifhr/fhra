@@ -133,7 +133,10 @@ export function WhiteboardsView() {
                         </Badge>
                       </span>
                       <span className="flex min-w-0 flex-col gap-1">
-                        <span className="truncate text-ui font-medium text-foreground">
+                        <span
+                          title={board.name}
+                          className="truncate text-ui font-medium text-foreground"
+                        >
                           {board.name}
                         </span>
                         <span className="text-ui-xs text-muted-foreground">

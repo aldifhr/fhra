@@ -83,7 +83,7 @@ export function TaskRowTitle({
       }}
       title={t("common:doubleClickOrPressF2ToRename")}
       className={cn(
-        "min-w-0 truncate text-left text-ui outline-none",
+        "min-w-0 truncate rounded-xs text-left text-ui outline-none focus-visible:ring-1 focus-visible:ring-ring",
         isDone ? "text-muted-foreground" : "text-foreground",
       )}
     >

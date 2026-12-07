@@ -260,7 +260,7 @@ describe("resolveSpaceSelectionTarget", () => {
         projects: [voidProject],
         projectById,
         threads: [voidThread],
-        // Both were remembered for this Space but their project has since moved to Void.
+        // Both were remembered for this Space but their project has since moved elsewhere.
         rememberedThreadId: voidThread.id,
         rememberedProjectId: voidProject.id,
         paths,

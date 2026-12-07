@@ -29,6 +29,7 @@ export function stripComposerTriggerText(text: string, trigger: ComposerTrigger 
 type ComposerSegmentLike =
   | { type: "text"; text: string }
   | { type: "mention" }
+  | { type: "hub-bot-mention" }
   | { type: "skill" }
   | { type: "slash-command"; command: ComposerSlashCommand }
   | { type: "terminal-context" }
@@ -139,6 +140,15 @@ export function expandCollapsedComposerCursor(text: string, cursorInput: number)
     if (segment.type === "terminal-context") {
       if (remaining <= 1) {
         return expandedCursor + remaining;
+      }
+      remaining -= 1;
+      expandedCursor += 1;
+      continue;
+    }
+
+    if (segment.type === "hub-bot-mention") {
+      if (remaining <= 1) {
+        return expandedCursor;
       }
       remaining -= 1;
       expandedCursor += 1;
@@ -260,6 +270,15 @@ export function collapseExpandedComposerCursor(text: string, cursorInput: number
     if (segment.type === "terminal-context") {
       if (remaining <= 1) {
         return collapsedCursor + remaining;
+      }
+      remaining -= 1;
+      collapsedCursor += 1;
+      continue;
+    }
+
+    if (segment.type === "hub-bot-mention") {
+      if (remaining <= 1) {
+        return collapsedCursor;
       }
       remaining -= 1;
       collapsedCursor += 1;

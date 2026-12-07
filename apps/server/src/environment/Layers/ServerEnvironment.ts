@@ -1,7 +1,4 @@
-import {
-  accountProfileSyncUnavailableReason,
-  remoteConnectionsUnavailableReason,
-} from "../../remoteFeaturePolicy";
+import { remoteConnectionsUnavailableReason } from "../../remoteFeaturePolicy";
 import { desktopFlavorFromBundleId } from "@fhra/shared/betaFeatures";
 import { EnvironmentId, type ExecutionEnvironmentDescriptor } from "@fhra/contracts";
 import { Effect, FileSystem, Layer, Path, Random } from "effect";
@@ -59,8 +56,8 @@ export const makeServerEnvironment = Effect.fn(function* () {
     const persisted = yield* readPersistedEnvironmentId;
     if (persisted) return persisted;
 
-    // Exclusive create: `fhra auth` can race first startup on the same
-    // file, and both minting different UUIDs would leave one process
+    // Exclusive create: two processes starting on the same home can race on
+    // this file, and both minting different UUIDs would leave one process
     // registered under an id that was never persisted. The loser reads the
     // winner's id instead.
     const generated = yield* Random.nextUUIDv4;
@@ -100,7 +97,6 @@ export const makeServerEnvironment = Effect.fn(function* () {
     capabilities: {
       desktopUpdates: desktopUpdateBridgeAvailable(),
       repositoryIdentity: true,
-      accountProfileSync: accountProfileSyncUnavailableReason() === undefined,
       remoteConnections: remoteUnavailableReason === undefined,
       remoteResources: remoteUnavailableReason === undefined,
       ...(remoteUnavailableReason ? { remoteUnavailableReason } : {}),

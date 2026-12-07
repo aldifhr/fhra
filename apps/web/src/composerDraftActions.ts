@@ -88,6 +88,7 @@ import {
   composerImageConsumesAttachmentSlot,
   effectiveComposerAttachmentCount,
 } from "./lib/composerAttachmentCapacity";
+import { type ComposerReplyQuoteDraft, normalizeComposerReplyQuote } from "./lib/replyQuote";
 import { buildModelSelection } from "./providerModelOptions";
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE } from "./types";
 
@@ -748,6 +749,7 @@ export const createComposerDraftStoreState =
                 fileComments: [],
                 pastedTexts: [],
                 pullRequestContexts: [],
+                replyQuote: null,
                 skills: [],
                 mentions: [],
               }
@@ -795,6 +797,9 @@ export const createComposerDraftStoreState =
           fileComments: normalizeFileComments(savedDraft.fileComments),
           pastedTexts: normalizePastedTexts(savedDraft.pastedTexts),
           pullRequestContexts: normalizePullRequestContexts(savedDraft.pullRequestContexts),
+          replyQuote: savedDraft.replyQuote
+            ? normalizeComposerReplyQuote(savedDraft.replyQuote)
+            : null,
           skills: [...savedDraft.skills],
           mentions: [...savedDraft.mentions],
         };
@@ -1369,6 +1374,36 @@ export const createComposerDraftStoreState =
         };
       });
     },
+    // Drag/keyboard reorder of the waiting queue: the same rows stay queued and
+    // only their order changes, so the head still dispatches after the running turn.
+    moveQueuedTurn: (threadId, queuedTurnId, overQueuedTurnId) => {
+      if (threadId.length === 0 || queuedTurnId === overQueuedTurnId) {
+        return;
+      }
+      set((state) => {
+        const current = state.draftsByThreadId[threadId];
+        if (!current) {
+          return state;
+        }
+        const fromIndex = current.queuedTurns.findIndex((entry) => entry.id === queuedTurnId);
+        const toIndex = current.queuedTurns.findIndex((entry) => entry.id === overQueuedTurnId);
+        if (fromIndex < 0 || toIndex < 0) {
+          return state;
+        }
+        const queuedTurns = [...current.queuedTurns];
+        const [movedQueuedTurn] = queuedTurns.splice(fromIndex, 1);
+        if (!movedQueuedTurn) {
+          return state;
+        }
+        queuedTurns.splice(toIndex, 0, movedQueuedTurn);
+        return {
+          draftsByThreadId: {
+            ...state.draftsByThreadId,
+            [threadId]: { ...current, queuedTurns },
+          },
+        };
+      });
+    },
     removeQueuedTurn: (threadId, queuedTurnId) => {
       if (threadId.length === 0 || queuedTurnId.length === 0) {
         return;
@@ -1759,6 +1794,36 @@ export const createComposerDraftStoreState =
         const nextDraft: ComposerThreadDraftState = {
           ...current,
           assistantSelections: [],
+        };
+        const nextDraftsByThreadId = { ...state.draftsByThreadId };
+        if (shouldRemoveDraft(nextDraft)) {
+          delete nextDraftsByThreadId[threadId];
+        } else {
+          nextDraftsByThreadId[threadId] = nextDraft;
+        }
+        return { draftsByThreadId: nextDraftsByThreadId };
+      });
+    },
+    setReplyQuote: (threadId, replyQuote) => {
+      if (threadId.length === 0) {
+        return;
+      }
+      const normalized = replyQuote ? normalizeComposerReplyQuote(replyQuote) : null;
+      set((state) => {
+        const current = state.draftsByThreadId[threadId];
+        if (
+          current &&
+          ((current.replyQuote ?? null) === normalized ||
+            (current.replyQuote != null &&
+              normalized !== null &&
+              current.replyQuote.messageId === normalized.messageId &&
+              current.replyQuote.text === normalized.text))
+        ) {
+          return state;
+        }
+        const nextDraft: ComposerThreadDraftState = {
+          ...(current ?? createEmptyThreadDraft()),
+          replyQuote: normalized,
         };
         const nextDraftsByThreadId = { ...state.draftsByThreadId };
         if (shouldRemoveDraft(nextDraft)) {
@@ -2347,6 +2412,7 @@ export const createComposerDraftStoreState =
           fileComments: [],
           pastedTexts: [],
           pullRequestContexts: [],
+          replyQuote: null,
           skills: [],
           mentions: [],
           restoredSourceProposedPlan: null,

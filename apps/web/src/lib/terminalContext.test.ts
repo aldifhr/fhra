@@ -24,6 +24,7 @@ import { appendAssistantSelectionsToPrompt } from "./assistantSelections";
 import { appendPastedTextsToPrompt, createPastedTextDraft } from "./composerPastedText";
 import { appendFileCommentsToPrompt } from "./fileComments";
 import { appendPullRequestContextsToPrompt } from "./pullRequestContext";
+import { appendReplyQuoteToPrompt } from "./replyQuote";
 import {
   appendBrowserAnnotationsToPrompt,
   type BrowserAnnotationDraft,
@@ -118,12 +119,16 @@ describe("terminalContext", () => {
       },
     ];
     const annotations = [makeBrowserAnnotation()];
+    const replyQuote = { messageId: "assistant-quoted", text: "the quoted answer" };
     const originalPrompt = appendBrowserAnnotationsToPrompt(
       appendPullRequestContextsToPrompt(
         appendPastedTextsToPrompt(
           appendFileCommentsToPrompt(
             appendTerminalContextsToPrompt(
-              appendAssistantSelectionsToPrompt("Investigate this", assistantSelections),
+              appendAssistantSelectionsToPrompt(
+                appendReplyQuoteToPrompt("Investigate this", replyQuote),
+                assistantSelections,
+              ),
               contexts,
             ),
             fileComments,
@@ -148,7 +153,10 @@ describe("terminalContext", () => {
           appendPastedTextsToPrompt(
             appendFileCommentsToPrompt(
               appendTerminalContextsToPrompt(
-                appendAssistantSelectionsToPrompt("Investigate this edited", assistantSelections),
+                appendAssistantSelectionsToPrompt(
+                  appendReplyQuoteToPrompt("Investigate this edited", replyQuote),
+                  assistantSelections,
+                ),
                 contexts,
               ),
               fileComments,
@@ -173,6 +181,10 @@ describe("terminalContext", () => {
     expect(displayed.fileComments).toHaveLength(1);
     expect(displayed.assistantSelections).toHaveLength(1);
     expect(displayed.browserAnnotations).toHaveLength(1);
+    expect(displayed.replyQuote).toEqual({
+      assistantMessageId: "assistant-quoted",
+      text: "the quoted answer",
+    });
   });
 
   it("does not duplicate a copied annotation block bound to another message", () => {
@@ -280,6 +292,7 @@ describe("terminalContext", () => {
       pastedTexts: [],
       pullRequestContexts: [],
       browserAnnotations: [],
+      replyQuote: null,
     });
   });
 
@@ -300,6 +313,7 @@ describe("terminalContext", () => {
       pastedTexts: [],
       pullRequestContexts: [],
       browserAnnotations: [],
+      replyQuote: null,
     });
   });
 

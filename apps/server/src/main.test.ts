@@ -33,12 +33,6 @@ vi.mock("./threadRetention", async () => {
   };
 });
 
-// CLI fixtures never contact a deployment; policy has separate real HTTP integration tests.
-vi.mock("./remoteBillingPolicy", () => ({
-  startRemoteBillingPolicy: vi.fn(async () => ({ stop: async () => {}, refresh: async () => {} })),
-  recordRemoteBillingPolicyHint: vi.fn(async () => {}),
-}));
-
 import { CliConfig, makeServerStartupLogData, fhraCli, type CliConfigShape } from "./main";
 
 const start = vi.fn(() => undefined);
@@ -183,7 +177,6 @@ it.layer(testLayer)("server CLI command", (it) => {
       assert.equal(resolvedConfig?.autoBootstrapProjectFromCwd, false);
       assert.equal(resolvedConfig?.logProviderEvents, false);
       assert.equal(resolvedConfig?.logWebSocketEvents, false);
-      assert.equal(resolvedConfig?.remoteBillingPolicyRequired, false);
       assert.equal(stop.mock.calls.length, 1);
     }),
   );
@@ -385,7 +378,6 @@ it.layer(testLayer)("server CLI command", (it) => {
         VITE_DEV_SERVER_URL: "http://localhost:5173",
         FHRA_NO_BROWSER: "true",
         FHRA_AUTH_TOKEN: "env-token",
-        FHRA_REMOTE_BILLING_POLICY_REQUIRED: "true",
         FHRA_DESKTOP_SHUTDOWN_TOKEN: "shutdown-token",
         FHRA_MIGRATION_DIVERGENCE_CONSENT: "migration-consent",
         FHRA_SSH_FORWARD_PORT: "4777",
@@ -400,7 +392,6 @@ it.layer(testLayer)("server CLI command", (it) => {
       assert.equal(resolvedConfig?.devUrl?.toString(), "http://localhost:5173/");
       assert.equal(resolvedConfig?.noBrowser, true);
       assert.equal(resolvedConfig?.authToken, "env-token");
-      assert.equal(resolvedConfig?.remoteBillingPolicyRequired, true);
       assert.equal(resolvedConfig?.desktopShutdownToken, "shutdown-token");
       assert.equal(resolvedConfig?.migrationDivergenceConsent, "migration-consent");
       // Explicit SSH forwarding remains independent of managed Cloudflare access.
@@ -872,67 +863,6 @@ it.layer(testLayer)("server CLI command", (it) => {
       // effect/unstable/cli renders help/errors for parse failures and returns success.
       assert.equal(start.mock.calls.length, 0);
       assert.equal(stop.mock.calls.length, 0);
-    }),
-  );
-
-  // `fhra auth` with a stored session must never send the stored token to a
-  // DIFFERENT service: a conflicting explicit --account-url fails before any
-  // request is made, pointing at `fhra auth logout`.
-  it.effect("refuses `fhra auth` against a URL conflicting with the stored session", () =>
-    Effect.gen(function* () {
-      const homeDir = makeTempHome("fhra-main-auth-conflict-");
-      fs.writeFileSync(
-        path.join(homeDir, "account-credentials.json"),
-        JSON.stringify({
-          accountUrl: "https://accounts.example.com",
-          workosClientId: "client_01ABC",
-          workosApiUrl: "https://api.workos.example",
-          organizationId: "org_1",
-          accessToken: "access-1",
-          refreshToken: "refresh-1",
-        }),
-      );
-
-      const exit = yield* Effect.exit(
-        runCli(["auth", "--home-dir", homeDir, "--account-url", "https://other.example.com"]),
-      );
-
-      assert.isTrue(Exit.isFailure(exit));
-      if (Exit.isFailure(exit)) {
-        const rendered = Cause.pretty(exit.cause);
-        assert.include(rendered, "signed in to https://accounts.example.com");
-        assert.include(rendered, "fhra auth logout");
-      }
-      assert.equal(start.mock.calls.length, 0);
-    }),
-  );
-
-  // With a stored session and NO explicit URL anywhere, `fhra auth` resolves
-  // the persisted accountUrl instead of failing "not configured". The session
-  // proves the URL requirement is satisfied from the file even when the host
-  // link still needs to be completed.
-  it.effect("lets `fhra auth` use the persisted accountUrl with no env or flag", () =>
-    Effect.gen(function* () {
-      const homeDir = makeTempHome("fhra-main-auth-persisted-");
-      fs.writeFileSync(
-        path.join(homeDir, "account-credentials.json"),
-        JSON.stringify({
-          accountUrl: "https://accounts.example.com",
-          workosClientId: "client_01ABC",
-          workosApiUrl: "https://api.workos.example",
-          organizationId: "org_1",
-          accessToken: "access-1",
-          refreshToken: "refresh-1",
-          hostId: "host_1",
-          hostOwnerUserId: "user_1",
-          hostKeyGeneration: 1,
-        }),
-      );
-
-      const exit = yield* Effect.exit(runCli(["auth", "--home-dir", homeDir]));
-
-      assert.isTrue(Exit.isSuccess(exit));
-      assert.equal(start.mock.calls.length, 0);
     }),
   );
 });

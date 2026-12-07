@@ -1,47 +1,50 @@
 // FILE: EmptyLandingOverview.tsx
-// Purpose: Fill the home landing with the last work instead of a composer: the recent project
-//          threads and home chats, what still runs, and what the last checkout left uncommitted.
-//          A project page reuses the same card for that project's own threads.
+// Purpose: Fill the home landing with the last work instead of a composer: what needs the
+//          user now, the recent project threads and home chats. A project page reuses the
+//          same rows as the compact card for that project's threads.
 // Layer: Chat presentation
-// Depends on: the overview logic, the shared chip and relative-time labels, and the chat locale.
+// Depends on: the overview logic, the shared row, the shared chip and section label, and the
+//             chat locale.
+//
+// `card` is the compact list a project page shows inside its own panel. `desk` is Home's
+// column in the shared sheet: the same rows, wider, under hairline rules instead of a panel.
 
 import type { ProjectId, ThreadId } from "@fhra/contracts";
+import type { ReactNode } from "react";
 
 import { useTranslation } from "~/i18n";
-import { formatRelativeTimeAgo } from "~/lib/relativeTime";
 import { cn } from "~/lib/utils";
 import type { SidebarThreadSummary } from "~/types";
 
-import {
-  landingOverviewActivity,
-  type LandingOverviewActivity,
-  type LandingOverviewCounts,
-} from "./emptyLandingOverview.logic";
+import { type LandingOverviewCounts } from "./emptyLandingOverview.logic";
+import { LANDING_SECTION_LABEL_CLASS_NAME } from "./landingChrome";
+import { LandingThreadRow, type LandingThreadRowVariant } from "./LandingThreadRow";
 import { SuggestionChip } from "./SuggestionChip";
 
-const ACTIVITY_LABEL_KEY: Record<Exclude<LandingOverviewActivity, "idle">, string> = {
-  waiting: "chat:emptyLandingOverview_waitingForYou",
-  running: "chat:emptyLandingOverview_running",
-  background: "chat:emptyLandingOverview_inBackground",
-};
-
-const ACTIVITY_COUNT_KEY: Record<Exclude<LandingOverviewActivity, "idle">, string> = {
+const ACTIVITY_COUNT_KEY = {
   waiting: "chat:emptyLandingOverview_waitingCount",
   running: "chat:emptyLandingOverview_runningCount",
   background: "chat:emptyLandingOverview_backgroundCount",
-};
+} as const;
+
+export type EmptyLandingOverviewLayout = "card" | "desk";
 
 export function EmptyLandingOverview({
+  layout = "card",
+  attention = [],
   threads,
   chats,
   counts,
   projectNameById,
-  changes,
   threadsLabel,
   className,
   onOpenThread,
   onNewChat,
 }: {
+  /** `card` for a project page's panel, `desk` for Home's column in the shared sheet. */
+  layout?: EmptyLandingOverviewLayout;
+  /** Rows that want the user, are running, or work in the background, most urgent first. */
+  attention?: readonly SidebarThreadSummary[];
   /** Project threads, most recent activity first. */
   threads: readonly SidebarThreadSummary[];
   /** Recent home chats, most recent activity first. */
@@ -50,14 +53,13 @@ export function EmptyLandingOverview({
   counts: LandingOverviewCounts;
   /** Names only real projects: a home chat carries no project name. */
   projectNameById: ReadonlyMap<ProjectId, string>;
-  /** The last work's uncommitted files, when its checkout has any. */
-  changes: { readonly fileCount: number; readonly projectName: string } | null;
   /** Names the thread list for a project page, which lists that project's own threads. */
   threadsLabel?: string | undefined;
-  /** The card's own box: a full-width page hands it the column instead of 32rem. */
+  /** The layout's own box: `desk` fills its column, `card` keeps 32rem. */
   className?: string | undefined;
   onOpenThread: (threadId: ThreadId) => void;
-  onNewChat: () => void;
+  /** The chip under the card; Home leaves it out because its masthead owns New chat. */
+  onNewChat?: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
 
@@ -71,92 +73,106 @@ export function EmptyLandingOverview({
     .filter((entry) => entry.count > 0)
     .map((entry) => t(ACTIVITY_COUNT_KEY[entry.key], { count: entry.count }));
 
-  const renderSection = (label: string, rows: readonly SidebarThreadSummary[], testId: string) =>
+  const renderSection = (
+    label: ReactNode,
+    rows: readonly SidebarThreadSummary[],
+    testId: string,
+    variant: LandingThreadRowVariant,
+  ) =>
     rows.length > 0 ? (
-      <div data-testid={testId} className="flex flex-col gap-1">
-        <p className="px-1 text-ui-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">
+      <section
+        data-testid={testId}
+        className={variant === "desk" ? "flex flex-col gap-1 py-3" : "flex flex-col gap-1"}
+      >
+        <h3
+          className={cn(
+            "flex items-center gap-1.5",
+            variant === "desk" ? "px-4" : "px-2",
+            LANDING_SECTION_LABEL_CLASS_NAME,
+          )}
+        >
           {label}
-        </p>
+        </h3>
         <ul className="flex flex-col">
-          {rows.map((thread) => {
-            const activity = landingOverviewActivity(thread);
-            const meta = [
-              activity === "idle" ? null : t(ACTIVITY_LABEL_KEY[activity]),
-              projectNameById.get(thread.projectId),
-            ]
-              .filter((part): part is string => Boolean(part))
-              .join(" · ");
-
-            return (
-              <li key={thread.id}>
-                <button
-                  type="button"
-                  onClick={() => onOpenThread(thread.id)}
-                  className="flex w-full min-w-0 items-baseline gap-3 rounded-md px-2 py-1.5 text-left transition-colors duration-150 ease-out hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none motion-reduce:transition-none"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-ui text-foreground">{thread.title}</span>
-                    {meta ? (
-                      <span className="truncate text-ui-xs text-muted-foreground">{meta}</span>
-                    ) : null}
-                  </span>
-                  <span className="shrink-0 text-ui-xs text-muted-foreground tabular-nums">
-                    {formatRelativeTimeAgo(
-                      thread.latestUserMessageAt ?? thread.updatedAt ?? thread.createdAt,
-                    )}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
+          {rows.map((thread) => (
+            <LandingThreadRow
+              key={thread.id}
+              thread={thread}
+              projectName={projectNameById.get(thread.projectId)}
+              variant={variant}
+              onOpen={onOpenThread}
+            />
+          ))}
         </ul>
-      </div>
+      </section>
     ) : null;
 
+  const attentionLabel = (
+    <>
+      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />
+      {t("chat:emptyLandingOverview_attentionLabel")}
+    </>
+  );
+  const resolvedThreadsLabel = threadsLabel ?? t("chat:emptyLandingOverview_threadsLabel");
+  const chatsLabel = t("chat:emptyLandingOverview_chatsLabel");
+
+  if (layout === "desk") {
+    const hasRows = attention.length > 0 || threads.length > 0 || chats.length > 0;
+    return (
+      <div className={cn("flex w-full flex-col", className)}>
+        <div className="flex flex-col divide-y divide-border/60">
+          {renderSection(attentionLabel, attention, "empty-landing-overview-attention", "desk")}
+          {renderSection(resolvedThreadsLabel, threads, "empty-landing-overview-threads", "desk")}
+          {renderSection(chatsLabel, chats, "empty-landing-overview-chats", "desk")}
+          {hasRows ? null : (
+            <p className="px-4 py-4 text-ui-sm text-muted-foreground">
+              {t("chat:emptyLandingOverview_empty")}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className={cn("flex w-full max-w-[32rem] flex-col gap-4", className)}>
-      <div className="flex flex-col gap-3 overflow-hidden rounded-lg border border-border/70 bg-background/70 p-3 backdrop-blur-sm">
-        {countLabels.length > 0 ? (
-          <p
-            data-testid="empty-landing-overview-activity"
-            className="truncate text-ui-xs text-muted-foreground"
-          >
-            {countLabels.join(" · ")}
-          </p>
+    <div className={cn("flex w-full max-w-[32rem] flex-col gap-3", className)}>
+      <div className="flex flex-col overflow-hidden rounded-lg border border-border/70 bg-background/70 backdrop-blur-sm">
+        {attention.length > 0 || countLabels.length > 0 ? (
+          <div className="flex flex-col gap-1 border-b border-border/60 p-3">
+            <div className="flex min-w-0 items-baseline justify-between gap-3 px-2 pb-0.5">
+              <h3 className={LANDING_SECTION_LABEL_CLASS_NAME}>
+                {t("chat:emptyLandingOverview_attentionLabel")}
+              </h3>
+              {countLabels.length > 0 ? (
+                <p
+                  data-testid="empty-landing-overview-activity"
+                  className="truncate text-ui-xs text-muted-foreground tabular-nums"
+                >
+                  {countLabels.join(" · ")}
+                </p>
+              ) : null}
+            </div>
+            {renderSection(null, attention, "empty-landing-overview-attention", "card")}
+          </div>
         ) : null}
-        {threads.length === 0 && chats.length === 0 ? (
-          <p className="text-ui-sm text-muted-foreground">{t("chat:emptyLandingOverview_empty")}</p>
-        ) : (
-          <>
-            {renderSection(
-              threadsLabel ?? t("chat:emptyLandingOverview_threadsLabel"),
-              threads,
-              "empty-landing-overview-threads",
-            )}
-            {renderSection(
-              t("chat:emptyLandingOverview_chatsLabel"),
-              chats,
-              "empty-landing-overview-chats",
-            )}
-          </>
-        )}
-        {changes && changes.fileCount > 0 ? (
-          <p
-            data-testid="empty-landing-overview-changes"
-            className="text-ui-xs text-muted-foreground"
-          >
-            {t("chat:emptyLandingOverview_changes", {
-              count: changes.fileCount,
-              value0: changes.projectName,
-            })}
+        {threads.length > 0 || chats.length > 0 ? (
+          <div className="flex flex-col gap-4 p-3">
+            {renderSection(resolvedThreadsLabel, threads, "empty-landing-overview-threads", "card")}
+            {renderSection(chatsLabel, chats, "empty-landing-overview-chats", "card")}
+          </div>
+        ) : attention.length === 0 ? (
+          <p className="p-3 text-ui-sm text-muted-foreground">
+            {t("chat:emptyLandingOverview_empty")}
           </p>
         ) : null}
       </div>
-      <div className="flex justify-center">
-        <SuggestionChip onClick={onNewChat}>
-          {t("chat:emptyLandingOverview_newChat")}
-        </SuggestionChip>
-      </div>
+      {onNewChat ? (
+        <div className="flex justify-center">
+          <SuggestionChip onClick={onNewChat}>
+            {t("chat:emptyLandingOverview_newChat")}
+          </SuggestionChip>
+        </div>
+      ) : null}
     </div>
   );
 }

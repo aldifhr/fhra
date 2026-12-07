@@ -16,20 +16,21 @@ export const FHRA_WORDMARK_TEXT = "fhra.";
 
 /**
  * A fixed face, not the UI font: the boot face paints before the app's typography loads,
- * so both surfaces have to resolve to the same stack or the handoff reflows. Fhra's
- * signature is an editorial serif, so the lockup falls back to Georgia when the webfont
- * has not arrived yet instead of to the interface sans.
+ * so both surfaces have to resolve to the same stack or the handoff reflows. The lockup is
+ * Geist, so it falls back to the system UI sans when the webfont has not arrived yet.
  */
-export const FHRA_WORDMARK_FONT_FAMILY = '"Fraunces", "Iowan Old Style", Georgia, serif';
+export const FHRA_WORDMARK_FONT_FAMILY = '"Geist", system-ui, sans-serif';
 export const FHRA_WORDMARK_FONT_SIZE_PX = 60;
-export const FHRA_WORDMARK_FONT_WEIGHT = 500;
+export const FHRA_WORDMARK_FONT_WEIGHT = 400;
 export const FHRA_WORDMARK_LETTER_SPACING_EM = -0.02;
 export const FHRA_WORDMARK_LINE_HEIGHT = 1;
 
-const INK_IN_MS = 420;
+const INK_IN_MS = 640;
 const DIM_MS = 240;
 /** How far the mark drops while it is re-inking, so it never vanishes from the face. */
 const DIM_OPACITY = 0.4;
+/** The settle curve the boot face in index.html uses: a quick rise with a soft landing. */
+const INK_EASING = "cubic-bezier(0.16, 1, 0.3, 1)";
 
 /**
  * One ink plus the rest before it brightens again. The mark is a resting signature, not a
@@ -86,6 +87,10 @@ export function FhraLoadingWordmark({
   // The first cycle starts from nothing (the face is painting); later ones only dim, so a
   // loading face is never blank.
   const opacity = inked ? 1 : cycle === 0 ? 0 : DIM_OPACITY;
+  // Ink settling, the same gesture as the boot face: the lockup rises and sharpens as it
+  // fades in. Em units keep the travel and blur proportional at the landing's smaller size.
+  const transitionMs = inked ? INK_IN_MS : DIM_MS;
+  const transitionEasing = inked ? INK_EASING : "ease-in";
 
   return (
     <span
@@ -102,7 +107,9 @@ export function FhraLoadingWordmark({
           // Padding keeps the tracking's negative side bearing inside the box.
           paddingInlineEnd: "0.02em",
           opacity,
-          transition: inked ? `opacity ${INK_IN_MS}ms ease-out` : `opacity ${DIM_MS}ms ease-in`,
+          transform: inked ? "none" : "translateY(0.1em)",
+          filter: inked ? "blur(0)" : "blur(0.1em)",
+          transition: `opacity ${transitionMs}ms ${transitionEasing}, transform ${transitionMs}ms ${transitionEasing}, filter ${transitionMs}ms ${transitionEasing}`,
         } satisfies CSSProperties
       }
     >

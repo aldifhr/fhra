@@ -90,8 +90,8 @@ export const SIDEBAR_THREAD_ROW_BASE_CLASS_NAME = [
   SIDEBAR_ROW_FOCUS_CLASS_NAME,
 ].join(" ");
 
-/** Left padding of a thread row (`pl-8` above), where its provider glyph starts. */
-export const SIDEBAR_THREAD_ROW_PADDING_PX = 32;
+/** Left padding of a Sidebar thread row (`pl-2` override, not the base's `pl-8`), where its provider glyph starts. */
+export const SIDEBAR_THREAD_ROW_PADDING_PX = 8;
 
 /** Centres an absolutely placed control on a thread row's first line, at any row height. */
 export const SIDEBAR_THREAD_ROW_FIRST_LINE_CENTER_CLASS_NAME =
@@ -103,9 +103,6 @@ export const SIDEBAR_CHILD_STEM_CLASS_NAME =
 
 /** Width of the child-count chip (`SidebarChildThreadsChip`) at one digit. */
 export const SIDEBAR_CHILD_CHIP_WIDTH_PX = 18;
-
-/** Gap between the child-count chip and the provider glyph it precedes. */
-export const SIDEBAR_CHILD_CHIP_GAP_PX = 4;
 
 /** Indent per level for agent-created child threads, under the parent's title. */
 export const SIDEBAR_CHILD_INDENT_PX = 24;

@@ -15,7 +15,8 @@ import { toastManager } from "~/components/ui/toast";
 import { copyTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { useNowMs } from "~/hooks/useNowMs";
 import { cn, getNavigatorPlatform } from "~/lib/utils";
-import { ensureNativeApi } from "~/nativeApi";
+import { showConfirmDialogFallback } from "~/confirmDialogFallback";
+import { ensureNativeApi, readNativeApi } from "~/nativeApi";
 import {
   buildExternalMcpClientConfiguration,
   buildExternalMcpExamplePrompt,
@@ -179,7 +180,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
       integration,
       pairingCode: "already-paired",
       pairingExpiresAt: integration.createdAt,
-      setupCommand: "Pairing already completed",
+      setupCommand: t("settings:pairingAlreadyCompleted"),
       stdio: integration.stdio,
     });
   };
@@ -381,8 +382,10 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
               </div>
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <div className="text-xs font-medium">{t("settings:computerControl")}</div>
-                  <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                  <div className="text-ui leading-snug font-medium">
+                    {t("settings:computerControl")}
+                  </div>
+                  <div className="mt-0.5 text-ui-sm leading-relaxed text-muted-foreground">
                     {t("settings:highImpactTasksMayDriveThisMacSScreen")}
                   </div>
                 </div>
@@ -459,7 +462,15 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
                   size="xs"
                   variant="destructive-outline"
                   disabled={revokeMutation.isPending}
-                  onClick={() => revokeMutation.mutate(setupIntegration.integrationId)}
+                  onClick={() => {
+                    const message = t("settings:confirmRevokeIntegration");
+                    const api = readNativeApi();
+                    void (
+                      api ? api.dialogs.confirm(message) : showConfirmDialogFallback(message)
+                    ).then((confirmed) => {
+                      if (confirmed) revokeMutation.mutate(setupIntegration.integrationId);
+                    });
+                  }}
                 >
                   {t("settings:revokeAndStartOver")}
                 </Button>
@@ -671,7 +682,17 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
                         size="xs"
                         variant="destructive-outline"
                         disabled={revokeMutation.isPending}
-                        onClick={() => revokeMutation.mutate(integration.integrationId)}
+                        onClick={() => {
+                          const message = t("settings:confirmRevokeIntegration");
+                          const api = readNativeApi();
+                          void (
+                            api
+                              ? api.dialogs.confirm(message)
+                              : showConfirmDialogFallback(message)
+                          ).then((confirmed) => {
+                            if (confirmed) revokeMutation.mutate(integration.integrationId);
+                          });
+                        }}
                       >
                         {t("settings:revoke")}
                       </Button>

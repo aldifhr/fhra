@@ -13,18 +13,17 @@ import { isSupportedLocalImagePath } from "@fhra/shared/localPreviewFiles";
 import { useQuery } from "@tanstack/react-query";
 
 import { formatRelativeTime } from "~/lib/relativeTime";
+import { revealFolderInShell } from "~/lib/revealFolder";
 import { studioThreadOutputsQueryOptions } from "~/lib/serverReactQuery";
 import { humanizeStudioOutputName } from "~/lib/studioOutputDisplay";
 import { useWorkspaceFileOpener } from "~/lib/workspaceFileOpener";
-import { readNativeApi } from "~/nativeApi";
 
 import { FileEntryIcon } from "../FileEntryIcon";
 import { EnvironmentLabeledSection, EnvironmentRow } from "./EnvironmentRow";
 import { useTranslation } from "~/i18n";
 
 function revealEntryInFinder(entry: StudioOutputEntry) {
-  const api = readNativeApi();
-  void api?.shell.showInFolder(entry.fullPath).catch(() => {});
+  revealFolderInShell({ path: entry.fullPath });
 }
 
 export function EnvironmentStudioOutputsSection({

@@ -12,8 +12,10 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useContext,
+  useId,
 } from "react";
 import { createPortal } from "react-dom";
+import { motion } from "framer-motion";
 
 import { TasksCoachmark } from "./OneTimeCoachmark";
 import type { RailItemId } from "~/appRail.logic";
@@ -34,6 +36,7 @@ import {
   type ProjectAppearance,
 } from "~/lib/projectAppearance";
 import { cn } from "~/lib/utils";
+import { MOTION_TRANSITION } from "~/lib/motion";
 import {
   SIDEBAR_ROW_HOVER_CLASS_NAME,
   SIDEBAR_SECTION_LABEL_TONE_CLASS_NAME,
@@ -181,13 +184,13 @@ type AppRailProps = {
 
 /** Rail button box and active/idle tone, shared with controls rendered into the rail slot and
  *  with the sidebar footer's usage rings. Idle glyphs rest on the section-label grey; hover and
- *  the active item are full ink. The active item is marked by an accent rule on the rail's
- *  inner edge instead of a filled pill, so navigation reads as an index, not a row list. */
+ *  the active item are full ink. AppRailButton draws the active item's accent rule on the
+ *  rail's outer edge instead of a filled pill, so navigation reads as an index, not a row list. */
 export function appRailButtonClassName(active: boolean): string {
   return cn(
     "relative size-10 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-focus)]",
     active
-      ? "text-foreground after:absolute after:top-1/2 after:right-0 after:h-5 after:w-[2px] after:-translate-y-1/2 after:bg-[var(--color-text-accent)] after:content-['']"
+      ? "text-foreground"
       : cn(SIDEBAR_SECTION_LABEL_TONE_CLASS_NAME, SIDEBAR_ROW_HOVER_CLASS_NAME),
   );
 }
@@ -211,7 +214,14 @@ export const APP_RAIL_LABEL_KEYS = {
   "editor:search": "workspace:primaryActions_search",
 } as const satisfies Record<RailItemId | `editor:${EditorRailItem["id"]}`, string>;
 
-function AppRailButton({ item }: { item: AppRailItem }) {
+function AppRailButton({
+  item,
+  activeIndicatorLayoutId,
+}: {
+  item: AppRailItem;
+  /** Shared layout id so the active accent rule slides between items in one rail. */
+  activeIndicatorLayoutId: string;
+}) {
   const { t } = useTranslation();
 
   const labelKey = Object.hasOwn(APP_RAIL_LABEL_KEYS, item.id)
@@ -241,6 +251,15 @@ function AppRailButton({ item }: { item: AppRailItem }) {
   return (
     // The app tour finds rail destinations by their item id.
     <div className="relative shrink-0" data-app-tour={item.id}>
+      {item.active ? (
+        <span aria-hidden className="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2">
+          <motion.span
+            className="block h-5 w-[2px] bg-[var(--color-text-accent)]"
+            layoutId={activeIndicatorLayoutId}
+            transition={MOTION_TRANSITION}
+          />
+        </span>
+      ) : null}
       {item.id === "tasks" ? <TasksCoachmark tooltip={label}>{button}</TasksCoachmark> : button}
       {/* Same corner dot as the Activity bell's unread marker; the count is in the tooltip. */}
       {item.badge ? (
@@ -267,6 +286,8 @@ function editorRailItem(item: EditorRailItem): AppRailItem {
 
 export function AppRail({ items, shortcuts, bottomItems, bottomSlot }: AppRailProps) {
   const { t } = useTranslation();
+  // Scoped per rail instance so two rails on one page never share the sliding rule.
+  const activeIndicatorLayoutId = useId();
 
   // While an editor view is open its panes take the rail's active slot: the
   // fixed items stay reachable but none reads as the current section.
@@ -277,17 +298,13 @@ export function AppRail({ items, shortcuts, bottomItems, bottomSlot }: AppRailPr
       aria-label={t("common:primary")}
       className="flex w-(--app-rail-width) shrink-0 flex-col items-center gap-1.5 pt-2.5 pb-2.5 font-system-ui"
     >
-      {/* The rail carries the masthead mark, so the shell has one signature instead of a
-          logo strip plus a separate icon column. */}
-      <div
-        aria-hidden
-        className="mb-1 flex size-10 shrink-0 items-center justify-center font-display text-[22px] leading-none text-foreground select-none"
-      >
-        f.
-      </div>
       <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto [scrollbar-width:none]">
         {fixedItems.map((item) => (
-          <AppRailButton key={item.id} item={item} />
+          <AppRailButton
+            key={item.id}
+            item={item}
+            activeIndicatorLayoutId={activeIndicatorLayoutId}
+          />
         ))}
         {editorItems && editorItems.length > 0 ? (
           <div
@@ -300,7 +317,11 @@ export function AppRail({ items, shortcuts, bottomItems, bottomSlot }: AppRailPr
               className="my-0.5 h-px w-5 shrink-0 bg-[var(--app-rail-inset-border)]"
             />
             {editorItems.map((item) => (
-              <AppRailButton key={item.id} item={editorRailItem(item)} />
+              <AppRailButton
+                key={item.id}
+                item={editorRailItem(item)}
+                activeIndicatorLayoutId={activeIndicatorLayoutId}
+              />
             ))}
           </div>
         ) : null}
@@ -311,7 +332,11 @@ export function AppRail({ items, shortcuts, bottomItems, bottomSlot }: AppRailPr
               className="my-0.5 h-px w-5 shrink-0 bg-[var(--app-rail-inset-border)]"
             />
             {shortcuts.map((item) => (
-              <AppRailButton key={item.id} item={item} />
+              <AppRailButton
+                key={item.id}
+                item={item}
+                activeIndicatorLayoutId={activeIndicatorLayoutId}
+              />
             ))}
           </>
         ) : null}
@@ -319,7 +344,11 @@ export function AppRail({ items, shortcuts, bottomItems, bottomSlot }: AppRailPr
       <div className="flex shrink-0 flex-col items-center gap-1.5">
         {bottomSlot}
         {bottomItems.map((item) => (
-          <AppRailButton key={item.id} item={item} />
+          <AppRailButton
+            key={item.id}
+            item={item}
+            activeIndicatorLayoutId={activeIndicatorLayoutId}
+          />
         ))}
       </div>
     </nav>

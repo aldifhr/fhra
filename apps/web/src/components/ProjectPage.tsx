@@ -1,11 +1,12 @@
 // FILE: ProjectPage.tsx
 // Purpose: A project's own page (`/project/:projectId`): the sidebar keeps its panel, and the
-//          main column opens on that project's overview — what its checkout holds, what its
-//          threads are doing, and one chip to start the next chat here.
+//          main column opens on that project's desk — the checkout it sits on, the threads it
+//          carries, and one way to start the next chat here.
 // Layer: Route surface
 // Exports: ProjectPage
-// Depends on: the project's own git status, the landing overview card (the same rows Home
-//             reports), the sidebar sort and visibility rules, and the new-thread handler.
+// Depends on: the project's own git status, the landing overview's desk (the same rows Home
+//             reports), the shared landing rail and section label, the sidebar sort and
+//             visibility rules, and the new-thread handler.
 
 import { ProjectId } from "@fhra/contracts";
 import { useQuery } from "@tanstack/react-query";
@@ -14,9 +15,13 @@ import { useMemo } from "react";
 
 import { useAppSettings } from "~/appSettings";
 import { RouteSurface, RouteSurfaceHeader } from "~/components/RouteSurface";
+import { COMPOSER_MAX_WIDTH_CLASS_NAME } from "~/components/chat/composerPickerStyles";
 import { EmptyLandingOverview } from "~/components/chat/EmptyLandingOverview";
 import { summarizeOverviewActivity } from "~/components/chat/emptyLandingOverview.logic";
+import { LANDING_SECTION_LABEL_CLASS_NAME } from "~/components/chat/landingChrome";
+import { LandingRail, LandingRailSection, LandingRailStat } from "~/components/chat/LandingRail";
 import { resolveSidebarProjectRowLabel, sortThreadsForSidebar } from "~/components/Sidebar.logic";
+import { Button } from "~/components/ui/button";
 import { CopyTextButton } from "~/components/ui/copyTextButton";
 import { DiffStat } from "~/components/ui/diff-stat";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
@@ -24,9 +29,10 @@ import { IconButton } from "~/components/ui/icon-button";
 import { useHandleNewThread } from "~/hooks/useHandleNewThread";
 import { useTranslation } from "~/i18n";
 import { gitStatusQueryOptions } from "~/lib/gitReactQuery";
-import { ChangesIcon, FolderOpenIcon, GitBranchIcon } from "~/lib/icons";
+import { FolderOpenIcon, GitBranchIcon, PlusIcon } from "~/lib/icons";
 import { revealFolderInShell } from "~/lib/revealFolder";
 import { projectThreadRouteTarget } from "~/lib/threadRoutes";
+import { cn } from "~/lib/utils";
 import { useStore } from "~/store";
 import { createProjectSelector, createSidebarDisplayThreadsSelector } from "~/storeSelectors";
 
@@ -98,16 +104,28 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     <RouteSurface>
       {/* The page names itself below, so the bar keeps just the sidebar controls. */}
       <RouteSurfaceHeader />
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[38rem] flex-col gap-8 px-6 pt-10 pb-24">
-          <header className="flex min-w-0 flex-col gap-3 px-1">
-            <p className="text-ui-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">
-              {project.kind === "project"
-                ? t("workspace:projectOverview_kindProject")
-                : t("workspace:projectOverview_kindChat")}
-            </p>
+      {/* The gutter sits on the scroller, so a narrow pane keeps its edges while a wide
+          one hands the column the same width Home's desk uses. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6">
+        <div
+          className={cn(
+            "@container/landing mx-auto flex w-full flex-col gap-5 pt-10 pb-16",
+            COMPOSER_MAX_WIDTH_CLASS_NAME,
+          )}
+        >
+          {/* The page's own edges, not the sheet's: the eyebrow, name, path and New chat
+              share one column edge with the sheet below. */}
+          <header className="flex min-w-0 items-start justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-2">
-              <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground">
+              <p className={LANDING_SECTION_LABEL_CLASS_NAME}>
+                {project.kind === "project"
+                  ? t("workspace:projectOverview_kindProject")
+                  : t("workspace:projectOverview_kindChat")}
+              </p>
+              <h1
+                title={resolveSidebarProjectRowLabel(project)}
+                className="truncate font-display text-ui-xl leading-tight font-normal tracking-[-0.01em] text-foreground"
+              >
                 {resolveSidebarProjectRowLabel(project)}
               </h1>
               {/* The checkout the page describes, with the two ways out of it: the path on
@@ -137,53 +155,71 @@ export function ProjectPage({ projectId }: { projectId: string }) {
                 </IconButton>
               </div>
             </div>
-            {/* What the checkout holds right now: the branch it sits on, the files it left
-                uncommitted, and how many threads the project carries. */}
-            {checkoutBranch !== null || changedFileCount > 0 || threads.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-ui-xs text-muted-foreground">
-                {checkoutBranch !== null ? (
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <GitBranchIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="max-w-[16rem] truncate">{checkoutBranch}</span>
-                  </span>
-                ) : null}
-                {changedFileCount > 0 ? (
-                  <span className="flex items-center gap-1.5">
-                    <ChangesIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="tabular-nums">
-                      {t("workspace:projectOverview_changedFiles", { count: changedFileCount })}
-                    </span>
-                    <DiffStat insertions={insertions} deletions={deletions} />
-                  </span>
-                ) : null}
-                {threads.length > 0 ? (
-                  <span className="tabular-nums">
-                    {t("workspace:projectOverview_threads", { count: threads.length })}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={() => {
+                // A new chat here stays on this page's project: the hook opens the nested
+                // `/project/:projectId/thread/:threadId` for an ordinary project.
+                void handleNewThread(typedProjectId);
+              }}
+            >
+              <PlusIcon />
+              {t("chat:emptyLandingOverview_newChat")}
+            </Button>
           </header>
-          {/* The project's own threads: their titles, what still needs the user, and when
-              each last moved, with one chip to start the next chat here. */}
-          <EmptyLandingOverview
-            className="max-w-none"
-            threads={threads}
-            chats={[]}
-            counts={counts}
-            projectNameById={NO_PROJECT_NAMES}
-            changes={null}
-            threadsLabel={t("workspace:sections_threads")}
-            onOpenThread={(threadId) => {
-              // The chat keeps the project in the URL: `/project/:projectId/thread/:threadId`.
-              void navigate(projectThreadRouteTarget(typedProjectId, threadId));
-            }}
-            onNewChat={() => {
-              // A new chat here stays on this page's project: the hook opens the nested
-              // `/project/:projectId/thread/:threadId` for an ordinary project.
-              void handleNewThread(typedProjectId);
-            }}
-          />
+          <div
+            className={cn(
+              "grid grid-cols-1 overflow-hidden rounded-lg border border-border/60 bg-background/50 backdrop-blur-sm",
+              "@[38rem]/landing:grid-cols-[minmax(0,1fr)_13.5rem]",
+            )}
+          >
+            {/* The project's own threads: their titles, what still needs the user, and when
+                each last moved. */}
+            <EmptyLandingOverview
+              layout="desk"
+              threads={threads}
+              chats={[]}
+              counts={counts}
+              projectNameById={NO_PROJECT_NAMES}
+              threadsLabel={t("workspace:sections_threads")}
+              onOpenThread={(threadId) => {
+                // The chat keeps the project in the URL: `/project/:projectId/thread/:threadId`.
+                void navigate(projectThreadRouteTarget(typedProjectId, threadId));
+              }}
+            />
+            <LandingRail>
+              <LandingRailSection
+                id="project-checkout"
+                label={t("chat:emptyLandingOverview_checkoutLabel")}
+              >
+                {checkoutBranch !== null ? (
+                  <p className="flex min-w-0 items-center gap-2 text-ui-xs text-muted-foreground">
+                    <GitBranchIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span title={checkoutBranch} className="truncate">
+                      {checkoutBranch}
+                    </span>
+                  </p>
+                ) : null}
+                <LandingRailStat
+                  value={changedFileCount}
+                  label={
+                    <>
+                      {t("chat:emptyLandingOverview_changedFiles", { count: changedFileCount })}
+                      {changedFileCount > 0 ? (
+                        <DiffStat insertions={insertions} deletions={deletions} />
+                      ) : null}
+                    </>
+                  }
+                />
+                <LandingRailStat
+                  value={threads.length}
+                  label={t("chat:emptyLandingOverview_threads", { count: threads.length })}
+                />
+              </LandingRailSection>
+            </LandingRail>
+          </div>
         </div>
       </div>
     </RouteSurface>

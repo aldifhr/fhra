@@ -68,7 +68,7 @@
       the sheet is promoted once it arrives.
     -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Inter:opsz,wght@14..32,100..900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Instrument+Serif:ital@0;1&family=Inter:opsz,wght@14..32,100..900&display=swap"
       rel="preload"
       as="style"
       onload="
@@ -78,7 +78,7 @@
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Inter:opsz,wght@14..32,100..900&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Instrument+Serif:ital@0;1&family=Inter:opsz,wght@14..32,100..900&display=swap"
         rel="stylesheet"
       />
     </noscript>
@@ -130,29 +130,34 @@
       .app-boot-splash--adopted {
         background: transparent;
       }
-      /* The wordmark is an editorial serif lockup that inks in once. Its face, size, weight
-         and tracking are a copy of FHRA_WORDMARK_* in FhraLoadingWordmark, which paints the
-         same lockup for in-app loads: both resolve to the same stack, so the handoff does
-         not reflow. */
+      /* The wordmark lockup inks in once. Its face, size, weight and tracking are a copy
+         of FHRA_WORDMARK_* in FhraLoadingWordmark, which paints the same lockup for in-app
+         loads: both resolve to the same stack, so the handoff does not reflow. */
       .app-boot-splash__wordmark {
         display: block;
         color: inherit;
-        font-family: "Fraunces", "Iowan Old Style", Georgia, serif;
+        font-family: "Geist", system-ui, sans-serif;
         font-size: 60px;
-        font-weight: 500;
+        font-weight: 400;
         line-height: 1;
         letter-spacing: -0.02em;
         /* Keeps the tracking's negative side bearing inside the box. */
         padding-inline-end: 0.02em;
         white-space: nowrap;
-        animation: app-boot-splash-ink 420ms ease-out forwards;
+        /* Ink settling onto the page: the lockup rises and sharpens as it fades in,
+           once. Em units keep the travel and blur proportional to the face. */
+        animation: app-boot-splash-ink 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
       @keyframes app-boot-splash-ink {
         from {
           opacity: 0;
+          transform: translateY(0.12em);
+          filter: blur(0.14em);
         }
         to {
           opacity: 1;
+          transform: none;
+          filter: blur(0);
         }
       }
       .app-boot-splash--leaving {

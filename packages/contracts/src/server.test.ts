@@ -43,6 +43,22 @@ describe("ServerProviderStatus", () => {
     expect(parsed.instanceId).toBe("claude_work");
     expect(parsed.displayName).toBe("Claude Work");
   });
+
+  it("round-trips dispatch readiness while older snapshots omit it", () => {
+    const base = {
+      provider: "pi" as const,
+      status: "ready" as const,
+      available: true,
+      authStatus: "unknown" as const,
+      checkedAt: "2026-01-01T00:00:00.000Z",
+    };
+    expect(decodeServerProviderStatus(base).runnable).toBeUndefined();
+    expect(decodeServerProviderStatus({ ...base, runnable: "unknown" }).runnable).toBe("unknown");
+    expect(decodeServerProviderStatus({ ...base, runnable: "not_runnable" }).runnable).toBe(
+      "not_runnable",
+    );
+    expect(() => decodeServerProviderStatus({ ...base, runnable: "maybe" })).toThrow();
+  });
 });
 
 describe("ServerGetEnvironmentResult", () => {

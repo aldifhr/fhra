@@ -314,7 +314,11 @@ import {
 import { SidebarLeadingIcon } from "./SidebarLeadingIcon";
 import { SidebarSectionLabel } from "./SidebarListSection";
 import { SidebarPrimaryAction } from "./SidebarPrimaryAction";
-import { SIDEBAR_PANEL_TITLE_CLASS_NAME, SidebarPanelTitle } from "./SidebarPanelTitle";
+import {
+  SIDEBAR_PANEL_TITLE_CLASS_NAME,
+  SIDEBAR_PANEL_TITLE_ROW_CLASS_NAME,
+  SidebarPanelTitle,
+} from "./SidebarPanelTitle";
 import { SidebarMetaChipStack } from "./SidebarMetaChip";
 import { SidebarRowHoverActions } from "./SidebarRowHoverActions";
 import { SidebarSectionToolbar } from "./SidebarSectionToolbar";
@@ -525,7 +529,6 @@ import { useDiffRouteSearch } from "../hooks/useDiffRouteSearch";
 import { normalizeSettingsSection, type SettingsSectionId } from "../settingsNavigation";
 import {
   sidebarHoverRevealHideClassName,
-  SIDEBAR_CHILD_CHIP_GAP_PX,
   SIDEBAR_CHILD_CHIP_WIDTH_PX,
   SIDEBAR_CHILD_INDENT_PX,
   SIDEBAR_CHILD_STEM_CLASS_NAME,
@@ -6204,7 +6207,6 @@ export default function Sidebar() {
                 count: childCount,
                 collapsed: childrenCollapsed,
                 glyphLeftPx: indentPx + nestDepth * SIDEBAR_CHILD_INDENT_PX,
-                overlaysGlyph: true,
               })
             : null}
           <div
@@ -6312,10 +6314,8 @@ export default function Sidebar() {
     threadId: ThreadId;
     count: number;
     collapsed: boolean;
-    /** Left edge of the row's provider glyph. */
+    /** Left edge of the row's provider glyph; the chip is centred over that slot. */
     glyphLeftPx: number;
-    /** Pinned rows have no slot before the glyph, so the chip is centred over it instead. */
-    overlaysGlyph: boolean;
   }) {
     const tone = input.collapsed
       ? resolveChildThreadsTone(
@@ -6325,9 +6325,8 @@ export default function Sidebar() {
           ),
         )
       : "quiet";
-    const left = input.overlaysGlyph
-      ? input.glyphLeftPx + SIDEBAR_THREAD_GLYPH_CENTER_PX - SIDEBAR_CHILD_CHIP_WIDTH_PX / 2
-      : input.glyphLeftPx - SIDEBAR_CHILD_CHIP_GAP_PX - SIDEBAR_CHILD_CHIP_WIDTH_PX;
+    const left =
+      input.glyphLeftPx + SIDEBAR_THREAD_GLYPH_CENTER_PX - SIDEBAR_CHILD_CHIP_WIDTH_PX / 2;
     return (
       <SidebarChildThreadsChip
         count={input.count}
@@ -6404,7 +6403,6 @@ export default function Sidebar() {
               count: childCount,
               collapsed: childrenCollapsed,
               glyphLeftPx: SIDEBAR_THREAD_ROW_PADDING_PX + nestDepth * SIDEBAR_CHILD_INDENT_PX,
-              overlaysGlyph: false,
             })
           : null}
         <Tooltip>
@@ -6424,7 +6422,6 @@ export default function Sidebar() {
                     isSelected,
                     isSnoozeReminder: threadStatus?.label === "Reminder",
                   }),
-                  topLevel ? "pl-2" : null,
                   "pr-2",
                 )}
                 style={
@@ -6484,6 +6481,8 @@ export default function Sidebar() {
               terminalCount={terminalCount}
               isActive={isActive}
               variant="standard"
+              // The child-count chip takes the leading glyph's place when present.
+              hideLeadingGlyph={childCount > 0}
               pendingStatusColorClass={
                 threadStatus?.label === "Pending Approval" ? threadStatus.colorClass : null
               }
@@ -7337,9 +7336,18 @@ export default function Sidebar() {
         ? {
             data: { copyText: releaseUrl },
             actionProps: {
-              children: "Download manually",
+              children: t("workspace:downloadManually"),
               onClick: () => {
-                void window.desktopBridge?.openExternal(releaseUrl);
+                void window.desktopBridge?.openExternal(releaseUrl).catch((error: unknown) => {
+                  toastManager.add({
+                    type: "error",
+                    title: t("common:couldNotOpenLink"),
+                    description:
+                      error instanceof Error
+                        ? error.message
+                        : t("workspace:anUnknownErrorOccurredOpeningTheFolder"),
+                  });
+                });
               },
             },
           }
@@ -8009,7 +8017,20 @@ export default function Sidebar() {
         activeItem: railSlotActiveItem,
         ...railAvailability,
       });
-  const railItems: AppRailItem[] = railVisibleItemIds.map(railItemFor);
+  // Add project sits directly under Home in the Workspace rail, where the project list
+  // starts, instead of the bottom cluster with Help and Settings.
+  const addProjectRailItem: AppRailItem = {
+    id: "add-project",
+    glyphs: railCentralGlyphs("plus-large"),
+    label: t("workspace:sections_addProject"),
+    badge: null,
+    active: false,
+    onSelect: handleStartAddProject,
+  };
+  const railItems: AppRailItem[] = [
+    ...railVisibleItemIds.map(railItemFor),
+    ...(RAIL_WORKSPACE_SECTION_ON ? [addProjectRailItem] : []),
+  ];
   const searchNavigationActions = RAIL_WORKSPACE_SECTION_ON
     ? workspaceSurfaceOrder
         .filter(
@@ -8153,8 +8174,8 @@ export default function Sidebar() {
     !showRailSpacesPanel &&
     !isOnGroups &&
     workspaceSurfaceIds.length > 0 ? (
-      <SidebarGroup className="px-1.5 pt-1 pb-1.5">
-        <div className={cn(SIDEBAR_SECTION_LABEL_CLASS_NAME, "ps-2 pt-2.5 pb-1")}>
+      <SidebarGroup className="px-1.5 pt-0 pb-1.5">
+        <div className={cn(SIDEBAR_SECTION_LABEL_CLASS_NAME, "ps-2 pt-1 pb-0.5")}>
           {t("workspace:sections_workspace")}
         </div>
         <SidebarMenu className="gap-0.5">
@@ -8266,18 +8287,6 @@ export default function Sidebar() {
     bottomItems: [],
     bottomSlot: (
       <>
-        {RAIL_WORKSPACE_SECTION_ON ? (
-          <SidebarIconButton
-            icon={railCentralGlyphs("plus-large").idle}
-            iconClassName={APP_RAIL_INSET_GLYPH_CLASS_NAME}
-            label={t("workspace:sections_addProject")}
-            tooltip={t("workspace:sections_addProject")}
-            tooltipSide="right"
-            size="lg"
-            className={appRailButtonClassName(false)}
-            onClick={handleStartAddProject}
-          />
-        ) : null}
         <SidebarHelpMenu inRail {...sidebarHelpMenuProps} />
         {showDesktopUpdateButton && desktopUpdateState ? (
           <DesktopUpdateRailButton
@@ -8306,13 +8315,16 @@ export default function Sidebar() {
       {/* Phones show the sidebar as a sheet over the shell, so the rail rides inside it,
           beside the panel. On desktop both wrappers vanish (`contents`) and the rail is
           portaled into the shell instead. */}
-      {isMobile || !panelOpen ? null : (
+      {isMobile || !panelOpen || !isDesktopPresentation ? null : (
         // The panel's window-chrome row: drag region, sidebar toggle, and route arrows.
-        // It sits above the scrolling content so it never scrolls away. The window strip
-        // above it is reserved only where a window has chrome there (see
-        // .app-rail-panel-chrome), so a browser panel keeps no dead band over the title.
-        // Hovering the strip is what reveals the toggle, so an idle panel keeps its
-        // top-left corner quiet (see SidebarLeadingControls).
+        // It sits above the scrolling content so it never scrolls away. The strip exists
+        // only where the host has a native window strip above the panel (see
+        // .app-rail-panel-chrome); a browser panel has no window chrome to hold, so its
+        // collapse toggle lives on the panel's right seam instead (see
+        // SidebarSeamCollapseToggle) and the panel opens without a dead band over the
+        // title. Hovering the strip is what
+        // reveals the toggle, so an idle panel keeps its top-left corner quiet (see
+        // SidebarLeadingControls).
         <LeadingControlsHoverRegion
           className={cn(
             "app-top-bar app-rail-panel-chrome drag-region flex h-11 shrink-0 items-center px-4",
@@ -8384,10 +8396,11 @@ export default function Sidebar() {
             ) : (
               <>
                 <div
-                  // The chrome header above holds the sidebar toggle and route arrows; the
-                  // title row gets breathing room below it. pt-1.5 puts the title's cap
-                  // height as far from the row's top edge as its first letter is from the side.
-                  className="flex items-center gap-1 pt-1.5 pb-1 pr-2.5 pl-1.5"
+                  // The desktop chrome row above holds the sidebar toggle; a browser panel
+                  // has no strip, so its toggle sits on the panel's right seam instead
+                  // (SidebarSeamCollapseToggle). The row shares the panel title's box so the
+                  // picker lands on the rail's Home baseline like every other panel title.
+                  className={SIDEBAR_PANEL_TITLE_ROW_CLASS_NAME}
                 >
                   <SidebarSurfacePicker
                     views={["threads", ...(groupsSectionVisible ? (["groups"] as const) : [])]}

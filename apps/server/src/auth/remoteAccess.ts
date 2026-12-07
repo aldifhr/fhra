@@ -19,19 +19,15 @@ export function isTrustedLocalServerToken(
 }
 
 /**
- * Answers with the current billing policy. An idle host refreshes that policy
- * first, but only when the policy can change this answer, so requests it
- * cannot affect never wait on the account service.
+ * Local-only builds have no account or billing service, so no remote billing
+ * policy is ever enforced. The helper stays so admission call sites keep one
+ * shape if a billing gate returns.
  */
 export function decideWithBillingPolicy<A extends boolean | string>(
-  registry: RemoteSessionRegistry,
+  _registry: RemoteSessionRegistry,
   decide: (remoteBillingEnforced: boolean) => A,
 ): Effect.Effect<A> {
-  if (decide(true) === decide(false))
-    return Effect.sync(() => decide(registry.remoteBillingEnforced));
-  return Effect.promise(() => registry.prepareBillingPolicy()).pipe(
-    Effect.map(() => decide(registry.remoteBillingEnforced)),
-  );
+  return Effect.sync(() => decide(false));
 }
 
 /** A verified session is local only when its trusted issuance recorded that fact. */

@@ -174,6 +174,7 @@ export interface ChatTurnSubmissionInput {
   composerPullRequestContexts: ReturnType<
     typeof useChatComposerDraft
   >["composerPullRequestContexts"];
+  composerReplyQuote: ReturnType<typeof useChatComposerDraft>["composerReplyQuote"];
   restoredQueuedSourceProposedPlanRef: ReturnType<
     typeof useChatComposerDraft
   >["restoredQueuedSourceProposedPlanRef"];

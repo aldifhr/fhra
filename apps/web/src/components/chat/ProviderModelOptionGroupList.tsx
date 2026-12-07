@@ -74,23 +74,32 @@ function ProviderModelRadioItem(
   const supportsFavorites = favoriteProvider !== null;
   const costMultiplierLabel =
     provider === "droid" ? providerModelCostMultiplierLabel(modelOption.description) : null;
-  const preserveChildLayout = supportsFavorites || costMultiplierLabel !== null;
+  // Discovery can list a model whose upstream provider has no credential. That
+  // model cannot dispatch, so mark it unselectable instead of letting the first
+  // turn fail. Other providers report no per-model readiness and stay as-is.
+  const credentialMissing = modelOption.credentialStatus === "missing";
+  const credentialHint = credentialMissing
+    ? (modelOption.credentialHint ?? t("chat:providerModelPicker_modelNeedsCredentials"))
+    : null;
+  const preserveChildLayout =
+    supportsFavorites || costMultiplierLabel !== null || credentialHint !== null;
   const provenanceLabel = showProvenance
     ? providerModelOptionProvenanceLabel({ provider, option: modelOption })
     : null;
-  const accessibleModelName = provenanceLabel
-    ? `${modelOption.name} — ${provenanceLabel}`
-    : modelOption.name;
+  const accessibleModelName = [modelOption.name, credentialHint ?? provenanceLabel]
+    .filter(Boolean)
+    .join(" — ");
 
   return (
     <MenuRadioItem
       key={`${provider}:${modelOption.slug}`}
       value={modelOption.slug}
-      {...(provenanceLabel ? { "aria-label": accessibleModelName } : {})}
+      {...(credentialHint || provenanceLabel ? { "aria-label": accessibleModelName } : {})}
+      {...(credentialMissing ? { disabled: true } : {})}
       preserveChildLayout={preserveChildLayout}
       className={costMultiplierLabel ? "grid-cols-[minmax(0,1fr)_auto]" : undefined}
       trailing={
-        supportsFavorites ? (
+        supportsFavorites && !credentialMissing ? (
           <ModelStarButton
             starred={isFavorite}
             label={
@@ -118,11 +127,18 @@ function ProviderModelRadioItem(
         <span
           className={cn(
             "flex min-w-0 flex-col",
-            supportsFavorites && COMPOSER_PICKER_MODEL_ROW_LABEL_INDENT_CLASS_NAME,
+            supportsFavorites &&
+              !credentialMissing &&
+              COMPOSER_PICKER_MODEL_ROW_LABEL_INDENT_CLASS_NAME,
+            credentialMissing && "opacity-70",
           )}
         >
           <span className="block min-w-0 truncate">{modelOption.name}</span>
-          {provenanceLabel ? (
+          {credentialHint ? (
+            <span className="block min-w-0 truncate text-ui-xs leading-tight text-amber-600 dark:text-amber-300/90">
+              {credentialHint}
+            </span>
+          ) : provenanceLabel ? (
             <span
               aria-hidden="true"
               className="block min-w-0 truncate text-ui-xs leading-tight text-[var(--color-text-foreground-tertiary)]"

@@ -2,7 +2,6 @@ import { Schema } from "effect";
 
 import {
   ACCOUNT_APP_VERSION_MAX_LENGTH,
-  ACCOUNT_AUTH_TOKEN_MAX_LENGTH,
   ACCOUNT_NAME_MAX_LENGTH,
   AccountHost,
   AccountHostKind,
@@ -43,8 +42,11 @@ export const FHRA_RELAY_AUDIENCE = "fhra-relay" as const;
 export const FHRA_SESSION_AUDIENCE = "fhra-session" as const;
 export const FHRA_DEVICE_ISSUER = "fhra-device" as const;
 
+/** Bearer tokens and JWTs are bounded; a real credential is well under this. */
+export const HOST_AUTH_TOKEN_MAX_LENGTH = 4096;
+
 const Uuid = Schema.String.check(Schema.isUUID(undefined));
-const JwtString = boundedTrimmedNonEmptyString(ACCOUNT_AUTH_TOKEN_MAX_LENGTH * 4);
+const JwtString = boundedTrimmedNonEmptyString(HOST_AUTH_TOKEN_MAX_LENGTH * 4);
 const Base64Url = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]+$/));
 const Jkt = boundedTrimmedNonEmptyString(256);
 const JwtTime = NonNegativeInt;

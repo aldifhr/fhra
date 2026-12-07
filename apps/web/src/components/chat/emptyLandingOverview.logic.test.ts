@@ -10,6 +10,7 @@ import type { SidebarThreadSummary } from "~/types";
 import {
   landingOverviewActivity,
   landingOverviewActivityMs,
+  selectOverviewAttention,
   selectOverviewThreads,
   summarizeOverviewActivity,
 } from "./emptyLandingOverview.logic";
@@ -89,6 +90,73 @@ describe("selectOverviewThreads", () => {
     );
 
     expect(selectOverviewThreads(threads, PROJECTS_BY_KIND, "thread")).toHaveLength(4);
+  });
+
+  it("leaves the ids another section already showed out of the list", () => {
+    const threads = [
+      thread("newest", PROJECT_ID, { latestUserMessageAt: "2026-01-05T10:00:00.000Z" }),
+      thread("excluded", PROJECT_ID, { latestUserMessageAt: "2026-01-04T10:00:00.000Z" }),
+      thread("oldest", PROJECT_ID, { latestUserMessageAt: "2026-01-03T10:00:00.000Z" }),
+    ];
+
+    expect(
+      selectOverviewThreads(threads, PROJECTS_BY_KIND, "thread", {
+        excludeIds: new Set([ThreadId.makeUnsafe("excluded")]),
+      }).map((entry) => entry.id),
+    ).toEqual(["newest", "oldest"]);
+  });
+});
+
+describe("selectOverviewAttention", () => {
+  it("orders a pending decision before live work before background work", () => {
+    const rows = selectOverviewAttention(
+      [
+        thread("background", PROJECT_ID, {
+          pendingBackgroundWorkCount: 1,
+          latestUserMessageAt: "2026-01-06T10:00:00.000Z",
+        }),
+        thread("running", PROJECT_ID, {
+          hasLiveTailWork: true,
+          latestUserMessageAt: "2026-01-05T10:00:00.000Z",
+        }),
+        thread("waiting", CHAT_ID, {
+          hasPendingApprovals: true,
+          latestUserMessageAt: "2026-01-01T10:00:00.000Z",
+        }),
+      ],
+      PROJECTS_BY_KIND,
+    );
+
+    expect(rows.map((entry) => entry.id)).toEqual(["waiting", "running", "background"]);
+  });
+
+  it("lists both scopes, skips quiet and unopenable rows, and stays short", () => {
+    const rows = selectOverviewAttention(
+      [
+        thread("project-waiting", PROJECT_ID, { hasPendingUserInput: true }),
+        thread("chat-running", CHAT_ID, { hasLiveTailWork: true }),
+        thread("idle", PROJECT_ID),
+        thread("archived", PROJECT_ID, {
+          archivedAt: "2026-01-06T00:00:00.000Z",
+          hasLiveTailWork: true,
+        }),
+        thread("untitled", PROJECT_ID, { title: "  ", hasLiveTailWork: true }),
+        thread("subagent", PROJECT_ID, {
+          parentThreadId: "parent" as ThreadId,
+          hasLiveTailWork: true,
+        }),
+        thread("unknown-project", ProjectId.makeUnsafe("unknown"), { hasLiveTailWork: true }),
+        thread("extra-running", PROJECT_ID, { hasLiveTailWork: true }),
+        thread("extra-background", PROJECT_ID, { pendingBackgroundWorkCount: 1 }),
+      ],
+      PROJECTS_BY_KIND,
+    );
+
+    expect(rows.map((entry) => entry.id)).toEqual([
+      "project-waiting",
+      "chat-running",
+      "extra-running",
+    ]);
   });
 });
 

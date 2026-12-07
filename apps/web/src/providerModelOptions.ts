@@ -48,6 +48,10 @@ export interface ProviderModelOption {
   description?: string;
   upstreamProviderId?: string;
   upstreamProviderName?: string;
+  // Per-model credential readiness from discovery ("missing" models cannot
+  // dispatch even though the provider is installed and discoverable).
+  credentialStatus?: "ready" | "missing" | "unknown";
+  credentialHint?: string;
 }
 
 /** Old picker-only role keys are not model selectors. An exact, non-custom
@@ -201,6 +205,8 @@ export function mergeDynamicModelOptions(input: {
     description?: string | null | undefined;
     upstreamProviderId?: string | null | undefined;
     upstreamProviderName?: string | null | undefined;
+    credentialStatus?: "ready" | "missing" | "unknown" | null | undefined;
+    credentialHint?: string | null | undefined;
   }>;
 }): ReadonlyArray<ProviderModelOption & { isCustom?: boolean }> {
   // Custom and selected-model placeholders have generated names, not curated metadata.
@@ -255,6 +261,12 @@ export function mergeDynamicModelOptions(input: {
         : {}),
       ...(dynamicModel.upstreamProviderName?.trim()
         ? { upstreamProviderName: dynamicModel.upstreamProviderName.trim() }
+        : {}),
+      ...(dynamicModel.credentialStatus === "ready" || dynamicModel.credentialStatus === "missing"
+        ? { credentialStatus: dynamicModel.credentialStatus }
+        : {}),
+      ...(dynamicModel.credentialHint?.trim()
+        ? { credentialHint: dynamicModel.credentialHint.trim() }
         : {}),
     });
   }

@@ -57,6 +57,7 @@ import {
   PACKAGE_MANAGED_PROVIDER_UPDATES,
   prependPathEntry,
   PROVIDER_HEALTH_PROBE_CONCURRENCY,
+  deriveProviderRunnable,
   providerStatusesEqual,
   ProviderHealthLive,
   projectProviderStatusesForSettings,
@@ -1610,6 +1611,27 @@ it.layer(NodeServices.layer)("ProviderHealth", (it) => {
       );
     });
 
+    it("detects dispatch-readiness changes", () => {
+      assert.strictEqual(
+        providerStatusesEqual([readyCursor], [{ ...readyCursor, runnable: "runnable" }]),
+        false,
+      );
+      assert.strictEqual(
+        providerStatusesEqual(
+          [{ ...readyCursor, runnable: "runnable" }],
+          [{ ...readyCursor, runnable: "not_runnable" }],
+        ),
+        false,
+      );
+      assert.strictEqual(
+        providerStatusesEqual(
+          [{ ...readyCursor, runnable: "unknown" }],
+          [{ ...readyCursor, runnable: "unknown" }],
+        ),
+        true,
+      );
+    });
+
     it("detects Auto capability and probe-binary changes", () => {
       const readyCodex = {
         ...readyCursor,
@@ -1653,6 +1675,46 @@ it.layer(NodeServices.layer)("ProviderHealth", (it) => {
         ),
         true,
       );
+    });
+  });
+
+  describe("deriveProviderRunnable", () => {
+    const base = {
+      provider: "pi",
+      instanceId: "pi",
+      driver: "pi",
+      status: "ready",
+      available: true,
+      installed: true,
+      authStatus: "unknown",
+      checkedAt: "2026-01-01T00:00:00.000Z",
+    } satisfies ServerProviderStatus;
+
+    it("keeps an explicit readiness value", () => {
+      assert.strictEqual(deriveProviderRunnable({ ...base, runnable: "runnable" }), "runnable");
+      assert.strictEqual(
+        deriveProviderRunnable({ ...base, runnable: "not_runnable" }),
+        "not_runnable",
+      );
+    });
+
+    it("reports not_runnable when installation, availability, or auth fails", () => {
+      assert.strictEqual(deriveProviderRunnable({ ...base, installed: false }), "not_runnable");
+      assert.strictEqual(deriveProviderRunnable({ ...base, available: false }), "not_runnable");
+      assert.strictEqual(
+        deriveProviderRunnable({ ...base, authStatus: "unauthenticated" }),
+        "not_runnable",
+      );
+    });
+
+    it("only claims runnable with positive credential evidence", () => {
+      assert.strictEqual(
+        deriveProviderRunnable({ ...base, authStatus: "authenticated" }),
+        "runnable",
+      );
+      // Installed and available, but auth was never verified.
+      assert.strictEqual(deriveProviderRunnable(base), "unknown");
+      assert.strictEqual(deriveProviderRunnable({ ...base, installed: undefined }), "unknown");
     });
   });
 

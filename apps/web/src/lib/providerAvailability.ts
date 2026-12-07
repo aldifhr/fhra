@@ -163,13 +163,21 @@ export function appendCustomEndpointProviderStatuses(
 
 // Advisory warnings the health layer marks available (Pi bundled SDK, Cursor
 // model-discovery warnings, unconfirmed custom binaries) stay sendable; only
-// unavailable or unauthenticated statuses block sends.
+// unavailable, unauthenticated, or known-not-runnable statuses block sends.
+// `runnable: "unknown"` stays sendable with a warning state — the server could
+// not verify dispatch readiness without starting a session, so the dispatch
+// gate remains authoritative.
 export function isProviderUsable(status: ServerProviderStatus | null | undefined): boolean {
   if (!status) {
     // Missing status means the health check has not confirmed an installed provider yet.
     return false;
   }
-  return status.enabled !== false && status.available && status.authStatus !== "unauthenticated";
+  return (
+    status.enabled !== false &&
+    status.available &&
+    status.authStatus !== "unauthenticated" &&
+    status.runnable !== "not_runnable"
+  );
 }
 
 export function providerUnavailableReason(status: ServerProviderStatus | null | undefined): string {
@@ -182,6 +190,9 @@ export function providerUnavailableReason(status: ServerProviderStatus | null | 
   const providerLabel = status.displayName?.trim() || providerLabelFallback || status.provider;
   if (status.authStatus === "unauthenticated") {
     return t("settings:providerNotAuthenticated", { provider: providerLabel });
+  }
+  if (status.runnable === "not_runnable") {
+    return status.message ?? t("settings:providerUnavailableNow", { provider: providerLabel });
   }
   if (!status.available) {
     return status.message ?? t("settings:providerUnavailableNow", { provider: providerLabel });
@@ -389,7 +400,12 @@ export function resolveProviderSendAvailability(input: {
 }
 
 function shouldRefreshBeforeBlocking(status: ServerProviderStatus | null): boolean {
-  return !status || !status.available || status.authStatus === "unauthenticated";
+  return (
+    !status ||
+    !status.available ||
+    status.authStatus === "unauthenticated" ||
+    status.runnable === "not_runnable"
+  );
 }
 
 // Re-check a blocked provider once before surfacing stale install/auth state to the user.

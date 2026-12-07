@@ -17,6 +17,7 @@ import {
   type ProjectAppearance,
   type ProjectColor,
 } from "~/lib/projectAppearance";
+import { matchesKeywordQuery } from "~/lib/keywordQuery";
 import { PROJECT_EMOJI_OPTIONS } from "~/lib/projectEmoji";
 import { handleRadioGridKeyDown } from "~/lib/radioGridKeyboard";
 import { cn } from "~/lib/utils";
@@ -35,17 +36,6 @@ const GRID_COLUMNS = 8;
 const CELL_CLASS_NAME =
   "flex aspect-square cursor-pointer items-center justify-center rounded-xl outline-hidden transition-colors hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring/50";
 const SELECTED_CELL_CLASS_NAME = "bg-foreground/9 hover:bg-foreground/9";
-
-/** Every query word must start one of the option's words, so "cat" finds the cat, not "education". */
-function matchesQuery(query: string, ...fields: string[]): boolean {
-  if (query.length === 0) return true;
-  const words = fields.join(" ").toLowerCase().split(/\s+/);
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((queryWord) => words.some((word) => word.startsWith(queryWord)));
-}
 
 export function ProjectAppearancePicker({
   value,
@@ -79,7 +69,7 @@ export function ProjectAppearancePicker({
   const icons = useMemo(
     () =>
       PROJECT_ICON_OPTIONS.filter((option) =>
-        matchesQuery(
+        matchesKeywordQuery(
           trimmedQuery,
           t(option.labelKey),
           t(option.keywordsKey),
@@ -91,7 +81,8 @@ export function ProjectAppearancePicker({
   );
   const emoji = useMemo(() => {
     const matches = PROJECT_EMOJI_OPTIONS.filter(
-      (option) => option.emoji === trimmedQuery || matchesQuery(trimmedQuery, option.keywords),
+      (option) =>
+        option.emoji === trimmedQuery || matchesKeywordQuery(trimmedQuery, option.keywords),
     ).map((option) => option.emoji);
     // Any emoji typed or pasted into the search is offered too, so the bundled list is a
     // shortcut rather than a limit.

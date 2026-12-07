@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  AccountStatus,
-  ExecutionEnvironmentDescriptor,
-  ListHostConnectionsResponse,
-} from "@fhra/contracts";
+import type { ExecutionEnvironmentDescriptor } from "@fhra/contracts";
 
 const descriptor = {
   environmentId: "local",
@@ -21,25 +17,6 @@ const host = (environmentId: string) => ({
     organizationId: "org",
     channel: "dev" as const,
   },
-});
-const signedIn = {
-  state: "signed-in",
-  accountAuthority: "https://account.example",
-  me: { id: "alice", organization: { id: "org" } },
-} as AccountStatus;
-const connections = (...environments: string[]): ListHostConnectionsResponse => ({
-  pairedHosts: environments.map((environmentId) => ({
-    hostId: `host-${environmentId}`,
-    environmentId,
-  })),
-  connections: environments.map((environmentId) =>
-    Object.assign(host(environmentId), {
-      state: "idle" as const,
-      transport: "cloudflare" as const,
-      startedAt: "2026-10-07T10:00:00.000Z",
-      credentialExpiresAt: "2026-10-07T10:10:00.000Z",
-    }),
-  ),
 });
 
 beforeEach(() => {
@@ -59,62 +36,11 @@ async function registry() {
     execution: descriptor,
     remote: null,
   });
-  (await import("./controlQueryScope")).adoptControlAccountScope(signedIn);
   return import("./workspaceSessions");
 }
 
-describe("connected workspace recovery", () => {
-  it("restores idle paired computers in an empty window without replacing frames on polling", async () => {
-    const api = await registry();
-    api.restoreWorkspaceSessions();
-    expect(api.readWorkspaceSessions()).toEqual([]);
-    api.restoreConnectedWorkspaces(connections("one", "two"), signedIn);
-    expect(api.readWorkspaceSessions().map((session) => session.host.hostId)).toEqual([
-      "host-one",
-      "host-two",
-    ]);
-    const restored = api.readWorkspaceSessions();
-    api.restoreConnectedWorkspaces(connections("one", "two"), signedIn);
-    expect(api.readWorkspaceSessions()).toBe(restored);
-    api.restoreConnectedWorkspaces({ connections: [] }, signedIn);
-    expect(api.readWorkspaceSessions()).toBe(restored);
-  });
-
-  it("only restores verified, usable remote identities for the current account", async () => {
-    const api = await registry();
-    const response = connections("local", "valid", "unpaired", "foreign", "revoked", "unsigned");
-    api.restoreConnectedWorkspaces(
-      {
-        ...response,
-        pairedHosts: response.pairedHosts!.filter((pair) => pair.hostId !== "host-unpaired"),
-        connections: response.connections.map((connection) => {
-          if (connection.hostId === "host-foreign")
-            return Object.assign(connection, {
-              executionScope: { ...connection.executionScope!, userId: "bob" },
-            });
-          if (connection.hostId === "host-revoked")
-            return Object.assign(connection, { state: "revoked" as const });
-          if (connection.hostId === "host-unsigned")
-            return Object.assign(connection, { executionScope: undefined });
-          return connection;
-        }),
-      },
-      signedIn,
-    );
-    expect(api.readWorkspaceSessions().map((session) => session.host.hostId)).toEqual([
-      "host-valid",
-    ]);
-    api.restoreConnectedWorkspaces(connections("late"), { state: "signed-out" } as AccountStatus);
-    (await import("./controlQueryScope")).adoptControlAccountScope({
-      state: "signed-out",
-    } as AccountStatus);
-    api.restoreConnectedWorkspaces(connections("stale"), signedIn);
-    expect(api.readWorkspaceSessions()).toHaveLength(1);
-  });
-});
-
 describe("workspace connection recovery", () => {
-  it("resumes the same workspace only after verified connect or matching healthy controller state", async () => {
+  it("resumes the same workspace only after a verified connect", async () => {
     const api = await registry();
     const initial = api.addWorkspaceSession(host("one"));
     const resumeConnection = vi.fn();
@@ -123,85 +49,32 @@ describe("workspace connection recovery", () => {
     const existing = api.readWorkspaceSessions()[0]!;
     expect(api.addWorkspaceSession(host("one"))).toBe(existing);
     expect(resumeConnection).toHaveBeenCalledOnce();
-    api.restoreConnectedWorkspaces(connections("one"), signedIn);
-    expect(resumeConnection).toHaveBeenCalledTimes(2);
     expect(api.readWorkspaceSessions()[0]?.host).toBe(initial.host);
     expect(api.readWorkspaceSessions()[0]?.summary).toBe(summary);
-    const foreign = connections("one");
-    api.restoreConnectedWorkspaces(
-      {
-        ...foreign,
-        connections: foreign.connections.map((connection) =>
-          Object.assign(connection, {
-            executionScope: { ...connection.executionScope!, userId: "bob" },
-          }),
-        ),
-      },
-      signedIn,
-    );
-    for (const state of ["revoked", "needs-sign-in", "incompatible", "reconnecting"] as const) {
-      const response = connections("one");
-      api.restoreConnectedWorkspaces(
-        {
-          ...response,
-          connections: response.connections.map((connection) =>
-            Object.assign(connection, { state }),
-          ),
-        },
-        signedIn,
-      );
-    }
     expect(() => api.addWorkspaceSession({ ...host("one"), hostId: "another-host" })).toThrow(
       /identity changed/,
     );
-    expect(resumeConnection).toHaveBeenCalledTimes(2);
-    api.reconcileWorkspaceAccount({ state: "signed-out" } as AccountStatus);
-    api.restoreConnectedWorkspaces(connections("one"), { state: "signed-out" } as AccountStatus);
-    expect(resumeConnection).toHaveBeenCalledTimes(2);
-    expect(api.readWorkspaceSessions()).toHaveLength(0);
+    expect(resumeConnection).toHaveBeenCalledOnce();
   });
 });
 
 describe("failed workspace frames", () => {
-  afterEach(() => vi.useRealTimers());
-
-  it("remounts a failed frame when the controller reports it reachable, backing off between tries", async () => {
-    vi.useFakeTimers();
+  it("remounts a failed frame when the session is resumed", async () => {
     const api = await registry();
     api.addWorkspaceSession(host("one"));
-    const generation = () => api.readWorkspaceSessions()[0]?.frameGeneration ?? 0;
     api.updateWorkspaceSession("one", { error: "This computer is unavailable." });
-    api.restoreConnectedWorkspaces(connections("one"), signedIn);
-    expect(generation()).toBe(1);
-    expect(api.readWorkspaceSessions()[0]?.error).toBeUndefined();
+    let session = api.readWorkspaceSessions()[0]!;
+    api.resumeWorkspaceSession(session);
+    session = api.readWorkspaceSessions()[0]!;
+    expect(session.frameGeneration).toBe(1);
+    expect(session.error).toBeUndefined();
 
     api.updateWorkspaceSession("one", { error: "Still asleep" });
-    api.restoreConnectedWorkspaces(connections("one"), signedIn);
-    expect(generation()).toBe(1);
-    vi.advanceTimersByTime(5_000);
-    api.restoreConnectedWorkspaces(connections("one"), signedIn);
-    expect(generation()).toBe(2);
-
-    // A frame that became ready starts the backoff over.
-    api.updateWorkspaceSession("one", { navigation: { navigate: vi.fn() } as never });
-    api.updateWorkspaceSession("one", { error: "Slept again", navigation: undefined });
-    api.restoreConnectedWorkspaces(connections("one"), signedIn);
-    expect(generation()).toBe(3);
-
-    // Unhealthy controller state never remounts a failed frame.
-    api.updateWorkspaceSession("one", { error: "Offline" });
-    vi.advanceTimersByTime(60_000);
-    const response = connections("one");
-    api.restoreConnectedWorkspaces(
-      {
-        ...response,
-        connections: response.connections.map((connection) =>
-          Object.assign(connection, { state: "reconnecting" as const }),
-        ),
-      },
-      signedIn,
-    );
-    expect(generation()).toBe(3);
+    session = api.readWorkspaceSessions()[0]!;
+    api.resumeWorkspaceSession(session);
+    session = api.readWorkspaceSessions()[0]!;
+    expect(session.frameGeneration).toBe(2);
+    expect(session.error).toBeUndefined();
   });
 
   it("remounts a failed frame when its computer is connected again from Connections", async () => {
@@ -288,7 +161,7 @@ describe("workspace ownership", () => {
     expect(api.readWorkspaceSessions()[0]?.navigation).toBe(first);
   });
 
-  it("does not replace an environment with a different account or restore credentials", async () => {
+  it("does not replace an environment with a different identity or restore credentials", async () => {
     const api = await registry();
     api.addWorkspaceSession({ ...host("one"), extraSecret: "must-not-persist" } as ReturnType<
       typeof host
@@ -306,7 +179,7 @@ describe("workspace ownership", () => {
     expect(api.parseWorkspaceHost({ ...host("bad"), executionScope: undefined })).toBeNull();
   });
 
-  it("removes all remote data on sign-out even when one draft recovery fails", async () => {
+  it("removes the session even when draft recovery fails", async () => {
     const api = await registry();
     api.addWorkspaceSession(host("one"));
     api.addWorkspaceSession(host("two"));
@@ -324,8 +197,10 @@ describe("workspace ownership", () => {
         },
       },
     });
-    api.reconcileWorkspaceAccount({ state: "signed-out" } as AccountStatus);
-    expect(api.readWorkspaceSessions()).toEqual([]);
+    expect(() => api.removeWorkspaceSession("host-one")).toThrow("storage unavailable");
+    expect(api.readWorkspaceSessions()).toHaveLength(2);
+    api.removeWorkspaceSession("host-two");
+    expect(api.readWorkspaceSessions()).toHaveLength(1);
   });
 });
 

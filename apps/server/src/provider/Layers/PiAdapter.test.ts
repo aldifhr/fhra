@@ -627,6 +627,39 @@ describe("getPiDiscoverableModels", () => {
     });
   });
 
+  it("marks models whose provider has no configured credential as missing", () => {
+    const model = {
+      provider: "openai-codex",
+      id: "gpt-5.6",
+      name: "GPT-5.6",
+      reasoning: false,
+    } as Model<Api>;
+
+    expect(
+      toPiProviderModelDescriptor(
+        model,
+        () => "OpenAI",
+        () => true,
+      ),
+    ).toMatchObject({
+      credentialStatus: "ready",
+    });
+    expect(
+      toPiProviderModelDescriptor(
+        model,
+        () => "OpenAI",
+        () => false,
+      ),
+    ).toMatchObject({
+      credentialStatus: "missing",
+      credentialHint: "Configure credentials for OpenAI in Pi before using this model.",
+    });
+    // Without an auth probe the descriptor stays silent on credential readiness.
+    expect(toPiProviderModelDescriptor(model, () => "OpenAI")).not.toHaveProperty(
+      "credentialStatus",
+    );
+  });
+
   it("omits models whose normalized identity would no longer resolve in the registry", () => {
     expect(
       toPiProviderModelDescriptor(

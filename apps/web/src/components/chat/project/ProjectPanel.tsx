@@ -49,6 +49,7 @@ import {
 } from "../environment/EnvironmentRow";
 import { HubWorkItemCards } from "../group/HubWorkItemCard";
 import { GroupSettingsDialog } from "../group/GroupSettingsDialog";
+import { HUB_STATUS_PRESENTATION } from "../group/hubStatusPresentation";
 import {
   FALLBACK_GROUP_MODEL_SELECTION,
   type GroupSettingsSection,
@@ -98,29 +99,6 @@ const EMPTY_HUB_ROLES: ReadonlyArray<HubRole> = [];
 const EMPTY_AUTOMATION_DEFINITIONS: readonly AutomationDefinition[] = [];
 /** The empty save queue every context file starts from; it is only ever chained from. */
 const SETTLED_SAVE_QUEUE: Promise<void> = Promise.resolve();
-
-const GROUP_PANEL_STATUS_DOT: Record<
-  "waiting" | "working" | "paused" | "stopped" | "idle",
-  { readonly dotClassName: string; readonly labelKey: string; readonly pulse: boolean }
-> = {
-  waiting: {
-    dotClassName: "bg-amber-500 dark:bg-amber-300/90",
-    labelKey: "workspace:needsYou",
-    pulse: false,
-  },
-  working: {
-    dotClassName: "bg-sky-500 dark:bg-sky-300/80",
-    labelKey: "workspace:status_working",
-    pulse: true,
-  },
-  paused: {
-    dotClassName: "bg-muted-foreground/50",
-    labelKey: "automation:detail_paused",
-    pulse: false,
-  },
-  stopped: { dotClassName: "bg-muted-foreground/40", labelKey: "chat:stopped", pulse: false },
-  idle: { dotClassName: "bg-muted-foreground/40", labelKey: "chat:idle", pulse: false },
-};
 
 export interface ProjectPanelProps {
   open: boolean;
@@ -247,14 +225,14 @@ export function ProjectPanel({
   const coordinatorStatusDot = !configured
     ? null
     : coordinatorNeedsYou
-      ? GROUP_PANEL_STATUS_DOT.waiting
+      ? HUB_STATUS_PRESENTATION.waiting
       : coordinatorStatus === "running"
-        ? GROUP_PANEL_STATUS_DOT.working
+        ? HUB_STATUS_PRESENTATION.working
         : coordinatorStatus === "paused"
-          ? GROUP_PANEL_STATUS_DOT.paused
+          ? HUB_STATUS_PRESENTATION.paused
           : coordinatorStatus === "stopped"
-            ? GROUP_PANEL_STATUS_DOT.stopped
-            : GROUP_PANEL_STATUS_DOT.idle;
+            ? HUB_STATUS_PRESENTATION.stopped
+            : HUB_STATUS_PRESENTATION.idle;
   const coordinatorModel =
     agent.overview?.config?.coordinatorModelSelection ?? defaultModelSelection;
   const coordinatorModelSummary = resolveThreadModelSummary(coordinatorModel, undefined, t);

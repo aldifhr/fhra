@@ -28,6 +28,15 @@ A ready secondary account keeps the provider available when its default account 
 disabled. Implicit new-chat selection prefers a usable configured account from the
 selected provider. Explicit account picks and live sessions keep their exact account.
 
+Installed, discoverable, and runnable are separate states. A provider can have its
+CLI installed and its model catalog readable while dispatch still fails because no
+credential is configured. Provider status therefore carries `runnable`
+(`runnable`, `not_runnable`, or `unknown`): the picker blocks a provider only when it
+is known not to be runnable, and keeps `unknown` sendable with a warning because the
+health probe cannot prove dispatch readiness without starting a session. For Pi,
+each discovered model also reports `credentialStatus`; a model whose upstream
+provider has no credential is shown as needing credentials and cannot be selected.
+
 The composer's model-source tabs follow the agent switches in Settings → Providers,
 not whether a runtime happens to be installed: every agent that is turned on keeps
 its tab, and an agent that still needs its CLI or sign-in says so inside the tab

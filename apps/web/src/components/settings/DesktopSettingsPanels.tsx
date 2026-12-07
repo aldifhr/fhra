@@ -678,13 +678,29 @@ export function BetaChannelSettingsPanel({ active }: { readonly active: boolean 
 
   async function openStableDownloadPage() {
     if (state?.stableDownloadUrl && window.desktopBridge?.openExternal) {
-      await window.desktopBridge.openExternal(state.stableDownloadUrl);
+      try {
+        await window.desktopBridge.openExternal(state.stableDownloadUrl);
+      } catch (error) {
+        toastManager.add({
+          type: "error",
+          title: t("settings:couldNotOpenFhraBeta"),
+          description: error instanceof Error ? error.message : t("common:pleaseTryAgain"),
+        });
+      }
     }
   }
 
   async function openDownloadPage() {
     if (state?.downloadUrl && window.desktopBridge?.openExternal) {
-      await window.desktopBridge.openExternal(state.downloadUrl);
+      try {
+        await window.desktopBridge.openExternal(state.downloadUrl);
+      } catch (error) {
+        toastManager.add({
+          type: "error",
+          title: t("settings:couldNotOpenFhraBeta"),
+          description: error instanceof Error ? error.message : t("common:pleaseTryAgain"),
+        });
+      }
     }
   }
 

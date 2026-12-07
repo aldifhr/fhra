@@ -18,6 +18,7 @@ import {
   ThreadId,
   type ProviderMentionReference,
 } from "@fhra/contracts";
+import type { HubBotMentionSource } from "~/composer-editor-mentions";
 import { isLocalAbsolutePath } from "@fhra/shared/path";
 import type { ChatAttachment } from "~/types";
 import { matchWikiLinkAt, remarkWikiLinks } from "../lib/remarkWikiLinks";
@@ -67,6 +68,7 @@ import {
   showLinkContextMenu,
 } from "../lib/linkContextMenu";
 import { useTheme } from "../hooks/useTheme";
+import { applyMathSpeechLabels, ensureMathSpeechReady } from "../lib/mathSpeech";
 import { useSmoothStreamedText } from "../hooks/useSmoothStreamedText";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useStableValue } from "../hooks/useStableValue";
@@ -119,6 +121,7 @@ import {
   FindAwareShikiHtml,
 } from "./ChatMarkdownFind";
 import { useTranslation } from "~/i18n";
+import { toastManager } from "./ui/toast";
 
 const EXTERNAL_HTTP_HREF_PATTERN = /^https?:\/\//i;
 // Trailing `:line` / `:line:col` position suffix on a resolved file link. Kept on
@@ -193,6 +196,8 @@ interface ChatMarkdownProps {
   variant?: "assistant" | "user";
   /** Mention metadata for chip icon resolution; only used by the user variant. */
   mentionReferences?: ReadonlyArray<ProviderMentionReference> | undefined;
+  /** Hub bots for `@Bot` chips in the user variant; empty outside Hub chats. */
+  hubBots?: readonly HubBotMentionSource[] | undefined;
   /**
    * Parses and sanitizes authored HTML embedded in the markdown. Keep this
    * disabled for provider/user content, which must continue to render HTML as
@@ -234,6 +239,7 @@ function MarkdownTaskCheckbox(props: {
       className="chat-markdown-task-checkbox"
       checked={checked}
       disabled={!interactive}
+      aria-label={checked ? "Completed task" : "Incomplete task"}
       {...(interactive ? { onChange: () => onTaskToggle({ sourceLine, checked: !checked }) } : {})}
     />
   );
@@ -1123,6 +1129,9 @@ function ComposerChipElement(props: {
       />
     );
   }
+  if (segment.type === "hub-bot-mention") {
+    return <InlineMentionChip path={segment.label} theme={props.theme} kind="hub-bot" />;
+  }
   if (segment.type === "agent-mention") {
     return <InlineAgentChip alias={segment.alias} color={segment.color} />;
   }
@@ -1182,7 +1191,13 @@ function MarkdownCodeBlock({
           copiedTimerRef.current = null;
         }, 1200);
       })
-      .catch(() => undefined);
+      .catch((error) => {
+        toastManager.add({
+          type: "error",
+          title: t("common:theme_copyFailed"),
+          description: error instanceof Error ? error.message : t("common:pleaseTryAgain"),
+        });
+      });
   };
   const toggleWrap = () => setWrap((previous) => !previous);
 
@@ -1939,6 +1954,7 @@ function ChatMarkdown({
   knownAbsoluteFilePaths: knownAbsoluteFilePathsProp,
   variant: variantProp,
   mentionReferences,
+  hubBots,
   terminalContexts,
   onOpenThread,
   parseHtml: parseHtmlProp,
@@ -2066,9 +2082,10 @@ function ChatMarkdown({
               label: formatInlineTerminalContextLabel(context.header),
               index,
             })),
+            hubBots ?? [],
           )
         : null,
-    [isUserVariant, mentionReferences, terminalContexts],
+    [isUserVariant, mentionReferences, terminalContexts, hubBots],
   );
   const activeMathPlugin = needsMathPlugins ? mathPlugins : null;
   const remarkPlugins = useMemo<MarkdownRemarkPlugins>(() => {
@@ -2111,6 +2128,23 @@ function ChatMarkdown({
   }, [isUserVariant, activeAuthoredHtmlPlugins, activeMathPlugin, usesAutomaticBlockDirection]);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const hadFindHighlightRef = useRef(false);
+  // Math speech is progressive enhancement: the formula renders at once, and the
+  // spoken name is attached when the engine (loaded lazily) is ready. Relabeling
+  // after every text change covers formulas that stream in or mount later.
+  useEffect(() => {
+    if (!needsMathPlugins) return;
+    let cancelled = false;
+    void ensureMathSpeechReady().then((ready) => {
+      if (!cancelled && ready) applyMathSpeechLabels(rootRef.current);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsMathPlugins, renderedText, mathPlugins]);
+  useEffect(() => {
+    if (!needsMathPlugins) return;
+    applyMathSpeechLabels(rootRef.current);
+  }, [needsMathPlugins, renderedText, mathPlugins]);
   useLayoutEffect(() => {
     const hasFind = normalizedFindQuery.length > 0 || findActiveRange !== null;
     if (!hasFind && !hadFindHighlightRef.current) return;

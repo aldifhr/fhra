@@ -441,7 +441,9 @@ export default function CanvasLibraryView() {
               </ComposerPickerMenuSubPopup>
             </MenuSub>
           )}
-          {!archived && resource.kind === "work" && (
+          {/* A project-filtered library already fixed the work's project: there is nowhere else
+              to file it from here. */}
+          {!archived && resource.kind === "work" && projectId === null && (
             <MenuSub>
               <MenuSubTrigger disabled={busy}>{t("workspace:canvasProject")}</MenuSubTrigger>
               <ComposerPickerMenuSubPopup>
@@ -860,6 +862,7 @@ export default function CanvasLibraryView() {
             }}
             folders={folders.filter((folder) => !folder.archivedAt)}
             work={dialog.kind === "work"}
+            projectLocked={projectId !== null}
             onClose={() => setDialog(null)}
             onSave={saveResource}
           />

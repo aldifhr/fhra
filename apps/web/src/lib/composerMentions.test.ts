@@ -70,6 +70,15 @@ describe("composer mention reference filtering", () => {
     expect(resolveMentionChipKind("linear", { mentionReferences: [plugin] })).toBe("plugin");
   });
 
+  it("resolves a known hub bot label to hub-bot instead of a folder path", () => {
+    const hubBots = [{ id: "frontend", label: "Frontend" }];
+
+    expect(resolveMentionChipKind("Frontend")).toBe("path");
+    expect(resolveMentionChipKind("Frontend", { hubBots })).toBe("hub-bot");
+    expect(resolveMentionChipKind("frontend", { hubBots })).toBe("hub-bot");
+    expect(resolveMentionChipKind("src", { hubBots })).toBe("path");
+  });
+
   it("serializes and reconciles a quoted thread token with its authoritative thread id", () => {
     const mention = { name: "Release planning", path: "thread://thread-123" };
     const token = formatComposerMentionToken(mention.name);

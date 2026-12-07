@@ -4609,18 +4609,10 @@ async function startCuaHost(options?: { readonly deferLifecycle?: boolean }): Pr
   }
 }
 
-declare const __FHRA_STABLE_ACCOUNT_URL__: string;
-
 function backendEnv(): NodeJS.ProcessEnv {
   const servedStaticRoot = resolveServedStaticRoot();
   const migrationSourceDigest = embeddedDesktopMigrationRuntimeSourceDigest();
   const migrationDivergenceConsent = migrationConsentHandoff.take();
-  const stableAccountUrl =
-    app.isPackaged && !isSourceDesktopBuild && desktopFlavor === "production"
-      ? __FHRA_STABLE_ACCOUNT_URL__
-      : "";
-  const accountUrl =
-    process.env.FHRA_ACCOUNT_URL?.trim() || stableAccountUrl || desktopIdentity.defaultAccountUrl;
   const env: NodeJS.ProcessEnv = {
     ...resolveBrowserHostPipeBackendEnv(
       process.env,
@@ -4647,9 +4639,10 @@ function backendEnv(): NodeJS.ProcessEnv {
     FHRA_HOME: BASE_DIR,
     FHRA_AUTH_TOKEN: backendAuthToken,
     FHRA_DESKTOP_SHUTDOWN_TOKEN: DESKTOP_BACKEND_SHUTDOWN_TOKEN,
-    // Packaged launches supply their account authority without shell setup.
-    ...(accountUrl ? { FHRA_ACCOUNT_URL: accountUrl } : {}),
-    ...(stableAccountUrl && process.env.FHRA_REMOTE_CONNECTIONS === undefined
+    ...(app.isPackaged &&
+    !isSourceDesktopBuild &&
+    desktopFlavor === "production" &&
+    process.env.FHRA_REMOTE_CONNECTIONS === undefined
       ? { FHRA_REMOTE_CONNECTIONS: "1" }
       : {}),
     ...(app.isPackaged

@@ -303,6 +303,16 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
   }, [projects, threadShells]);
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [pendingThreadIds, setPendingThreadIds] = useState<ReadonlySet<ThreadId>>(() => new Set());
+
+  const setThreadPending = useCallback((threadId: ThreadId, pending: boolean) => {
+    setPendingThreadIds((prev) => {
+      const next = new Set(prev);
+      if (pending) next.add(threadId);
+      else next.delete(threadId);
+      return next;
+    });
+  }, []);
   const trimmedSearchQuery = useDeferredValue(searchQuery).trim();
   const isSearching = trimmedSearchQuery.length > 0;
   const unknownProjectLabel = t("workspace:list_unknownProject");
@@ -322,6 +332,7 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
     async (threadId: ThreadId) => {
       const api = readNativeApi();
       if (!api) return;
+      setThreadPending(threadId, true);
       try {
         await unarchiveThreadFromClient(api.orchestration, threadId);
         toastManager.add({
@@ -336,9 +347,11 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
           description:
             error instanceof Error ? error.message : t("settings:toast_unableToRestoreThread"),
         });
+      } finally {
+        setThreadPending(threadId, false);
       }
     },
-    [t],
+    [setThreadPending, t],
   );
 
   // Subagent threads are hidden from this list and unreachable without their
@@ -362,6 +375,7 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
         t("settings:permanentlyDeleteThisWillRemoveTheThreadAndIts", { value0: threadTitle }),
       );
       if (!confirmed) return;
+      setThreadPending(threadId, true);
       try {
         await deleteArchivedThreadsFromClient({
           api: api.orchestration,
@@ -380,9 +394,11 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
           description:
             error instanceof Error ? error.message : t("settings:unableToDeleteTheThread"),
         });
+      } finally {
+        setThreadPending(threadId, false);
       }
     },
-    [collectSubtreeDeletionOrder, removeDeletedThreadFromClientState, t],
+    [collectSubtreeDeletionOrder, removeDeletedThreadFromClientState, setThreadPending, t],
   );
 
   const archivedThreadCount = archivedGroups.reduce(
@@ -557,6 +573,7 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
                   <Button
                     size="xs"
                     variant="outline"
+                    disabled={pendingThreadIds.has(thread.id) || isDeletingAll}
                     onClick={() => void unarchiveThread(thread.id)}
                   >
                     {t("common:app_restore")}
@@ -564,6 +581,7 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
                   <Button
                     size="xs"
                     variant="destructive"
+                    disabled={pendingThreadIds.has(thread.id) || isDeletingAll}
                     onClick={() => void deleteArchivedThread(thread.id, thread.title)}
                   >
                     {t("computer:detail_delete")}

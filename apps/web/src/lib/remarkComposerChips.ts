@@ -13,6 +13,7 @@ import type { ProviderMentionReference } from "@fhra/contracts";
 import {
   splitPromptIntoDisplaySegments,
   type ComposerPromptSegment,
+  type HubBotMentionSource,
 } from "../composer-editor-mentions";
 
 export const COMPOSER_CHIP_TAG_NAME = "composer-chip";
@@ -29,6 +30,7 @@ export type ComposerChipSegment = Extract<
   ComposerPromptSegment,
   | { type: "skill" }
   | { type: "mention" }
+  | { type: "hub-bot-mention" }
   | { type: "agent-mention" }
   | { type: "link" }
   | { type: "slash-command" }
@@ -37,6 +39,7 @@ export type ComposerChipSegment = Extract<
 const CHIP_SEGMENT_TYPES = new Set<ComposerChipSegment["type"]>([
   "skill",
   "mention",
+  "hub-bot-mention",
   "agent-mention",
   "link",
   "slash-command",
@@ -112,12 +115,13 @@ export function parseComposerChipSegment(raw: unknown): ComposerChipSegment | nu
 export function createComposerChipsRemarkPlugin(
   mentionReferences: ReadonlyArray<ProviderMentionReference>,
   terminalContextTokens: ReadonlyArray<TerminalContextChipToken> = [],
+  hubBots: readonly HubBotMentionSource[] = [],
 ) {
   const splitComposerText = (value: string): MdastNode[] => {
     if (value.length === 0) {
       return [];
     }
-    const segments = splitPromptIntoDisplaySegments(value, mentionReferences);
+    const segments = splitPromptIntoDisplaySegments(value, mentionReferences, hubBots);
     if (!segments.some(isChipSegment)) {
       return [{ type: "text", value }];
     }

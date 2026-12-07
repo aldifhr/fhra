@@ -65,6 +65,7 @@ interface ChatQueuedTurnsInput {
   addComposerPullRequestContextsToDraft: ReturnType<
     typeof useChatComposerDraft
   >["addComposerPullRequestContextsToDraft"];
+  setComposerReplyQuote: ReturnType<typeof useChatComposerDraft>["setComposerReplyQuote"];
   updateSelectedComposerSkills: ReturnType<
     typeof useComposerReferences
   >["updateSelectedComposerSkills"];
@@ -95,6 +96,7 @@ interface ChatQueuedTurnsInput {
   removeQueuedComposerTurnFromDraft: ReturnType<
     typeof useChatComposerDraft
   >["removeQueuedComposerTurnFromDraft"];
+  moveQueuedComposerTurn: ReturnType<typeof useChatComposerDraft>["moveQueuedComposerTurn"];
   lateComposerSendHandlersRef: RefObject<LateComposerSendHandlers | null>;
   insertQueuedComposerTurn: ReturnType<typeof useChatComposerDraft>["insertQueuedComposerTurn"];
   phase: ReturnType<typeof derivePhase>;
@@ -126,6 +128,7 @@ export function useChatQueuedTurns({
   addComposerTerminalContextsToDraft,
   addComposerPastedTextsToDraft,
   addComposerPullRequestContextsToDraft,
+  setComposerReplyQuote,
   updateSelectedComposerSkills,
   updateSelectedComposerMentions,
   setRestoredQueuedSourceProposedPlan,
@@ -137,6 +140,7 @@ export function useChatQueuedTurns({
   setComposerTrigger,
   scheduleComposerFocus,
   removeQueuedComposerTurnFromDraft,
+  moveQueuedComposerTurn,
   lateComposerSendHandlersRef,
   phase,
   localDispatch,
@@ -262,9 +266,11 @@ export function useChatQueuedTurns({
           addComposerPastedTextsToDraft(queuedTurn.pastedTexts);
         }
         addComposerPullRequestContextsToDraft(queuedTurn.pullRequestContexts);
+        setComposerReplyQuote(queuedTurn.replyQuote ?? null);
         updateSelectedComposerSkills(queuedTurn.skills);
         updateSelectedComposerMentions(queuedTurn.mentions);
       } else {
+        setComposerReplyQuote(null);
         updateSelectedComposerSkills([]);
         updateSelectedComposerMentions([]);
       }
@@ -306,6 +312,7 @@ export function useChatQueuedTurns({
       addComposerTerminalContextsToDraft,
       addComposerPastedTextsToDraft,
       addComposerPullRequestContextsToDraft,
+      setComposerReplyQuote,
       clearComposerDraftContent,
       scheduleComposerFocus,
       setDraftThreadContext,
@@ -403,6 +410,15 @@ export function useChatQueuedTurns({
       restoreQueuedTurnToComposer(queuedTurn);
     },
     [removeQueuedComposerTurn, restoreQueuedTurnToComposer],
+  );
+
+  // Reordering only changes the waiting order: a message already being dispatched
+  // is removed by id when it settles, so it cannot be sent twice by a move.
+  const onMoveQueuedComposerTurn = useCallback(
+    (queuedTurnId: string, overQueuedTurnId: string) => {
+      moveQueuedComposerTurn(threadId, queuedTurnId, overQueuedTurnId);
+    },
+    [moveQueuedComposerTurn, threadId],
   );
 
   const onResumeQueuedComposerTurns = useCallback(() => {
@@ -600,6 +616,7 @@ export function useChatQueuedTurns({
     removeQueuedComposerTurn,
     onSteerQueuedComposerTurn,
     onEditQueuedComposerTurn,
+    onMoveQueuedComposerTurn,
     queuePause,
     onResumeQueuedComposerTurns,
     onEditPausedQueuedComposerTurn,

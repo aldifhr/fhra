@@ -210,7 +210,10 @@ const PI_ANTHROPIC_ENSURED_MODEL_TEMPLATES: Record<
   },
 };
 
-type PiModelRegistry = Pick<ModelRegistry, "find" | "getAll" | "getAvailable">;
+type PiModelRegistry = Pick<
+  ModelRegistry,
+  "find" | "getAll" | "getAvailable" | "hasConfiguredAuth"
+>;
 type PiCodingAgentModule = typeof import("@earendil-works/pi-coding-agent");
 type PiAgentRuntime = Awaited<ReturnType<PiCodingAgentModule["createAgentSessionRuntime"]>>;
 type PiShellConfig = ReturnType<PiCodingAgentModule["getShellConfig"]>;
@@ -834,6 +837,7 @@ export function withoutEndpointOwnedModels(
 export function toPiProviderModelDescriptor(
   model: Model<Api>,
   getProviderDisplayName: (provider: string) => string,
+  hasConfiguredAuth?: (model: Model<Api>) => boolean,
 ): ProviderListModelsResult["models"][number] | null {
   const provider = trimToUndefined(model.provider);
   const modelId = trimToUndefined(model.id);
@@ -843,11 +847,23 @@ export function toPiProviderModelDescriptor(
 
   const slug = `${provider}/${modelId}`;
   const supportedThinkingOptions = getPiSupportedThinkingOptions(model);
+  const providerName = trimToUndefined(getProviderDisplayName(model.provider)) ?? provider;
+  const credentialReady = hasConfiguredAuth?.(model);
   return {
     slug,
     name: trimToUndefined(model.name) ?? slug,
     upstreamProviderId: provider,
-    upstreamProviderName: trimToUndefined(getProviderDisplayName(model.provider)) ?? provider,
+    upstreamProviderName: providerName,
+    ...(credentialReady === undefined
+      ? {}
+      : {
+          credentialStatus: credentialReady ? ("ready" as const) : ("missing" as const),
+          ...(credentialReady
+            ? {}
+            : {
+                credentialHint: `Configure credentials for ${providerName} in Pi before using this model.`,
+              }),
+        }),
     ...(supportedThinkingOptions.length > 0
       ? {
           supportedReasoningEfforts: supportedThinkingOptions.map((option) => ({
@@ -2770,6 +2786,13 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
             issue: `Pi model '${selection.model}' is not available. Use a discovered model or a provider-qualified custom model slug like 'openai/gpt-5.5'.`,
           });
         }
+        if (!context.modelRegistry.hasConfiguredAuth(model)) {
+          return yield* new ProviderAdapterValidationError({
+            provider: PROVIDER,
+            operation: "model/set",
+            issue: `Pi has no configured credentials for provider '${model.provider}'. Configure it in Pi (run \`pi\` and sign in, or set its API key) before switching to '${selection.model}'.`,
+          });
+        }
         yield* Effect.tryPromise({
           try: () => context.runtime.session.setModel(model),
           catch: (cause) =>
@@ -3327,6 +3350,15 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
         if (input.modelId && !model) {
           throw new Error(
             `Pi model '${input.modelId}' is not available. Use a discovered model or a provider-qualified custom model slug like 'openai/gpt-5.5'.`,
+          );
+        }
+        // Discovery can advertise a model from a stale availability snapshot.
+        // Fail before a session is published as ready, with remediation the UI
+        // can show, instead of letting the first turn die with Pi's raw
+        // "No API key for provider: …" error.
+        if (model && !registry.hasConfiguredAuth(model)) {
+          throw new Error(
+            `Pi has no configured credentials for provider '${model.provider}'. Configure it in Pi (run \`pi\` and sign in, or set its API key) before starting a Fhra session with '${input.modelId ?? model.id}'.`,
           );
         }
         const shellPath = services.settingsManager.getShellPath();
@@ -4095,6 +4127,7 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
               const descriptor = toPiProviderModelDescriptor(
                 model,
                 registry.getProviderDisplayName.bind(registry),
+                registry.hasConfiguredAuth.bind(registry),
               );
               return descriptor ? [descriptor] : [];
             });

@@ -7,6 +7,7 @@
 
 import { useEffect, useState, type KeyboardEvent } from "react";
 
+import { POPOVER_ENTER_MOTION_CLASS } from "~/lib/disclosureMotion";
 import { XIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { FhraLogo } from "@fhra/profile-ui/logo";
@@ -93,21 +94,12 @@ export function WhatsNewPopoutCard({
   return (
     <div
       className={cn(
-        "fixed bottom-3 left-3 z-50 max-w-[calc(100vw-1.5rem)] select-none",
-        "animate-[popout-in_200ms_ease-out]",
+        "fixed bottom-3 left-3 z-[110] max-w-[calc(100vw-1.5rem)] select-none",
+        POPOVER_ENTER_MOTION_CLASS,
         className,
       )}
-      style={{
-        width: cardWidth,
-        // Inline @keyframes so the popout doesn't need a tailwind plugin or
-        // global stylesheet just for one 200ms fade-in.
-        animationName: "whats-new-popout-in",
-      }}
+      style={{ width: cardWidth }}
     >
-      <style>{`@keyframes whats-new-popout-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}`}</style>
       <div
         role="button"
         tabIndex={0}
@@ -117,8 +109,8 @@ export function WhatsNewPopoutCard({
         className={cn(
           "group relative flex cursor-pointer flex-col overflow-hidden rounded-xl",
           "border border-white/[0.08] bg-popover text-popover-foreground shadow-xl",
-          "transition-[transform,box-shadow,border-color] duration-150",
-          "hover:border-primary/40 hover:shadow-2xl hover:[transform:translateY(-1px)]",
+          "transition-[transform,box-shadow,border-color] duration-150 motion-reduce:transition-none",
+          "hover:border-primary/40 hover:shadow-2xl hover:[transform:translateY(-1px)] motion-reduce:hover:[transform:none]",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         )}
       >

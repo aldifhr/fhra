@@ -9,6 +9,14 @@ import type { ReactNode } from "react";
 export const SIDEBAR_PANEL_TITLE_CLASS_NAME =
   "font-display min-w-0 truncate text-[17px] text-foreground";
 
+/** The panel's title row box, shared by every sidebar panel.
+ *  `pt-3.5` (14px) centers the 32px title pill on the rail's first item: the rail starts
+ *  with 10px of padding and each button is 40px (see AppRail), so Home's center sits 30px
+ *  from the rail's top. Both the chrome slot and the panel header clear the same window
+ *  strip above it, so the 12px the 2px pill offset lacks holds in desktop and browser. */
+export const SIDEBAR_PANEL_TITLE_ROW_CLASS_NAME =
+  "flex items-center gap-1 pt-3.5 pb-0.5 pr-2.5 pl-1.5";
+
 export function SidebarPanelTitle({
   title,
   as: Heading = "h2",
@@ -20,7 +28,7 @@ export function SidebarPanelTitle({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-1 pt-1.5 pb-1 pr-2.5 pl-1.5">
+    <div className={SIDEBAR_PANEL_TITLE_ROW_CLASS_NAME}>
       <Heading className="flex h-8 min-w-0 items-center px-2.5">
         <span className={SIDEBAR_PANEL_TITLE_CLASS_NAME}>{title}</span>
       </Heading>

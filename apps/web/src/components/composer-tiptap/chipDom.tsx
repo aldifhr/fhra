@@ -24,6 +24,7 @@ import {
   COMPOSER_INLINE_CHIP_INLINE_ICON_CLASS_NAME,
   COMPOSER_INLINE_CHIP_LABEL_CLASS_NAME,
   COMPOSER_INLINE_SKILL_CHIP_ICON_NAME,
+  formatComposerBotMentionLabel,
   formatComposerSkillChipLabel,
   formatComposerSlashCommandChipLabel,
   resolveAgentChipColor,
@@ -71,7 +72,11 @@ function renderMentionChipDom(
   const label = document.createElement("span");
   label.className = COMPOSER_INLINE_CHIP_LABEL_CLASS_NAME;
   label.textContent =
-    kind === "thread" || kind === "connector" ? pathValue : basenameOfPath(pathValue);
+    kind === "thread" || kind === "connector" || kind === "hub-bot"
+      ? kind === "hub-bot"
+        ? formatComposerBotMentionLabel(pathValue)
+        : pathValue
+      : basenameOfPath(pathValue);
 
   container.append(icon, label);
 }

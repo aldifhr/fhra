@@ -104,6 +104,15 @@ export function resolveLiveProviderAvailability(provider: ServerProviderStatus |
     };
   }
 
+  // Dispatch readiness can be false even while the CLI is installed and its
+  // catalog is readable (for example a credential was removed).
+  if (provider.runnable === "not_runnable") {
+    return {
+      disabled: true,
+      label: t("chat:providerModelPicker_unavailable"),
+    };
+  }
+
   if (!isProviderUsable(provider)) {
     return {
       disabled: true,

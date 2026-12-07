@@ -1,9 +1,9 @@
 // FILE: sshHostRuntime.ts
 // Purpose: The desktop's view of the SSH hosts it manages (ADR 0017). It lists them from local
-//          records, dials each one over `ssh -W` with the host's SSH capability, checks Alto with
-//          the account API before every dial and while connected, starts or reuses the host's
-//          server, copies a newer runtime in the background after a desktop update, and
-//          restarts the host onto it when the user asks.
+//          records, dials each one over `ssh -W` with the host's SSH capability, checks Alto
+//          with the paired host before every dial and while connected, starts or reuses the
+//          host's server, copies a newer runtime in the background after a desktop update,
+//          and restarts the host onto it when the user asks.
 // Layer: Desktop-managed SSH hosts (controller side)
 // Exports: makeSshHostRuntime, SshHostRuntime, SSH_UPGRADE_DELAY_MS, SSH_ENTITLEMENT_RECHECK_MS
 
@@ -59,7 +59,7 @@ import {
 
 /** Wait before copying an update so it does not compete with the session that just opened. */
 export const SSH_UPGRADE_DELAY_MS = 60_000;
-/** How often a connected SSH host re-checks the account's remote entitlement. */
+/** How often a connected SSH host re-checks its remote access entitlement. */
 export const SSH_ENTITLEMENT_RECHECK_MS = 60_000;
 
 export interface SshHostVersionStatus {
@@ -95,7 +95,7 @@ export interface SshHostRuntime {
   readonly forget: (environmentId: string, signal: AbortSignal) => Promise<void>;
   readonly versions: () => Promise<readonly SshHostVersionStatus[]>;
   readonly restart: (hostId: string, signal: AbortSignal) => Promise<void>;
-  /** Fails unless the signed-in account may use remote access now. */
+  /** Fails unless this desktop may use remote access now. */
   readonly requireEntitlement: (expected: RemoteAccountBinding) => Promise<void>;
 }
 
@@ -130,7 +130,7 @@ export function makeSshHostRuntime(options: {
   const binding = async () => {
     if (!sshControllerEnabled(config)) throw new Error("Desktop SSH is unavailable.");
     const current = await options.readBinding();
-    if (!current) throw new RemoteHostTrustError("Sign in to use SSH hosts.");
+    if (!current) throw new RemoteHostTrustError("SSH host identity is unavailable.");
     return current;
   };
   const scopeKey = (current: RemoteAccountBinding) => sshScopeKey(current, SERVER_DESKTOP_FLAVOR);
@@ -150,7 +150,7 @@ export function makeSshHostRuntime(options: {
 
   const assertBinding = async (expected: RemoteAccountBinding) => {
     if (!sameBinding(expected, await binding()))
-      throw new RemoteHostTrustError("The signed-in account changed during SSH setup.");
+      throw new RemoteHostTrustError("The SSH identity changed during setup.");
   };
   const requireEntitlement = async (expected: RemoteAccountBinding) => {
     await assertBinding(expected);

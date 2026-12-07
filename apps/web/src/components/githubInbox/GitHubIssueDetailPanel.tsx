@@ -117,7 +117,7 @@ export function GitHubIssueDetailPanel({
           <>
             <GitHubItemPageIconActions
               url={detail.url}
-              itemLabel={`issue #${detail.number}`}
+              itemLabel={t("git:issueNumber", { number: detail.number })}
               pin={isGitLab ? undefined : host.pin}
               {...(isGitLab ? { openLabel: t("workspace:openInGitLab") } : {})}
             />
@@ -132,7 +132,7 @@ export function GitHubIssueDetailPanel({
       query={{
         isPending: detailQuery.isPending,
         initialError,
-        subject: "Issues",
+        subject: t("git:issuesSubject"),
         onRetry: () => void detailQuery.refetch(),
         loaded: detail !== undefined,
       }}

@@ -1,7 +1,7 @@
 import type { CanvasCommentAuthor, CanvasCommentThread } from "@fhra/contracts";
 import { useState, type ReactNode } from "react";
+import { deriveInitials } from "@fhra/profile-ui/formatting";
 import { useTranslation } from "~/i18n";
-import { accountInitial } from "~/lib/accountLogic";
 import { AgentBotIcon, PersonIcon, Tick02Icon } from "~/lib/icons";
 import { formatRelativeTime } from "~/lib/relativeTime";
 import { cn } from "~/lib/utils";
@@ -17,7 +17,7 @@ type AgentAuthor = Extract<CanvasCommentAuthor, { kind: "agent" }>;
 /** First letter of the signed-in (or locally named) user, or null when no name is known. */
 export function useCommentUserInitial(): string | null {
   const { name } = useProfileIdentity({ name: "", handle: "" });
-  return name.trim() ? accountInitial(name) : null;
+  return name.trim() ? deriveInitials(name).slice(0, 1) || null : null;
 }
 
 /** The provider glyph of the chat that wrote an agent message, or a neutral robot. */

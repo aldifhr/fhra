@@ -1,18 +1,10 @@
-import type { AccountStatus } from "@fhra/contracts";
 import { readExecutionContext } from "./executionContext";
 
-let accountScope = "signed-out";
+/** Local-only builds have one controller identity, so query keys need no account scope. */
 export function controlAccountScope(): string {
-  return accountScope;
+  return "local";
 }
-export function accountStatusScope(status: AccountStatus): string {
-  return status.state === "signed-in"
-    ? JSON.stringify([status.accountAuthority ?? "legacy", status.me.id, status.me.organization.id])
-    : "signed-out";
-}
-export function adoptControlAccountScope(status: AccountStatus): void {
-  accountScope = accountStatusScope(status);
-}
+
 export function windowQueryNamespace(key: readonly unknown[]): readonly unknown[] {
   const context = readExecutionContext();
   if (key[0] === "account" || key[0] === "remoteHosts") {

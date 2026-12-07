@@ -51,9 +51,9 @@ decoration pauses while its chat is hidden.
   the server returns at most 50 hits with short excerpts. Message matching ignores ASCII letter case.
   Archiving the open thread or marking it **Done** opens the most recently used unfinished chat
   in the active Space, ordered by its last human message (or creation time). Every project belongs
-  to a Space; the **Chats** list and a Hub's own folder belong to none, so their chats count in
-  every Space. A Hub thread in a linked repository follows that repository's Space. If no
-  unfinished chat remains, New thread reopens an unsent draft.
+  to a Space; the **Chats** list and a Hub's own folder are not scoped to the active Space, so
+  their chats count in every Space. A Hub thread in a linked repository follows that
+  repository's Space. If no unfinished chat remains, New thread reopens an unsent draft.
   Actions on other threads keep the current chat open.
   Both Archive and Done offer an **Undo** toast; undoing an action on the open thread returns to it.
   Connected-computer rows expose **Pin**, **Archive**, and **Done/Undo** on hover or keyboard focus,

@@ -13,6 +13,7 @@ import { ensureNativeApi } from "~/nativeApi";
 import { addWsTransportStateListener } from "~/wsTransportEvents";
 import type { DockPaneRuntimeMode } from "~/lib/dockPaneActivation";
 import { CheckIcon, ChevronDownIcon, LoaderCircleIcon } from "~/lib/icons";
+import { openExternalLink } from "~/lib/linkChips";
 import { cn } from "~/lib/utils";
 
 import { selectThreadDeviceState, useDeviceStateStore } from "../deviceStateStore";
@@ -819,7 +820,7 @@ export default function DevicePanel(props: {
               ? {
                   label: action.label,
                   onClick: () => {
-                    void ensureNativeApi().shell.openExternal(action.url);
+                    openExternalLink(action.url);
                   },
                 }
               : null

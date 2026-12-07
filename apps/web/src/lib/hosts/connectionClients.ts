@@ -2,7 +2,6 @@ import { rememberVerifiedController } from "./controllerRecovery";
 import {
   WS_METHODS,
   RemoteConnectionUnavailable,
-  type AccountStatus,
   type ExecutionEnvironmentDescriptor,
   type HostConnection,
   type ListHostConnectionsResponse,
@@ -120,25 +119,6 @@ export async function bootstrapExecutionContext(): Promise<void> {
             code: "REMOTE_CONNECTION_REQUIRES_ATTENTION",
             state: desired?.state ?? connected?.state,
           })
-        )
-          throw error;
-        let account: AccountStatus;
-        try {
-          account = await current.controller.request<AccountStatus>(
-            WS_METHODS.accountStatus,
-            undefined,
-            { signal: lifetime.signal },
-          );
-        } catch {
-          lifetime.signal.throwIfAborted();
-          throw error;
-        }
-        lifetime.signal.throwIfAborted();
-        if (
-          account.state !== "signed-in" ||
-          account.me.id !== selectedScope.userId ||
-          account.me.organization.id !== selectedScope.organizationId ||
-          account.accountAuthority !== selectedScope.accountAuthority
         )
           throw error;
         if (attemptedRecoveryVersion !== recoveryVersion) continue;

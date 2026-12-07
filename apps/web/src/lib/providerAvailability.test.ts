@@ -399,6 +399,15 @@ describe("isProviderUsable", () => {
     ).toBe(true);
   });
 
+  it("blocks known-not-runnable providers while unknown readiness stays sendable", () => {
+    const ready = { ...BASE_STATUS, available: true, authStatus: "authenticated" } as const;
+    expect(isProviderUsable({ ...ready, runnable: "not_runnable" })).toBe(false);
+    expect(isProviderUsable({ ...ready, runnable: "runnable" })).toBe(true);
+    // Dispatch readiness not yet verified: warn, do not block.
+    expect(isProviderUsable({ ...ready, runnable: "unknown" })).toBe(true);
+    expect(isProviderUsable({ ...ready })).toBe(true);
+  });
+
   it("allows the local custom-binary confirmation fallback to start a session", () => {
     const normalized = normalizeProviderStatusForLocalConfig({
       provider: "grok",
@@ -585,6 +594,18 @@ describe("providerUnavailableReason", () => {
         authStatus: "unauthenticated",
       }),
     ).toBe("Claude Work is not authenticated yet.");
+  });
+
+  it("explains a known-not-runnable provider with its status message", () => {
+    expect(
+      providerUnavailableReason({
+        ...BASE_STATUS,
+        available: true,
+        authStatus: "unknown",
+        runnable: "not_runnable",
+        message: "Pi credentials expired.",
+      }),
+    ).toBe("Pi credentials expired.");
   });
 });
 

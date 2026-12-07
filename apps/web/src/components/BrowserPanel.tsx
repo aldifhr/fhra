@@ -96,6 +96,7 @@ import { ComposerPickerMenuPopup } from "./chat/ComposerPickerMenuPopup";
 import { Input } from "./ui/input";
 import { Menu, MenuItem, MenuSeparator, MenuTrigger } from "./ui/menu";
 import { Skeleton } from "./ui/skeleton";
+import { openExternalLink } from "~/lib/linkChips";
 import { toastManager } from "./ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { useTranslation } from "~/i18n";
@@ -1708,7 +1709,7 @@ export function BrowserPanel({
         toastManager.add({ type: "success", title: BROWSER_COPY_LINK_TOAST_TITLE });
       },
       () => {
-        // Clipboard writes can reject without user gesture; nothing actionable to surface.
+        toastManager.add({ type: "error", title: t("common:theme_copyFailed") });
       },
     );
   }, [activeTab, api, runBrowserAction, threadId]);
@@ -2024,8 +2025,8 @@ export function BrowserPanel({
                 disabled={!activeTab}
                 onClick={() => {
                   if (!ensureLiveRuntime()) return;
-                  if (!api || !activeTab) return;
-                  void api.shell.openExternal(activeTab.url);
+                  if (!activeTab) return;
+                  openExternalLink(activeTab.url);
                 }}
               >
                 <BrowserActionMenuIcon icon={ExternalLinkIcon} />

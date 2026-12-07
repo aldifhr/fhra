@@ -375,6 +375,14 @@
     transform: scale(0.7);
     will-change: opacity, transform;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    .terminal-running-indicator__dot {
+      animation: none;
+      opacity: 0.92;
+      transform: scale(1);
+    }
+  }
 }
 
 @keyframes terminal-running-indicator-pulse {
@@ -1606,7 +1614,7 @@ label:has(> select#reasoning-effort) select {
   min-width: 0;
   overflow: hidden;
   font-family: var(--font-chat-code-family);
-  font-size: 0.72rem;
+  font-size: var(--app-font-size-chat-meta, 0.72rem);
   line-height: 1.4;
   letter-spacing: 0.01em;
   color: var(--muted-foreground);
@@ -1620,7 +1628,7 @@ label:has(> select#reasoning-effort) select {
   min-width: 0;
   align-items: center;
   gap: 0.375rem;
-  font-size: 0.72rem;
+  font-size: var(--app-font-size-chat-meta, 0.72rem);
   line-height: 1.4;
   user-select: none;
 }
@@ -2434,6 +2442,12 @@ label:has(> select#reasoning-effort) select {
   color: var(--muted-foreground);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .chat-generated-image__skeleton {
+    animation: none;
+  }
+}
+
 /* Local video played inline from markdown ![alt](clip.mp4). Width and the 16:9
    box are fixed before metadata loads so the transcript row never changes
    height when the video arrives (end-follow); the video letterboxes inside. */
@@ -3196,7 +3210,7 @@ label:has(> select#reasoning-effort) select {
   border-radius: 999px;
   background: color-mix(in srgb, #000 55%, transparent);
   color: #fff;
-  font-size: 0.72rem;
+  font-size: var(--app-font-size-chat-meta, 0.72rem);
   font-weight: 500;
   letter-spacing: 0.01em;
   line-height: 1;
@@ -3520,6 +3534,31 @@ diffs-container {
    for the traffic lights). */
 :root[data-runtime="electron"] .desktop-top-bar-traffic-light-gutter {
   padding-left: var(--desktop-top-bar-traffic-light-gutter, 90px) !important;
+}
+
+/* The rail's top strip is the window-chrome zone: macOS puts the native traffic lights
+   there, so the masthead starts below it. A browser window has no lights up there, so
+   reserving the strip would leave a dead band above the mark and the rail would read as
+   pushed down; it starts at the rail's own padding instead. */
+.app-rail-chrome-slot {
+  padding-top: 0;
+}
+
+:root[data-runtime="electron"] .app-rail-chrome-slot {
+  padding-top: var(--app-top-strip-height);
+}
+
+/* The panel's own top bar shares that window-chrome strip: in the app it carries the
+   sidebar toggle beside the traffic lights, so it keeps the strip's height and pads its
+   toggle past them (see .desktop-top-bar-traffic-light-gutter). A browser window has no
+   lights up there, so the strip would be a dead band pushing the title row — and every row
+   under it — down; the bar shrinks to the toggle's own row instead. */
+.app-rail-panel-chrome {
+  height: auto;
+}
+
+:root[data-runtime="electron"] .app-rail-panel-chrome {
+  height: var(--app-top-strip-height);
 }
 
 /* Rail layout route body (unlayered: it overrides the card's background and height

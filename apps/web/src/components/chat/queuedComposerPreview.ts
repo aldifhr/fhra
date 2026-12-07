@@ -11,6 +11,7 @@ import {
   formatPullRequestContextTitleSeed,
   type PullRequestContextDraft,
 } from "../../lib/pullRequestContext";
+import { formatReplyQuoteQueuePreview, type ComposerReplyQuoteDraft } from "../../lib/replyQuote";
 import { formatTerminalContextLabel, type TerminalContextDraft } from "../../lib/terminalContext";
 
 export function buildQueuedComposerPreviewText(input: {
@@ -23,6 +24,7 @@ export function buildQueuedComposerPreviewText(input: {
   fileComments: ReadonlyArray<FileCommentDraft>;
   pastedTexts: ReadonlyArray<PastedTextDraft>;
   pullRequestContexts: ReadonlyArray<PullRequestContextDraft>;
+  replyQuote?: ComposerReplyQuoteDraft | null;
 }): string {
   if (input.trimmedPrompt.length > 0) {
     return input.trimmedPrompt;
@@ -41,6 +43,10 @@ export function buildQueuedComposerPreviewText(input: {
   const firstBrowserAnnotation = input.browserAnnotations[0];
   if (firstBrowserAnnotation) {
     return `#${firstBrowserAnnotation.ordinal} ${formatBrowserAnnotationLabel(firstBrowserAnnotation)}`;
+  }
+  const replyQuote = input.replyQuote ?? null;
+  if (replyQuote) {
+    return formatReplyQuoteQueuePreview(replyQuote);
   }
   const firstTerminalContext = input.terminalContexts[0];
   if (firstTerminalContext) {

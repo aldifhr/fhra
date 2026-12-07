@@ -757,6 +757,7 @@ function AutomationDetailView() {
                       value={datetimeLocalFromIso(schedule.runAt)}
                       disabled={!editable}
                       title={editDisabledTitle}
+                      aria-label={t("automation:schedule_runAt")}
                       onChange={(event) =>
                         event.target.value
                           ? patch({

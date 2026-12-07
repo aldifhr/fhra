@@ -210,7 +210,7 @@ const BOOT_STEPS = [
   { name: "boot-warmup-router", root: "src/bootWarmupRouter.ts" },
   { name: "boot-main", root: "src/main.tsx" },
   { name: "boot-chat", root: "src/routes/_chat.tsx?tsr-split=component" },
-  { name: "boot-thread", root: "src/routes/_chat.threads.$threadId.tsx?tsr-split=component" },
+  { name: "boot-thread", root: "src/routes/_chat.chat.$chatId.tsx?tsr-split=component" },
 ] as const;
 
 // Emits a passive `<meta name="fhra-boot-preload">` manifest listing the post-connect
