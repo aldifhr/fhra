@@ -153,7 +153,7 @@ import { WORKSPACE_FILE_WRITE_CONFLICT_CODE } from "@fhra/shared/workspaceFileWr
 import {
   LOCAL_PREVIEW_PATH_IS_DIRECTORY_CODE,
   WORKSPACE_PATH_IS_DIRECTORY_CODE,
-} from "@synara/shared/workspacePathErrors";
+} from "@fhra/shared/workspacePathErrors";
 import {
   mergeProviderStartOptions,
   providerStartOptionsFromInstance,
