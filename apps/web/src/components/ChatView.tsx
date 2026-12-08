@@ -1564,8 +1564,9 @@ export default function ChatView({
     settings,
     newChatDefault,
     resolvedThreadWorktreePath,
-    // Same gate as the Hand off menu: a coordinator is one per-group identity.
-    allowProviderHandoff: isServerThread && !isCoordinatorConversation,
+    // Composer provider changes continue this thread in place. Keep the separate
+    // handoff menu gated below so a Hub coordinator cannot create a second copy.
+    allowProviderHandoff: isServerThread,
   });
   useLiveThreadModelSelection({
     threadId,
@@ -2180,6 +2181,17 @@ export default function ChatView({
     activeProject &&
     isServerThread &&
     handoffAvailability.providerHandoff &&
+    canCreateThreadHandoff({
+      thread: activeThread,
+      isBusy: isWorking,
+      hasPendingApprovals: pendingApprovals.length > 0,
+      hasPendingUserInput: pendingUserInputs.length > 0,
+    })
+  );
+  const composerProviderHandoffDisabled = !(
+    activeThread &&
+    activeProject &&
+    isServerThread &&
     canCreateThreadHandoff({
       thread: activeThread,
       isBusy: isWorking,
@@ -4809,7 +4821,7 @@ export default function ChatView({
       const target = modelSelection ?? selectedModelSelection;
       if (
         !activeThread ||
-        !handoffDisabled ||
+        !composerProviderHandoffDisabled ||
         !turnNeedsProviderHandoff({ thread: activeThread, modelSelection: target })
       ) {
         return true;
