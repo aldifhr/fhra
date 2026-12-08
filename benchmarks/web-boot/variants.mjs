@@ -34,7 +34,7 @@ const V1 = {
     },
     {
       name: "vendor-markdown",
-      test: /node_modules[\\/](?:react-markdown|remark-gfm|mdast-|micromark|unist-|hast-|vfile|property-information|comma-separated-tokens|space-separated-tokens|trim-lines|ccount|devlop|decode-named-character-reference|character-entities|bail|trough|unified|is-plain-obj|extend|html-url-attributes)/,
+      test: /node_modules[\\/](?:streamdown|marked|remend|rehype-|remark-|mdast-|micromark|unist-|hast-|vfile|property-information|comma-separated-tokens|space-separated-tokens|trim-lines|ccount|devlop|decode-named-character-reference|character-entities|bail|trough|unified|is-plain-obj|extend|html-url-attributes)[\\/]/,
       minShareCount: 2,
       priority: 28,
     },

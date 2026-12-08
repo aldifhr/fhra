@@ -19,6 +19,7 @@ import {
 import { type PastedTextDraft } from "../../lib/composerPastedText";
 import { type FileCommentDraft } from "../../lib/fileComments";
 import { type PullRequestContextDraft } from "../../lib/pullRequestContext";
+import { type ComposerReplyQuoteDraft } from "../../lib/replyQuote";
 import {
   removeInlineTerminalContextPlaceholder,
   type TerminalContextDraft,
@@ -45,6 +46,7 @@ export function useChatComposerDraft({ threadId }: ChatComposerDraftInput) {
   const composerTerminalContexts = composerDraft.terminalContexts;
   const composerPastedTexts = composerDraft.pastedTexts;
   const composerPullRequestContexts = composerDraft.pullRequestContexts;
+  const composerReplyQuote = composerDraft.replyQuote;
   const composerSkills = composerDraft.skills;
   const composerMentions = composerDraft.mentions;
   const queuedComposerTurns = composerDraft.queuedTurns;
@@ -102,6 +104,7 @@ export function useChatComposerDraft({ threadId }: ChatComposerDraftInput) {
   const removeQueuedComposerTurnFromDraft = useComposerDraftStore(
     (store) => store.removeQueuedTurn,
   );
+  const moveQueuedComposerTurn = useComposerDraftStore((store) => store.moveQueuedTurn);
   const addComposerDraftImages = useComposerDraftStore((store) => store.addImages);
   const removeComposerDraftImage = useComposerDraftStore((store) => store.removeImage);
   const addComposerDraftFiles = useComposerDraftStore((store) => store.addFiles);
@@ -144,6 +147,7 @@ export function useChatComposerDraft({ threadId }: ChatComposerDraftInput) {
     (store) => store.setRestoredSourceProposedPlan,
   );
   const clearComposerDraftContent = useComposerDraftStore((store) => store.clearComposerContent);
+  const setComposerDraftReplyQuote = useComposerDraftStore((store) => store.setReplyQuote);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const getDraftThreadByProjectId = useComposerDraftStore(
     (store) => store.getDraftThreadByProjectId,
@@ -301,6 +305,16 @@ export function useChatComposerDraft({ threadId }: ChatComposerDraftInput) {
     discardPromptHistoryNavigationForComposerMutation,
     threadId,
   ]);
+  const setComposerReplyQuote = useCallback(
+    (quote: ComposerReplyQuoteDraft | null) => {
+      discardPromptHistoryNavigationForComposerMutation();
+      setComposerDraftReplyQuote(threadId, quote);
+    },
+    [discardPromptHistoryNavigationForComposerMutation, setComposerDraftReplyQuote, threadId],
+  );
+  const clearComposerReplyQuote = useCallback(() => {
+    setComposerReplyQuote(null);
+  }, [setComposerReplyQuote]);
   const clearComposerFileCommentsFromDraft = useCallback(() => {
     discardPromptHistoryNavigationForComposerMutation();
     clearComposerDraftFileComments(threadId);
@@ -474,6 +488,7 @@ export function useChatComposerDraft({ threadId }: ChatComposerDraftInput) {
     composerTerminalContexts,
     composerPastedTexts,
     composerPullRequestContexts,
+    composerReplyQuote,
     composerSkills,
     composerMentions,
     queuedComposerTurns,
@@ -492,6 +507,7 @@ export function useChatComposerDraft({ threadId }: ChatComposerDraftInput) {
     enqueueQueuedComposerTurn,
     insertQueuedComposerTurn,
     removeQueuedComposerTurnFromDraft,
+    moveQueuedComposerTurn,
     removeComposerDraftFile,
     addComposerDraftBrowserAnnotations,
     insertComposerDraftTerminalContext,
@@ -533,6 +549,8 @@ export function useChatComposerDraft({ threadId }: ChatComposerDraftInput) {
     addComposerFileCommentToDraft,
     removeComposerImageFromDraft,
     clearComposerAssistantSelectionsFromDraft,
+    setComposerReplyQuote,
+    clearComposerReplyQuote,
     clearComposerFileCommentsFromDraft,
     removeComposerTerminalContextFromDraft,
     removeComposerPastedTextFromDraft,

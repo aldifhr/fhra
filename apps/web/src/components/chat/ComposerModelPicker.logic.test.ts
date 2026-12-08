@@ -7,6 +7,8 @@ import {
   unstarModel,
   type StarredModel,
 } from "~/lib/starredModels";
+import { resolveComposerModelPickerProviderTabs } from "./ComposerModelPickerTabs";
+import { resolveVisibleProviderOptions } from "./ProviderModelPicker";
 import {
   buildProviderTabRows,
   buildStarredModelOptionsPatch,
@@ -197,6 +199,82 @@ describe("OMP picker rows", () => {
         selectedModel: "role:smol",
       })[0]?.selectableModel,
     ).toBeNull();
+  });
+});
+
+describe("custom endpoint tabs", () => {
+  const endpointStatus = {
+    provider: "customEndpoint" as const,
+    instanceId: "custom-work" as const,
+    driver: "customEndpoint" as const,
+    status: "ready" as const,
+    available: true,
+    installed: true,
+    authStatus: "authenticated" as const,
+    checkedAt: "2026-09-16T21:46:18.000Z",
+  };
+
+  it("offers an enabled endpoint as a model source of its own", () => {
+    const options = resolveVisibleProviderOptions({
+      provider: "codex",
+      lockedProvider: null,
+      providers: [endpointStatus],
+      hiddenProviders: [],
+      providerOrder: [],
+    });
+
+    expect(options.map((option) => option.value)).toContain("customEndpoint");
+    expect(
+      resolveComposerModelPickerProviderTabs({
+        options,
+        providers: [endpointStatus],
+        providerInstances: [
+          {
+            instanceId: "custom-work",
+            provider: "customEndpoint",
+            label: "9router",
+            enabled: true,
+            isDefault: false,
+          },
+        ],
+      }).find((tab) => tab.provider === "customEndpoint"),
+    ).toEqual({
+      provider: "customEndpoint",
+      instanceId: "custom-work",
+      label: "9router",
+      name: null,
+      dotted: false,
+      accentColor: undefined,
+      identity: null,
+      unavailableLabel: null,
+      blocked: false,
+      setupMessage: null,
+      needsSignIn: false,
+    });
+  });
+
+  it("offers an agent whose runtime was never probed", () => {
+    const options = resolveVisibleProviderOptions({
+      provider: "codex",
+      lockedProvider: null,
+      providers: [],
+      hiddenProviders: [],
+      providerOrder: [],
+    });
+
+    expect(options.map((option) => option.value)).toContain("claudeAgent");
+  });
+
+  it("leaves a turned-off agent out", () => {
+    const options = resolveVisibleProviderOptions({
+      provider: "codex",
+      lockedProvider: null,
+      providers: [{ ...endpointStatus, enabled: false }],
+      hiddenProviders: [],
+      providerOrder: [],
+    });
+
+    expect(options.map((option) => option.value)).not.toContain("customEndpoint");
   });
 });
 

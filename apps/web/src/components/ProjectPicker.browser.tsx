@@ -1,6 +1,6 @@
 import "../index.css";
 
-import { ProjectId, ThreadId } from "@fhra/contracts";
+import { ProjectId, SpaceId, ThreadId } from "@fhra/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { page } from "vitest/browser";
@@ -29,7 +29,7 @@ const project: Project = {
   cwd: PROJECT_ROOT,
   defaultModelSelection: null,
   expanded: true,
-  spaceId: null,
+  spaceId: SpaceId.makeUnsafe("space-test"),
   scripts: [],
 };
 

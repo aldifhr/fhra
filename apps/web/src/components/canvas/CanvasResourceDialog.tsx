@@ -36,6 +36,7 @@ export function CanvasResourceDialog({
   initial,
   folders,
   work,
+  projectLocked = false,
   onClose,
   onSave,
 }: {
@@ -43,6 +44,8 @@ export function CanvasResourceDialog({
   initial: CanvasResourceFields;
   folders: readonly CanvasFolder[];
   work: boolean;
+  /** The opening view already fixed the project (a library filtered by one): no project field. */
+  projectLocked?: boolean;
   onClose: () => void;
   onSave: (fields: CanvasResourceFields) => Promise<void>;
 }) {
@@ -129,7 +132,7 @@ export function CanvasResourceDialog({
                 </SelectPopup>
               </Select>
             </div>
-            {work && (
+            {work && !projectLocked && (
               <div className="space-y-2">
                 <span className={dialogFieldLabelClassName}>{t("workspace:canvasProject")}</span>
                 <Select
@@ -140,7 +143,7 @@ export function CanvasResourceDialog({
                   items={[
                     { value: "", label: t("workspace:canvasStandalone") },
                     ...projects
-                      .filter((project) => project.kind !== "chat")
+                      .filter((project) => project.kind === "project")
                       .map((project) => ({ value: project.id, label: project.name })),
                   ]}
                 >
@@ -150,7 +153,7 @@ export function CanvasResourceDialog({
                   <SelectPopup surface="composer">
                     <SelectItem value="">{t("workspace:canvasStandalone")}</SelectItem>
                     {projects
-                      .filter((project) => project.kind !== "chat")
+                      .filter((project) => project.kind === "project")
                       .map((project) => (
                         <SelectItem key={project.id} value={project.id}>
                           {project.name}

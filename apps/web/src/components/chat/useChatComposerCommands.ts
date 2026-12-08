@@ -126,6 +126,8 @@ interface ChatComposerCommandsInput {
   composerMenuItemsRef: RefObject<ComposerCommandItem[]>;
   activeComposerMenuItemRef: RefObject<ComposerCommandItem | null>;
   activePendingProgress: ReturnType<typeof useChatPendingInteractions>["activePendingProgress"];
+  /** ⌘/Ctrl+Enter while a decision card is open: send only the answered questions. */
+  onSubmitPendingUserInputPartially: () => boolean;
   isComposerApprovalState: boolean;
   pendingUserInputs: ReturnType<typeof useChatPendingInteractions>["pendingUserInputs"];
   composerDraft: ReturnType<typeof useChatComposerDraft>["composerDraft"];
@@ -182,6 +184,7 @@ export function useChatComposerCommands({
   composerMenuItemsRef,
   activeComposerMenuItemRef,
   activePendingProgress,
+  onSubmitPendingUserInputPartially,
   isComposerApprovalState,
   pendingUserInputs,
   composerDraft,
@@ -209,9 +212,9 @@ export function useChatComposerCommands({
       }
       const { snapshot, trigger } = resolveActiveComposerTrigger();
       if (!trigger) return;
-      if (item.type === "hub-role") {
-        // A role mention is host-policy text parsed by the coordinator, not an
-        // inline reference: insert the literal `@Role` token.
+      if (item.type === "hub-bot") {
+        // A bot mention is host-policy text parsed by the coordinator, not an
+        // inline reference: insert the literal `@Bot` token.
         applyComposerTriggerReplacement({
           snapshot,
           trigger,
@@ -632,6 +635,13 @@ export function useChatComposerCommands({
         setComposerDraftPromptHistorySavedDraft(threadId, null);
       }
       expectedPromptHistoryPromptRef.current = null;
+      // ⌘/Ctrl+Enter while a decision card is open sends only the questions that
+      // already have an answer. Plain Enter keeps its usual meaning (next
+      // unanswered, or submit the lot when all are answered).
+      if (activePendingProgress && (event.metaKey || event.ctrlKey)) {
+        onSubmitPendingUserInputPartially();
+        return true;
+      }
       void onSend(
         undefined,
         resolveFollowUpDispatchMode({

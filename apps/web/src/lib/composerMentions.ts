@@ -1,11 +1,23 @@
 // FILE: composerMentions.ts
-// Purpose: Share parsing/formatting helpers for `@...` composer mentions, including quoted paths.
+// Purpose: Share parsing/formatting helpers for `@...` composer mentions, including quoted paths and Hub bot tokens.
 // Layer: Web composer helper
 // Exports: mention token formatters plus regex helpers used by composer parsing and prompt sync.
+//
+// A Hub bot label is *not* a file path: `@Frontend` must render as a bot chip, so
+// callers that resolve mentions pass their bots and accept `kind: "hub-bot"`.
 
 import type { ProviderMentionReference, ProviderSkillReference } from "@fhra/contracts";
 import { isMcpConnectorMentionPath } from "@fhra/shared/mcpConnectors";
 import { isThreadMentionPath, threadIdFromThreadMentionPath } from "@fhra/shared/threadMentions";
+
+/**
+ * Minimal shape of a Hub roster entry for mention resolution: the token
+ * `@Label` (case-insensitive) becomes a bot chip, never a folder/file path.
+ */
+export interface HubBotMentionSource {
+  readonly id: string;
+  readonly label: string;
+}
 
 export function skillMentionPrefix(provider: string): string {
   return provider === "pi" ? "/skill:" : "/";
@@ -148,7 +160,7 @@ export function providerMentionMatchesToken(
   );
 }
 
-export type MentionChipKind = "path" | "plugin" | "thread" | "connector";
+export type MentionChipKind = "path" | "plugin" | "thread" | "connector" | "hub-bot";
 
 export function isPluginProviderMentionReference(mention: ProviderMentionReference): boolean {
   return mention.path.startsWith("plugin://");
@@ -178,6 +190,19 @@ export function threadIdFromProviderMentionReference(
   return threadIdFromThreadMentionPath(mention.path);
 }
 
+/**
+ * A Hub bot mention token (`@Label`). The chip keeps the label as it reads, so
+ * the source value is the label itself.
+ */
+export function findHubBotMentionReferenceForToken(
+  token: string,
+  bots: readonly HubBotMentionSource[] = [],
+): HubBotMentionSource | undefined {
+  return bots.find((bot) =>
+    providerMentionMatchesToken({ name: bot.label, path: bot.label }, token),
+  );
+}
+
 export function findThreadProviderMentionReferenceForToken(
   token: string,
   mentions: ReadonlyArray<ProviderMentionReference> | undefined,
@@ -193,10 +218,14 @@ export function resolveMentionChipKind(
   options?: {
     kind?: MentionChipKind;
     mentionReferences?: ReadonlyArray<ProviderMentionReference>;
+    hubBots?: readonly HubBotMentionSource[];
   },
 ): MentionChipKind {
   if (options?.kind === "thread" || isThreadMentionPath(path)) {
     return "thread";
+  }
+  if (options?.kind === "hub-bot") {
+    return "hub-bot";
   }
   if (options?.kind === "connector" || isMcpConnectorMentionPath(path)) {
     return "connector";
@@ -206,6 +235,9 @@ export function resolveMentionChipKind(
   }
   if (findThreadProviderMentionReferenceForToken(path, options?.mentionReferences)) {
     return "thread";
+  }
+  if (findHubBotMentionReferenceForToken(path, options?.hubBots)) {
+    return "hub-bot";
   }
   if (findConnectorProviderMentionReferenceForToken(path, options?.mentionReferences)) {
     return "connector";

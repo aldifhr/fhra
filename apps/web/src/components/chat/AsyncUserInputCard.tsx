@@ -102,7 +102,12 @@ export function AsyncUserInputCard({
     <Collapsible open={open} onOpenChange={setOpen} className="my-2">
       <CollapsibleTrigger className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-ui leading-snug text-muted-foreground hover:bg-muted/50 hover:text-foreground">
         <CircleQuestionIcon className="size-3.5" aria-hidden="true" />
-        {questions.length} {questions.length === 1 ? t("chat:question") : t("chat:questions")}
+        {questions.length > 1
+          ? t("chat:pendingUserInputAsync_questionProgress", {
+              value0: questionIndex + 1,
+              value1: questions.length,
+            })
+          : `${questions.length} ${questions.length === 1 ? t("chat:question") : t("chat:questions")}`}
         {answered && (
           <>
             <CheckIcon className="size-3" aria-hidden="true" />

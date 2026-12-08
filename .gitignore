@@ -35,6 +35,7 @@ __screenshots__/
 /.pi/
 /.tmp/
 /~/
+/benchmarks/live-web/results/
 /bootstrap.js
 /preload.js
 /browser-sidebar-comment-preload.js
@@ -58,3 +59,15 @@ __screenshots__/
 
 # Local Cloudflare deployment bundles and source maps.
 .wrangler/
+
+# vibestack:start
+/gen/
+/.spec-cache/
+/.studio/
+/test/__traces__/
+/.droid/skills/
+/.grok/skills/
+/.grokbot/skills/
+/.muse/skills/
+/.t3/skills/
+# vibestack:end

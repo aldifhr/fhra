@@ -97,16 +97,7 @@ function terminalResponse(state = "revoked") {
   };
 }
 
-function signedIn() {
-  return {
-    state: "signed-in",
-    accountAuthority: scope.accountAuthority,
-    me: { id: scope.userId, organization: { id: scope.organizationId } },
-  };
-}
-
 function respondToBootstrapRead(url: unknown, method: unknown) {
-  if (method === WS_METHODS.accountStatus) return signedIn();
   if (method === WS_METHODS.serverGetEnvironment) {
     return descriptor(url ? "mini" : "controller");
   }
@@ -174,29 +165,6 @@ describe("initial remote relationship recovery", () => {
       });
       const api = await bootstrap();
       await expect(api.bootstrapExecutionContext()).rejects.toBe(original);
-      expect(mocks.instances).toHaveLength(1);
-      expect((await import("./executionContext")).readExecutionContext()).toBeUndefined();
-    },
-  );
-
-  it.each(["signed out", "different user", "different organization", "different authority"])(
-    "does not park or revive the old account when the controller is %s",
-    async (kind) => {
-      const original = new Error("initial connection failure");
-      const account = signedIn();
-      if (kind === "different user") account.me.id = "another-user";
-      if (kind === "different organization") account.me.organization.id = "another-org";
-      if (kind === "different authority") account.accountAuthority = "https://another-account.test";
-      mocks.request.mockImplementation(async (url, method) => {
-        if (method === WS_METHODS.hostsConnect) throw original;
-        if (method === WS_METHODS.hostsListConnections) return terminalResponse();
-        if (method === WS_METHODS.accountStatus)
-          return kind === "signed out" ? { state: "signed-out" } : account;
-        return respondToBootstrapRead(url, method);
-      });
-      const api = await bootstrap();
-      await expect(api.bootstrapExecutionContext()).rejects.toBe(original);
-      recovery!.resume();
       expect(mocks.instances).toHaveLength(1);
       expect((await import("./executionContext")).readExecutionContext()).toBeUndefined();
     },

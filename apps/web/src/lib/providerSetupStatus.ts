@@ -41,9 +41,17 @@ export interface ProviderAccountStatusSummary {
  * these, and their rows offer Sign in.
  */
 export function providerAccountNeedsSignIn(input: {
-  readonly status: Pick<ServerProviderStatus, "available" | "authStatus"> | undefined;
+  readonly status:
+    | Pick<ServerProviderStatus, "available" | "authStatus" | "provider" | "driver">
+    | undefined;
   readonly enabled: boolean;
 }): boolean {
+  // A custom endpoint answers with its own key from Settings: it has no CLI to sign
+  // in to, so it never offers a sign-in flow.
+  const driver = input.status?.driver ?? input.status?.provider;
+  if (driver === "customEndpoint") {
+    return false;
+  }
   return (
     input.enabled &&
     input.status?.available !== false &&
@@ -69,8 +77,16 @@ export function providerAccountStatusSummary(
     return { tone: "idle", headline: translate("settings:accountCheckingStatus"), detail: null };
   }
   const detail = status.message?.trim() || null;
+  // An endpoint has no CLI and no sign-in: its base URL and model are its setup.
+  const isEndpoint = (status.driver ?? status.provider) === "customEndpoint";
   if (!status.available) {
-    return { tone: "error", headline: translate("chat:providerModelPicker_unavailable"), detail };
+    return {
+      tone: "error",
+      headline: translate(
+        isEndpoint ? "settings:accountEndpointNeedsSetup" : "chat:providerModelPicker_unavailable",
+      ),
+      detail,
+    };
   }
   if (status.authStatus === "unauthenticated") {
     return { tone: "warning", headline: translate("settings:accountNotAuthenticated"), detail };
@@ -82,6 +98,9 @@ export function providerAccountStatusSummary(
     return { tone: "warning", headline: translate("common:triageOutcome_needsAttention"), detail };
   }
   if (status.authStatus === "authenticated") {
+    if (isEndpoint) {
+      return { tone: "ready", headline: translate("settings:accountEndpointReady"), detail };
+    }
     const claude = (status.driver ?? status.provider) === "claudeAgent";
     const usage = input.usageSnapshot;
     if (claude && usage && (usage.status === "needs-auth" || usage.status === "error")) {

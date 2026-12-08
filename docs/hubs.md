@@ -12,7 +12,8 @@ other non-code work.
 
 > **Compatibility:** Existing hubs keep their files and saved settings. The on-disk parent folder
 > remains `~/Documents/Fhra/Groups/`; the stored feature key and API identifiers retain `groups`.
-> The canonical navigation route is `/hubs`; existing `/groups` and `/studio` links redirect there.
+> The canonical navigation route is `/hubs` — the Hubs page; existing `/groups` and `/studio`
+> links redirect there.
 
 > **Before you begin:** Hubs appear under the **Hubs** tab of the sidebar switcher. If you do
 > not see the tab, open Settings → **Sidebar sections** and turn on **Hubs** ("Show the Hubs
@@ -29,18 +30,20 @@ other non-code work.
 
 ## Create a hub
 
-1. Open the **Hubs** tab in the sidebar and choose **New hub**.
-2. Type a **Hub name** and choose **Create hub**. Fhra creates a folder for the hub under
-   `~/Documents/Fhra/Groups/`.
-3. The **Set up your hub** dialog opens. On **General**, set the goal, the hub's icon and
-   color, and the coordinator and thread models.
+1. Open the **Hubs** page (the **Hubs** tab in the sidebar switcher) and choose **New hub**.
+2. Type a **Hub name** and choose **Create hub**. Nothing is created yet — the name is
+   carried into setup.
+3. The **Set up your hub** dialog opens with that name. On **General**, set the goal, the
+   hub's icon and color, and the coordinator and thread models.
 4. Optionally add **Hub instructions** on **Memory** and link repositories on **Environment**.
-5. Choose **Create hub**. Setup does not launch a model.
+5. Choose **Finish setup**. Fhra creates the hub folder under `~/Documents/Fhra/Groups/`
+   and its config then, and setup does not launch a model. Cancelling setup leaves no hub
+   behind.
 
 If you choose **Cancel** on a brand-new hub that has no threads, files, or linked repositories
 yet, Fhra asks **Discard this hub?** Choose **Discard hub** to remove it, or **Keep hub** to
 finish setup later. A hub you keep shows its name with **Set up** in the sidebar; click it to
-reopen setup.
+open the hub's page, where setup reopens.
 
 ![Set up your hub dialog](./screenshots/hubs-onboarding.png)
 
@@ -48,11 +51,38 @@ The coordinator conversation opens with a welcome message. Until you send your f
 **Suggestions** row offers three shortcuts: **Connect repositories**, **Add a goal**, and **Write
 instructions**. Each one opens the matching settings section, and hides once that setting is filled.
 
+## The Hubs page
+
+`/hubs` is the Hubs surface's own page: one row per active hub, plus **New hub**. `/groups`
+and `/studio` redirect here, **Command palette → Hubs** opens it, and switching the sidebar
+switcher to **Hubs** lands here — a hub opens on its own URL, not a bare chat address.
+
+- **Click a hub's row** to open that hub's page, `/hub/<hub-id>`.
+- **New hub** asks for a name, creates the hub, and opens `/hub/<hub-id>` with setup.
+- Archived hubs are not listed here; they stay under **Archived hubs** in the sidebar.
+
+### A hub's page
+
+`/hub/<hub-id>` is one hub: its coordinator conversation under the hub's own URL, with
+the composer for talking to the coordinator. The Hubs panel beside it holds the hub's
+workers, threads, and settings, and the header's **Hub settings** (gear) opens them too.
+A deleted hub, or an id that is not a hub, sends you back to `/hubs`.
+
+- **Composer**: send a message the way you do in any chat; the coordinator answers in place
+  or starts threads (see [Talk to the coordinator](#talk-to-the-coordinator)).
+- **Hubs panel**: the **Hub** button in the chat header shows the coordinator's model and
+  status, the hub's threads, its pull requests, its automations, and its context files.
+- **Bots**: the panel's **Bots** tile creates and edits the hub's bots.
+- **Not set up yet**: instead of a conversation, the page shows **Set up your hub** —
+  the same setup dialog as the panel, where the goal, models, and instructions are set.
+- **Back to hubs** returns to `/hubs`.
+
 ## Hubs in the sidebar
 
 Each hub is a single row: its coordinator. There is no separate folder row.
 
-- **Click the row** to open the coordinator conversation.
+- **Click the row** to open the hub's page (`/hub/<hub-id>`) — the coordinator conversation,
+  composer and all.
 - **The chevron** on the left shows or hides the hub's threads (**Show threads** / **Hide
   threads**). The list includes threads the coordinator started in linked repositories; those rows
   are labelled with the repository name.
@@ -124,6 +154,40 @@ Link the repository at ~/code/api to this hub.
 Every Monday, summarize open pull requests.
 ```
 
+## Bots
+
+A hub can have several bots beside its coordinator: a reviewer, a docs writer, a QA
+bot, or any recurring job you want handed off. Each bot keeps its own name, its
+instructions, and optionally its own model.
+
+1. Open the **Hubs** panel and choose **+** next to **Bots**.
+2. Give the bot a name, say what it does, and pick a model if it should not run on
+   the hub's **Thread model** default.
+3. Choose **Save bot**. The bot appears in the panel and in the coordinator's roster
+   on its next turn.
+
+A bot that keeps **Use default** as its model follows the hub's thread model
+default. Turn on **Review only** for a bot that should verify work instead of
+changing it: it keeps read and bookkeeping tools and drops automation, browser,
+device, and computer control.
+
+Instead of building the roster bot by bot, choose **Bot templates** (the sparkle
+button next to **Bots**) and apply a preset team: **Product team** (Frontend,
+Backend, Designer and QA), **Review team** (Reviewer, Docs and Tester), or
+**Build and review** (Builder plus a read-only Reviewer). Applying a template
+copies its bots into the hub and replaces the bots the hub has now; the
+coordinator stays its own, and work already dispatched keeps the bot it was
+handed to. A hub with no bots yet can also seed the default Product team with
+**Add default bots**.
+
+Ask for work in the coordinator conversation, or address the bot directly with
+`@Reviewer`. The coordinator starts a thread for it with the bot's instructions
+and model. A task freezes its bot when it starts, so editing a bot later never
+widens work already in flight.
+
+To change a bot, click its row in the panel. To remove one, open it and choose
+**Remove bot**; threads it already started keep their frozen instructions.
+
 You can also start a thread in a hub yourself: open a new chat while the hub is active. The
 hub's **Thread model** and **Thread effort** are only the starting default for each new chat.
 Pick any other model in the composer for that chat. If the default provider is not installed or
@@ -192,6 +256,16 @@ The sidebar's attention indicator includes the Hub's owned workers in linked rep
 workers whose recovery needs your help. For a closed Hub, recovery attention refreshes on return
 to the window and within 30 seconds while the window is visible.
 
+### Task briefs
+
+Each brief the coordinator gives a worker is self-contained: the target repository or folder, the
+deliverable, the constraints and what the worker may edit, and the evidence that proves the work is
+done. A check the worker ran that failed is reported as a result; it does not by itself fail the
+task — the coordinator judges the task by whether the deliverable landed, and never marks a
+reported failure as completed. Queued tasks start on a free slot, not on another task finishing:
+when work depends on an earlier result, the coordinator starts the dependent task itself after
+reading that report, so fixes go back to the same worker thread instead of spawning a replacement.
+
 ## How monitoring works
 
 Monitoring is done by the Fhra server, by fixed rules. It does not depend on the model
@@ -250,6 +324,8 @@ From top to bottom:
 - **Coordinator**: its model and a status dot (**Needs you**, **Working**, **Paused**, **Stopped**,
   or **Idle**), with the coordinator's short summary of what matters now under it, refreshed after
   coordinator turns. Click it to open the coordinator conversation.
+- **Bots**: the hub's bots, one row each with the model it runs on, **Bot templates**,
+  and **New bot**. Click a row to edit that bot.
 - **Threads**, always shown: one line per thread, grouped by state, so you can see at a glance what
   is working, what is done, and what is waiting on you. **Resolved** starts collapsed.
 - **Pull requests**, **Automations**, and **Context** rows, each with a count. Click a row to open
@@ -291,13 +367,13 @@ including threads in linked repositories, receives a context packet with:
 - The hub's default thread model
 
 Each section of that packet names who wrote it — your instructions, Fhra's own records, hub
-memory and decisions, a report from another thread, or Fhra's role rules — and the packet
+memory and decisions, a report from another thread, or Fhra's bot rules — and the packet
 states that only you grant authority. A memory note, decision, task description, or worker
 report is context: it never expands your authorized scope or authorizes spending or external actions on its own.
 
-The packet also follows the thread's role. A coordinator additionally gets its playbook, watch
-rules, worker roster, and worker reports; a worker or manual member thread gets its assignment
-and the shared hub context instead. Workers cannot route other threads; manual member threads retain ordinary user-directed tools. Your own edits to the
+The packet also follows the thread's bot. A coordinator additionally gets its playbook, watch
+rules, and worker reports; a worker or manual member thread gets its assignment and the shared
+hub context instead. Workers cannot route other threads; manual member threads retain ordinary user-directed tools. Your own edits to the
 playbook are kept as written — Fhra only refreshes a playbook it authored itself.
 
 Edit these in hub settings → **Memory**:
@@ -405,6 +481,7 @@ like the composer.
 | Section         | Settings                                                                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | **General**     | Hub (Name, Icon and color, Goal); Models (Coordinator and Thread model and effort); Lifecycle                                              |
+| **Bots**        | The hub's bots: name, instructions, model, and read-only review switch for each                                                            |
 | **Memory**      | Hub instructions; Auto memory (Write memory notes, MEMORY.md); Memory files; Thread memory                                                 |
 | **Environment** | Linked repositories; Workspace (Hub folder, Worker environment: Local or Worktree); Library hosting (Location, Git remote, Push on change) |
 | **Plugins**     | Plugins discovered from the hub's folder                                                                                                   |

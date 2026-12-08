@@ -41,6 +41,7 @@ import {
   type PullRequestContextDraft,
   normalizePullRequestContexts,
 } from "./lib/pullRequestContext";
+import { type ComposerReplyQuoteDraft, normalizeComposerReplyQuote } from "./lib/replyQuote";
 import {
   INLINE_TERMINAL_CONTEXT_PLACEHOLDER,
   type TerminalContextDraft,
@@ -120,6 +121,7 @@ export interface ComposerPromptHistorySavedDraft {
   pullRequestContexts: PullRequestContextDraft[];
   skills: ProviderSkillReference[];
   mentions: ProviderMentionReference[];
+  replyQuote?: ComposerReplyQuoteDraft | null;
 }
 
 export type ComposerAssistantSelectionAttachment = ChatAssistantSelectionAttachment;
@@ -147,6 +149,7 @@ export interface QueuedComposerChatTurn {
   fileComments: FileCommentDraft[];
   pastedTexts: PastedTextDraft[];
   pullRequestContexts: PullRequestContextDraft[];
+  replyQuote?: ComposerReplyQuoteDraft | null;
   skills: ProviderSkillReference[];
   mentions: ProviderMentionReference[];
   selectedProvider: ProviderKind;
@@ -207,6 +210,7 @@ export interface ComposerThreadDraftState {
   fileComments: FileCommentDraft[];
   pastedTexts: PastedTextDraft[];
   pullRequestContexts: PullRequestContextDraft[];
+  replyQuote?: ComposerReplyQuoteDraft | null;
   skills: ProviderSkillReference[];
   mentions: ProviderMentionReference[];
   queuedTurns: QueuedComposerTurn[];
@@ -404,6 +408,8 @@ export interface ComposerDraftStoreState {
   setEnableComputerControl: (threadId: ThreadId, enabled: boolean) => void;
   enqueueQueuedTurn: (threadId: ThreadId, queuedTurn: QueuedComposerTurn) => void;
   insertQueuedTurn: (threadId: ThreadId, queuedTurn: QueuedComposerTurn, index: number) => void;
+  /** Moves a waiting follow-up to another follow-up's slot; the head dispatches next. */
+  moveQueuedTurn: (threadId: ThreadId, queuedTurnId: string, overQueuedTurnId: string) => void;
   removeQueuedTurn: (threadId: ThreadId, queuedTurnId: string) => void;
   pauseQueuedTurnsAfterStop: (threadId: ThreadId, stoppedTurnId: string | null) => void;
   resumeQueuedTurns: (threadId: ThreadId, pausedTurnId: string | null) => void;
@@ -419,6 +425,7 @@ export interface ComposerDraftStoreState {
   ) => boolean;
   removeAssistantSelection: (threadId: ThreadId, selectionId: string) => void;
   clearAssistantSelections: (threadId: ThreadId) => void;
+  setReplyQuote: (threadId: ThreadId, replyQuote: ComposerReplyQuoteDraft | null) => void;
   addBrowserAnnotation: (
     threadId: ThreadId,
     annotation: Omit<BrowserAnnotationDraft, "ordinal"> & { ordinal?: number },
@@ -610,6 +617,7 @@ export function createEmptyThreadDraft(): ComposerThreadDraftState {
     fileComments: [],
     pastedTexts: [],
     pullRequestContexts: [],
+    replyQuote: null,
     skills: [],
     mentions: [],
     queuedTurns: [],
@@ -824,6 +832,7 @@ export function captureComposerPromptHistorySavedDraft(input: {
     fileComments: normalizeFileComments(draft.fileComments),
     pastedTexts: normalizePastedTexts(draft.pastedTexts),
     pullRequestContexts: normalizePullRequestContexts(draft.pullRequestContexts),
+    replyQuote: draft.replyQuote ? normalizeComposerReplyQuote(draft.replyQuote) : null,
     skills: [...draft.skills],
     mentions: [...draft.mentions],
   };
@@ -856,6 +865,7 @@ export function buildTransferredComposerDraft(input: {
     fileComments: normalizeFileComments(sourceDraft.fileComments),
     pastedTexts: normalizePastedTexts(sourceDraft.pastedTexts),
     pullRequestContexts: normalizePullRequestContexts(sourceDraft.pullRequestContexts),
+    replyQuote: sourceDraft.replyQuote ? normalizeComposerReplyQuote(sourceDraft.replyQuote) : null,
     skills: [...sourceDraft.skills],
     mentions: [...sourceDraft.mentions],
     enableComputerControl: sourceDraft.enableComputerControl,
@@ -904,6 +914,7 @@ function clonePromptHistorySavedDraft(
     fileComments: normalizeFileComments(savedDraft.fileComments),
     pastedTexts: normalizePastedTexts(savedDraft.pastedTexts),
     pullRequestContexts: normalizePullRequestContexts(savedDraft.pullRequestContexts),
+    replyQuote: savedDraft.replyQuote ? normalizeComposerReplyQuote(savedDraft.replyQuote) : null,
     skills: [...savedDraft.skills],
     mentions: [...savedDraft.mentions],
   };
@@ -923,6 +934,7 @@ export function shouldRemoveDraft(draft: ComposerThreadDraftState): boolean {
     draft.fileComments.length === 0 &&
     draft.pastedTexts.length === 0 &&
     draft.pullRequestContexts.length === 0 &&
+    draft.replyQuote == null &&
     draft.skills.length === 0 &&
     draft.mentions.length === 0 &&
     draft.queuedTurns.length === 0 &&
@@ -1094,6 +1106,7 @@ const EMPTY_THREAD_DRAFT = Object.freeze<ComposerThreadDraftState>({
   fileComments: [],
   pastedTexts: EMPTY_PASTED_TEXTS,
   pullRequestContexts: EMPTY_PULL_REQUEST_CONTEXTS,
+  replyQuote: null,
   skills: EMPTY_SKILLS,
   mentions: EMPTY_MENTIONS,
   queuedTurns: EMPTY_QUEUED_TURNS,

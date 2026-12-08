@@ -39,6 +39,7 @@ import { SIDEBAR_HOVER_CARD_TRIGGER_PROPS } from "../sidebarHoverCardStyles";
 import { Tooltip, TooltipTrigger } from "../ui/tooltip";
 import { resolveProjectStatusIndicator, resolveSidebarRootThreadId } from "../Sidebar.logic";
 import { FolderIcon, FolderOpenIcon } from "~/lib/icons";
+import { t as translate } from "~/i18n";
 import { ProjectEmojiGlyph } from "../ProjectSidebarIcon";
 import { SidebarIconButton } from "../SidebarIconButton";
 import { SidebarProjectRowContent } from "../SidebarProjectRowContent";
@@ -152,14 +153,13 @@ async function runWorkspaceSidebarAction<T>(
 ): Promise<T> {
   try {
     const actions = readAvailableWorkspaceNavigation(session)?.sidebar;
-    if (!actions)
-      throw new Error("This computer is no longer available. Reconnect before making changes.");
+    if (!actions) throw new Error(translate("workspace:computerUnavailableReconnect"));
     return await action(actions);
   } catch (error) {
     toastManager.add({
       type: "error",
-      title: "Could not update workspace",
-      description: error instanceof Error ? error.message : "Try again.",
+      title: translate("workspace:couldNotUpdateWorkspace"),
+      description: error instanceof Error ? error.message : translate("workspace:tryAgain"),
     });
     throw error;
   }
@@ -277,7 +277,7 @@ export function WorkspaceThreadActions({
         showUndoToast(
           `done-undo:${owner.host.executionScope.environmentId}:${threadId}:${randomUUID()}`,
           {
-            message: "Marked as done",
+            message: translate("workspace:markedAsDone"),
             onUndo: () =>
               runWorkspaceSidebarAction(owner, (actions) =>
                 actions.setThreadSettled(threadId, false),
@@ -295,6 +295,7 @@ export function WorkspaceThreadActions({
   const quickActions = (
     <ThreadRowQuickActions
       threadId={thread.id}
+      noun="thread"
       isPinned={thread.isPinned === true}
       isSettled={isSettled}
       isSnoozed={thread.snoozedUntil != null}
@@ -445,7 +446,7 @@ export function WorkspaceThreadRow({
                 aria-label={label}
                 className={cn(
                   SIDEBAR_THREAD_ROW_BASE_CLASS_NAME,
-                  "pr-7 group-hover/thread-row:pr-[5rem] group-focus-within/thread-row:pr-[5rem]",
+                  "pl-2 pr-7 group-hover/thread-row:pr-[5rem] group-focus-within/thread-row:pr-[5rem]",
                 )}
                 onClick={open}
               >
@@ -561,7 +562,7 @@ export function WorkspaceProjectItem({
     }
     await runWorkspaceSidebarAction(actionSession, (actions) => {
       if (!actions.removeEmptyProject)
-        throw new Error("This computer does not support removing projects.");
+        throw new Error(t("workspace:computerDoesNotSupportRemovingProjects"));
       return actions.removeEmptyProject(project.id);
     });
   };
@@ -610,7 +611,7 @@ export function WorkspaceProjectItem({
             trailing={
               status ? (
                 <span
-                  aria-label={`Project status: ${status.label}`}
+                  aria-label={t("workspace:projectStatus", { value0: status.label })}
                   title={status.label}
                   className={cn(
                     "ml-auto flex min-w-[1.625rem] shrink-0 items-center justify-end self-center",
@@ -626,7 +627,10 @@ export function WorkspaceProjectItem({
         <SidebarSectionToolbar placement="overlay" revealOnHover>
           <SidebarIconButton
             icon={EllipsisIcon}
-            label={`Project actions for ${project.name} on ${hostName}`}
+            label={t("workspace:projectActionsForHost", {
+              value0: project.name,
+              value1: hostName,
+            })}
             disabled={!online || !session.navigation?.sidebar}
             onClick={(event) => {
               event.preventDefault();
@@ -637,7 +641,10 @@ export function WorkspaceProjectItem({
           />
           <SidebarIconButton
             icon={NewThreadIcon}
-            label={`New chat in ${project.name} on ${hostName}`}
+            label={t("workspace:newChatInProjectOnHost", {
+              value0: project.name,
+              value1: hostName,
+            })}
             disabled={!online}
             onClick={startChat}
           />
@@ -676,7 +683,7 @@ export function WorkspaceProjectItem({
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => setExtraPages(paging.effectiveExtraPages + 1)}
                     >
-                      <span>Show more</span>
+                      <span>{t("workspace:showMore")}</span>
                     </SidebarMenuSubButton>
                   ) : null}
                   {paging.canShowLess ? (
@@ -690,7 +697,7 @@ export function WorkspaceProjectItem({
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => setExtraPages(Math.max(0, paging.effectiveExtraPages - 1))}
                     >
-                      <span>Show less</span>
+                      <span>{t("workspace:showLess")}</span>
                     </SidebarMenuSubButton>
                   ) : null}
                 </div>
@@ -704,7 +711,7 @@ export function WorkspaceProjectItem({
         onClose={() => setMenu(null)}
         items={[
           {
-            label: "Rename project",
+            label: t("workspace:renameProject"),
             icon: PencilIcon,
             onClick: () => setRenameSession(actionSession),
           },
@@ -733,8 +740,8 @@ export function WorkspaceProjectItem({
       </WorkspaceRowMenu>
       <RenameDialog
         open={renameSession !== null}
-        title="Rename project"
-        description="Choose a recognizable name for this checkout."
+        title={t("workspace:renameProject")}
+        description={t("workspace:renameProjectDescription")}
         initialValue={project.name}
         allowEmpty
         onOpenChange={(open) => {

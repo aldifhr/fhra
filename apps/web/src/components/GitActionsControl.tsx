@@ -869,19 +869,29 @@ export default function GitActionsControl({
             : shouldOfferOpenPrCta
               ? {
                   actionProps: {
-                    children: "View PR",
+                    children: t("git:viewPR"),
                     onClick: () => {
                       const api = readNativeApi();
                       if (!api) return;
                       closeResultToast();
-                      void api.shell.openExternal(prUrl);
+                      void api.shell.openExternal(prUrl).catch((error: unknown) => {
+                        toastManager.add({
+                          type: "error",
+                          title: t("git:toast_unableToOpenPrLink"),
+                          description:
+                            error instanceof Error
+                              ? error.message
+                              : t("common:proposedPlan_unknownError"),
+                          data: threadToastData,
+                        });
+                      });
                     },
                   },
                 }
               : shouldOfferCreatePrCta
                 ? {
                     actionProps: {
-                      children: "Create PR",
+                      children: t("git:createPR"),
                       onClick: () => {
                         closeResultToast();
                         openCreatePrDialog({

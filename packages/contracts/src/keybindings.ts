@@ -18,6 +18,7 @@ export const UNASSIGNED_KEYBINDING_KEY = "unassigned";
 export const STATIC_KEYBINDING_COMMANDS = [
   "sidebar.toggle",
   "sidebar.search",
+  "palette.commands",
   "sidebar.activity",
   "sidebar.addProject",
   "sidebar.importThread",
@@ -132,7 +133,7 @@ export const THREAD_JUMP_KEYBINDING_COMMANDS = [
 export type ThreadJumpKeybindingCommand = (typeof THREAD_JUMP_KEYBINDING_COMMANDS)[number];
 
 // Shared list of numbered space-jump commands used by the web shortcut UI. Index 0 is
-// the first tab in the space strip (Void), matching the visual order of the switcher.
+// the first real Space, matching the visual order of the switcher.
 export const SPACE_JUMP_KEYBINDING_COMMANDS = [
   "space.jump.1",
   "space.jump.2",

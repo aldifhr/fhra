@@ -4,6 +4,8 @@ import { Button } from "~/components/ui/button";
 import { DisclosureChevron } from "~/components/ui/DisclosureChevron";
 import { DisclosureRegion } from "~/components/ui/DisclosureRegion";
 import { ProposalActions } from "~/components/ui/proposal-actions";
+import { toastManager } from "~/components/ui/toast";
+import { useTranslation } from "~/i18n";
 import { MCP_CONNECTORS_QUERY_KEY } from "~/lib/mcpConnectorsReactQuery";
 import { ensureNativeApi } from "~/nativeApi";
 import {
@@ -23,6 +25,7 @@ export function mcpConnectorProposalsQueryOptions() {
 }
 
 export function McpConnectorProposalCard({ proposalId }: { proposalId: string }) {
+  const { t } = useTranslation();
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const detailsId = useId();
   const client = useQueryClient();
@@ -36,16 +39,25 @@ export function McpConnectorProposalCard({ proposalId }: { proposalId: string })
         client.invalidateQueries({ queryKey: MCP_CONNECTORS_QUERY_KEY }),
         client.invalidateQueries({ queryKey: MCP_CONNECTOR_PROPOSALS_QUERY_KEY }),
       ]);
-      if (result.authorizationUrl)
-        await ensureNativeApi().shell.openExternal(result.authorizationUrl);
+      if (result.authorizationUrl) {
+        try {
+          await ensureNativeApi().shell.openExternal(result.authorizationUrl);
+        } catch (error) {
+          toastManager.add({
+            type: "error",
+            title: t("common:couldNotOpenLink"),
+            description: error instanceof Error ? error.message : t("common:pleaseTryAgain"),
+          });
+        }
+      }
     },
   });
   if (!proposal)
     return (
       <p className="text-ui-sm text-muted-foreground">
         {query.isError
-          ? "Open Connectors on the owning computer to review this proposal."
-          : "Loading connector proposal…"}
+          ? t("settings:connectorProposalOpenOnOwner")
+          : t("settings:connectorProposalLoading")}
       </p>
     );
   const connector = proposal.connector;
@@ -54,14 +66,14 @@ export function McpConnectorProposalCard({ proposalId }: { proposalId: string })
   return (
     <section
       className={`${MCP_CONNECTOR_CARD_CLASS_NAME} w-full max-w-xl`}
-      aria-label={`${connector.name} connector proposal`}
+      aria-label={t("settings:connectorProposalAria", { name: connector.name })}
     >
       <McpConnectorCardHeader connector={connector} />
       {pending ? (
         <p className="mt-4 text-ui-sm text-muted-foreground">
           {proposal.action === "remove"
-            ? `Remove ${connector.name} from Fhra and stop access from its chats.`
-            : `Connect ${connector.name} to use its tools in new chats.`}
+            ? t("settings:connectorProposalRemoveDescription", { name: connector.name })
+            : t("settings:connectorProposalConnectDescription", { name: connector.name })}
         </p>
       ) : null}
       {reviewOpen ? (
@@ -74,7 +86,7 @@ export function McpConnectorProposalCard({ proposalId }: { proposalId: string })
           onClick={() => setReviewingId(null)}
           className="mt-4"
         >
-          Connection details
+          {t("settings:connectionDetails")}
           <DisclosureChevron open={reviewOpen} className="size-3.5" />
         </Button>
       ) : null}
@@ -82,15 +94,15 @@ export function McpConnectorProposalCard({ proposalId }: { proposalId: string })
         <div id={detailsId} className="space-y-4 pt-4">
           {proposal.source ? (
             <p className="text-ui-sm text-muted-foreground [overflow-wrap:anywhere]">
-              Found in {proposal.source}
+              {t("settings:connectorProposalFoundIn", { source: proposal.source })}
             </p>
           ) : null}
           <McpConnectorDetails connector={connector} />
           {proposal.action === "add" ? (
             <p className="text-ui-sm text-muted-foreground">
               {connector.transport === "stdio"
-                ? "Approval runs this command on this computer. Its tools become available in new chats."
-                : "Approval connects to this URL and opens OAuth sign-in if required. Its tools become available in new chats."}
+                ? t("settings:connectorProposalApproveStdio")
+                : t("settings:connectorProposalApproveUrl")}
             </p>
           ) : null}
         </div>
@@ -102,9 +114,9 @@ export function McpConnectorProposalCard({ proposalId }: { proposalId: string })
             acceptLabel={
               reviewOpen
                 ? proposal.action === "remove"
-                  ? "Remove connector"
-                  : "Approve connector"
-                : "Review connection"
+                  ? t("settings:connectorProposalRemove")
+                  : t("settings:connectorProposalApprove")
+                : t("settings:connectorProposalReview")
             }
             onResolve={(resolution) => {
               if (resolution === "accepted" && !reviewOpen) setReviewingId(proposalId);
@@ -116,16 +128,16 @@ export function McpConnectorProposalCard({ proposalId }: { proposalId: string })
         <p className="mt-4 text-ui-sm text-muted-foreground">
           {proposal.state === "accepted"
             ? proposal.action === "remove"
-              ? "Connector removed"
-              : "Approved · available in new chats after connection"
-            : "Dismissed"}
+              ? t("settings:connectorProposalRemoved")
+              : t("settings:connectorProposalApproved")
+            : t("settings:connectorProposalDismissed")}
         </p>
       )}
       {mutation.isError ? (
         <p role="alert" className="mt-3 text-ui-sm text-destructive">
           {mutation.error instanceof Error
             ? mutation.error.message
-            : "Could not apply this proposal."}
+            : t("settings:connectorProposalApplyFailed")}
         </p>
       ) : null}
     </section>

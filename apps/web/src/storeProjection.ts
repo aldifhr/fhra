@@ -298,16 +298,17 @@ export function upsertSpace(
 export function removeSpace(
   state: AppState,
   spaceId: Space["id"],
+  reassignSpaceId: Space["id"],
   assignmentUpdatedAt?: string,
 ): AppState {
   const spaces = state.spaces.filter((space) => space.id !== spaceId);
   let projectsChanged = false;
   const projects = state.projects.map((project) => {
-    if ((project.spaceId ?? null) !== spaceId) return project;
+    if (project.spaceId !== spaceId) return project;
     projectsChanged = true;
     return {
       ...project,
-      spaceId: null,
+      spaceId: reassignSpaceId,
       ...(assignmentUpdatedAt !== undefined
         ? {
             updatedAt:
@@ -1473,7 +1474,7 @@ export function applyShellEvent(state: AppState, event: OrchestrationShellStream
     case "space-upserted":
       return upsertSpace(state, event.space);
     case "space-removed":
-      return removeSpace(state, event.spaceId, event.updatedAt);
+      return removeSpace(state, event.spaceId, event.reassignSpaceId, event.updatedAt);
     case "space-order-updated":
       return applySpaceOrder(state, event.orderedSpaceIds);
     case "project-upserted":

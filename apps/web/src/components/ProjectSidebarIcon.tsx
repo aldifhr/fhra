@@ -115,7 +115,7 @@ export function ProjectInitialsBadge({
         "inline-flex shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,currentColor_14%,transparent)] font-semibold uppercase tracking-tight",
         className,
       )}
-      style={{ fontSize: "9px", lineHeight: 1, ...style }}
+      style={{ fontSize: "min(var(--app-font-size-ui-2xs, 9px), 11px)", lineHeight: 1, ...style }}
     >
       {projectInitials(label)}
     </span>

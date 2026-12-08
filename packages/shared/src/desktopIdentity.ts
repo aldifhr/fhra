@@ -61,8 +61,6 @@ export interface FhraDesktopIdentity {
   readonly entryUrl: string;
   readonly userDataDirectoryName: string;
   readonly defaultHomeDirectoryName: string;
-  /** Hosted account service for this flavor, unless the operator explicitly overrides it. */
-  readonly defaultAccountUrl?: string;
   readonly usesScriptedUpdates: boolean;
 }
 
@@ -183,7 +181,6 @@ export function fhraDesktopIdentity(flavor: FhraDesktopFlavor): FhraDesktopIdent
       entryUrl: FHRA_REMOTE_DESKTOP_ENTRY_URL,
       userDataDirectoryName: "fhra-remote",
       defaultHomeDirectoryName: ".fhra-remote",
-      defaultAccountUrl: "https://fhra-account-api-trial.fhra-orgs.workers.dev",
       usesScriptedUpdates: false,
     };
   }

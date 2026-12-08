@@ -15,14 +15,14 @@ export function showConfirmDialogFallback(message: string): Promise<boolean> {
 
     // Backdrop
     const backdrop = document.createElement("div");
-    backdrop.className = "fixed inset-0 z-50 bg-black/50";
+    backdrop.className = "fixed inset-0 z-[220] bg-black/50";
     // The data-slot markers let native surfaces (the browser panel) hide under this dialog.
     backdrop.dataset.slot = "alert-dialog-backdrop";
     backdrop.style.cssText = "animation:fadeIn .15s ease-out";
 
     // Viewport (centers the dialog)
     const viewport = document.createElement("div");
-    viewport.className = "fixed inset-0 z-50 flex items-center justify-center p-4";
+    viewport.className = "fixed inset-0 z-[220] flex items-center justify-center p-4";
     viewport.dataset.slot = "alert-dialog-viewport";
 
     // Popup

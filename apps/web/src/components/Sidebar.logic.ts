@@ -546,6 +546,8 @@ export function createSidebarThreadHoverAnchorId(input: {
 export type SidebarDerivedProjectData = {
   allProjectThreadCount: number;
   projectThreads: SidebarThreadSummary[];
+  /** Pinned rows belonging to this project, rendered above its unpinned thread list. */
+  pinnedEntries: SidebarProjectEntry[];
   orderedProjectThreadIds: ThreadId[];
   visibleEntries: SidebarProjectEntry[];
   /** Extra "Show more" pages currently applied, clamped to the real row count. */
@@ -780,7 +782,9 @@ export function resolveThreadRowClassName(input: {
   isSnoozeReminder?: boolean;
 }): string {
   // The in-flow trailing cluster keeps metadata and shortcut hints clear of the title.
-  const baseClassName = SIDEBAR_THREAD_ROW_BASE_CLASS_NAME;
+  // `pl-2` replaces the base `pl-8`: `SIDEBAR_THREAD_ROW_PADDING_PX` is where the provider
+  // glyph starts, and the title follows it instead of sitting behind a 32px gutter.
+  const baseClassName = cn(SIDEBAR_THREAD_ROW_BASE_CLASS_NAME, "pl-2");
 
   if (input.isSelected && input.isActive) {
     return cn(baseClassName, SIDEBAR_ROW_ACTIVE_CLASS_NAME);
@@ -1809,6 +1813,7 @@ export function deriveSidebarProjectData(input: {
   sortedSidebarThreadsByProjectId: ReadonlyMap<ProjectId, SidebarThreadSummary[]>;
   statusThreadsByProjectId?: ReadonlyMap<ProjectId, SidebarThreadSummary[]>;
   pinnedThreadIds: readonly ThreadId[];
+  pinnedEntriesByProjectId?: ReadonlyMap<ProjectId, readonly SidebarProjectEntry[]>;
   threadListExtraPagesByProjectCwd: ReadonlyMap<string, number>;
   normalizeProjectCwd: (cwd: string) => string;
   activeSidebarThreadId: ThreadId | undefined;
@@ -1825,6 +1830,9 @@ export function deriveSidebarProjectData(input: {
   for (const project of input.projects) {
     const allProjectThreads = input.sortedSidebarThreadsByProjectId.get(project.id) ?? [];
     const projectThreads = getUnpinnedThreadsForSidebar(allProjectThreads, input.pinnedThreadIds);
+    // Pins live under their own project now. Keep their rows out of the regular
+    // paged list so each project can render them in one small section above it.
+    const pinnedEntries = [...(input.pinnedEntriesByProjectId?.get(project.id) ?? [])];
     const statusThreads = input.statusThreadsByProjectId?.get(project.id);
     const projectStatus = resolveProjectStatusIndicator(
       (statusThreads
@@ -1845,7 +1853,7 @@ export function deriveSidebarProjectData(input: {
     // Collapsed folders should not build or render their full tree; large projects can
     // contain hundreds of rows and folder toggles are on the sidebar hot path, so the nested
     // DFS below only runs while a project is open.
-    let orderedProjectThreadIds = projectThreads.map((thread) => thread.id);
+    let unpinnedThreadIds = projectThreads.map((thread) => thread.id);
     let nestedEntries: SidebarProjectEntry[] | null = null;
     if (input.nestChildThreads && project.expanded) {
       // Pinned threads take their children to the Pinned section, so drop those families.
@@ -1860,17 +1868,29 @@ export function deriveSidebarProjectData(input: {
         .filter(([root]) => root !== undefined && !pinned.has(root.rowId))
         .flat();
       // Shift-click range selection follows visual order, so use the nested DFS order.
-      orderedProjectThreadIds = projectEntries.map((entry) => entry.rowId);
+      unpinnedThreadIds = projectEntries.map((entry) => entry.rowId);
       nestedEntries = projectEntries;
     }
+    const orderedProjectThreadIds = [
+      ...pinnedEntries.map((entry) => entry.rowId),
+      ...unpinnedThreadIds,
+    ];
 
     if (!project.expanded) {
+      // Only the active row stays visible on a collapsed folder. A pinned row is its
+      // own entry, and must win even when an unpinned thread with the same id was
+      // resolved first: the two are disjoint, but pin lookup below runs first for a reason.
+      const activePinnedEntry =
+        input.activeSidebarThreadId === undefined
+          ? null
+          : (pinnedEntries.find((entry) => entry.rowId === input.activeSidebarThreadId) ?? null);
       const activeThread =
         input.activeSidebarThreadId === undefined
           ? null
           : (projectThreads.find((thread) => thread.id === input.activeSidebarThreadId) ?? null);
-      const visibleEntries =
-        activeThread === null
+      const visibleEntries = activePinnedEntry
+        ? [activePinnedEntry]
+        : activeThread === null
           ? []
           : [
               {
@@ -1883,13 +1903,14 @@ export function deriveSidebarProjectData(input: {
       byProjectId.set(project.id, {
         allProjectThreadCount: allProjectThreads.length,
         projectThreads,
+        pinnedEntries,
         orderedProjectThreadIds,
         visibleEntries,
         // The thread list is hidden while the folder is closed, so paging affordances are moot.
         threadListExtraPages: 0,
         canShowMoreThreads: false,
         canShowLessThreads: false,
-        activeEntryId: activeThread?.id ?? null,
+        activeEntryId: activePinnedEntry?.rowId ?? activeThread?.id ?? null,
         projectStatus,
       });
       continue;
@@ -1906,7 +1927,9 @@ export function deriveSidebarProjectData(input: {
     const activeEntry =
       input.activeSidebarThreadId === undefined
         ? null
-        : (orderedEntries.find((entry) => entry.rowId === input.activeSidebarThreadId) ?? null);
+        : (pinnedEntries.find((entry) => entry.rowId === input.activeSidebarThreadId) ??
+          orderedEntries.find((entry) => entry.rowId === input.activeSidebarThreadId) ??
+          null);
     const paging = resolveSidebarThreadListPaging({
       totalCount: orderedEntries.length,
       baseLimit: input.previewLimit,
@@ -1922,6 +1945,7 @@ export function deriveSidebarProjectData(input: {
     byProjectId.set(project.id, {
       allProjectThreadCount: allProjectThreads.length,
       projectThreads,
+      pinnedEntries,
       orderedProjectThreadIds,
       visibleEntries: renderedEntries,
       threadListExtraPages: paging.effectiveExtraPages,

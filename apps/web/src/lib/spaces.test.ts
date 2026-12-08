@@ -10,7 +10,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const projection = vi.hoisted(() => ({
-  projects: [] as { id: ProjectId; spaceId: string | null }[],
+  projects: [] as { id: ProjectId; spaceId: string }[],
   refreshShell: vi.fn(),
 }));
 
@@ -87,7 +87,7 @@ describe("moveProjectsToSpace", () => {
     const getShellSnapshot = vi.fn().mockResolvedValue({
       projects: [
         { id: projectIds[0], spaceId: targetSpaceId },
-        { id: projectIds[1], spaceId: null },
+        { id: projectIds[1], spaceId: SpaceId.makeUnsafe("space-other") },
       ],
     });
 
@@ -106,7 +106,7 @@ describe("moveProjectsToSpace", () => {
     const projectIds = ["project-deleted", "project-still-active"] as ProjectId[];
     const dispatchCommand = vi.fn().mockRejectedValue(new Error("connection closed"));
     const getShellSnapshot = vi.fn().mockResolvedValue({
-      projects: [{ id: projectIds[1], spaceId: null }],
+      projects: [{ id: projectIds[1], spaceId: SpaceId.makeUnsafe("space-other") }],
     });
 
     await expect(
@@ -121,6 +121,7 @@ describe("moveProjectsToSpace", () => {
 
 describe("close-action Space membership fence", () => {
   const projectId = "project-close-race" as ProjectId;
+  const sourceSpaceId = SpaceId.makeUnsafe("space-before-move");
   const targetSpaceId = SpaceId.makeUnsafe("space-after-move");
 
   beforeEach(async () => {
@@ -128,7 +129,7 @@ describe("close-action Space membership fence", () => {
     projection.refreshShell.mockResolvedValue(true);
     await reconcilePendingProjectSpaceMoves();
     projection.refreshShell.mockReset();
-    projection.projects = [{ id: projectId, spaceId: null }];
+    projection.projects = [{ id: projectId, spaceId: sourceSpaceId }];
   });
 
   it.each(["single", "bulk"] as const)(
@@ -169,10 +170,11 @@ describe("close-action Space membership fence", () => {
     },
   );
 
-  it("does not refresh when the accepted move to Void is already projected", async () => {
+  it("does not refresh when the accepted move is already projected", async () => {
     const getShellSnapshot = vi.fn();
     const api = makeApi(vi.fn().mockResolvedValue({ sequence: 42 }), getShellSnapshot);
-    await moveProjectToSpace({ api, projectId, spaceId: null });
+    projection.projects = [{ id: projectId, spaceId: targetSpaceId }];
+    await moveProjectToSpace({ api, projectId, spaceId: targetSpaceId });
 
     await expect(reconcilePendingProjectSpaceMoves()).resolves.toBe(true);
     expect(getShellSnapshot).not.toHaveBeenCalled();
@@ -231,7 +233,7 @@ describe("close-action Space membership fence", () => {
 
     await expect(reconcilePendingProjectSpaceMoves()).resolves.toBe(false);
     await expect(reconcilePendingProjectSpaceMoves()).resolves.toBe(false);
-    expect(projection.projects).toEqual([{ id: projectId, spaceId: null }]);
+    expect(projection.projects).toEqual([{ id: projectId, spaceId: sourceSpaceId }]);
     await expect(reconcilePendingProjectSpaceMoves()).resolves.toBe(true);
     expect(projection.projects).toEqual([{ id: projectId, spaceId: targetSpaceId }]);
   });

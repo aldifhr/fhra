@@ -285,8 +285,8 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
   {
     target: "setting-effort-bars",
     section: "behavior",
-    title: "settings:effortBars",
-    description: "settings:showReasoningEffortAsBarsNextToTheModel",
+    title: "settings:effortDisplay",
+    description: "settings:effortDisplayDescription",
   },
   {
     target: "setting-composer-suggestions",
@@ -497,6 +497,12 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     section: "models",
     title: "settings:changed_gitWritingModel",
     description: "settings:usedForGeneratedCommitMessagesPRTitlesAndBranch",
+  },
+  {
+    target: "setting-project-memory-model",
+    section: "models",
+    title: "settings:projectMemoryModel",
+    description: "settings:usedForAutomaticProjectMemoryRecaps",
   },
   {
     target: "setting-saved-model-slugs",

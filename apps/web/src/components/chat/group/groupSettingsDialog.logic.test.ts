@@ -20,7 +20,7 @@ import {
   resolveSaveAttemptRequestId,
   saveAttemptFingerprint,
   saveGroupSettings,
-  validateHubRoleRoster,
+  validateHubBotRoster,
   type GroupSettingsBaseline,
   type GroupSettingsDraft,
 } from "./groupSettingsDialog.logic";
@@ -175,7 +175,7 @@ describe("groupSettingsDirtySections", () => {
     ).toEqual(new Set(["general"]));
   });
 
-  it("marks general when the role roster changes", () => {
+  it("marks general when the bot roster changes", () => {
     expect(groupSettingsDirtySections(makeDraft({ roles: DEFAULT_HUB_ROLES }), baseline)).toEqual(
       new Set(["general"]),
     );
@@ -216,25 +216,25 @@ describe("groupSettingsDirtySections", () => {
   });
 });
 
-describe("validateHubRoleRoster", () => {
+describe("validateHubBotRoster", () => {
   it("accepts the default roster", () => {
-    expect(validateHubRoleRoster(DEFAULT_HUB_ROLES)).toBeNull();
+    expect(validateHubBotRoster(DEFAULT_HUB_ROLES)).toBeNull();
   });
 
   it("rejects duplicate ids, multiple coordinators, and invalid ids", () => {
     expect(
-      validateHubRoleRoster([
+      validateHubBotRoster([
         { id: "qa", label: "QA", kind: "worker", brief: "" },
         { id: "qa", label: "QA 2", kind: "worker", brief: "" },
       ]),
     ).toMatch(/appears twice/);
     expect(
-      validateHubRoleRoster([
+      validateHubBotRoster([
         { id: "cto", label: "CTO", kind: "coordinator", brief: "" },
         { id: "lead", label: "Lead", kind: "coordinator", brief: "" },
       ]),
     ).toMatch(/at most one coordinator/);
-    expect(validateHubRoleRoster([{ id: "QA", label: "QA", kind: "worker", brief: "" }])).toMatch(
+    expect(validateHubBotRoster([{ id: "QA", label: "QA", kind: "worker", brief: "" }])).toMatch(
       /lowercase/,
     );
   });

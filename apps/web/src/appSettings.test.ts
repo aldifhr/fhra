@@ -6,6 +6,7 @@
 import { Schema } from "effect";
 import {
   DEFAULT_MODEL_BY_PROVIDER,
+  DEFAULT_SERVER_SETTINGS,
   DEFAULT_SERVER_SETTINGS_VIEW,
   ProviderInstanceId,
 } from "@fhra/contracts";
@@ -35,6 +36,7 @@ import {
   getUnsupportedProviderInstanceOptions,
   getServerDisabledProviders,
   isGitTextGenerationSettingsDirty,
+  isProjectMemoryModelSelectionDirty,
   getProviderStartOptions,
   mergeProviderInstanceConfigPatch,
   mergeProviderStartOptions,
@@ -129,6 +131,78 @@ describe("git attribution setting", () => {
     expect(appSettingsPatchToServerSettingsPatch({ gitAttributionEnabled: true })).toEqual({
       gitAttributionEnabled: true,
     });
+  });
+});
+
+describe("project memory model setting", () => {
+  it("defaults to inheriting the Git text-generation model", () => {
+    expect(Schema.decodeSync(AppSettingsSchema)({}).projectMemoryModelSelection).toBeNull();
+    expect(DEFAULT_SERVER_SETTINGS.projectMemoryModelSelection).toBeNull();
+  });
+
+  it("writes null when set back to inherit", () => {
+    expect(
+      appSettingsPatchToServerSettingsPatch({
+        projectMemoryModelSelection: null,
+      }).projectMemoryModelSelection,
+    ).toBeNull();
+  });
+
+  it("writes an explicit selection without dropping the instance id", () => {
+    expect(
+      appSettingsPatchToServerSettingsPatch({
+        projectMemoryModelSelection: {
+          provider: "claudeAgent",
+          instanceId: "claude_work",
+          model: "claude-opus-4-8",
+        },
+      }).projectMemoryModelSelection,
+    ).toEqual({
+      provider: "claudeAgent",
+      instanceId: "claude_work",
+      model: "claude-opus-4-8",
+    });
+  });
+
+  it("mirrors a server selection back into local settings", () => {
+    expect(
+      serverSettingsToAppSettings({
+        ...DEFAULT_SERVER_SETTINGS_VIEW,
+        projectMemoryModelSelection: {
+          provider: "codex",
+          instanceId: "codex",
+          model: "gpt-6.1",
+        },
+      }).projectMemoryModelSelection,
+    ).toEqual({
+      provider: "codex",
+      instanceId: "codex",
+      model: "gpt-6.1",
+    });
+  });
+
+  it("distinguishes an explicit project-memory model from the inherited default", () => {
+    expect(
+      isProjectMemoryModelSelectionDirty(
+        { ...Schema.decodeSync(AppSettingsSchema)({}), projectMemoryModelSelection: null },
+        Schema.decodeSync(AppSettingsSchema)({}),
+      ),
+    ).toBe(false);
+    expect(
+      isProjectMemoryModelSelectionDirty(
+        { ...Schema.decodeSync(AppSettingsSchema)({}), projectMemoryModelSelection: null },
+        { ...Schema.decodeSync(AppSettingsSchema)({}), projectMemoryModelSelection: null },
+      ),
+    ).toBe(false);
+    expect(
+      isProjectMemoryModelSelectionDirty(
+        {
+          ...Schema.decodeSync(AppSettingsSchema)({}),
+          projectMemoryModelSelection: { provider: "codex", instanceId: "codex", model: "gpt-6" },
+        },
+        Schema.decodeSync(AppSettingsSchema)({}),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -386,6 +460,7 @@ const customModels = (codex: string[]) => ({
   opencode: [],
   pi: [],
   omp: [],
+  customEndpoint: [],
 });
 
 describe("resolveAppModelSelection", () => {
@@ -1124,6 +1199,61 @@ describe("getProviderInstanceOptions", () => {
     expect(restored.find((option) => option.instanceId === "codex_off")?.enabled).toBe(false);
   });
 
+  it("lists a custom endpoint as a provider instance named by the endpoint", () => {
+    const options = getProviderInstanceOptions(AppSettingsSchema.makeUnsafe({}), [
+      {
+        id: "custom-endpoint",
+        name: "9router",
+        baseUrl: "http://127.0.0.1:20128/v1",
+        apiKey: "",
+        model: "faray",
+        models: [{ id: "faray" }],
+        enabled: true,
+        allowInsecureHttp: true,
+      },
+    ]);
+    expect(options.find((option) => option.instanceId === "custom-endpoint")).toMatchObject({
+      provider: "customEndpoint",
+      driver: "customEndpoint",
+      label: "9router",
+      enabled: true,
+      isDefault: false,
+      supported: true,
+    });
+    expect(
+      getProviderInstanceOptions(AppSettingsSchema.makeUnsafe({})).some(
+        (option) => option.provider === "customEndpoint",
+      ),
+    ).toBe(false);
+  });
+
+  it("ignores an explicit instance of the endpoint driver as a duplicate", () => {
+    const options = getProviderInstanceOptions(
+      AppSettingsSchema.makeUnsafe({
+        providerInstances: {
+          customendpoint_9router: { driver: "customEndpoint", enabled: true },
+        },
+      }),
+      [
+        {
+          id: "custom-endpoint",
+          name: "9router",
+          baseUrl: "http://127.0.0.1:20128/v1",
+          apiKey: "",
+          model: "faray",
+          models: [{ id: "faray" }],
+          enabled: true,
+          allowInsecureHttp: true,
+        },
+      ],
+    );
+    expect(
+      options
+        .filter((option) => option.provider === "customEndpoint")
+        .map((option) => option.instanceId),
+    ).toEqual(["custom-endpoint"]);
+  });
+
   it("keeps derived Codex account instance ids schema-valid for long account ids", () => {
     const accountId = `a${"b".repeat(63)}`;
     const options = getProviderInstanceOptions({
@@ -1509,6 +1639,34 @@ describe("resolveSelectableProviderInstanceId", () => {
       "claudeAgent",
     );
   });
+
+  it("keeps an endpoint account the browser's settings do not own", () => {
+    const settings = {
+      codexAccounts: [],
+      codexHomePath: "",
+      providerInstances: {},
+      selectedCodexAccountId: "default",
+    } as const;
+    const offeredInstances = [
+      {
+        instanceId: "9router",
+        provider: "customEndpoint",
+        enabled: true,
+        isDefault: false,
+      },
+    ] as const;
+
+    expect(
+      resolveSelectableProviderInstanceId(settings, "customEndpoint", "9router", offeredInstances),
+    ).toBe("9router");
+    expect(
+      resolveSelectableProviderInstanceId(settings, "customEndpoint", null, offeredInstances),
+    ).toBe("9router");
+    // Without the offered accounts it can only answer with the provider default.
+    expect(resolveSelectableProviderInstanceId(settings, "customEndpoint", "9router")).toBe(
+      "customEndpoint",
+    );
+  });
 });
 
 describe("provider-indexed custom model settings", () => {
@@ -1674,6 +1832,8 @@ describe("provider-indexed custom model settings", () => {
       opencode: ["openrouter/gpt-oss-120b"],
       pi: ["anthropic/custom-pi"],
       omp: [],
+      // An endpoint's models come from its own catalog, never a typed list.
+      customEndpoint: [],
     });
   });
 
@@ -1943,12 +2103,12 @@ describe("AppSettingsSchema", () => {
     const decode = Schema.decodeSync(Schema.fromJsonString(AppSettingsSchema));
     const decoded = decode(
       JSON.stringify({
-        workspaceSectionOrder: ["some-future-item", "skills", "inbox"],
+        workspaceSectionOrder: ["some-future-item", "notes", "inbox"],
         hiddenWorkspaceSurfaces: ["some-future-item", "kanban"],
       }),
     );
     expect(decoded).toMatchObject({
-      workspaceSectionOrder: ["skills", "inbox"],
+      workspaceSectionOrder: ["notes", "inbox"],
       hiddenWorkspaceSurfaces: ["kanban"],
     });
     const defaults = decode("{}");

@@ -150,7 +150,7 @@ export async function prepareChatSendWorkspace({
   const title = buildPromptThreadTitleFallback(titleSeed);
   const currentStoreState = useStore.getState();
   // Keep an optimistically selected Space across the command/snapshot race. The server
-  // validates this best-effort target and degrades genuinely stale/deleted ids to Void.
+  // validates this best-effort target and degrades genuinely stale/deleted ids to the default Space.
   const activeSpaceIdForSend = readActiveSpaceId();
   const firstSendDefaultModelSelection = buildModelSelection(
     selectedModelSelectionForSend.provider,

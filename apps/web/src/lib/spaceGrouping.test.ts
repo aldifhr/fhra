@@ -3,12 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import type { Space } from "~/types";
 import {
-  DEFAULT_VOID_SPACE,
+  DEFAULT_SPACE_ICON,
   groupItemsBySpace,
   resolveActiveSpaceId,
   spaceDisplayIcon,
   spaceDisplayName,
-  type VoidSpacePresentation,
 } from "./spaceGrouping";
 
 const workSpaceId = SpaceId.makeUnsafe("space-work");
@@ -22,10 +21,12 @@ const workSpace: Space = {
 };
 
 describe("resolveActiveSpaceId", () => {
-  it("keeps known selections and resolves stale persisted ids to Void", () => {
+  it("keeps known selections and resolves stale persisted ids to the first Space", () => {
     expect(resolveActiveSpaceId(workSpaceId, [workSpace])).toBe(workSpaceId);
-    expect(resolveActiveSpaceId(SpaceId.makeUnsafe("space-deleted"), [workSpace])).toBeNull();
-    expect(resolveActiveSpaceId(null, [workSpace])).toBeNull();
+    expect(resolveActiveSpaceId(SpaceId.makeUnsafe("space-deleted"), [workSpace])).toBe(
+      workSpaceId,
+    );
+    expect(resolveActiveSpaceId(null, [workSpace])).toBe(workSpaceId);
   });
 
   it("keeps a receipt-fenced optimistic selection until shell hydration catches up", () => {
@@ -35,42 +36,46 @@ describe("resolveActiveSpaceId", () => {
   });
 });
 
-describe("the unfiled group's presentation", () => {
-  const renamedVoid: VoidSpacePresentation = { name: "Da ordinare", icon: "backpack" };
-
-  it("renders the user's name and icon wherever Void would be named", () => {
-    expect(spaceDisplayName(null, [workSpace])).toBe(DEFAULT_VOID_SPACE.name);
-    expect(spaceDisplayIcon(null, [workSpace])).toBe(DEFAULT_VOID_SPACE.icon);
-    expect(spaceDisplayName(null, [workSpace], renamedVoid)).toBe("Da ordinare");
-    expect(spaceDisplayIcon(null, [workSpace], renamedVoid)).toBe("backpack");
+describe("space labels", () => {
+  it("names the missing-space fallback and falls back to the default icon", () => {
+    expect(spaceDisplayName(null, [workSpace])).toBe("No space");
+    expect(spaceDisplayIcon(null, [workSpace])).toBe(DEFAULT_SPACE_ICON);
   });
 
   it("leaves stored spaces alone and names the missing-space fallback", () => {
     const staleSpaceId = SpaceId.makeUnsafe("space-deleted");
 
-    expect(spaceDisplayName(workSpaceId, [workSpace], renamedVoid)).toBe("Work");
-    expect(spaceDisplayIcon(workSpaceId, [workSpace], renamedVoid)).toBe("bag");
-    expect(spaceDisplayName(staleSpaceId, [workSpace], renamedVoid)).toBe("Unknown space");
-    expect(spaceDisplayIcon(staleSpaceId, [workSpace], renamedVoid)).toBe("backpack");
+    expect(spaceDisplayName(workSpaceId, [workSpace])).toBe("Work");
+    expect(spaceDisplayIcon(workSpaceId, [workSpace])).toBe("bag");
+    expect(spaceDisplayName(staleSpaceId, [workSpace])).toBe("Unknown space");
+    expect(spaceDisplayIcon(staleSpaceId, [workSpace])).toBe(DEFAULT_SPACE_ICON);
   });
+});
 
-  it("labels the grouped unfiled bucket without changing its name or identity", () => {
+describe("groupItemsBySpace", () => {
+  it("keeps items whose Space is not in the snapshot in a trailing group", () => {
     const groups = groupItemsBySpace({
-      items: [{ spaceId: null }, { spaceId: workSpaceId }],
+      items: [{ spaceId: workSpaceId }, { spaceId: SpaceId.makeUnsafe("space-stale") }],
       spaces: [workSpace],
       activeSpaceId: null,
       spaceIdOf: (item) => item.spaceId,
-      voidSpace: renamedVoid,
     });
 
-    expect(groups.map((group) => group.label)).toEqual(["Da ordinare · Active", "Work"]);
-    expect(groups.map((group) => group.name)).toEqual(["Da ordinare", "Work"]);
-    expect(groups.map((group) => group.spaceId)).toEqual([null, workSpaceId]);
-    expect(groups.flatMap((group) => group.items)).toEqual([
-      { spaceId: null },
-      { spaceId: workSpaceId },
+    expect(groups.map((group) => group.name)).toEqual(["Work", "Unknown space"]);
+    expect(groups.map((group) => group.spaceId)).toEqual([
+      workSpaceId,
+      SpaceId.makeUnsafe("space-stale"),
     ]);
-    expect(groups[0]?.icon).toBe("backpack");
-    expect(groups[0]?.key).toBe("void");
+  });
+
+  it("prints the active-space marker on the active group", () => {
+    const groups = groupItemsBySpace({
+      items: [{ spaceId: workSpaceId }],
+      spaces: [workSpace],
+      activeSpaceId: workSpaceId,
+      spaceIdOf: (item) => item.spaceId,
+    });
+
+    expect(groups.map((group) => group.label)).toEqual(["Work · Active"]);
   });
 });

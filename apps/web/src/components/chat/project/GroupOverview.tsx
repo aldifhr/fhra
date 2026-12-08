@@ -9,6 +9,7 @@
 
 import type { AutomationDefinition, ThreadId } from "@fhra/contracts";
 import type { MouseEvent as ReactMouseEvent } from "react";
+import { openExternalLink } from "~/lib/linkChips";
 import { renderStaticMarkup } from "~/lib/renderStaticMarkup";
 
 import { IconButton } from "~/components/ui/icon-button";
@@ -254,9 +255,9 @@ export function GroupThreadRow({
           aria-hidden
         />
         <span className={GROUP_OVERVIEW_ROW_TITLE_CLASS_NAME}>{threadTitle}</span>
-        {row.roleLabel ? (
+        {row.botLabel ? (
           <span className="shrink-0 rounded-full border border-border bg-muted px-1.5 text-ui-xs text-muted-foreground">
-            {row.roleLabel}
+            {row.botLabel}
           </span>
         ) : null}
         {row.pullRequest ? <PrStateChip pr={row.pullRequest} /> : null}
@@ -329,7 +330,7 @@ export function GroupPullRequestsSection({
               label={t("workspace:openOnGitHub2", { value0: row.pullRequest.number })}
               tooltip={t("workspace:openOnGitHub")}
               onClick={() => {
-                void readNativeApi()?.shell.openExternal(row.pullRequest.url);
+                openExternalLink(row.pullRequest.url);
               }}
             >
               <GitHubIcon className="size-3.5" />

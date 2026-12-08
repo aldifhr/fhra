@@ -107,6 +107,7 @@ export function SidebarGroupsSurface({
   renderListSectionHeader,
   renderPinnedThreadsSection,
   onOpenThread,
+  onOpenHubPage,
   onOpenGroupSettings,
   onProjectContextMenu,
 }: {
@@ -124,7 +125,9 @@ export function SidebarGroupsSurface({
   ) => ReactNode;
   readonly renderListSectionHeader: (label: string, toolbar: ReactNode) => ReactNode;
   readonly renderPinnedThreadsSection: () => ReactNode;
-  readonly onOpenThread: (threadId: ThreadId) => void;
+  readonly onOpenThread?: (threadId: ThreadId) => void;
+  /** Preferred over onOpenThread when set: a group's coordinator row opens its hub page. */
+  readonly onOpenHubPage?: (projectId: ProjectId) => void;
   readonly onOpenGroupSettings: (
     projectId: ProjectId,
     mode: "onboarding" | "edit",
@@ -319,7 +322,8 @@ export function SidebarGroupsSurface({
               const CoordinatorGlyph = coordinatorAppearance.Icon;
               const activateCoordinatorRow = () => {
                 if (coordinatorConfigured && coordinatorSummary?.coordinatorThreadId) {
-                  onOpenThread(coordinatorSummary.coordinatorThreadId);
+                  if (onOpenHubPage) onOpenHubPage(project.id);
+                  else onOpenThread?.(coordinatorSummary.coordinatorThreadId);
                   return;
                 }
                 onOpenGroupSettings(project.id, "onboarding");

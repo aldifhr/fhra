@@ -45,7 +45,7 @@ import {
   type FhraPackagedDesktopFlavor,
 } from "@fhra/shared/desktopIdentity";
 import { createDesktopArtifactIdentity } from "./lib/desktop-artifact-identity.ts";
-import { parseBooleanEnvValue } from "./lib/env-bool.ts";
+import { parseBooleanEnvValue, parseOptionalBooleanEnvValue } from "./lib/env-bool.ts";
 import { finalizeSignedMacDmg, rebuildUnsignedMacDmg } from "./lib/mac-dmg-finalize.ts";
 import { finalizeMacUpdateZip } from "./lib/mac-update-zip-finalize.ts";
 import {
@@ -489,8 +489,25 @@ function stageMacIcons(
         message: `${flavor} legacy macOS icon source is missing at ${legacyIconSource}`,
       });
     }
+    // Local personal builds without Xcode/actool may set
+    // FHRA_SKIP_MAC_ICON_CATALOG=1 to ship the solid ICNS icon only. The skip is
+    // refused in CI and for signed builds so releases always compile the catalog.
+    const skipIconCatalog = parseOptionalBooleanEnvValue(
+      "FHRA_SKIP_MAC_ICON_CATALOG",
+      process.env.FHRA_SKIP_MAC_ICON_CATALOG,
+      false,
+    );
+    const skipIconCatalogBlocked =
+      process.env.CI !== undefined ||
+      process.env.GITHUB_ACTIONS !== undefined ||
+      (process.env.FHRA_DESKTOP_SIGNED !== undefined &&
+        parseOptionalBooleanEnvValue(
+          "FHRA_DESKTOP_SIGNED",
+          process.env.FHRA_DESKTOP_SIGNED,
+          false,
+        ));
     const iconComposerSource = yield* iconSourceFor(iconPaths.macIconComposer);
-    if (!(yield* fs.exists(iconComposerSource))) {
+    if (!skipIconCatalog && !(yield* fs.exists(iconComposerSource))) {
       return yield* new BuildScriptError({
         message: `${flavor} macOS Icon Composer source is missing at ${iconComposerSource}`,
       });
@@ -542,7 +559,17 @@ function stageMacIcons(
     // the ICNS. Older releases ignore Assets.car and keep the solid mark.
     const assetCatalogPath = path.join(stageResourcesDir, "Assets.car");
     const precompiledCatalog = process.env.FHRA_MAC_ICON_CATALOG?.trim();
-    if (precompiledCatalog) {
+    if (skipIconCatalog) {
+      if (skipIconCatalogBlocked) {
+        return yield* new BuildScriptError({
+          message:
+            "FHRA_SKIP_MAC_ICON_CATALOG is refused in CI and signed builds; release artifacts must compile the macOS icon catalog or set FHRA_MAC_ICON_CATALOG.",
+        });
+      }
+      yield* Effect.log(
+        "[desktop-artifact] FHRA_SKIP_MAC_ICON_CATALOG=1: skipping the macOS 26 Liquid Glass asset catalog; the solid ICNS icon is the bundle icon on this local build.",
+      ).pipe(Effect.annotateLogs({ flavor }));
+    } else if (precompiledCatalog) {
       // Release CI compiles this architecture-independent resource from the
       // same checkout on macOS 26; native code retains the macOS 15 SDK.
       yield* fs.copyFile(precompiledCatalog, assetCatalogPath);
@@ -554,7 +581,7 @@ function stageMacIcons(
       );
     }
 
-    if (!(yield* fs.exists(assetCatalogPath))) {
+    if (!skipIconCatalog && !(yield* fs.exists(assetCatalogPath))) {
       return yield* new BuildScriptError({
         message: `actool completed but the icon asset catalog was not found at ${assetCatalogPath}`,
       });

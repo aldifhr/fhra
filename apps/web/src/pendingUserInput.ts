@@ -22,6 +22,8 @@ export interface PendingUserInputProgress {
   isLastQuestion: boolean;
   isComplete: boolean;
   canAdvance: boolean;
+  /** First question without an answer, in card order; null when every question is answered. */
+  firstUnansweredQuestionIndex: number | null;
 }
 
 function normalizeDraftAnswer(value: string | undefined): string | null {
@@ -146,6 +148,60 @@ export function buildPendingUserInputAnswers(
   return answers;
 }
 
+export interface PartialPendingUserInputAnswers {
+  answers: Record<string, string | string[]>;
+  missingQuestionIds: string[];
+}
+
+// Partial counterpart to buildPendingUserInputAnswers for the ⌘Enter
+// "send what is answered" path: only questions with a resolved answer are
+// included, every other question is reported as missing.
+export function buildPartialPendingUserInputAnswers(
+  questions: ReadonlyArray<UserInputQuestion>,
+  draftAnswers: Record<string, PendingUserInputDraftAnswer>,
+): PartialPendingUserInputAnswers {
+  const answers: Record<string, string | string[]> = {};
+  const missingQuestionIds: string[] = [];
+
+  for (const question of questions) {
+    const draft = draftAnswers[question.id];
+    if (question.customAnswerId && question.allowCustomAnswer !== false) {
+      const customAnswer = normalizeDraftAnswer(draft?.customAnswer);
+      if (customAnswer) {
+        answers[question.customAnswerId] = customAnswer;
+        continue;
+      }
+    }
+    const answer = resolvePendingUserInputAnswer(question, draft);
+    if (!answer) {
+      missingQuestionIds.push(question.id);
+      continue;
+    }
+    answers[question.id] = answer;
+  }
+
+  return { answers, missingQuestionIds };
+}
+
+// Next question without an answer after `fromIndex`, wrapping back to the
+// start of the card order. Null when every question is answered.
+export function nextUnansweredQuestionIndex(
+  questions: ReadonlyArray<UserInputQuestion>,
+  draftAnswers: Record<string, PendingUserInputDraftAnswer>,
+  fromIndex: number,
+): number | null {
+  if (questions.length === 0) return null;
+  for (let offset = 1; offset <= questions.length; offset += 1) {
+    const index = (((fromIndex + offset) % questions.length) + questions.length) % questions.length;
+    const question = questions[index];
+    if (!question) continue;
+    if (!resolvePendingUserInputAnswer(question, draftAnswers[question.id])) {
+      return index;
+    }
+  }
+  return null;
+}
+
 export function hasCompletePendingUserInputAnswers(answers: ProviderUserInputAnswers): boolean {
   const entries = Object.entries(answers);
   if (entries.length === 0) {
@@ -214,6 +270,7 @@ export function derivePendingUserInputProgress(
     isLastQuestion,
     isComplete: buildPendingUserInputAnswers(questions, draftAnswers) !== null,
     canAdvance: Boolean(resolvedAnswer),
+    firstUnansweredQuestionIndex: nextUnansweredQuestionIndex(questions, draftAnswers, -1),
   };
 }
 

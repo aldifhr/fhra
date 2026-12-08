@@ -3,6 +3,7 @@
 
 import {
   ProjectId,
+  SpaceId,
   ThreadId,
   type OrchestrationReadModel,
   type OrchestrationShellSnapshot,
@@ -30,6 +31,7 @@ function makeProject(
     createdAt: "2026-04-20T08:00:00.000Z",
     updatedAt: "2026-04-20T08:00:00.000Z",
     deletedAt: null,
+    spaceId: SpaceId.makeUnsafe("space-test"),
     ...overrides,
   };
 }
@@ -108,6 +110,7 @@ function makeShellSnapshot(
         scripts: project.scripts,
         createdAt: project.createdAt,
         updatedAt: project.updatedAt,
+        spaceId: project.spaceId,
       },
     ],
     threads: [

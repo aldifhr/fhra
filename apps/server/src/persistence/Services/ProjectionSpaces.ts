@@ -1,4 +1,4 @@
-/** Durable projection repository for custom Spaces. Void remains virtual (`spaceId = null`). */
+/** Durable projection repository for Spaces. Every project belongs to a real Space. */
 import { IsoDateTime, NonNegativeInt, SpaceIconName, SpaceId, SpaceName } from "@fhra/contracts";
 import { Option, Schema, ServiceMap } from "effect";
 import type { Effect } from "effect";

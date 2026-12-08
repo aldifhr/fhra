@@ -41,18 +41,20 @@ export function useSkillsCatalog() {
     [skillGroups],
   );
 
-  const setSkillEnabled = useCallback(
-    (skillName: string, enabled: boolean) => {
+  const applySkillEnablePatch = useCallback(
+    (skillNames: readonly string[], enabled: boolean) => {
       // Read through the query cache (not the render closure) so rapid toggles
       // build on each other instead of clobbering the previous patch.
       const latestSettings = queryClient.getQueryData<ServerSettings>(serverQueryKeys.settings());
       const currentDisabled = latestSettings?.skills.disabled ?? [...disabledSkillNames];
-      const key = settingsSkillNameKey(skillName);
       const next = new Set(currentDisabled.map((name) => settingsSkillNameKey(name)));
-      if (enabled) {
-        next.delete(key);
-      } else {
-        next.add(key);
+      for (const skillName of skillNames) {
+        const key = settingsSkillNameKey(skillName);
+        if (enabled) {
+          next.delete(key);
+        } else {
+          next.add(key);
+        }
       }
       const disabled = [...next].toSorted();
       if (latestSettings) {
@@ -76,12 +78,18 @@ export function useSkillsCatalog() {
     [disabledSkillNames, queryClient],
   );
 
+  const setSkillEnabled = useCallback(
+    (skillName: string, enabled: boolean) => applySkillEnablePatch([skillName], enabled),
+    [applySkillEnablePatch],
+  );
+
   return {
     catalogQuery,
     disabledSkillNames,
     skillGroups,
     skillSections,
     setSkillEnabled,
+    setSkillsEnabled: applySkillEnablePatch,
     totalSkills: skillGroups.length,
     enabledSkills: skillGroups.filter((group) => !disabledSkillNames.has(group.key)).length,
   };

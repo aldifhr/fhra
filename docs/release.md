@@ -373,7 +373,10 @@ of the two. To warm a changed icon before a tag, dispatch the producer on
 Packaging still downloads only this run's `mac-icon-catalog` artifact.
 `FHRA_MAC_ICON_CATALOG` points packaging at it; a missing file fails the build.
 Local builds without that variable compile icons with the selected Xcode on the
-local host.
+local host. A personal, unsigned local build on a machine without Xcode or
+`actool` may set `FHRA_SKIP_MAC_ICON_CATALOG=1`; the build then ships the solid
+ICNS icon without `Assets.car`. The skip is refused in CI and for signed builds,
+so a release artifact still requires the compiled catalog.
 
 An older `actool` can exit successfully without creating `Assets.car`; that is a
 packaging failure, not permission to silently omit the Liquid Glass icon.

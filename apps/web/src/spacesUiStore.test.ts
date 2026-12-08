@@ -1,6 +1,7 @@
 import { ProjectId, SpaceId, ThreadId } from "@fhra/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { spaceKey } from "./lib/spaceGrouping";
 import { useSpacesUiStore } from "./spacesUiStore";
 
 const reconcile = (snapshotSequence: number, activeSpaceIds: ReadonlySet<SpaceId>) =>
@@ -31,48 +32,51 @@ describe("spacesUiStore", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("stores independent last-thread targets for Void and custom spaces", () => {
+  it("stores independent last-thread targets for the no-Space state and stored spaces", () => {
     const workSpaceId = SpaceId.makeUnsafe("space-work");
-    const voidThreadId = ThreadId.makeUnsafe("thread-void");
+    const unassignedThreadId = ThreadId.makeUnsafe("thread-unassigned");
     const workThreadId = ThreadId.makeUnsafe("thread-work");
 
-    useSpacesUiStore.getState().rememberThread(null, voidThreadId);
+    useSpacesUiStore.getState().rememberThread(null, unassignedThreadId);
     useSpacesUiStore.getState().rememberThread(workSpaceId, workThreadId);
 
-    expect(useSpacesUiStore.getState().getLastThreadId(null)).toBe(voidThreadId);
+    expect(useSpacesUiStore.getState().getLastThreadId(null)).toBe(unassignedThreadId);
     expect(useSpacesUiStore.getState().getLastThreadId(workSpaceId)).toBe(workThreadId);
   });
 
-  it("falls back to Void and prunes stale restoration targets", () => {
+  it("clears a removed active Space and prunes its stale restoration targets", () => {
+    const keptSpaceId = SpaceId.makeUnsafe("space-kept");
     const removedSpaceId = SpaceId.makeUnsafe("space-removed");
-    const voidProjectId = ProjectId.makeUnsafe("project-void");
+    const keptProjectId = ProjectId.makeUnsafe("project-kept");
     const removedProjectId = ProjectId.makeUnsafe("project-removed");
-    const voidThreadId = ThreadId.makeUnsafe("thread-void");
+    const keptThreadId = ThreadId.makeUnsafe("thread-kept");
     const removedThreadId = ThreadId.makeUnsafe("thread-removed");
     useSpacesUiStore.setState({
       activeSpaceId: removedSpaceId,
       lastThreadIdBySpace: {
-        void: voidThreadId,
-        [removedSpaceId]: removedThreadId,
+        [spaceKey(keptSpaceId)]: keptThreadId,
+        [spaceKey(removedSpaceId)]: removedThreadId,
       },
       lastProjectIdBySpace: {},
     });
 
     useSpacesUiStore.getState().reconcile({
-      activeSpaceIds: new Set(),
+      activeSpaceIds: new Set([keptSpaceId]),
       snapshotSequence: 1,
       projectSpaceById: new Map([
-        [voidProjectId, null],
+        [keptProjectId, keptSpaceId],
         [removedProjectId, null],
       ]),
       threadProjectById: new Map([
-        [voidThreadId, voidProjectId],
+        [keptThreadId, keptProjectId],
         [removedThreadId, removedProjectId],
       ]),
     });
 
     expect(useSpacesUiStore.getState().activeSpaceId).toBeNull();
-    expect(useSpacesUiStore.getState().lastThreadIdBySpace).toEqual({ void: voidThreadId });
+    expect(useSpacesUiStore.getState().lastThreadIdBySpace).toEqual({
+      [spaceKey(keptSpaceId)]: keptThreadId,
+    });
   });
 
   it("keeps an optimistic selection until a non-lagging snapshot can judge it", () => {

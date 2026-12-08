@@ -14,6 +14,9 @@ import {
 import { providerCliCommandName } from "@fhra/shared/providerCliProfiles";
 import type { ReactNode } from "react";
 
+import { showConfirmDialogFallback } from "~/confirmDialogFallback";
+import { readNativeApi } from "~/nativeApi";
+
 import {
   getManageableProviderInstances,
   getProviderInstanceOptions,
@@ -206,8 +209,19 @@ export function ProviderAccountEditor(props: {
               size="xs"
               variant="ghost"
               onClick={() => {
-                props.updateSettings(removeManageableProviderInstance(props.settings, instanceId));
-                props.onAccountRemoved();
+                const message = t("settings:confirmRemoveAccount", {
+                  value0: account.label,
+                });
+                const api = readNativeApi();
+                void (
+                  api ? api.dialogs.confirm(message) : showConfirmDialogFallback(message)
+                ).then((confirmed) => {
+                  if (!confirmed) return;
+                  props.updateSettings(
+                    removeManageableProviderInstance(props.settings, instanceId),
+                  );
+                  props.onAccountRemoved();
+                });
               }}
             >
               <XIcon className="size-3.5" />

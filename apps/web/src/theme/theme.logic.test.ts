@@ -31,20 +31,20 @@ describe("parseStoredThemeState", () => {
   it.each([null, undefined, ""])("uses Fhra for an absent stored theme (%j)", (raw) => {
     const state = parseStoredThemeState(raw);
     expect(state.codeThemeIds).toEqual({ dark: "fhra", light: "fhra" });
-    expect(state.chromeThemes.dark.accent).toBe("#f2612d");
-    expect(state.chromeThemes.light.accent).toBe("#c74614");
+    expect(state.chromeThemes.dark.accent).toBe("#e8794a");
+    expect(state.chromeThemes.light.accent).toBe("#a8431c");
     expect(state.mode).toBe("system");
   });
 
   it.each(["dark", "light", "system"] as const)(
-    "preserves Codex for a legacy mode-only value (%s)",
+    "moves a legacy mode-only value to the current Fhra identity (%s)",
     (mode) => {
       for (const raw of [mode, JSON.stringify({ mode })]) {
         const state = parseStoredThemeState(raw);
         expect(state.mode).toBe(mode);
-        expect(state.codeThemeIds).toEqual({ dark: "codex", light: "codex" });
-        expect(state.chromeThemes.dark.accent).toBe("#0169cc");
-        expect(state.chromeThemes.light.accent).toBe("#0169cc");
+        expect(state.codeThemeIds).toEqual({ dark: "fhra", light: "fhra" });
+        expect(state.chromeThemes.dark.accent).toBe("#e8794a");
+        expect(state.chromeThemes.light.accent).toBe("#a8431c");
       }
     },
   );
@@ -79,8 +79,8 @@ describe("parseStoredThemeState", () => {
   it("resets only the selected variant to Fhra when explicitly requested", () => {
     const saved = parseStoredThemeState("dark");
     const reset = resetThemeVariant(saved, "dark");
-    expect(reset.codeThemeIds).toEqual({ dark: "fhra", light: "codex" });
-    expect(reset.chromeThemes.dark.accent).toBe("#f2612d");
+    expect(reset.codeThemeIds).toEqual({ dark: "fhra", light: "fhra" });
+    expect(reset.chromeThemes.dark.accent).toBe("#e8794a");
     expect(reset.chromeThemes.light).toEqual(saved.chromeThemes.light);
     expect(reset.mode).toBe("dark");
   });
@@ -104,11 +104,11 @@ describe("parseStoredThemeState", () => {
           accent: "#606acc",
           contrast: 0,
         },
-        light: getCodeThemeSeed("codex", "light"),
+        light: getCodeThemeSeed("fhra", "light"),
       },
       codeThemeIds: {
         dark: "linear",
-        light: "codex",
+        light: "fhra",
       },
       mode: "light",
     });
@@ -145,8 +145,44 @@ describe("parseStoredThemeState", () => {
     expect(migrated.chromeThemes.dark.fonts.ui).toBe("Inter");
   });
 
-  it("uses the system UI font for older states that did not store a custom font", () => {
-    expect(normalizeThemeState({ mode: "dark" }).systemUiFont).toBe(true);
+  it("uses the theme UI font when a state did not store a system-font preference", () => {
+    expect(normalizeThemeState({ mode: "dark" }).systemUiFont).toBe(false);
+  });
+
+  it("upgrades an untouched legacy Fhra theme to the current identity", () => {
+    const codex = getCodeThemeSeed("codex", "dark");
+    const upgraded = parseStoredThemeState(
+      JSON.stringify({
+        mode: "dark",
+        codeThemeIds: { dark: "fhra", light: "fhra" },
+        chromeThemes: {
+          dark: { ...codex, accent: "#f2612d" },
+          light: { ...getCodeThemeSeed("codex", "light"), accent: "#c74614" },
+        },
+        translucency: { dark: { opacity: 90, blur: 64, sidebarOnly: false } },
+      }),
+    );
+
+    expect(upgraded.chromeThemes.dark).toEqual(getCodeThemeSeed("fhra", "dark"));
+    expect(upgraded.chromeThemes.light).toEqual(getCodeThemeSeed("fhra", "light"));
+    expect(upgraded.systemUiFont).toBe(false);
+  });
+
+  it("keeps a customized legacy theme instead of overwriting it", () => {
+    const codex = getCodeThemeSeed("codex", "dark");
+    const customized = parseStoredThemeState(
+      JSON.stringify({
+        mode: "dark",
+        codeThemeIds: { dark: "fhra", light: "fhra" },
+        chromeThemes: {
+          dark: { ...codex, accent: "#f2612d", surface: "#101820" },
+          light: { ...getCodeThemeSeed("codex", "light"), accent: "#c74614" },
+        },
+      }),
+    );
+
+    expect(customized.chromeThemes.dark.surface).toBe("#101820");
+    expect(customized.chromeThemes.dark.accent).toBe("#f2612d");
   });
 
   it("keeps an explicit system-font preference even when the theme stores a UI font", () => {
@@ -405,6 +441,12 @@ describe("buildThemeCssVariables", () => {
   });
 });
 
+/** Fhra ships opaque windows; these cases still cover the optional glass material. */
+const glassPack = (variant: "dark" | "light") => {
+  const pack = resolveThemePack(DEFAULT_THEME_STATE, variant);
+  return { ...pack, theme: { ...pack.theme, opaqueWindows: false } };
+};
+
 describe("window translucency", () => {
   const macDesktop = { windowTranslucency: "native" as const };
 
@@ -422,7 +464,7 @@ describe("window translucency", () => {
   });
 
   it("makes the whole window one translucent coat when not limited to the sidebar", () => {
-    const dark = buildThemeCssVariables(resolveThemePack(DEFAULT_THEME_STATE, "dark"), "dark", {
+    const dark = buildThemeCssVariables(glassPack("dark"), "dark", {
       ...macDesktop,
       translucency: { opacity: 72, blur: null, sidebarOnly: false },
     });
@@ -447,7 +489,7 @@ describe("window translucency", () => {
       dark.variables["--app-glass-raised-surface"],
     );
     expect(dark.variables["--app-overlay-backing"]).toBe("");
-    const light = buildThemeCssVariables(resolveThemePack(DEFAULT_THEME_STATE, "light"), "light", {
+    const light = buildThemeCssVariables(glassPack("light"), "light", {
       ...macDesktop,
       translucency: { opacity: 38, blur: null, sidebarOnly: false },
     });
@@ -471,7 +513,7 @@ describe("window translucency", () => {
   });
 
   it("projects the same glass on a compositor-blurred window as on macOS vibrancy", () => {
-    const pack = resolveThemePack(DEFAULT_THEME_STATE, "dark");
+    const pack = glassPack("dark");
     const translucency = { opacity: 72, blur: null, sidebarOnly: false };
     const compositor = buildThemeCssVariables(pack, "dark", {
       windowTranslucency: "compositor",
@@ -491,16 +533,8 @@ describe("window translucency", () => {
   });
 
   it("keeps the long-standing sidebar fills when limited to the sidebar", () => {
-    const dark = buildThemeCssVariables(
-      resolveThemePack(DEFAULT_THEME_STATE, "dark"),
-      "dark",
-      sidebarOnly(72),
-    );
-    const light = buildThemeCssVariables(
-      resolveThemePack(DEFAULT_THEME_STATE, "light"),
-      "light",
-      sidebarOnly(38),
-    );
+    const dark = buildThemeCssVariables(glassPack("dark"), "dark", sidebarOnly(72));
+    const light = buildThemeCssVariables(glassPack("light"), "light", sidebarOnly(38));
     expect(dark.material).toBe("translucent");
     expect(dark.translucencyScope).toBe("sidebar");
     expect(dark.variables["--app-window-background"]).toBe("transparent");
@@ -523,7 +557,7 @@ describe("window translucency", () => {
   });
 
   it("scales the sidebar and rail fills with the chosen opacity", () => {
-    const pack = resolveThemePack(DEFAULT_THEME_STATE, "light");
+    const pack = glassPack("light");
     const clear = buildThemeCssVariables(pack, "light", sidebarOnly(0));
     const dense = buildThemeCssVariables(pack, "light", sidebarOnly(90));
     expect(clear.variables["--app-sidebar-surface"]).toMatch(/ 0%, transparent\)$/);
@@ -581,6 +615,6 @@ describe("resolveProfileThemeAccent", () => {
           chromeThemes: { light: { accent: "red" }, dark: { accent: "#123" } },
         }),
       ),
-    ).toEqual({ light: "#339cff", dark: "#339cff" });
+    ).toEqual({ light: "#a8431c", dark: "#e8794a" });
   });
 });

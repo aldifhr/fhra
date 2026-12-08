@@ -240,6 +240,9 @@ export function resolvePromptEffortFromModelSelection(
       );
     case "opencode":
       return null;
+    case "customEndpoint":
+      // The endpoint takes no effort option: its own catalog reports none.
+      return null;
   }
 }
 

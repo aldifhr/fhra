@@ -9,7 +9,7 @@ import { hoverRevealHideClassName, type HoverRevealGroup } from "./rowHoverRevea
 export const SIDEBAR_ROW_HEIGHT_CLASS_NAME =
   "min-h-[var(--app-density-row-height,1.75rem)] h-[var(--app-density-row-height,1.75rem)]";
 
-export const SIDEBAR_ROW_RADIUS_CLASS_NAME = "rounded-md";
+export const SIDEBAR_ROW_RADIUS_CLASS_NAME = "rounded-[2px]";
 
 export const SIDEBAR_ROW_PADDING_CLASS_NAME = "px-2 py-[var(--app-density-row-padding-y,0.125rem)]";
 
@@ -23,8 +23,10 @@ export const SIDEBAR_ROW_FOCUS_CLASS_NAME =
 export const SIDEBAR_ROW_HOVER_CLASS_NAME =
   "hover:bg-[var(--sidebar-accent)] hover:text-[var(--sidebar-accent-foreground)]";
 
+/** Selected row: a light ink wash plus a 2px accent rule on the left edge, so the list
+ *  reads like a printed index with a margin mark instead of a floating pill. */
 export const SIDEBAR_ROW_ACTIVE_CLASS_NAME =
-  "bg-[var(--sidebar-selected)] text-[var(--sidebar-accent-foreground)] hover:bg-[var(--sidebar-selected)] hover:text-[var(--sidebar-accent-foreground)]";
+  "bg-[var(--sidebar-selected)] text-[var(--sidebar-accent-foreground)] shadow-[inset_2px_0_0_0_var(--color-text-accent)] hover:bg-[var(--sidebar-selected)] hover:text-[var(--sidebar-accent-foreground)]";
 
 export const SIDEBAR_ROW_IDLE_TEXT_CLASS_NAME = "text-foreground";
 
@@ -60,8 +62,10 @@ export const SIDEBAR_HEADER_LEADING_ACTION_REVEAL_CLASS_NAME =
 /** Soft grey of the rail's resting glyphs. Glyphs only: as text it reads near 3:1. */
 export const SIDEBAR_SECTION_LABEL_TONE_CLASS_NAME = "text-[var(--color-text-foreground-tertiary)]";
 
-/** Section label ("Threads"/"Pinned" and settings "App"/"Fhra"), on the full muted token. */
-export const SIDEBAR_SECTION_LABEL_CLASS_NAME = "text-ui font-normal text-muted-foreground";
+/** Section label ("Threads"/"Pinned" and settings "App"/"Fhra"), on the full muted token.
+ *  Small caps with wide tracking give the sidebar its index-page rhythm. */
+export const SIDEBAR_SECTION_LABEL_CLASS_NAME =
+  "text-ui-xs font-medium tracking-[0.14em] text-muted-foreground uppercase";
 
 /** Empty-state line under a sidebar section ("No projects yet"). */
 export const SIDEBAR_EMPTY_STATE_CLASS_NAME = "px-2 pt-4 text-center text-ui text-muted-foreground";
@@ -86,8 +90,8 @@ export const SIDEBAR_THREAD_ROW_BASE_CLASS_NAME = [
   SIDEBAR_ROW_FOCUS_CLASS_NAME,
 ].join(" ");
 
-/** Left padding of a thread row (`pl-8` above), where its provider glyph starts. */
-export const SIDEBAR_THREAD_ROW_PADDING_PX = 32;
+/** Left padding of a Sidebar thread row (`pl-2` override, not the base's `pl-8`), where its provider glyph starts. */
+export const SIDEBAR_THREAD_ROW_PADDING_PX = 8;
 
 /** Centres an absolutely placed control on a thread row's first line, at any row height. */
 export const SIDEBAR_THREAD_ROW_FIRST_LINE_CENTER_CLASS_NAME =
@@ -99,9 +103,6 @@ export const SIDEBAR_CHILD_STEM_CLASS_NAME =
 
 /** Width of the child-count chip (`SidebarChildThreadsChip`) at one digit. */
 export const SIDEBAR_CHILD_CHIP_WIDTH_PX = 18;
-
-/** Gap between the child-count chip and the provider glyph it precedes. */
-export const SIDEBAR_CHILD_CHIP_GAP_PX = 4;
 
 /** Indent per level for agent-created child threads, under the parent's title. */
 export const SIDEBAR_CHILD_INDENT_PX = 24;

@@ -18,6 +18,7 @@ import {
   ThreadId,
   type ProviderMentionReference,
 } from "@fhra/contracts";
+import type { HubBotMentionSource } from "~/composer-editor-mentions";
 import { isLocalAbsolutePath } from "@fhra/shared/path";
 import type { ChatAttachment } from "~/types";
 import { matchWikiLinkAt, remarkWikiLinks } from "../lib/remarkWikiLinks";
@@ -27,6 +28,7 @@ import { MARKDOWN_IMAGE_ROW_CLASS_NAME, remarkImageRows } from "../lib/remarkIma
 import React, {
   Children,
   createContext,
+  createElement,
   useContext,
   type CSSProperties,
   Suspense,
@@ -42,14 +44,11 @@ import React, {
   type ReactNode,
   type SyntheticEvent,
 } from "react";
-import type { Components } from "react-markdown";
-import ReactMarkdown from "react-markdown";
-import { defaultUrlTransform } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
+import { Streamdown, type Components } from "streamdown";
 import { copyTextToClipboard, useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { resolveDiffThemeName, type DiffThemeName } from "../lib/diffTheme";
-import { LRUCache } from "../lib/lruCache";
 import { dedentCode, parseCodeFenceInfo, type CodeFenceInfo } from "../lib/codeFence";
 import { MAX_SYNTAX_HIGHLIGHT_INPUT_CHARS } from "../lib/syntaxHighlightingLimits";
 import { getFileIconName, pathLooksLikeKnownFile } from "../file-icons";
@@ -69,6 +68,7 @@ import {
   showLinkContextMenu,
 } from "../lib/linkContextMenu";
 import { useTheme } from "../hooks/useTheme";
+import { applyMathSpeechLabels, ensureMathSpeechReady } from "../lib/mathSpeech";
 import { useSmoothStreamedText } from "../hooks/useSmoothStreamedText";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useStableValue } from "../hooks/useStableValue";
@@ -115,16 +115,13 @@ import {
   type ThreadFindRange,
 } from "./chat/threadFind.logic";
 import {
-  useStreamingMarkdownChildren,
-  type StreamingMarkdownBlock,
-} from "./chat/streamingMarkdownBlocks";
-import {
   ChatFindRenderProvider,
   FindAwareCodeFallback,
   FindAwareMarkdownText,
   FindAwareShikiHtml,
 } from "./ChatMarkdownFind";
 import { useTranslation } from "~/i18n";
+import { toastManager } from "./ui/toast";
 
 const EXTERNAL_HTTP_HREF_PATTERN = /^https?:\/\//i;
 // Trailing `:line` / `:line:col` position suffix on a resolved file link. Kept on
@@ -133,6 +130,10 @@ const MARKDOWN_LINK_POSITION_SUFFIX_PATTERN = /:\d+(?::\d+)?$/;
 const MARKDOWN_EXTERNAL_LINK_CLASS_NAME =
   "inline font-medium text-[var(--info-foreground)] underline-offset-2 hover:underline";
 const MARKDOWN_EXTERNAL_LINK_ICON_CLASS_NAME = `${COMPOSER_INLINE_CHIP_TOKEN_ICON_CLASS_NAME} ${COMPOSER_INLINE_CHIP_ICON_LABEL_GAP_CLASS_NAME}`;
+// The renderer points an anchor or an image at these sentinels while its
+// address or source streams in.
+const STREAMING_INCOMPLETE_LINK_HREF = "streamdown:incomplete-link";
+const STREAMING_INCOMPLETE_IMAGE_SRC = "streamdown:incomplete-image";
 
 function isExternalHttpHref(href: string | undefined): href is string {
   return typeof href === "string" && EXTERNAL_HTTP_HREF_PATTERN.test(href);
@@ -195,18 +196,14 @@ interface ChatMarkdownProps {
   variant?: "assistant" | "user";
   /** Mention metadata for chip icon resolution; only used by the user variant. */
   mentionReferences?: ReadonlyArray<ProviderMentionReference> | undefined;
+  /** Hub bots for `@Bot` chips in the user variant; empty outside Hub chats. */
+  hubBots?: readonly HubBotMentionSource[] | undefined;
   /**
    * Parses and sanitizes authored HTML embedded in the markdown. Keep this
    * disabled for provider/user content, which must continue to render HTML as
    * text.
    */
   parseHtml?: boolean | undefined;
-  /**
-   * Shares the parsed tree of this settled text with every other mount of the same
-   * text (see `parsedMarkdownCache`). Only for transcript rows, whose settled text is
-   * immutable and remounts as the list scrolls.
-   */
-  shareParse?: boolean | undefined;
   onOpenThread?: ((threadId: ThreadId) => void) | undefined;
   /** Terminal selections rendered as inline chips inside user-message markdown. */
   terminalContexts?: ReadonlyArray<ParsedTerminalContextEntry> | undefined;
@@ -242,151 +239,22 @@ function MarkdownTaskCheckbox(props: {
       className="chat-markdown-task-checkbox"
       checked={checked}
       disabled={!interactive}
+      aria-label={checked ? "Completed task" : "Incomplete task"}
       {...(interactive ? { onChange: () => onTaskToggle({ sourceLine, checked: !checked }) } : {})}
     />
   );
 }
 
 const CODE_FENCE_LANGUAGE_REGEX = /(?:^|\s)language-([^\s]+)/;
-type MarkdownRemarkPlugins = NonNullable<
-  React.ComponentProps<typeof ReactMarkdown>["remarkPlugins"]
->;
-type MarkdownRehypePlugins = NonNullable<
-  React.ComponentProps<typeof ReactMarkdown>["rehypePlugins"]
->;
-interface ParsedMarkdownProps {
-  text: string;
-  /**
-   * Parses settled top-level blocks once and re-parses only the growing tail
-   * (see streamingMarkdownBlocks). The flattened output matches a single parse
-   * of `text` element for element, keys included, so turning this off when a
-   * stream ends updates the same DOM nodes in place.
-   */
-  splitBlocks: boolean;
-  remarkPlugins: MarkdownRemarkPlugins;
-  rehypePlugins: MarkdownRehypePlugins;
-  components: Components;
-  /**
-   * Everything besides the text that shapes the parse output, when the parse may be
-   * shared through `parsedMarkdownCache`; null for streaming or per-message plugins.
-   */
-  parseCacheScope: string | null;
+type MarkdownRemarkPlugins = NonNullable<React.ComponentProps<typeof Streamdown>["remarkPlugins"]>;
+type MarkdownRehypePlugins = NonNullable<React.ComponentProps<typeof Streamdown>["rehypePlugins"]>;
+
+// Streamdown renders each block it splits out of the message; this renderer parses
+// the message as one block, so find offsets, code source offsets, and task line
+// numbers in the parsed tree are the message's own positions.
+function singleMarkdownBlock(markdown: string): string[] {
+  return [markdown];
 }
-
-// Parsed element trees of settled transcript messages, keyed by parse scope and source
-// text. A virtualized transcript unmounts rows that scroll away and remounts them on the
-// way back, which re-ran the whole unified pipeline for every remount. Element trees are
-// immutable and every render-time input (theme, find highlights, file chips, links) is
-// read from context by the markdown components, so one tree serves every mount of the
-// same text.
-//
-// Sharing is opt-in (`shareParse`): only transcript rows remount the same settled text.
-// Other surfaces (file previews, PR bodies, dialogs) render text that changes while it
-// is shown or can be very large, and would only fill the cache with dead versions.
-// Measured retained size: ~13.5 bytes per source character (10.4 MB for the 770 KB of
-// a fully read 300-message prose thread); 14 is used. One entry may not exceed
-// `PARSED_MARKDOWN_CACHE_MAX_SOURCE_CHARS`: the LRU admits an entry larger than its
-// whole budget by evicting everything else, so a huge message would flush the cache.
-const PARSED_MARKDOWN_CACHE_MAX_ENTRIES = 600;
-const PARSED_MARKDOWN_CACHE_MAX_BYTES = 32 * 1024 * 1024;
-const PARSED_MARKDOWN_BYTES_PER_SOURCE_CHAR = 14;
-const PARSED_MARKDOWN_CACHE_MAX_SOURCE_CHARS = 64 * 1024;
-const parsedMarkdownCache = new LRUCache<readonly ReactNode[]>(
-  PARSED_MARKDOWN_CACHE_MAX_ENTRIES,
-  PARSED_MARKDOWN_CACHE_MAX_BYTES,
-);
-
-export function getSharedParseCacheSizeForTests(): number {
-  return parsedMarkdownCache.size;
-}
-
-// react-markdown's `Markdown` is synchronous and hook-free, so calling it as a
-// function yields exactly the element tree it renders as a component.
-const renderMarkdownToElements = ReactMarkdown;
-
-function markdownRootChildren(root: ReactNode): readonly ReactNode[] {
-  if (
-    isValidElement<{ children?: ReactNode }>(root) &&
-    root.type === React.Fragment &&
-    root.key === null
-  ) {
-    const children = root.props.children;
-    if (Array.isArray(children)) return children;
-    return children === undefined || children === null ? [] : [children];
-  }
-  return root === undefined || root === null ? [] : [root];
-}
-
-interface MarkdownParseOptions {
-  readonly remarkPlugins: MarkdownRemarkPlugins;
-  readonly rehypePlugins: MarkdownRehypePlugins;
-  readonly components: Components;
-  readonly parseCacheScope: string | null;
-}
-
-function parseMarkdownBlock(
-  block: StreamingMarkdownBlock,
-  options: MarkdownParseOptions,
-): readonly ReactNode[] {
-  // Only a whole-message parse (offset 0, not split for streaming) is shared.
-  if (
-    options.parseCacheScope === null ||
-    block.offset !== 0 ||
-    block.text.length > PARSED_MARKDOWN_CACHE_MAX_SOURCE_CHARS
-  ) {
-    return parseMarkdownBlockUncached(block, options);
-  }
-  const cacheKey = `${options.parseCacheScope}\u0000${block.text}`;
-  const cached = parsedMarkdownCache.get(cacheKey);
-  if (cached !== null) return cached;
-  const children = parseMarkdownBlockUncached(block, options);
-  parsedMarkdownCache.set(
-    cacheKey,
-    children,
-    block.text.length * PARSED_MARKDOWN_BYTES_PER_SOURCE_CHAR,
-  );
-  return children;
-}
-
-function parseMarkdownBlockUncached(
-  block: StreamingMarkdownBlock,
-  options: MarkdownParseOptions,
-): readonly ReactNode[] {
-  return markdownRootChildren(
-    renderMarkdownToElements({
-      children: block.text,
-      remarkPlugins:
-        block.offset === 0
-          ? options.remarkPlugins
-          : withSourcePositionOffset(options.remarkPlugins, block),
-      rehypePlugins: options.rehypePlugins,
-      components: options.components,
-      urlTransform: markdownUrlTransform,
-    }),
-  );
-}
-
-const ParsedMarkdown = memo(function ParsedMarkdown({
-  text,
-  splitBlocks,
-  remarkPlugins,
-  rehypePlugins,
-  components,
-  parseCacheScope,
-}: ParsedMarkdownProps) {
-  const children = useStreamingMarkdownChildren(
-    text,
-    splitBlocks,
-    {
-      remarkPlugins,
-      rehypePlugins,
-      components,
-      parseCacheScope: splitBlocks ? null : parseCacheScope,
-    },
-    parseMarkdownBlock,
-  );
-  return <>{children}</>;
-});
 
 const CHAT_FIND_TEXT_TAG_NAME = "chat-find-text";
 const CHAT_FIND_TEXT_START_ATTRIBUTE = "data-chat-find-text-start";
@@ -524,12 +392,35 @@ function decodeFhraThreadLinkTarget(target: string): string {
   }
 }
 
+const SAFE_MARKDOWN_URL_PROTOCOLS = /^(?:https?|ircs?|mailto|xmpp)$/i;
+
+/**
+ * Keeps an address unless its protocol is outside the safe set. A colon after a
+ * `?`, `#`, or `/` is path punctuation rather than a protocol, and a relative
+ * address carries none. Mirrors react-markdown's transform, without encoding.
+ */
+function safeMarkdownUrl(value: string): string {
+  const colon = value.indexOf(":");
+  if (colon === -1) return value;
+  const questionMark = value.indexOf("?");
+  const numberSign = value.indexOf("#");
+  const slash = value.indexOf("/");
+  if (
+    (slash !== -1 && colon > slash) ||
+    (questionMark !== -1 && colon > questionMark) ||
+    (numberSign !== -1 && colon > numberSign)
+  ) {
+    return value;
+  }
+  return SAFE_MARKDOWN_URL_PROTOCOLS.test(value.slice(0, colon)) ? value : "";
+}
+
 function markdownUrlTransform(href: string): string {
   const restoredHref = restoreLiteralDollarPlaceholders(href);
   if (restoredHref.startsWith("thread://") || restoredHref.startsWith("fhra://thread/")) {
     return restoredHref;
   }
-  return rewriteMarkdownFileUriHref(restoredHref) ?? defaultUrlTransform(restoredHref);
+  return rewriteMarkdownFileUriHref(restoredHref) ?? safeMarkdownUrl(restoredHref);
 }
 
 function restoreLiteralDollarsInNode(node: unknown): void {
@@ -731,53 +622,6 @@ function wrapFindableTextNode(node: MarkdownTextNode): MarkdownNode {
     },
     children: [node],
   };
-}
-
-type SourcePoint = { line: number; column: number; offset?: number | undefined };
-type SourcePositionedNode = {
-  position?: { start: SourcePoint; end: SourcePoint } | undefined;
-  children?: SourcePositionedNode[];
-};
-
-/**
- * Moves the mdast positions of a block parsed on its own to where the block
- * sits in the whole message, so find offsets, code source offsets and task
- * line numbers match a single parse. Runs after the plugins that slice the
- * block's own source by offset (alerts, wiki links) and before
- * `remarkFindableText`. Plugins may share point objects between nodes, so
- * points are replaced, never mutated.
- */
-function remarkSourcePositionOffset(options: { offset: number; lineOffset: number }) {
-  const shiftPoint = (point: SourcePoint): SourcePoint => ({
-    ...point,
-    line: point.line + options.lineOffset,
-    ...(point.offset === undefined ? {} : { offset: point.offset + options.offset }),
-  });
-  const shiftNode = (node: SourcePositionedNode): void => {
-    if (node.position) {
-      node.position = {
-        ...node.position,
-        start: shiftPoint(node.position.start),
-        end: shiftPoint(node.position.end),
-      };
-    }
-    for (const child of node.children ?? []) shiftNode(child);
-  };
-  return (tree: SourcePositionedNode) => shiftNode(tree);
-}
-
-function withSourcePositionOffset(
-  plugins: MarkdownRemarkPlugins,
-  block: StreamingMarkdownBlock,
-): MarkdownRemarkPlugins {
-  const offsetPlugin: MarkdownRemarkPlugins[number] = [
-    remarkSourcePositionOffset,
-    { offset: block.offset, lineOffset: block.line - 1 },
-  ];
-  const findableIndex = plugins.indexOf(remarkFindableText);
-  return findableIndex < 0
-    ? [...plugins, offsetPlugin]
-    : [...plugins.slice(0, findableIndex), offsetPlugin, ...plugins.slice(findableIndex)];
 }
 
 const INLINE_MATH_HINT_REGEX = /[\\^_=+\-*/<>()[\]{}]/;
@@ -1238,7 +1082,10 @@ function OpenableFileChip(props: {
         event.preventDefault();
         event.stopPropagation();
         const forceExternalEditor = event.metaKey || event.ctrlKey;
-        openWorkspaceFileReference(forceExternalEditor ? null : opener, props.targetPath);
+        void openWorkspaceFileReference(forceExternalEditor ? null : opener, props.targetPath, {
+          x: event.clientX,
+          y: event.clientY,
+        });
       }}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -1281,6 +1128,9 @@ function ComposerChipElement(props: {
         {...(segment.kind ? { kind: segment.kind } : {})}
       />
     );
+  }
+  if (segment.type === "hub-bot-mention") {
+    return <InlineMentionChip path={segment.label} theme={props.theme} kind="hub-bot" />;
   }
   if (segment.type === "agent-mention") {
     return <InlineAgentChip alias={segment.alias} color={segment.color} />;
@@ -1341,7 +1191,13 @@ function MarkdownCodeBlock({
           copiedTimerRef.current = null;
         }, 1200);
       })
-      .catch(() => undefined);
+      .catch((error) => {
+        toastManager.add({
+          type: "error",
+          title: t("common:theme_copyFailed"),
+          description: error instanceof Error ? error.message : t("common:pleaseTryAgain"),
+        });
+      });
   };
   const toggleWrap = () => setWrap((previous) => !previous);
 
@@ -1636,7 +1492,43 @@ function TechnicalBidiIsolate(props: { active: boolean; children: ReactNode }) {
  * A table keeps its columns in source order (`dir="ltr"` on the table), so cells
  * get their own direction from the rehype plugin instead of inheriting it.
  */
+// Streamdown styles these tags itself; the chat stylesheet already sets the
+// transcript's typography, so they render as plain elements carrying only the
+// parse's own attributes (direction, alignment, checkbox state).
+const PLAIN_MARKDOWN_TAGS = [
+  "p",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "ul",
+  "ol",
+  "hr",
+  "strong",
+  "sup",
+  "sub",
+  "section",
+  "thead",
+  "tbody",
+  "tr",
+  "th",
+  "td",
+] as const;
+
+function plainMarkdownElement(tag: string) {
+  return function MarkdownPlainElement({ node: _node, ...props }: { node?: unknown }) {
+    return createElement(tag, props);
+  };
+}
+
+const PLAIN_MARKDOWN_COMPONENTS = Object.fromEntries(
+  PLAIN_MARKDOWN_TAGS.map((tag) => [tag, plainMarkdownElement(tag)]),
+) as unknown as Components;
+
 const MARKDOWN_COMPONENTS: Components = {
+  ...PLAIN_MARKDOWN_COMPONENTS,
   blockquote: function MarkdownBlockquote({ node: _node, children, ...props }) {
     const { t } = useTranslation();
     const kind = (props as { "data-github-alert"?: GithubAlertKind })["data-github-alert"];
@@ -1675,6 +1567,11 @@ const MARKDOWN_COMPONENTS: Components = {
     );
     const linkActions = useContext(ChatLinkActionsContext);
     const restoredHref = href ? restoreLiteralDollarPlaceholders(href) : href;
+    // The renderer points a link at this sentinel while its address is still
+    // streaming in; keep the label plain until the address is complete.
+    if (restoredHref === STREAMING_INCOMPLETE_LINK_HREF) {
+      return <>{linkedChildren}</>;
+    }
     const threadHref = restoredHref?.startsWith("thread://")
       ? restoredHref.slice("thread://".length)
       : restoredHref?.startsWith("fhra://thread/")
@@ -1898,6 +1795,10 @@ const MARKDOWN_COMPONENTS: Components = {
     );
   },
   img: function MarkdownImage({ node: _node, src, alt: altProp, ...props }) {
+    // The source is still streaming in; there is nothing to show yet.
+    if (src === STREAMING_INCOMPLETE_IMAGE_SRC) {
+      return null;
+    }
     const { cwd, threadId, imageAttachmentIdsBySource, onImageExpand, isInsideLink } =
       useContext(MarkdownRenderContext)!;
     const alt = altProp ?? "";
@@ -2053,10 +1954,10 @@ function ChatMarkdown({
   knownAbsoluteFilePaths: knownAbsoluteFilePathsProp,
   variant: variantProp,
   mentionReferences,
+  hubBots,
   terminalContexts,
   onOpenThread,
   parseHtml: parseHtmlProp,
-  shareParse: shareParseProp,
 }: ChatMarkdownProps) {
   // Defaults applied with ?? in the body, not in the destructuring: default
   // values in parameter destructuring make React Compiler 1.0.0 bail on the
@@ -2143,9 +2044,6 @@ function ChatMarkdown({
   const { text: renderedText, hasMath: needsMathPlugins } = isStreaming
     ? deferredMarkdown
     : normalizedMarkdown;
-  // Only streaming assistant markdown is split; authored HTML previews go
-  // through rehype-raw, which re-parses positions, and are never streamed.
-  const splitBlocks = isStreaming && !isUserVariant && !parseHtml;
   const [mathPlugins, setMathPlugins] = useState<MathPluginsBundle | null>(() => cachedMathPlugins);
   const [authoredHtmlPlugins, setAuthoredHtmlPlugins] = useState<AuthoredHtmlPluginsBundle | null>(
     () => cachedAuthoredHtmlPlugins,
@@ -2184,9 +2082,10 @@ function ChatMarkdown({
               label: formatInlineTerminalContextLabel(context.header),
               index,
             })),
+            hubBots ?? [],
           )
         : null,
-    [isUserVariant, mentionReferences, terminalContexts],
+    [isUserVariant, mentionReferences, terminalContexts, hubBots],
   );
   const activeMathPlugin = needsMathPlugins ? mathPlugins : null;
   const remarkPlugins = useMemo<MarkdownRemarkPlugins>(() => {
@@ -2227,15 +2126,25 @@ function ChatMarkdown({
         : mathAndLiteralRehype;
     return usesAutomaticBlockDirection ? [...basePlugins, rehypeBidiBlockDirection] : basePlugins;
   }, [isUserVariant, activeAuthoredHtmlPlugins, activeMathPlugin, usesAutomaticBlockDirection]);
-  // The parse depends on the text plus exactly these inputs (see remarkPlugins and
-  // rehypePlugins above). User messages carry per-message chip plugins and are not shared.
-  // Only opted-in callers share (see `parsedMarkdownCache`).
-  const parseCacheScope =
-    !shareParseProp || isStreaming || composerChipsRemarkPlugin
-      ? null
-      : `${activeAuthoredHtmlPlugins ? 1 : 0}${activeMathPlugin ? 1 : 0}${usesAutomaticBlockDirection ? 1 : 0}:${wikiLinkRoot ?? cwd ?? ""}`;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const hadFindHighlightRef = useRef(false);
+  // Math speech is progressive enhancement: the formula renders at once, and the
+  // spoken name is attached when the engine (loaded lazily) is ready. Relabeling
+  // after every text change covers formulas that stream in or mount later.
+  useEffect(() => {
+    if (!needsMathPlugins) return;
+    let cancelled = false;
+    void ensureMathSpeechReady().then((ready) => {
+      if (!cancelled && ready) applyMathSpeechLabels(rootRef.current);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsMathPlugins, renderedText, mathPlugins]);
+  useEffect(() => {
+    if (!needsMathPlugins) return;
+    applyMathSpeechLabels(rootRef.current);
+  }, [needsMathPlugins, renderedText, mathPlugins]);
   useLayoutEffect(() => {
     const hasFind = normalizedFindQuery.length > 0 || findActiveRange !== null;
     if (!hasFind && !hadFindHighlightRef.current) return;
@@ -2294,14 +2203,29 @@ function ChatMarkdown({
         <MarkdownRenderContext.Provider value={renderContext}>
           <MarkdownSourceTextContext.Provider value={findSourceText}>
             <MarkdownSourceTextReaderContext.Provider value={readSourceText}>
-              <ParsedMarkdown
-                text={renderedText}
-                splitBlocks={splitBlocks}
+              <Streamdown
+                // One structure for streaming and settled text: the parser runs on
+                // the whole message (see `singleMarkdownBlock`), so the DOM updates
+                // in place when the stream ends instead of remounting.
+                mode="streaming"
+                // The wrapper only carries display:contents, so the message's
+                // blocks keep their spacing from this container's CSS (see
+                // index.css) rather than the renderer's own block spacing.
+                className="chat-markdown-streamdown contents space-y-0"
+                // Only a reply that is still arriving is repaired (an unclosed
+                // fence or emphasis glues to the text instead of leaking
+                // markers). Settled text, authored previews and typed prompts
+                // render byte-for-byte what they hold, so find, code and task
+                // offsets stay the message's own.
+                parseIncompleteMarkdown={isStreaming && !isUserVariant && !parseHtml}
+                parseMarkdownIntoBlocksFn={singleMarkdownBlock}
                 remarkPlugins={remarkPlugins}
                 rehypePlugins={rehypePlugins}
                 components={MARKDOWN_COMPONENTS}
-                parseCacheScope={parseCacheScope}
-              />
+                urlTransform={markdownUrlTransform}
+              >
+                {renderedText}
+              </Streamdown>
             </MarkdownSourceTextReaderContext.Provider>
           </MarkdownSourceTextContext.Provider>
         </MarkdownRenderContext.Provider>

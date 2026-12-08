@@ -125,7 +125,7 @@ describe("snooze reminder notifications", () => {
     flushSync(() => open!.click());
     expect(route.navigate).toHaveBeenCalledOnce();
     const navigation = route.navigate.mock.calls[0]![0];
-    expect(navigation.to).toBe("/$threadId");
+    expect(navigation.to).toBe("/chat/$chatId");
     expect(navigation.params).toEqual({ threadId });
     expect(navigation.search({ splitViewId: "old-pair", view: "editor" })).toEqual({
       splitViewId: undefined,

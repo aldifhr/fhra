@@ -88,6 +88,7 @@ export function FileLineCommentBox(props: FileLineCommentBoxProps) {
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={t("chat:fileLineComment_requestChange")}
+        aria-label={`${t("chat:commentOn")} ${props.lineLabel}`}
         rows={2}
         maxLength={FILE_COMMENT_TEXT_MAX_CHARS}
         className="editor-file-viewer__comment-input"

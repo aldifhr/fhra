@@ -4,8 +4,9 @@ import { EditorDirtyRouteGuard } from "../components/EditorDirtyRouteGuard";
 import {
   ORCHESTRATION_STREAM_OVERFLOW_CODE,
   PROVIDER_DISPLAY_NAMES,
-  ThreadId,
+  WS_STREAM_LIMITS,
   type ProjectId,
+  ThreadId,
   type OrchestrationEvent,
   type OrchestrationShellSnapshot,
   type OrchestrationShellStreamEvent,
@@ -24,6 +25,7 @@ import {
   type ErrorComponentProps,
   useNavigate,
   useParams,
+  useRouter,
 } from "@tanstack/react-router";
 import {
   Suspense,
@@ -48,6 +50,7 @@ import { AppSnapCoordinator } from "../components/AppSnapCoordinator";
 import { AppSnapWelcomeDialog } from "../components/AppSnapWelcomeDialog";
 import { BetaWelcomeDialog } from "../components/BetaWelcomeDialog";
 import { useOnboardingStartupGate } from "../onboarding/useOnboarding";
+import { useProjectAgentSummariesStore } from "../components/chat/project/useProjectAgentSummaries";
 import { ProjectImportAnnouncementDialog } from "../projectImport/ProjectImportAnnouncementDialog";
 import { useProjectImportDialogStore } from "../projectImport/projectImportDialogStore";
 import { FeatureTourDialog } from "../components/FeatureTourDialog";
@@ -80,7 +83,7 @@ const WhatsNewPopoutCard = lazy(() =>
   })),
 );
 import { useWhatsNew } from "../whatsNew/useWhatsNew";
-import { readSidebarUiState } from "../components/Sidebar.uiState";
+
 import { shouldRenderTerminalWorkspace } from "../components/ChatView.logic";
 import { terminalEventDispatcher } from "../components/terminal/terminalEventDispatcher";
 import { Button, dialogActionButtonClassName } from "../components/ui/button";
@@ -142,14 +145,17 @@ import { TaskCompletionNotifications } from "../notifications/taskCompletion";
 import { CanvasEventBridge } from "../components/canvas/useCanvasLibrary";
 import { useWorkspacePathsStore } from "../workspacePathsStore";
 import {
+  getRetainedThreadDetailIdsSnapshot,
   isThreadDetailRetained,
   isThreadDetailVisible,
   resolveThreadDetailSubscriptionLeaseIds,
+  retainThreadDetailSubscription,
   setVisibleThreadDetailIds,
   subscribeThreadDetailEvictions,
   subscribeVisibleThreadDetailIds,
   useRetainedThreadDetailIds,
 } from "../threadDetailSubscriptionRetention";
+import { readSidebarUiState } from "../components/Sidebar.uiState";
 import {
   advanceThreadDetailResumeCursor,
   buildThreadSubscribeInput,
@@ -210,9 +216,6 @@ import {
 } from "../hooks/useProviderAuthRefreshOnFocus";
 import { useProviderStatusRefresh } from "../hooks/useProviderStatusRefresh";
 import { resolveSplitViewThreadIds, selectSplitView, useSplitViewStore } from "../splitViewStore";
-import { useProjectAgentSummariesStore } from "../components/chat/project/useProjectAgentSummaries";
-import { collectGroupProjectIds } from "../lib/groupProjects";
-import { resolveChatIndexRestoreRoute } from "./-chatIndexRoute.logic";
 import { arraysShallowEqual } from "../storeNormalization";
 import { providerModelDiscoveryInvalidationFingerprint } from "../lib/providerDiscoveryInvalidation";
 import {
@@ -247,7 +250,9 @@ import {
   shouldInvalidateProviderQueriesForEvent,
 } from "./-rootEventInvalidation";
 import { createDesktopProjectRecoveryAttemptGate } from "./-desktopProjectRecoveryAttempt";
+import { CheckIcon, CopyIcon } from "~/lib/icons";
 import { t, useTranslation } from "~/i18n";
+import { copyTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { runThenSettle } from "~/lib/settle";
 
 const SHELL_SNAPSHOT_BOOTSTRAP_FALLBACK_DELAY_MS = 1_500;
@@ -471,7 +476,7 @@ function TransportCompatibilityView({ issue }: { issue: WsCompatibilityError }) 
         <div className="absolute inset-x-0 top-0 h-44 bg-[radial-gradient(44rem_16rem_at_top,color-mix(in_srgb,var(--color-amber-500)_16%,transparent),transparent)]" />
         <div className="absolute inset-0 bg-[linear-gradient(145deg,color-mix(in_srgb,var(--background)_90%,var(--color-black))_0%,var(--background)_55%)]" />
       </div>
-      <section className="relative w-full max-w-xl rounded-2xl border border-border bg-card/90 p-6 shadow-2xl shadow-black/20 backdrop-blur-md sm:p-8">
+      <section className="relative w-full max-w-xl rounded-lg border border-border bg-card/90 p-6 shadow-2xl shadow-black/20 backdrop-blur-md sm:p-8">
         <p className="text-ui-sm font-semibold text-muted-foreground">{APP_DISPLAY_NAME}</p>
         <h1 className="mt-3 text-2xl font-semibold sm:text-3xl">{title}</h1>
         <p className="mt-2 text-ui leading-relaxed text-muted-foreground">{issue.message}</p>
@@ -1076,6 +1081,36 @@ function RootRouteErrorView({ error, reset }: ErrorComponentProps) {
 
   const message = errorMessage(error);
   const details = errorDetails(error);
+  const [isCopied, setIsCopied] = useState(false);
+  const copiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimeoutRef.current) {
+        clearTimeout(copiedTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  async function copyErrorDetails(): Promise<void> {
+    try {
+      const text = details === message ? details : `${message}\n\n${details}`;
+      await copyTextToClipboard(text);
+      setIsCopied(true);
+      if (copiedTimeoutRef.current) {
+        clearTimeout(copiedTimeoutRef.current);
+      }
+      copiedTimeoutRef.current = setTimeout(() => {
+        setIsCopied(false);
+      }, 2000);
+    } catch {
+      toastManager.add({
+        type: "error",
+        title: t("common:failedToCopyContents"),
+        description: t("common:clipboardAPIUnavailable"),
+      });
+    }
+  }
 
   return (
     <>
@@ -1087,24 +1122,36 @@ function RootRouteErrorView({ error, reset }: ErrorComponentProps) {
           <div className="absolute inset-0 bg-[linear-gradient(145deg,color-mix(in_srgb,var(--background)_90%,var(--color-black))_0%,var(--background)_55%)]" />
         </div>
 
-        <section className="relative w-full max-w-xl rounded-2xl border border-border bg-card/90 p-6 shadow-2xl shadow-black/20 backdrop-blur-md sm:p-8">
+        <section className="relative w-full max-w-xl rounded-lg border border-border bg-card/90 p-6 shadow-2xl shadow-black/20 backdrop-blur-md sm:p-8">
           <p className="text-ui-sm font-semibold text-muted-foreground">{APP_DISPLAY_NAME}</p>
           <h1 className="mt-3 text-2xl font-semibold sm:text-3xl">
             {t("common:somethingWentWrong")}
           </h1>
           <p className="mt-2 text-ui leading-relaxed text-muted-foreground">{message}</p>
 
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Button size="sm" className={dialogActionButtonClassName} onClick={() => reset()}>
-              {t("chat:profile_tryAgain")}
-            </Button>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" className={dialogActionButtonClassName} onClick={() => reset()}>
+                {t("chat:profile_tryAgain")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className={dialogActionButtonClassName}
+                onClick={() => window.location.reload()}
+              >
+                {t("common:common_reloadApp")}
+              </Button>
+            </div>
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost"
               className={dialogActionButtonClassName}
-              onClick={() => window.location.reload()}
+              onClick={copyErrorDetails}
+              title={isCopied ? t("common:toast_copiedError") : t("common:toast_copyError")}
             >
-              {t("common:common_reloadApp")}
+              {isCopied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
+              {isCopied ? t("common:toast_copiedError") : t("common:toast_copyError")}
             </Button>
           </div>
 
@@ -1346,11 +1393,26 @@ function EventRouter() {
   const serverThreadIds = useStore((store) => store.threadIds ?? EMPTY_THREAD_IDS);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const router = useRouter();
   const pathname = useCommittedPathname();
   const routeThreadId = useParams({
     strict: false,
     select: (params) => (params.threadId ? ThreadId.makeUnsafe(params.threadId) : null),
   });
+  // A hub's page shows its coordinator conversation under `/hub/:hubId`, so the
+  // hub — not a chat route — owns the visible thread there.
+  const routeHubProjectId = useParams({
+    strict: false,
+    select: (params) => (typeof params.hubId === "string" ? (params.hubId as ProjectId) : null),
+  });
+  const hubCoordinatorThreadIdSelector = useMemo(
+    () => (state: ReturnType<typeof useProjectAgentSummariesStore.getState>) =>
+      routeHubProjectId === null
+        ? null
+        : (state.summariesByProjectId.get(routeHubProjectId)?.coordinatorThreadId ?? null),
+    [routeHubProjectId],
+  );
+  const hubCoordinatorThreadId = useProjectAgentSummariesStore(hubCoordinatorThreadIdSelector);
   const routeSearch = useDiffRouteSearch();
   const activeSplitView = useSplitViewStore(
     useMemo(() => selectSplitView(routeSearch.splitViewId ?? null), [routeSearch.splitViewId]),
@@ -1361,8 +1423,10 @@ function EventRouter() {
         ? resolveSplitViewThreadIds(activeSplitView)
         : routeThreadId
           ? [routeThreadId]
-          : [],
-    [activeSplitView, routeThreadId],
+          : hubCoordinatorThreadId
+            ? [hubCoordinatorThreadId]
+            : [],
+    [activeSplitView, routeThreadId, hubCoordinatorThreadId],
   );
   const visibleThreadIds = hostThreadIds;
   const retainedThreadIds = useRetainedThreadDetailIds();
@@ -1394,6 +1458,24 @@ function EventRouter() {
         : visibleThreadIds,
     [speculativeRestoredThreadId, visibleThreadIds],
   );
+  const currentVisibleThreadIdsRef = useRef(visibleThreadIds);
+  const nextRetainableVisibleThreadIds = useMemo(
+    () => visibleThreadIds.filter((threadId) => serverThreadIdSet.has(threadId)),
+    [serverThreadIdSet, visibleThreadIds],
+  );
+  const [stableRetainableVisibleThreadIds, setStableRetainableVisibleThreadIds] = useState(
+    nextRetainableVisibleThreadIds,
+  );
+  const retainableVisibleThreadIdsChanged = !arraysShallowEqual(
+    stableRetainableVisibleThreadIds,
+    nextRetainableVisibleThreadIds,
+  );
+  if (retainableVisibleThreadIdsChanged) {
+    setStableRetainableVisibleThreadIds(nextRetainableVisibleThreadIds);
+  }
+  const retainableVisibleThreadIds = retainableVisibleThreadIdsChanged
+    ? nextRetainableVisibleThreadIds
+    : stableRetainableVisibleThreadIds;
   // Stabilize the lease array by content: `serverThreads` re-emits on every
   // streaming update, and an identity-changing lease list would enqueue a no-op
   // subscription reconcile per render onto the serialized subscribe chain.
@@ -1428,10 +1510,25 @@ function EventRouter() {
   useEffect(() => {
     pathnameRef.current = pathname;
     visibleThreadIdsRef.current = subscribedThreadIds;
+    currentVisibleThreadIdsRef.current = visibleThreadIds;
     // Retention must know what is on screen: an evicted visible thread keeps its
     // shell row and renders as an empty conversation until a snapshot lands.
     setVisibleThreadDetailIds(visibleThreadIds);
   }, [pathname, subscribedThreadIds, visibleThreadIds]);
+
+  // Every viewed saved thread enters the bounded 15-minute LRU cache while
+  // visible so switching away releases its refCount to 0 without immediately
+  // wiping cached detail or interrupting-and-resubscribing its live stream.
+  useLayoutEffect(() => {
+    const releases = retainableVisibleThreadIds.map((threadId) =>
+      retainThreadDetailSubscription(threadId),
+    );
+    return () => {
+      for (const release of releases) {
+        release();
+      }
+    };
+  }, [retainableVisibleThreadIds]);
 
   useEffect(() => {
     const api = readNativeApi();
@@ -1711,12 +1808,19 @@ function EventRouter() {
 
     const reconcileThreadSubscriptions = async (threadIds: readonly ThreadId[]) => {
       const nextThreadIds = new Set(threadIds);
+      const activeCountBeforeRemovals = subscribedThreadIds.size;
       const removals = [...subscribedThreadIds].filter((threadId) => !nextThreadIds.has(threadId));
       const additions = [...nextThreadIds].filter((threadId) => !subscribedThreadIds.has(threadId));
+      if (removals.length === 0 && additions.length === 0) {
+        return;
+      }
 
-      // Release dropped leases before subscribing additions: the server enforces a
-      // per-client thread-stream budget, and subscribing while a stale lease still
-      // holds its slot gets the new thread's stream rejected at admission.
+      // Release dropped leases before subscribing additions when the server's
+      // per-client stream budget would otherwise be exceeded; when spare slots
+      // exist, issue subscriptions in parallel so switches do not wait on teardown.
+      const mustReleaseBeforeSubscribing =
+        removals.length > 0 &&
+        activeCountBeforeRemovals + additions.length > WS_STREAM_LIMITS.threadPerClient;
       for (const threadId of removals) {
         threadSnapshotSequenceById.delete(threadId);
         threadResumeSeedSequenceById.delete(threadId);
@@ -1739,23 +1843,38 @@ function EventRouter() {
       // no longer owns the entry, and eviction only runs from retention entries,
       // so without this the restored slices stay in the store forever.
       releaseOrphanedThreadDetail({ releasedThreadIds: removals });
-      await Promise.all(
-        removals.map((threadId) =>
-          api.orchestration.unsubscribeThread({ threadId }).catch(() => undefined),
-        ),
-      );
+      const unsubscribePromise =
+        removals.length > 0
+          ? Promise.all(
+              removals.map((threadId) =>
+                api.orchestration.unsubscribeThread({ threadId }).catch(() => undefined),
+              ),
+            )
+          : null;
+      if (mustReleaseBeforeSubscribing && unsubscribePromise) {
+        await unsubscribePromise;
+      }
 
       for (const threadId of additions) {
         beginThreadSubscription(threadId);
         subscribedThreadIds.add(threadId);
       }
-      await Promise.all(
-        additions.map((threadId) =>
-          api.orchestration
-            .subscribeThread(buildThreadSubscribeInput(threadId))
-            .catch(() => undefined),
-        ),
-      );
+      const subscribePromise =
+        additions.length > 0
+          ? Promise.all(
+              additions.map((threadId) =>
+                api.orchestration
+                  .subscribeThread(buildThreadSubscribeInput(threadId))
+                  .catch(() => undefined),
+              ),
+            )
+          : null;
+      if (subscribePromise) {
+        await subscribePromise;
+      }
+      if (!mustReleaseBeforeSubscribing && unsubscribePromise) {
+        await unsubscribePromise;
+      }
     };
 
     const enqueueThreadSubscriptionOperation = (operation: () => Promise<void>) => {
@@ -2551,6 +2670,38 @@ function EventRouter() {
     reconcileThreadSubscriptionsRef.current = (threadIds) =>
       enqueueThreadSubscriptionReconcile(threadIds);
 
+    // Kick off the target thread's detail subscription as soon as navigation begins,
+    // overlapping snapshot IO with React rendering the chat surface instead of waiting
+    // 15–35 ms for the post-commit layout effect to send subscribeThread.
+    const unsubRouterBeforeLoad = router.subscribe(
+      "onBeforeLoad",
+      ({ toLocation, pathChanged }) => {
+        if (disposed || !pathChanged) {
+          return;
+        }
+        const match = /^\/([^/]+)$/.exec(toLocation.pathname);
+        if (!match) {
+          return;
+        }
+        let candidateId: ThreadId;
+        try {
+          candidateId = ThreadId.makeUnsafe(decodeURIComponent(match[1]!));
+        } catch {
+          return;
+        }
+        const state = useStore.getState();
+        if (!state.threadShellById?.[candidateId] || subscribedThreadIds.has(candidateId)) {
+          return;
+        }
+        const nextIds = resolveThreadDetailSubscriptionLeaseIds({
+          visibleThreadIds: [candidateId, ...currentVisibleThreadIdsRef.current],
+          retainedThreadIds: getRetainedThreadDetailIdsSnapshot(),
+          serverThreadIds: new Set(state.threadIds ?? EMPTY_THREAD_IDS),
+        });
+        void enqueueThreadSubscriptionReconcile(nextIds);
+      },
+    );
+
     const unsubShellEvent = api.orchestration.onShellEvent((item) => {
       if (item.kind === "snapshot") {
         toastManager.close("stream-overflow:shell");
@@ -2562,64 +2713,6 @@ function EventRouter() {
         flushShellBuffer(item.snapshot.snapshotSequence);
         removeOrphanedTerminalsForCurrentState();
         reconcileMissingSubscribedThreadProjections(promotedDraftThreadIds);
-        // When cold-booting onto `/`, kick off the remembered-thread route
-        // transition in the same tick as shell+thread hydration so React mounts
-        // Sidebar and ChatView in one commit instead of rendering `/` first.
-        if (pathnameRef.current === "/") {
-          const rawSearch = window.location.hash.includes("?")
-            ? window.location.hash.slice(window.location.hash.indexOf("?"))
-            : window.location.search;
-          const splitViewState = useSplitViewStore.getState();
-          const storeState = useStore.getState();
-          const threadIds = storeState.threadIds ?? EMPTY_THREAD_IDS;
-          const lastThreadRoute = readSidebarUiState().lastThreadRoute;
-          if (
-            !new URLSearchParams(rawSearch).has("space") &&
-            splitViewState.hasHydrated &&
-            threadIds.length > 0 &&
-            lastThreadRoute
-          ) {
-            const workspacePaths = useWorkspacePathsStore.getState();
-            const groupProjectIds = collectGroupProjectIds(storeState.projects, workspacePaths);
-            const draftProjectIdByThreadId = new Map<string, ProjectId>();
-            for (const [draftThreadId, draft] of Object.entries(
-              useComposerDraftStore.getState().draftThreadsByThreadId,
-            )) {
-              if (draft.entryPoint === "chat" && draft.promotedTo === undefined) {
-                draftProjectIdByThreadId.set(draftThreadId, draft.projectId);
-              }
-            }
-            const availableSplitViewIds = new Set(
-              Object.keys(splitViewState.splitViewsById).filter(
-                (splitViewId) => splitViewState.splitViewsById[splitViewId],
-              ),
-            );
-            const rememberedSplitView = lastThreadRoute.splitViewId
-              ? splitViewState.splitViewsById[lastThreadRoute.splitViewId]
-              : undefined;
-            const restorableRoute = resolveChatIndexRestoreRoute({
-              lastThreadRoute,
-              availableSplitViewIds,
-              threadIds,
-              sidebarThreadSummaryById: storeState.sidebarThreadSummaryById,
-              groupProjectIds,
-              summariesByProjectId: useProjectAgentSummariesStore.getState().summariesByProjectId,
-              draftProjectIdByThreadId,
-              rememberedSplitViewThreadIds: rememberedSplitView
-                ? resolveSplitViewThreadIds(rememberedSplitView)
-                : undefined,
-              landingSpace: null,
-            });
-            if (restorableRoute) {
-              void navigate({
-                to: "/$threadId",
-                params: { threadId: ThreadId.makeUnsafe(restorableRoute.threadId) },
-                replace: true,
-                search: () => ({ splitViewId: restorableRoute.splitViewId }),
-              });
-            }
-          }
-        }
         return;
       }
 
@@ -3053,8 +3146,8 @@ function EventRouter() {
           return;
         }
         await navigate({
-          to: "/$threadId",
-          params: { threadId: payload.bootstrapThreadId },
+          to: "/chat/$chatId",
+          params: { chatId: payload.bootstrapThreadId },
           replace: true,
         });
         handledBootstrapThreadIdRef.current = payload.bootstrapThreadId;
@@ -3346,6 +3439,7 @@ function EventRouter() {
       );
       unsubShellEvent();
       unsubThreadEvent();
+      unsubRouterBeforeLoad();
       unsubThreadStreamFailure();
       unsubShellStreamFailure();
       unsubThreadDetailEviction();
@@ -3364,6 +3458,7 @@ function EventRouter() {
     navigate,
     queryClient,
     removeOrphanedTerminalStates,
+    router,
     setProjectExpanded,
     setServerWorkspacePaths,
     syncServerShellSnapshot,

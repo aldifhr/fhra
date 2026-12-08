@@ -6,7 +6,7 @@ import { render } from "vitest-browser-react";
 import { useSpacesUiStore } from "../spacesUiStore";
 import { useRouteSpaceSync } from "./useRouteSpaceSync";
 
-const routeProjectId = ProjectId.makeUnsafe("project-void");
+const routeProjectId = ProjectId.makeUnsafe("project-fixture");
 const selectedSpaceId = SpaceId.makeUnsafe("space-work");
 
 function RouteSpaceSyncFixture() {
@@ -21,7 +21,7 @@ function RouteSpaceSyncFixture() {
 
   return (
     <button type="button" onClick={() => setActiveSpaceId(selectedSpaceId)}>
-      {activeSpaceId ?? "void"}
+      {activeSpaceId ?? "none"}
     </button>
   );
 }

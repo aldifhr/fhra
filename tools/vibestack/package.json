@@ -1,0 +1,8 @@
+{
+  "name": "@fhra/vibestack-tools",
+  "private": true,
+  "description": "Pinned Vibestack CLI for the specs-only formal specs in spec/.",
+  "dependencies": {
+    "vibestack": "https://github.com/lalalune/vibestack/releases/download/v0.3.5/vibestack.tgz"
+  }
+}

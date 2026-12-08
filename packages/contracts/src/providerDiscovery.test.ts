@@ -32,4 +32,15 @@ describe("ProviderListModelsResult", () => {
   it("still rejects an invalid model catalog when legacy roles are present", () => {
     expect(() => decodeModels({ models: "invalid", roles: [] })).toThrow();
   });
+
+  it("carries per-model credential readiness and rejects unknown states", () => {
+    const base = { slug: "openai-codex/gpt-5.6", name: "GPT-5.6" };
+    expect(decodeModels({ models: [base] }).models[0]?.credentialStatus).toBeUndefined();
+    expect(
+      decodeModels({
+        models: [{ ...base, credentialStatus: "missing", credentialHint: "Sign in to Pi." }],
+      }).models[0],
+    ).toMatchObject({ credentialStatus: "missing", credentialHint: "Sign in to Pi." });
+    expect(() => decodeModels({ models: [{ ...base, credentialStatus: "expired" }] })).toThrow();
+  });
 });

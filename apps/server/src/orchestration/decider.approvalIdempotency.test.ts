@@ -5,6 +5,7 @@ import {
   DEFAULT_RUNTIME_MODE,
   EventId,
   ProjectId,
+  SpaceId,
   ThreadId,
 } from "@fhra/contracts";
 import type { OrchestrationReadModel } from "@fhra/contracts";
@@ -40,6 +41,7 @@ async function createThreadReadModel(now: string): Promise<OrchestrationReadMode
         workspaceRoot: "/tmp/project",
         defaultModelSelection: null,
         scripts: [],
+        spaceId: SpaceId.makeUnsafe("space-test"),
         createdAt: now,
         updatedAt: now,
       },

@@ -1,7 +1,7 @@
 // FILE: chatProjects.test.ts
 // Purpose: Verifies home chat-container project recognition across new and legacy roots.
 
-import { ProjectId, type OrchestrationShellSnapshot } from "@fhra/contracts";
+import { ProjectId, SpaceId, type OrchestrationShellSnapshot } from "@fhra/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useStore } from "../store";
@@ -22,6 +22,7 @@ function makeShellProject(
     isPinned: false,
     createdAt: NOW,
     updatedAt: NOW,
+    spaceId: SpaceId.makeUnsafe("space-test"),
     ...overrides,
   };
 }
@@ -174,6 +175,7 @@ describe("isHomeChatContainerProject", () => {
       cwd: "/Users/tester",
       defaultModelSelection: null,
       expanded: false,
+      spaceId: SpaceId.makeUnsafe("space-test"),
       scripts: [],
     };
     useStore.setState({ projects: [existingProject], threadsHydrated: true });

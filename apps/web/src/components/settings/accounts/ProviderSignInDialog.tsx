@@ -22,6 +22,7 @@ import {
 } from "react";
 
 import { ProviderIcon } from "~/components/ProviderIcon";
+import { openExternalLink } from "~/lib/linkChips";
 import { DisclosureRegion } from "~/components/ui/DisclosureRegion";
 import { Input } from "~/components/ui/input";
 import { Spinner } from "~/components/ui/spinner";
@@ -340,9 +341,7 @@ function ProviderSignInAttempt(
 
   const openLink = () => {
     if (!output.url) return;
-    void ensureNativeApi()
-      .shell.openExternal(output.url)
-      .catch(() => undefined);
+    openExternalLink(output.url);
   };
 
   const title = {
@@ -613,7 +612,7 @@ function ProviderSignInAttempt(
 }
 
 const LINK_TILE_CLASS_NAME =
-  "flex size-14 items-center justify-center rounded-2xl border border-border bg-foreground/[0.04]";
+  "flex size-14 items-center justify-center rounded-md border border-border bg-foreground/[0.04]";
 
 const STEP_LINK_CLASS_NAME =
   "shrink-0 cursor-pointer text-ui-sm text-info-foreground transition-opacity hover:opacity-75 motion-reduce:transition-none";

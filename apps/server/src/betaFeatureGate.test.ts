@@ -1,6 +1,6 @@
 // FILE: betaFeatureGate.test.ts
-// Purpose: Verify the server host's shared feature policy: saved Inbox recaps ship on every
-//          flavor, and Canvas ships on every flavor and always adds a linked chat's turn context.
+// Purpose: Verify the server host's shared feature policy: Canvas ships on every flavor and
+//          always adds a linked chat's turn context.
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -11,7 +11,7 @@ import {
   FHRA_DESKTOP_BUNDLE_ID_ENV,
   FHRA_PRODUCTION_BUNDLE_ID,
 } from "@fhra/shared/desktopIdentity";
-import { ACCOUNT_INBOX_BETA_FEATURE, DESIGN_CANVAS_BETA_FEATURE } from "@fhra/shared/betaFeatures";
+import { DESIGN_CANVAS_BETA_FEATURE } from "@fhra/shared/betaFeatures";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -20,16 +20,6 @@ afterEach(async () => {
   await Promise.all(
     directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })),
   );
-});
-
-it.each([
-  [FHRA_PRODUCTION_BUNDLE_ID, true],
-  [FHRA_BETA_BUNDLE_ID, true],
-] as const)("allows saved Inbox recaps on the host bundle (%s)", async (bundleId, enabled) => {
-  vi.stubEnv(FHRA_DESKTOP_BUNDLE_ID_ENV, bundleId);
-  vi.resetModules();
-  const { isServerBetaFeatureEnabled } = await import("./betaFeatureGate");
-  expect(isServerBetaFeatureEnabled(ACCOUNT_INBOX_BETA_FEATURE)).toBe(enabled);
 });
 
 it.each([FHRA_PRODUCTION_BUNDLE_ID, FHRA_BETA_BUNDLE_ID] as const)(

@@ -21,8 +21,8 @@ it.layer(
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         const query = yield* ProjectionSnapshotQuery;
-        yield* sql`INSERT INTO projection_projects(project_id,title,workspace_root,default_model_selection_json,scripts_json,created_at,updated_at,deleted_at)
-      VALUES('accounting-project','Accounting','/tmp/accounting','{"provider":"codex","model":"gpt-5-codex"}','[]','2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z',NULL)`;
+        yield* sql`INSERT INTO projection_projects(project_id,title,workspace_root,default_model_selection_json,scripts_json,space_id,created_at,updated_at,deleted_at)
+      VALUES('accounting-project','Accounting','/tmp/accounting','{"provider":"codex","model":"gpt-5-codex"}','[]','space-accounting','2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z',NULL)`;
         yield* sql`INSERT INTO projection_threads(thread_id,project_id,title,model_selection_json,branch,worktree_path,latest_turn_id,created_at,updated_at,deleted_at)
       VALUES('accounting-thread','accounting-project','Accounting','{"provider":"codex","model":"gpt-5-codex"}',NULL,NULL,NULL,'2026-09-08T00:00:00.000Z','2026-09-08T00:00:00.000Z',NULL)`;
         yield* sql`INSERT INTO projection_thread_activities(activity_id,thread_id,turn_id,tone,kind,summary,payload_json,sequence,created_at)

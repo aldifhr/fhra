@@ -278,6 +278,15 @@ const PROVIDER_TARGET_OPTION_RULES = {
       }),
     },
   }),
+  customEndpoint: defineProviderOptionConfig<"customEndpoint">({
+    primaryOptionKey: "contextWindow",
+    options: {
+      // The endpoint reports no window, so this is the user's own bound on it.
+      contextWindow: providerOptionRule("string", [], "model-discovery", {
+        validation: { kind: "context-window" },
+      }),
+    },
+  }),
 } as const satisfies Record<ProviderKind, ProviderTargetOptionConfig>;
 
 function providerTargetOptionConfig(provider: ProviderKind): ProviderTargetOptionConfig {
@@ -287,7 +296,9 @@ function providerTargetOptionConfig(provider: ProviderKind): ProviderTargetOptio
 }
 
 function providerDefaultModel(provider: ProviderKind): string | null {
-  return provider === "pi" || provider === "omp" ? null : DEFAULT_MODEL_BY_PROVIDER[provider];
+  return provider === "pi" || provider === "omp" || provider === "customEndpoint"
+    ? null
+    : DEFAULT_MODEL_BY_PROVIDER[provider];
 }
 
 // The gateway create tools accept the two explicit modes. Auto stays a caller setting.

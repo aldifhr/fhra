@@ -2,7 +2,7 @@
 // Purpose: Covers Sidebar pin races, archive/Done navigation, undo, and batch deletion.
 // Layer: Web hook tests
 
-import { ProjectId, ThreadId } from "@fhra/contracts";
+import { ProjectId, SpaceId, ThreadId } from "@fhra/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // These fixtures invoke the hook directly with a slot-based React harness.
@@ -119,13 +119,17 @@ const harness = vi.hoisted(() => ({
   reconcileSpaceMoves: vi.fn(),
 }));
 
-vi.mock("react", () => ({
-  useCallback: reactHarness.useCallback,
-  useEffect: reactHarness.useEffect,
-  useMemo: reactHarness.useMemo,
-  useRef: reactHarness.useRef,
-  useState: reactHarness.useState,
-}));
+vi.mock("react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react")>();
+  return {
+    ...actual,
+    useCallback: reactHarness.useCallback,
+    useEffect: reactHarness.useEffect,
+    useMemo: reactHarness.useMemo,
+    useRef: reactHarness.useRef,
+    useState: reactHarness.useState,
+  };
+});
 
 vi.mock("@tanstack/react-query", () => ({
   useMutation: () => ({ mutateAsync: vi.fn() }),
@@ -221,6 +225,7 @@ const PROJECT = {
   cwd: "/repo",
   defaultModelSelection: null,
   expanded: true,
+  spaceId: SpaceId.makeUnsafe("space-test"),
   scripts: [],
 } satisfies Project;
 
@@ -464,7 +469,7 @@ describe("useSidebarThreadActions", () => {
     await vi.waitFor(() =>
       expect(harness.navigate).toHaveBeenCalledWith(
         expect.objectContaining({
-          params: { threadId: FALLBACK_ID },
+          params: { chatId: FALLBACK_ID },
         }),
       ),
     );
@@ -551,7 +556,7 @@ describe("useSidebarThreadActions", () => {
     await flushActionResponses();
 
     expect(harness.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { threadId: FALLBACK_ID } }),
+      expect.objectContaining({ params: { chatId: FALLBACK_ID } }),
     );
   });
 
@@ -648,7 +653,7 @@ describe("useSidebarThreadActions", () => {
 
     expect(harness.archiveThread).toHaveBeenCalledOnce();
     expect(harness.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { threadId: FALLBACK_ID }, replace: true }),
+      expect.objectContaining({ params: { chatId: FALLBACK_ID }, replace: true }),
     );
   });
 
@@ -697,7 +702,7 @@ describe("useSidebarThreadActions", () => {
     await flushActionResponses();
 
     expect(harness.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { threadId: FALLBACK_ID }, replace: true }),
+      expect.objectContaining({ params: { chatId: FALLBACK_ID }, replace: true }),
     );
   });
 
@@ -728,7 +733,7 @@ describe("useSidebarThreadActions", () => {
     expect(render({ routeThreadId }).settledOverrideByThreadId.get(THREAD_ID)).toBe(false);
     if (focused) {
       expect(harness.navigate).toHaveBeenCalledWith(
-        expect.objectContaining({ params: { threadId: THREAD_ID }, replace: true }),
+        expect.objectContaining({ params: { chatId: THREAD_ID }, replace: true }),
       );
     } else {
       expect(harness.navigate).not.toHaveBeenCalled();
@@ -772,7 +777,7 @@ describe("useSidebarThreadActions", () => {
 
     await expect(undoToast.data.archiveUndo.onUndo()).resolves.toBe(true);
     expect(harness.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { threadId: THREAD_ID }, replace: true }),
+      expect.objectContaining({ params: { chatId: THREAD_ID }, replace: true }),
     );
     errorLog.mockRestore();
   });
@@ -847,7 +852,7 @@ describe("useSidebarThreadActions", () => {
     await render({ routeThreadId: THREAD_ID }).archiveThread(THREAD_ID);
 
     expect(harness.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { threadId: recentId } }),
+      expect.objectContaining({ params: { chatId: recentId } }),
     );
   });
 
@@ -888,7 +893,7 @@ describe("useSidebarThreadActions", () => {
         await closeFocusedChat(action);
 
         expect(harness.navigate).toHaveBeenCalledWith(
-          expect.objectContaining({ params: { threadId: FALLBACK_ID } }),
+          expect.objectContaining({ params: { chatId: FALLBACK_ID } }),
         );
       },
     );
@@ -937,7 +942,7 @@ describe("useSidebarThreadActions", () => {
         await flushActionResponses();
 
         expect(harness.navigate).toHaveBeenCalledWith(
-          expect.objectContaining({ params: { threadId: otherSpaceThread.id } }),
+          expect.objectContaining({ params: { chatId: otherSpaceThread.id } }),
         );
       },
     );
@@ -967,7 +972,7 @@ describe("useSidebarThreadActions", () => {
     await render({ routeThreadId: THREAD_ID }).archiveThread(THREAD_ID);
 
     expect(harness.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { threadId: FALLBACK_ID } }),
+      expect.objectContaining({ params: { chatId: FALLBACK_ID } }),
     );
   });
 
@@ -989,7 +994,7 @@ describe("useSidebarThreadActions", () => {
     }).archiveThread(THREAD_ID);
 
     expect(harness.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { threadId: FALLBACK_ID } }),
+      expect.objectContaining({ params: { chatId: FALLBACK_ID } }),
     );
   });
 
@@ -1021,7 +1026,7 @@ describe("useSidebarThreadActions", () => {
     await pending;
 
     expect(harness.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { threadId: recentId } }),
+      expect.objectContaining({ params: { chatId: recentId } }),
     );
   });
 
@@ -1129,7 +1134,7 @@ describe("useSidebarThreadActions", () => {
 
       expect(harness.navigate).toHaveBeenCalledOnce();
       expect(harness.navigate).toHaveBeenCalledWith(
-        expect.objectContaining({ params: { threadId: olderId } }),
+        expect.objectContaining({ params: { chatId: olderId } }),
       );
     },
   );
@@ -1166,7 +1171,7 @@ describe("useSidebarThreadActions", () => {
     await controller.archiveThread(THREAD_ID);
 
     expect(harness.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { threadId: olderId } }),
+      expect.objectContaining({ params: { chatId: olderId } }),
     );
   });
 
@@ -1205,7 +1210,7 @@ describe("useSidebarThreadActions", () => {
     await controller.archiveThread(THREAD_ID);
 
     expect(harness.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { threadId: olderId } }),
+      expect.objectContaining({ params: { chatId: olderId } }),
     );
   });
 
@@ -1224,7 +1229,7 @@ describe("useSidebarThreadActions", () => {
 
     expect(harness.navigate).toHaveBeenCalledOnce();
     expect(harness.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { threadId: outsideId } }),
+      expect.objectContaining({ params: { chatId: outsideId } }),
     );
   });
 
@@ -1243,10 +1248,10 @@ describe("useSidebarThreadActions", () => {
       await flushActionResponses();
 
       const navigation = harness.navigate.mock.calls.at(-1)?.[0] as {
-        params: { threadId: ThreadId };
+        params: { chatId: ThreadId };
         search?: () => unknown;
       };
-      expect(navigation).toMatchObject({ params: { threadId: FALLBACK_ID } });
+      expect(navigation).toMatchObject({ params: { chatId: FALLBACK_ID } });
       expect(navigation?.search?.()).toEqual({});
     },
   );
@@ -1278,7 +1283,7 @@ describe("useSidebarThreadActions", () => {
 
     expect(harness.unarchiveThread).toHaveBeenCalledOnce();
     expect(harness.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { threadId: THREAD_ID }, replace: true }),
+      expect.objectContaining({ params: { chatId: THREAD_ID }, replace: true }),
     );
   });
 
@@ -1346,10 +1351,10 @@ describe("useSidebarThreadActions", () => {
     expect(harness.clearDraftThread).toHaveBeenCalledWith(THREAD_ID);
     expect(harness.clearTerminalState).toHaveBeenCalledWith(THREAD_ID);
     const navigation = harness.navigate.mock.calls.at(-1)?.[0] as {
-      params: { threadId: ThreadId };
+      params: { chatId: ThreadId };
       search: () => { splitViewId: string };
     };
-    expect(navigation.params).toEqual({ threadId: FALLBACK_ID });
+    expect(navigation.params).toEqual({ chatId: FALLBACK_ID });
     expect(navigation.search()).toEqual({ splitViewId: "split-actions" });
   });
 

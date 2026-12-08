@@ -680,6 +680,7 @@ export function createWsNativeApi(): NativeApi {
         executionRequest(WS_METHODS.projectsResolveWorkspaceFileReferences, input),
       resolveOutOfRootFileReference: (input) =>
         executionRequest(WS_METHODS.projectsResolveOutOfRootFileReference, input),
+      resolveEntry: (input) => executionRequest(WS_METHODS.projectsResolveEntry, input),
       createLocalFilePreviewGrant: (input) =>
         executionRequest(WS_METHODS.projectsCreateLocalFilePreviewGrant, input),
       writeFile: (input) => executionRequest(WS_METHODS.projectsWriteFile, input),
@@ -951,6 +952,9 @@ export function createWsNativeApi(): NativeApi {
       getShellSnapshot: () => executionRequest(ORCHESTRATION_WS_METHODS.getShellSnapshot),
       getThreadDetailSnapshot: (input) =>
         executionRequest(ORCHESTRATION_WS_METHODS.getThreadDetailSnapshot, input),
+      getThreadLiveness: (input) =>
+        executionRequest(ORCHESTRATION_WS_METHODS.getThreadLiveness, input),
+      getToolReport: (input) => executionRequest(ORCHESTRATION_WS_METHODS.getToolReport, input),
       searchThreads: (input) => executionRequest(ORCHESTRATION_WS_METHODS.searchThreads, input),
       dispatchCommand: (command) => {
         return executionRequest(ORCHESTRATION_WS_METHODS.dispatchCommand, {
@@ -1018,38 +1022,6 @@ export function createWsNativeApi(): NativeApi {
       },
       onShellEvent: orchestrationShellEventListeners.subscribe,
       onThreadEvent: orchestrationThreadEventListeners.subscribe,
-    },
-    account: {
-      status: () => controller.request(WS_METHODS.accountStatus),
-      billingStatus: () => controller.request(WS_METHODS.accountBillingStatus),
-      billingCheckout: (input) => controller.request(WS_METHODS.accountBillingCheckout, input),
-      billingPortal: () => controller.request(WS_METHODS.accountBillingPortal),
-      sendOtp: (input) => controller.request(WS_METHODS.accountSendOtp, input),
-      // The input carries the emailed code — a credential. Pass it straight
-      // through: do not wrap, retry, or log it, and do not keep it after the
-      // promise settles.
-      authenticateOtp: (input) => controller.request(WS_METHODS.accountAuthenticateOtp, input),
-      beginSso: (input) => controller.request(WS_METHODS.accountBeginSso, input),
-      // No deadline: the server waits on the browser callback for as long as
-      // the attempt lives. If the socket drops, the sign-in still completed
-      // server-side — re-querying `status` on reconnect recovers it.
-      completeSso: (input, options) =>
-        controller.request(WS_METHODS.accountCompleteSso, input, {
-          timeoutMs: null,
-          ...(options?.signal ? { signal: options.signal } : {}),
-        }),
-      cancelSso: (input) => controller.request(WS_METHODS.accountCancelSso, input),
-      usageSummary: (input) => controller.request(WS_METHODS.accountUsageSummary, input),
-      saveInboxRecap: (input) => controller.request(WS_METHODS.accountSaveInboxRecap, input),
-      listInboxRecaps: (input) => controller.request(WS_METHODS.accountListInboxRecaps, input),
-      deleteInboxRecap: (input) => controller.request(WS_METHODS.accountDeleteInboxRecap, input),
-      updateProfile: (input) => controller.request(WS_METHODS.accountUpdateProfile, input),
-      uploadAvatar: (input) => controller.request(WS_METHODS.accountUploadAvatar, input),
-      deleteAvatar: () => controller.request(WS_METHODS.accountDeleteAvatar),
-      deleteAccount: (input) => controller.request(WS_METHODS.accountDelete, input),
-      signOut: () => controller.request(WS_METHODS.accountSignOut),
-      openVerificationUrl: (input) =>
-        controller.request(WS_METHODS.accountOpenVerificationUrl, input),
     },
     hosts: {
       remoteAccess: (input, options) =>
@@ -1143,6 +1115,9 @@ export function createWsNativeApi(): NativeApi {
       },
       onEvent: projectAgentEventListeners.subscribe,
     },
+    projectMemory: {
+      list: (input) => executionRequest(WS_METHODS.projectMemoryList, input),
+    },
     automation: {
       list: (input) => executionRequest(WS_METHODS.automationList, input),
       getMemory: (input) => executionRequest(WS_METHODS.automationGetMemory, input),
@@ -1166,6 +1141,7 @@ export function createWsNativeApi(): NativeApi {
       create: (input) => executionRequest(WS_METHODS.canvasCreate, input),
       createFolder: (input) => executionRequest(WS_METHODS.canvasCreateFolder, input),
       update: (input) => executionRequest(WS_METHODS.canvasUpdate, input),
+      delete: (input) => executionRequest(WS_METHODS.canvasDelete, input),
       duplicate: (input) => executionRequest(WS_METHODS.canvasDuplicate, input),
       changePages: (input) => executionRequest(WS_METHODS.canvasChangePages, input),
       bindChat: (input) => executionRequest(WS_METHODS.canvasBindChat, input),

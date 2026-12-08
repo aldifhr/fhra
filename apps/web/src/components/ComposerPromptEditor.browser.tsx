@@ -73,6 +73,39 @@ function focusParentFrame() {
   };
 }
 
+describe("ComposerPromptEditor hub bot mentions", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("renders a hub bot token with a robot chip instead of a folder chip", async () => {
+    const mounted = await mountEditor({
+      value: "ask @Frontend to fix this",
+      cursor: 25,
+      hubBots: [{ id: "frontend", label: "Frontend" }],
+    });
+    await settleSelection();
+
+    expect(mounted.editor.textContent).toContain("@Frontend");
+    const botIcon = mounted.editor.querySelector<HTMLElement>('[data-slot="central-icon"]');
+    expect(botIcon).not.toBeNull();
+    expect(botIcon!.style.maskImage ?? botIcon!.getAttribute("style") ?? "").toContain("robot-3");
+    expect(mounted.ref.current?.readSnapshot().value).toBe("ask @Frontend to fix this");
+  });
+
+  it("keeps an unknown bare token a folder-style mention chip", async () => {
+    const mounted = await mountEditor({
+      value: "ask @src to fix this",
+      cursor: 20,
+      hubBots: [{ id: "frontend", label: "Frontend" }],
+    });
+    await settleSelection();
+
+    expect(mounted.editor.textContent).toContain("src");
+    expect(mounted.editor.textContent).not.toContain("@src");
+  });
+});
+
 describe("ComposerPromptEditor focus ownership", () => {
   afterEach(() => {
     document.body.innerHTML = "";

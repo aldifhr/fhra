@@ -15,6 +15,7 @@ import type {
 } from "@fhra/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
+import { openExternalLink } from "~/lib/linkChips";
 
 import {
   CHAT_HEADER_CONTROL_CLASS_NAME,
@@ -570,7 +571,7 @@ export function PullRequestDetailPanel({
                 label={t("git:openInExternalBrowser")}
                 tooltip={t("git:openInExternalBrowser")}
                 className={DOCK_ICON_BUTTON_CLASS_NAME}
-                onClick={() => void ensureNativeApi().shell.openExternal(detail.url)}
+                onClick={() => openExternalLink(detail.url)}
               >
                 <ExternalLinkIcon />
               </IconButton>

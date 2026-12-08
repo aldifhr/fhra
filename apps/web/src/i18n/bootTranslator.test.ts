@@ -12,6 +12,17 @@ const EXPECTED_KEYS = [
   "securePairingInterrupted",
   "thisPairingLinkCouldNotBeUsed",
   "theLinkMayBeIncompleteExpiredOrAlreadyUsed",
+  "common_retry",
+  "connectionUnavailable",
+  "connectionUnavailableFhra",
+  "fhraCouldNotStart",
+  "fhraCouldNotReachThisComputer",
+  "fhraCouldNotOpenThisWorkspace",
+  "theComputerMayBeOfflineOrAsleep",
+  "itMayBeOfflineOrAsleep",
+  "technicalDetails",
+  "returnToThisComputer",
+  "ifRetryKeepsFailing",
 ] as const;
 
 describe("bootTranslator", () => {

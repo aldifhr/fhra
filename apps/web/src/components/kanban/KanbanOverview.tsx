@@ -7,6 +7,14 @@
 
 import type { ProjectId } from "@fhra/contracts";
 import { Button } from "~/components/ui/button";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "~/components/ui/empty";
+import { KanbanStatusIcon } from "./KanbanStatusIcon";
 import { ChevronRightIcon, PlusIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import type { KanbanViewMode } from "../../kanbanUiStore";
@@ -85,6 +93,11 @@ const OverviewProjectColumn = function OverviewProjectColumn({
             />
           </li>
         ))}
+        {visibleCards.length === 0 ? (
+          <li className="list-none rounded-lg border border-dashed border-[color:var(--color-border)] px-3 py-4 text-center text-ui leading-snug text-muted-foreground">
+            {t("common:columnUi_noCards")}
+          </li>
+        ) : null}
         {hiddenCount > 0 ? (
           <li className="list-none">
             <button
@@ -122,22 +135,26 @@ export function KanbanOverview({
 }) {
   const { t } = useTranslation();
 
-  // Projects without any cards are pure noise on the overview; their boards stay
-  // reachable through /kanban/$projectId if linked directly.
-  const visibleProjects = board.projects.filter((projectBoard) => projectBoard.totalCount > 0);
+  // Every project keeps its column on the overview, even while it has no cards: the
+  // column header carries that project's "new task" button, so a project's board is
+  // reachable from /kanban instead of only through a /kanban/$projectId link.
+  const visibleProjects = board.projects;
 
   if (visibleProjects.length === 0) {
+    // The same empty surface the other libraries use, so a blank board reads like
+    // the rest of the app instead of a bespoke line of text.
     return (
-      <div className="flex h-full items-center justify-center px-6">
-        <div className="max-w-sm text-center">
-          <div className="text-ui-lg font-medium text-foreground">
-            {t("common:nothingOnTheBoardYet")}
-          </div>
-          <div className="mt-1 text-ui leading-snug text-muted-foreground">
+      <Empty className="h-full min-h-0 flex-1">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <KanbanStatusIcon column="draft" />
+          </EmptyMedia>
+          <EmptyTitle>{t("common:nothingOnTheBoardYet")}</EmptyTitle>
+          <EmptyDescription>
             {t("common:draftedPromptsRunningTurnsAndCompletedChatsWillShow")}
-          </div>
-        </div>
-      </div>
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   }
 

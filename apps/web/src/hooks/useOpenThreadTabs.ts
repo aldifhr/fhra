@@ -134,12 +134,12 @@ export function useRecordOpenThreadTab(threadId: ThreadId | null): void {
  */
 export function useActivateThreadTab(): (threadId: ThreadId) => Promise<void> {
   const navigate = useNavigate();
-  const { prewarmThreadDetail } = useThreadDetailPrewarm();
+  const { prewarmThreadDetailForActivation } = useThreadDetailPrewarm();
   const openChatThreadPage = useTerminalStateStore((state) => state.openChatThreadPage);
   const openTerminalThreadPage = useTerminalStateStore((state) => state.openTerminalThreadPage);
 
   return (threadId) => {
-    prewarmThreadDetail(threadId);
+    prewarmThreadDetailForActivation(threadId);
     const { entryPoint } = selectThreadTerminalState(
       useTerminalStateStore.getState().terminalStateByThreadId,
       threadId,
@@ -150,8 +150,8 @@ export function useActivateThreadTab(): (threadId: ThreadId) => Promise<void> {
       openChatThreadPage(threadId);
     }
     return navigate({
-      to: "/$threadId",
-      params: { threadId },
+      to: "/chat/$chatId",
+      params: { chatId: threadId },
       search: (previous) => ({ ...stripDiffSearchParams(previous), splitViewId: undefined }),
     });
   };

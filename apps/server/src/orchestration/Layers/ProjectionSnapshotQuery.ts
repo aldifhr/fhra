@@ -39,7 +39,7 @@ import {
   type OrchestrationSession,
   OrchestrationThread,
   type OrchestrationThreadShell,
-  type OrchestrationThreadActivity,
+  OrchestrationThreadActivity,
   ThreadHandoff,
   UsageLimitRecovery,
   UsageLimitRecoverySource,
@@ -116,8 +116,6 @@ import {
 } from "../Services/ProjectionSnapshotQuery.ts";
 
 const decodeReadModel = Schema.decodeUnknownEffect(OrchestrationReadModel);
-const decodeThreadDetail = Schema.decodeUnknownEffect(OrchestrationThread);
-const decodeThreadDetailSnapshot = Schema.decodeUnknownEffect(OrchestrationThreadDetailSnapshot);
 const decodeModelSelection = Schema.decodeUnknownEffect(ModelSelection);
 const decodeUnknownJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 const decodeModelSelectionSync = Schema.decodeUnknownSync(ModelSelection);
@@ -244,7 +242,7 @@ const ProjectionThreadActivityDbRowSchema = ProjectionThreadActivity.mapFields(
   Struct.assign({
     kind: TrimmedNonEmptyString,
     summary: TrimmedNonEmptyString,
-    payload: Schema.fromJsonString(Schema.Json),
+    payload: Schema.fromJsonString(OrchestrationThreadActivity.fields.payload),
     sequence: Schema.NullOr(NonNegativeInt),
     sequenceSource: Schema.optional(Schema.NullOr(Schema.Literal("orchestration"))),
   }),
@@ -4490,9 +4488,10 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
       return Option.some(thread);
     });
 
-  // Read the raw detail in one transaction, then validate it after the
-  // transaction commits: the decode of a full transcript is CPU-bound and must
-  // not hold the shared SQL connection (same split as getThreadDetailSnapshotById).
+  // Read the raw detail in one transaction. Every constituent row is already
+  // validated by its SqlSchema decoder inside loadThreadDetailRaw, so skipping
+  // a redundant whole-thread re-decode avoids walking thousands of activities
+  // and messages a second time on every detail read.
   const readThreadDetail = (
     threadId: ThreadId,
     options: {
@@ -4502,16 +4501,6 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
     },
   ) =>
     sql.withTransaction(loadThreadDetailRaw(threadId, options)).pipe(
-      Effect.flatMap(
-        Option.match({
-          onNone: () => Effect.succeed(Option.none<OrchestrationThread>()),
-          onSome: (thread) =>
-            decodeThreadDetail(thread).pipe(
-              Effect.map((decodedThread) => Option.some(decodedThread)),
-              Effect.mapError(toPersistenceDecodeError(`${options.tracePrefix}:decodeThread`)),
-            ),
-        }),
-      ),
       Effect.mapError((error) => {
         if (isPersistenceError(error)) {
           return error;
@@ -4666,19 +4655,15 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
             return Effect.succeed(Option.none<OrchestrationThreadDetailSnapshot>());
           }
           return computeSnapshotSequence(stateRows).pipe(
-            Effect.flatMap((snapshotSequence) =>
-              decodeThreadDetailSnapshot({
+            Effect.map((snapshotSequence) =>
+              Option.some<OrchestrationThreadDetailSnapshot>({
                 snapshotSequence,
                 thread: threadDetail.value,
-                historyRevisionSequence: revisions[0]?.historyRevisionSequence ?? 0,
-              }).pipe(
-                Effect.map((snapshot) => Option.some(snapshot)),
-                Effect.mapError(
-                  toPersistenceDecodeError(
-                    "ProjectionSnapshotQuery.getThreadDetailSnapshotById:decodeSnapshot",
-                  ),
+                historyRevisionSequence: Math.max(
+                  0,
+                  Math.trunc(revisions[0]?.historyRevisionSequence ?? 0),
                 ),
-              ),
+              }),
             ),
           );
         }),

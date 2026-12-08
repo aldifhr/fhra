@@ -33,6 +33,7 @@ import {
 import { appendFileCommentsToPrompt } from "../../lib/fileComments";
 import { appendPullRequestContextsToPrompt } from "../../lib/pullRequestContext";
 import { prepareQueuedComposerResumeAfterSend } from "../../lib/queuedComposerDrain";
+import { appendReplyQuoteToPrompt } from "../../lib/replyQuote";
 import {
   IMAGE_ONLY_BOOTSTRAP_PROMPT,
   appendTerminalContextsToPrompt,
@@ -148,6 +149,7 @@ export function useChatTurnSubmission({
   composerTerminalContexts,
   composerPastedTexts,
   composerPullRequestContexts,
+  composerReplyQuote,
   restoredQueuedSourceProposedPlanRef,
   enqueueQueuedComposerTurn,
   setComposerDraftPrompt,
@@ -378,7 +380,9 @@ export function useChatTurnSubmission({
             [activePendingUserInputKey]: nextRequestAnswers,
           }));
         }
-        return lateSendHandlers.advanceActivePendingUserInput(answerOverrides);
+        return lateSendHandlers.advanceActivePendingUserInput(answerOverrides, {
+          allowSubmit: true,
+        });
       }
       const queuedChatTurn = queuedTurn ?? null;
       let dispatchSettings = resolveQueuedTurnDispatchSettings(
@@ -440,6 +444,8 @@ export function useChatTurnSubmission({
       const composerPastedTextsForSend = queuedChatTurn?.pastedTexts ?? composerPastedTexts;
       const composerPullRequestContextsForSend =
         queuedChatTurn?.pullRequestContexts ?? composerPullRequestContexts;
+      const composerReplyQuoteForSend =
+        (queuedChatTurn ? queuedChatTurn.replyQuote : composerReplyQuote) ?? null;
       const selectedComposerSkillsForSend =
         queuedChatTurn?.skills ?? selectedComposerSkillsRef.current;
       const selectedComposerMentionsForSend =
@@ -493,7 +499,8 @@ export function useChatTurnSubmission({
         composerBrowserAnnotationsForSend.length > 0 ||
         composerFileCommentsForSend.length > 0 ||
         sendableComposerTerminalContexts.length > 0 ||
-        sendableComposerPastedTexts.length > 0;
+        sendableComposerPastedTexts.length > 0 ||
+        composerReplyQuoteForSend !== null;
       // Queued chat turns already captured their intended mode. Live plan follow-ups
       // with attachments must use the normal send path so references are preserved.
       if (isLivePlanFollowUpSubmission) {
@@ -714,6 +721,7 @@ export function useChatTurnSubmission({
             fileComments: composerFileCommentsForSend,
             pastedTexts: sendableComposerPastedTexts,
             pullRequestContexts: sendableComposerPullRequestContexts,
+            replyQuote: composerReplyQuoteForSend,
           }),
           prompt: promptForSend,
           images: queuedImagesForPersistence,
@@ -724,6 +732,7 @@ export function useChatTurnSubmission({
           terminalContexts: sendableComposerTerminalContexts,
           pastedTexts: sendableComposerPastedTexts,
           pullRequestContexts: sendableComposerPullRequestContexts,
+          replyQuote: composerReplyQuoteForSend,
           skills: selectedComposerSkillsForSend,
           mentions: selectedComposerMentionsForSend,
           selectedProvider: selectedProviderForSend,
@@ -828,17 +837,20 @@ export function useChatTurnSubmission({
       const composerPullRequestContextsSnapshot = [...sendableComposerPullRequestContexts];
       const composerSkillsSnapshot = [...selectedComposerSkillsForSend];
       const composerMentionsSnapshot = [...selectedComposerMentionsForSend];
-      // Trailing blocks are appended innermost-to-outermost: assistant selections,
-      // terminal contexts, file comments, pasted text, pull request contexts, then
-      // browser annotations (outermost). The display extractors unwrap them in the
-      // reverse order.
+      const composerReplyQuoteSnapshot = composerReplyQuoteForSend
+        ? { ...composerReplyQuoteForSend }
+        : null;
+      // Trailing blocks are appended innermost-to-outermost: the reply quote,
+      // assistant selections, terminal contexts, file comments, pasted text,
+      // pull request contexts, then browser annotations (outermost). The
+      // display extractors unwrap them in the reverse order.
       const messageTextForSend = appendBrowserAnnotationsToPrompt(
         appendPullRequestContextsToPrompt(
           appendPastedTextsToPrompt(
             appendFileCommentsToPrompt(
               appendTerminalContextsToPrompt(
                 appendAssistantSelectionsToPrompt(
-                  promptForSend,
+                  appendReplyQuoteToPrompt(promptForSend, composerReplyQuoteSnapshot),
                   composerAssistantSelectionsSnapshot,
                 ),
                 composerTerminalContextsSnapshot,

@@ -38,7 +38,7 @@ function PreviewCardPopup({
         align={align}
         anchor={anchor}
         className={cn(
-          "z-50 max-w-(--available-width) transition-[top,left,right,bottom,transform] data-instant:transition-none",
+          "z-[210] max-w-(--available-width) transition-[top,left,right,bottom,transform] data-instant:transition-none",
           positionerClassName,
         )}
         data-slot="preview-card-positioner"
@@ -47,7 +47,7 @@ function PreviewCardPopup({
       >
         <PreviewCardPrimitive.Popup
           className={cn(
-            "origin-(--transform-origin) overflow-hidden rounded-xl border border-[color:var(--color-border-light)] bg-[var(--color-background-surface-under)] text-[var(--color-text-foreground)] shadow-lg transition-[transform,scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0",
+            "origin-(--transform-origin) overflow-hidden rounded-xl border border-[color:var(--color-border-light)] bg-[var(--color-background-surface-under)] text-[var(--color-text-foreground)] shadow-lg transition-[transform,scale,opacity] motion-reduce:transition-none data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0",
             className,
           )}
           data-slot="preview-card-popup"

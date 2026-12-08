@@ -144,7 +144,7 @@ export function GroupLifecycleSection(props: {
                 void run(() => agent.archiveGroup(config.projectId), "Unable to archive hub")
               }
             >
-              {t("workspace:detail_archive")}
+              {t("workspace:archiveHub")}
             </Button>
           </div>
         </SettingsCard>

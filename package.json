@@ -48,6 +48,7 @@
     "bundle-size:check": "node scripts/check-bundle-size.ts --mode portable",
     "windows-runtime:check": "node scripts/check-windows-runtime-boundary.ts",
     "migrations:check": "node scripts/check-migration-lineage.ts",
+    "spec:check": "bun scripts/spec-check.ts",
     "perf:budget": "node scripts/check-server-perf-budgets.ts",
     "test:desktop-smoke": "turbo run smoke-test --filter=@fhra/desktop",
     "test:device": "bun scripts/device-helper-smoke.ts",
@@ -81,7 +82,7 @@
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-v8": "4.1.10",
     "oxfmt": "^0.40.0",
-    "oxlint": "^1.55.0",
+    "oxlint": "1.56.0",
     "tsrs": "0.25.0-ts7.1.0-beta",
     "turbo": "^2.9.14",
     "vitest": "catalog:"

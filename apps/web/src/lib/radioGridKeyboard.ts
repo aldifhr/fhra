@@ -1,7 +1,8 @@
 // FILE: radioGridKeyboard.ts
-// Purpose: Arrow-key handling for a grid of role="radio" buttons with a roving tabindex.
+// Purpose: Arrow-key handling for grids of buttons with a roving tabindex: role="radio"
+//   selection grids and plain action grids (the composer emoji picker).
 // Layer: Web lib
-// Exports: handleRadioGridKeyDown
+// Exports: handleRadioGridKeyDown, handleActionGridKeyDown
 
 import type { KeyboardEvent } from "react";
 
@@ -40,4 +41,17 @@ export function handleRadioGridKeyDown(
   if (!next) return;
   next.focus();
   if (options?.selectOnMove !== false) next.click();
+}
+
+/**
+ * Arrow-key movement for a grid of plain action buttons (the composer emoji grid): the same
+ * steps as the radio grid without selecting, since Enter or Space already activates the
+ * focused button and selecting on move would insert the emoji on every arrow press.
+ */
+export function handleActionGridKeyDown(
+  event: KeyboardEvent<HTMLElement>,
+  cellSelector: string,
+  options?: { readonly columns?: number },
+): void {
+  handleRadioGridKeyDown(event, cellSelector, { ...options, selectOnMove: false });
 }

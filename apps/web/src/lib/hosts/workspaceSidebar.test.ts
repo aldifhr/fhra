@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProjectId, ThreadId } from "@fhra/contracts";
+import { ProjectId, SpaceId, ThreadId } from "@fhra/contracts";
 import type { Project } from "../../types";
 import type { WorkspaceSummary } from "./workspaceFrame";
 import type { WorkspaceSession } from "./workspaceSessions";
@@ -21,6 +21,7 @@ const project = (id = "same-project"): Project => ({
   cwd: "/workspace/fhra",
   defaultModelSelection: null,
   expanded: true,
+  spaceId: SpaceId.makeUnsafe("space-test"),
   scripts: [],
   createdAt: "2026-09-28T00:00:00Z",
 });

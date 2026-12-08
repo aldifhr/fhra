@@ -16,6 +16,19 @@ const BOOT_FALLBACK_MESSAGES: Readonly<Record<string, string>> = {
   "common:thisPairingLinkCouldNotBeUsed": "This pairing link could not be used.",
   "common:theLinkMayBeIncompleteExpiredOrAlreadyUsed":
     "The link may be incomplete, expired, or already used. Generate a new pairing link from the Fhra server and try again.",
+  "common:common_retry": "Retry",
+  "common:connectionUnavailable": "Connection unavailable",
+  "common:connectionUnavailableFhra": "Connection unavailable · Fhra",
+  "common:fhraCouldNotStart": "Fhra couldn't start",
+  "common:fhraCouldNotReachThisComputer": "Fhra couldn't reach this computer.",
+  "common:fhraCouldNotOpenThisWorkspace": "Fhra couldn't open this workspace.",
+  "common:theComputerMayBeOfflineOrAsleep":
+    "The computer may be offline, asleep, or on a network Fhra can't reach.",
+  "common:itMayBeOfflineOrAsleep": "It may be offline, asleep, or on a network Fhra can't reach.",
+  "common:technicalDetails": "Technical details",
+  "common:returnToThisComputer": "Return to this computer",
+  "common:ifRetryKeepsFailing":
+    "If Retry keeps failing, return to this computer and check that it is still online.",
 };
 
 type BootTranslator = (message: string) => string;

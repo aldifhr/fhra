@@ -25,6 +25,7 @@ import { ProviderCommandReactorLive } from "./orchestration/Layers/ProviderComma
 import { ProviderRuntimeIngestionLive } from "./orchestration/Layers/ProviderRuntimeIngestion";
 import { RuntimeReceiptBusLive } from "./orchestration/Layers/RuntimeReceiptBus";
 import { ThreadSnoozeReactorLive } from "./orchestration/Layers/ThreadSnoozeReactor";
+import { ProjectMemoryReactorLive } from "./orchestration/Layers/ProjectMemoryReactor";
 import { UsageLimitRecoveryReactorLive } from "./orchestration/Layers/UsageLimitRecoveryReactor";
 import { ThreadDeletionReactorLive } from "./orchestration/Layers/ThreadDeletionReactor";
 import { TurnCheckpointCoordinatorLive } from "./orchestration/Layers/TurnCheckpointCoordinator";
@@ -46,6 +47,8 @@ import { ServerSecretStoreLive } from "./auth/Layers/ServerSecretStore";
 import { SessionCredentialServiceLive } from "./auth/Layers/SessionCredentialService";
 import { ProfileStatsQueryLive } from "./profileStats";
 import { RecapStatsQueryLive } from "./recapStats";
+import { ThreadLivenessQueryLive } from "./threadLiveness";
+import { ToolReportQueryLive } from "./toolReport";
 import { UsageAnalyticsQueryLive } from "./usageAnalyticsStats";
 import { ThreadSearchQueryLive } from "./threadSearch";
 import { ProfileStatsArchiveLive } from "./profileStatsArchive";
@@ -142,6 +145,8 @@ export function makeServerRuntimeServicesLayer(
     ComputerServiceLive,
     ProfileStatsQueryLive,
     RecapStatsQueryLive,
+    ThreadLivenessQueryLive,
+    ToolReportQueryLive,
     UsageAnalyticsQueryLive,
     ThreadSearchQueryLive,
     OrchestrationLayerLive,
@@ -177,6 +182,7 @@ export function makeServerRuntimeServicesLayer(
     HubOutputReactorLive,
     ThreadGitMetadataReactorLive,
     ThreadSnoozeReactorLive,
+    ProjectMemoryReactorLive,
     KeepAwakeLive,
     ExternalMcpServiceLive,
     GitHubInboxServiceLive,

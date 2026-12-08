@@ -2,7 +2,7 @@
 // Purpose: Covers voice transcription request identity and recorder action guards.
 // Layer: Chat composer hook tests
 
-import { ProjectId, ThreadId, type ProviderKind } from "@fhra/contracts";
+import { ProjectId, SpaceId, ThreadId, type ProviderKind } from "@fhra/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const reactHarness = vi.hoisted(() => {
@@ -156,6 +156,7 @@ const PROJECT: Project = {
   cwd: "/workspace/project",
   defaultModelSelection: null,
   expanded: true,
+  spaceId: SpaceId.makeUnsafe("space-test"),
   scripts: [],
 };
 const AUDIO_PAYLOAD = {

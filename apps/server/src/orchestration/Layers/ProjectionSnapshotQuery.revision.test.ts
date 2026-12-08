@@ -54,8 +54,8 @@ const seedJournal = (threadId: ThreadId, seed: number, count: number) =>
     yield* sql`DELETE FROM orchestration_events`;
     yield* sql`DELETE FROM projection_state`;
     yield* sql`INSERT INTO projection_projects
-      (project_id, title, workspace_root, scripts_json, created_at, updated_at)
-      VALUES (${threadId}, 'Revision test', '/tmp/revision-test', '[]', ${now}, ${now})`;
+      (project_id, title, workspace_root, scripts_json, space_id, created_at, updated_at)
+      VALUES (${threadId}, 'Revision test', '/tmp/revision-test', '[]', 'space-revision-test', ${now}, ${now})`;
     yield* sql`INSERT INTO projection_threads
       (thread_id, project_id, title, model_selection_json, created_at, updated_at)
       VALUES (${threadId}, ${threadId}, 'Revision test', '{"provider":"codex","model":"gpt-5"}', ${now}, ${now})`;

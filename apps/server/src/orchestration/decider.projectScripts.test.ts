@@ -4,6 +4,7 @@ import {
   EventId,
   MessageId,
   ProjectId,
+  SpaceId,
   ThreadId,
 } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
@@ -20,9 +21,31 @@ describe("decider project scripts", () => {
   it("retires all empty project shells before recreating a workspace root", async () => {
     const now = new Date().toISOString();
     const initial = createEmptyReadModel(now);
-    const withFirstProject = await Effect.runPromise(
+    const withSpace = await Effect.runPromise(
       projectEvent(initial, {
         sequence: 1,
+        eventId: asEventId("evt-stale-project-space"),
+        aggregateKind: "space",
+        aggregateId: SpaceId.makeUnsafe("space-test"),
+        type: "space.created",
+        occurredAt: now,
+        commandId: CommandId.makeUnsafe("cmd-stale-project-space"),
+        causationEventId: null,
+        correlationId: CommandId.makeUnsafe("cmd-stale-project-space"),
+        metadata: {},
+        payload: {
+          spaceId: SpaceId.makeUnsafe("space-test"),
+          name: "General",
+          icon: "bag",
+          sortOrder: 0,
+          createdAt: now,
+          updatedAt: now,
+        },
+      }),
+    );
+    const withFirstProject = await Effect.runPromise(
+      projectEvent(withSpace, {
+        sequence: 2,
         eventId: asEventId("evt-stale-project-a"),
         aggregateKind: "project",
         aggregateId: asProjectId("project-stale-a"),
@@ -38,6 +61,7 @@ describe("decider project scripts", () => {
           workspaceRoot: "/tmp/recreate-root",
           defaultModelSelection: null,
           scripts: [],
+          spaceId: SpaceId.makeUnsafe("space-test"),
           createdAt: now,
           updatedAt: now,
         },
@@ -45,7 +69,7 @@ describe("decider project scripts", () => {
     );
     const readModel = await Effect.runPromise(
       projectEvent(withFirstProject, {
-        sequence: 2,
+        sequence: 3,
         eventId: asEventId("evt-stale-project-b"),
         aggregateKind: "project",
         aggregateId: asProjectId("project-stale-b"),
@@ -61,6 +85,7 @@ describe("decider project scripts", () => {
           workspaceRoot: "/tmp/recreate-root",
           defaultModelSelection: null,
           scripts: [],
+          spaceId: SpaceId.makeUnsafe("space-test"),
           createdAt: now,
           updatedAt: now,
         },
@@ -116,6 +141,7 @@ describe("decider project scripts", () => {
           workspaceRoot: "/tmp/mixed-root",
           defaultModelSelection: null,
           scripts: [],
+          spaceId: SpaceId.makeUnsafe("space-test"),
           createdAt: now,
           updatedAt: now,
         },
@@ -139,6 +165,7 @@ describe("decider project scripts", () => {
           workspaceRoot: "/tmp/mixed-root",
           defaultModelSelection: null,
           scripts: [],
+          spaceId: SpaceId.makeUnsafe("space-test"),
           createdAt: now,
           updatedAt: now,
         },
@@ -217,6 +244,7 @@ describe("decider project scripts", () => {
             defaultModelSelection: null,
             scripts: [],
             isPinned: index <= 3,
+            spaceId: SpaceId.makeUnsafe("space-test"),
             createdAt: now,
             updatedAt: now,
           },
@@ -275,6 +303,7 @@ describe("decider project scripts", () => {
           workspaceRoot: "/tmp/project",
           defaultModelSelection: null,
           scripts: [],
+          spaceId: SpaceId.makeUnsafe("space-test"),
           createdAt: now,
           updatedAt: now,
         },
@@ -386,6 +415,7 @@ describe("decider project scripts", () => {
           workspaceRoot: "/tmp/project",
           defaultModelSelection: null,
           scripts: [],
+          spaceId: SpaceId.makeUnsafe("space-test"),
           createdAt: now,
           updatedAt: now,
         },
@@ -508,6 +538,7 @@ describe("decider project scripts", () => {
           workspaceRoot: "/tmp/project",
           defaultModelSelection: null,
           scripts: [],
+          spaceId: SpaceId.makeUnsafe("space-test"),
           createdAt: now,
           updatedAt: now,
         },

@@ -15,6 +15,7 @@ import { CopyIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 
 import { Button } from "../../ui/button";
+import { toastManager } from "../../ui/toast";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../ui/collapsible";
 import { DisclosureChevron } from "../../ui/DisclosureChevron";
 import { Switch } from "../../ui/switch";
@@ -154,7 +155,24 @@ export function ProviderAccountRuntimeFields(props: {
               size="xs"
               variant="ghost"
               aria-label={t("settings:copy", { value0: cliCommand })}
-              onClick={() => void copyTextToClipboard(cliCommand)}
+              onClick={() => {
+                void copyTextToClipboard(cliCommand).then(
+                  () => {
+                    toastManager.add({
+                      type: "success",
+                      title: t("common:copied", { value0: cliCommand }),
+                    });
+                  },
+                  (error) => {
+                    toastManager.add({
+                      type: "error",
+                      title: t("common:theme_copyFailed"),
+                      description:
+                        error instanceof Error ? error.message : t("common:pleaseTryAgain"),
+                    });
+                  },
+                );
+              }}
             >
               <CopyIcon className="size-3.5" />
             </Button>

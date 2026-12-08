@@ -330,8 +330,9 @@ function writeLatticeDensity(field: Field, motion: MotionField) {
 // from a point under the pane becomes bands, the bands travel outward slowly, and a slow
 // angular wobble keeps each swell from reading as a circle.
 const TAU = Math.PI * 2;
-// Below the pane, so only the flat crests of the swells cross it.
-const RING_CENTER = { x: 0.5, y: 1.15 } as const;
+// Below the pane, so only the flat crests of the swells cross it, low enough that the
+// landing's work keeps clear air underneath it.
+const RING_CENTER = { x: 0.5, y: 1.3 } as const;
 const RING_SPACING_PX = 70;
 // Outward travel (px per second) and the wobble that bends each swell.
 const RING_TRAVEL_PX_PER_S = 4;
@@ -341,11 +342,12 @@ const RING_WOBBLE_PHASE_A = 1.7;
 const RING_WOBBLE_PHASE_B = 4.2;
 // The swells fade out between these shares of the pane's diagonal.
 const RING_FADE_FROM = 0.05;
-const RING_FADE_TO = 0.42;
+const RING_FADE_TO = 0.38;
 // The motion is sampled every N cells and interpolated between; a swell spans many cells.
 const RING_LATTICE_CELLS = 5;
 // Dot coverage at the crest of a swell, per theme (light ink needs more dots to read).
-const RING_MAX_DENSITY = { dark: 0.22, light: 0.32 } as const;
+// The swells sit low, where the landing's work ends, so each crest carries a little more.
+const RING_MAX_DENSITY = { dark: 0.26, light: 0.36 } as const;
 
 // The rings' static part: the radial falloff and the quiet zones.
 function buildRingField(

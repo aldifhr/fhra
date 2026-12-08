@@ -161,6 +161,7 @@ function nextSnapshotSequence(): number {
 const THREAD_TITLE = "Browser test thread";
 const UUID_ROUTE_RE = /^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PROJECT_ID = "project-1" as ProjectId;
+const TEST_SPACE_ID = SpaceId.makeUnsafe("space-test");
 const OTHER_PROJECT_ID = "project-2" as ProjectId;
 const HOME_PROJECT_ID = "project-home" as ProjectId;
 const STUDIO_PROJECT_ID = "project-studio" as ProjectId;
@@ -415,6 +416,7 @@ function createSnapshotForTargetUser(options: {
           model: "gpt-5",
         },
         scripts: [],
+        spaceId: TEST_SPACE_ID,
         createdAt: NOW_ISO,
         updatedAt: NOW_ISO,
         deletedAt: null,
@@ -751,6 +753,7 @@ function withOpenProjectPickerFixtures(snapshot: OrchestrationReadModel): Orches
           model: "gpt-5",
         },
         scripts: [],
+        spaceId: TEST_SPACE_ID,
         createdAt: NOW_ISO,
         updatedAt: NOW_ISO,
         deletedAt: null,
@@ -774,6 +777,7 @@ function withHomeChatProject(snapshot: OrchestrationReadModel): OrchestrationRea
           model: "gpt-5",
         },
         scripts: [],
+        spaceId: TEST_SPACE_ID,
         createdAt: NOW_ISO,
         updatedAt: NOW_ISO,
         deletedAt: null,
@@ -807,6 +811,7 @@ function withStudioProject(snapshot: OrchestrationReadModel): OrchestrationReadM
           model: "gpt-5",
         },
         scripts: [],
+        spaceId: TEST_SPACE_ID,
         createdAt: NOW_ISO,
         updatedAt: NOW_ISO,
         deletedAt: null,
@@ -1300,6 +1305,7 @@ function recordProjectCreateCommand(command: unknown): boolean {
                   model: "gpt-5",
                 },
           scripts: [],
+          spaceId: TEST_SPACE_ID,
           createdAt:
             "createdAt" in command && typeof command.createdAt === "string"
               ? command.createdAt
@@ -2159,16 +2165,21 @@ function dispatchChatNewShortcut(): void {
   dispatchThreadShortcut("o");
 }
 
+// mod+N opens a thread in the active project, falling back to the latest project.
+function dispatchNewThreadShortcut(): void {
+  dispatchThreadShortcut("n", { shiftKey: false });
+}
+
 function dispatchTerminalThreadShortcut(): void {
   dispatchThreadShortcut("t");
 }
 
-function dispatchThreadShortcut(key: string): void {
+function dispatchThreadShortcut(key: string, modifiers?: { shiftKey?: boolean }): void {
   const useMetaForMod = isMacNavigatorPlatform();
   window.dispatchEvent(
     new KeyboardEvent("keydown", {
       key,
-      shiftKey: true,
+      shiftKey: modifiers?.shiftKey !== false,
       metaKey: useMetaForMod,
       ctrlKey: !useMetaForMod,
       bubbles: true,
@@ -2183,6 +2194,14 @@ async function triggerChatNewShortcutUntilPath(
   errorMessage: string,
 ): Promise<string> {
   return triggerThreadShortcutUntilPath(router, dispatchChatNewShortcut, predicate, errorMessage);
+}
+
+async function triggerNewThreadShortcutUntilPath(
+  router: ReturnType<typeof getRouter>,
+  predicate: (pathname: string) => boolean,
+  errorMessage: string,
+): Promise<string> {
+  return triggerThreadShortcutUntilPath(router, dispatchNewThreadShortcut, predicate, errorMessage);
 }
 
 async function triggerTerminalThreadShortcutUntilPath(
@@ -2377,11 +2396,11 @@ async function mountChatView(options: {
   // Warm Vite's lazy route modules before timing the chat mount and hydration.
   await Promise.all([
     router.loadRouteChunk(router.routesById["/_chat"]),
-    router.loadRouteChunk(router.routesById["/_chat/$threadId"]),
+    router.loadRouteChunk(router.routesById["/_chat/chat/$chatId"]),
   ]);
 
   const host = createFullscreenTestHost();
-  const probeRoute = router.routesById["/_chat/$threadId"];
+  const probeRoute = router.routesById["/_chat/chat/$chatId"];
   const OriginalComponent = probeRoute.options.component;
   if (options.probe && OriginalComponent) {
     probeRoute.update({
@@ -2680,7 +2699,7 @@ describe("ChatView transcript geometry (full app)", () => {
       await waitForLayout();
       expect(Date.parse(shell()?.lastVisitedAt ?? "")).toBe(Date.parse(completedAt) - 1);
       await mounted.router.navigate({ to: "/" });
-      await mounted.router.navigate({ to: "/$threadId", params: { threadId: THREAD_ID } });
+      await mounted.router.navigate({ to: "/chat/$chatId", params: { chatId: THREAD_ID } });
       await expect
         .poll(() => Date.parse(shell()?.lastVisitedAt ?? ""))
         .toBeGreaterThanOrEqual(Date.parse(completedAt));
@@ -3568,8 +3587,8 @@ describe("ChatView transcript geometry (full app)", () => {
       });
       const openSplit = () =>
         mounted.router.navigate({
-          to: "/$threadId",
-          params: { threadId: THREAD_ID },
+          to: "/chat/$chatId",
+          params: { chatId: THREAD_ID },
           search: () => ({ splitViewId }),
         });
       await openSplit();
@@ -3673,8 +3692,8 @@ describe("ChatView transcript geometry (full app)", () => {
           side: "second",
         });
         await mounted.router.navigate({
-          to: "/$threadId",
-          params: { threadId: THREAD_ID },
+          to: "/chat/$chatId",
+          params: { chatId: THREAD_ID },
           search: () => ({ splitViewId }),
         });
         await vi.waitFor(() =>
@@ -3749,8 +3768,8 @@ describe("ChatView transcript geometry (full app)", () => {
         side: "second",
       });
       await mounted.router.navigate({
-        to: "/$threadId",
-        params: { threadId: THREAD_ID },
+        to: "/chat/$chatId",
+        params: { chatId: THREAD_ID },
         search: () => ({ splitViewId }),
       });
       await vi.waitFor(() =>
@@ -3832,8 +3851,8 @@ describe("ChatView transcript geometry (full app)", () => {
           side: "second",
         });
         await mounted.router.navigate({
-          to: "/$threadId",
-          params: { threadId: THREAD_ID },
+          to: "/chat/$chatId",
+          params: { chatId: THREAD_ID },
           search: () => ({ splitViewId }),
         });
         await vi.waitFor(() =>
@@ -4072,13 +4091,12 @@ describe("ChatView transcript geometry (full app)", () => {
     { destination: "Home", keepsActivity: true },
     { destination: "Spaces", keepsActivity: false },
     { destination: "Project", keepsActivity: false },
-    { destination: "Void", keepsActivity: false },
   ])(
     "keeps Activity=$keepsActivity when selecting rail $destination",
     async ({ destination, keepsActivity }) => {
       localStorage.setItem(
         "fhra:app-settings:v1",
-        JSON.stringify({ railShortcuts: ["project:project-1", "space:void"] }),
+        JSON.stringify({ railShortcuts: ["project:project-1"] }),
       );
       const mounted = await mountChatView({
         viewport: DEFAULT_VIEWPORT,
@@ -4116,6 +4134,47 @@ describe("ChatView transcript geometry (full app)", () => {
       }
     },
   );
+
+  it("opens the project context menu from a right-click on its rail icon", async () => {
+    localStorage.setItem(
+      "fhra:app-settings:v1",
+      JSON.stringify({ railShortcuts: ["project:project-1"] }),
+    );
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: createSnapshotForTargetUser({
+        targetMessageId: MessageId.makeUnsafe("rail-context-menu"),
+        targetText: "Rail context menu",
+      }),
+    });
+    try {
+      await waitForLayout();
+      const projectButton = page
+        .getByRole("navigation", { name: "Primary" })
+        .getByRole("button", { name: "Project", exact: true });
+      await expect.element(projectButton).toBeVisible();
+      projectButton.element().dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 24,
+          clientY: 24,
+        }),
+      );
+      await expect
+        .element(page.getByRole("menuitem", { name: "Edit project", exact: true }))
+        .toBeVisible();
+      await expect
+        .element(page.getByRole("menuitem", { name: "Remove", exact: true }))
+        .toBeVisible();
+      // The rail menu is a project switcher: dev-server actions stay on the project row.
+      await expect
+        .element(page.getByRole("menuitem", { name: "Start dev", exact: true }))
+        .not.toBeInTheDocument();
+    } finally {
+      await mounted.cleanup();
+    }
+  });
 
   it("creates a project in the rail Space whose Add project button was clicked", async () => {
     const currentSpaceId = SpaceId.makeUnsafe("rail-current");
@@ -4852,6 +4911,140 @@ describe("ChatView transcript geometry (full app)", () => {
       await api.orchestration.subscribeThread({ threadId: THREAD_ID });
       await expect.element(page.getByText("Choose option 1?")).not.toBeInTheDocument();
       expect(await waitForComposerEditor()).toBeDefined();
+    } finally {
+      if (previousNativeApi)
+        Object.defineProperty(window, "nativeApi", {
+          configurable: true,
+          value: previousNativeApi,
+        });
+      else Reflect.deleteProperty(window, "nativeApi");
+      await mounted.cleanup();
+    }
+  });
+
+  it("hides and reopens a pending question without answering it", async () => {
+    const requestId = ApprovalRequestId.makeUnsafe("question-hide");
+    const lifecycleGeneration = "hide-generation";
+    const requestKey = pendingRequestInstanceKey(requestId, lifecycleGeneration);
+    const question = {
+      id: "question",
+      header: "Question 1",
+      // Provider-authored RTL text: the card and the hidden capsule must both resolve
+      // direction from the content, not from the app's LTR shell.
+      question: "في أي اتجاه يجب أن تسير الهجرة؟",
+      multiSelect: true,
+      options: [
+        { label: "Choice 1", description: "Forward" },
+        { label: "Choice 2", description: "Backward" },
+      ],
+    };
+    const snapshot = createSnapshotForTargetUser({
+      targetMessageId: MessageId.makeUnsafe("msg-question-hide"),
+      targetText: "Plan the migration",
+    });
+    const thread = snapshot.threads[0]!;
+    const pendingThread = {
+      ...thread,
+      activities: [
+        {
+          id: EventId.makeUnsafe("question-hide-request"),
+          createdAt: NOW_ISO,
+          kind: "user-input.requested",
+          summary: "Questions",
+          tone: "info" as const,
+          turnId: null,
+          sequence: 900,
+          payload: { requestId, lifecycleGeneration, questions: [question] },
+        },
+      ],
+      pendingInteractions: [
+        {
+          interactionKind: "userInput" as const,
+          requestId,
+          threadId: thread.id,
+          turnId: null,
+          lifecycleGeneration,
+          status: "pending" as const,
+          decision: null,
+          responseCommandId: null,
+          responseRequestedAt: null,
+          createdAt: NOW_ISO,
+          resolvedAt: null,
+        },
+      ],
+    };
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: { ...snapshot, threads: [pendingThread] },
+    });
+    const previousNativeApi = window.nativeApi;
+    const api = readNativeApi()!;
+    const dispatchCommand = vi.fn(async () => ({
+      sequence: fixture.snapshot.snapshotSequence,
+    }));
+    Object.defineProperty(window, "nativeApi", {
+      configurable: true,
+      value: { ...api, orchestration: { ...api.orchestration, dispatchCommand } },
+    });
+    try {
+      setThreadDetailResumeCursor(THREAD_ID, snapshot.snapshotSequence);
+      await expect.element(page.getByText(question.question)).toBeVisible();
+      expect(getComputedStyle(page.getByText(question.question).element()).direction).toBe("rtl");
+      await page.getByRole("button", { name: /Choice 1/ }).click();
+      const draftAnswers = () =>
+        useComposerDraftStore.getState().draftsByThreadId[THREAD_ID]?.pendingUserInputDrafts?.[
+          requestKey
+        ]?.answers;
+      await vi.waitFor(() =>
+        expect(draftAnswers()).toEqual({
+          question: { customAnswer: "", selectedOptionLabels: ["Choice 1"] },
+        }),
+      );
+
+      await page.getByRole("button", { name: "Hide question" }).click();
+      // The card leaves the composer overlay, but the request stays pending and the
+      // picked answer stays in the composer draft.
+      await expect
+        .element(page.getByRole("button", { name: "Hide question" }))
+        .not.toBeInTheDocument();
+      await expect.element(page.getByRole("button", { name: /Choice 1/ })).not.toBeInTheDocument();
+      await expect.element(page.getByRole("button", { name: "Show question" })).toBeVisible();
+      // The capsule keeps the app's LTR chrome while its label follows the Arabic
+      // question, so the truncation ellipsis lands on the label's logical end.
+      const capsule = page.getByTestId("composer-pending-question-capsule").element();
+      expect(getComputedStyle(capsule).direction).toBe("ltr");
+      expect(getComputedStyle(capsule.querySelector('span[dir="auto"]')!).direction).toBe("rtl");
+      expect(capsule.textContent).toContain(question.question);
+      expect(dispatchCommand).not.toHaveBeenCalled();
+      expect(draftAnswers()).toEqual({
+        question: { customAnswer: "", selectedOptionLabels: ["Choice 1"] },
+      });
+
+      await page.getByRole("button", { name: "Show question" }).click();
+      await expect.element(page.getByText(question.question)).toBeVisible();
+      await expect
+        .element(page.getByRole("button", { name: /Choice 1/ }))
+        .toHaveAttribute("aria-pressed", "true");
+      expect(draftAnswers()).toEqual({
+        question: { customAnswer: "", selectedOptionLabels: ["Choice 1"] },
+      });
+
+      // A typed custom answer replaces the option selection in the same draft, and it
+      // must also survive another hide and reopen.
+      const editor = await waitForComposerEditor();
+      await userEvent.click(editor);
+      await userEvent.keyboard("Custom answer");
+      await vi.waitFor(() =>
+        expect(draftAnswers()).toEqual({ question: { customAnswer: "Custom answer" } }),
+      );
+      await page.getByRole("button", { name: "Hide question" }).click();
+      await expect.element(page.getByRole("button", { name: "Show question" })).toBeVisible();
+      expect(editor.textContent).toContain("Custom answer");
+      expect(draftAnswers()).toEqual({ question: { customAnswer: "Custom answer" } });
+      await page.getByRole("button", { name: "Show question" }).click();
+      await expect.element(page.getByText(question.question)).toBeVisible();
+      expect(editor.textContent).toContain("Custom answer");
+      expect(dispatchCommand).not.toHaveBeenCalled();
     } finally {
       if (previousNativeApi)
         Object.defineProperty(window, "nativeApi", {
@@ -6257,8 +6450,8 @@ describe("ChatView transcript geometry (full app)", () => {
       // Leave and come back: the thread's detail stays cached, so the whole
       // transcript is present in the very first render of the remounted list.
       await mounted.router.navigate({
-        to: "/$threadId",
-        params: { threadId: OTHER_THREAD_ID },
+        to: "/chat/$chatId",
+        params: { chatId: OTHER_THREAD_ID },
       });
       await waitForURL(
         mounted.router,
@@ -6268,8 +6461,8 @@ describe("ChatView transcript geometry (full app)", () => {
       await waitForLayout();
 
       await mounted.router.navigate({
-        to: "/$threadId",
-        params: { threadId: THREAD_ID },
+        to: "/chat/$chatId",
+        params: { chatId: THREAD_ID },
       });
 
       const travel = await recordTranscriptScrollTravel(1_500);
@@ -7546,13 +7739,16 @@ describe("ChatView transcript geometry (full app)", () => {
         expect(readAnchorTop()).toBeCloseTo(detachedTop, 0);
         if (action === "thread switch") {
           await mounted.router.navigate({
-            to: "/$threadId",
-            params: { threadId: OTHER_THREAD_ID },
+            to: "/chat/$chatId",
+            params: { chatId: OTHER_THREAD_ID },
           });
           // Router navigation can finish before React commits the new transcript.
           // Wait for the old list to unmount so the return cannot race that commit.
           await vi.waitFor(() => expect(container.isConnected).toBe(false));
-          await mounted.router.navigate({ to: "/$threadId", params: { threadId: THREAD_ID } });
+          await mounted.router.navigate({
+            to: "/chat/$chatId",
+            params: { chatId: THREAD_ID },
+          });
           container = await waitForElement(() => {
             const next = document.querySelector<HTMLElement>("[data-chat-scroll-container='true']");
             return next?.querySelector(`[data-message-id='${messageId}']`) ? next : null;
@@ -8302,8 +8498,8 @@ describe("ChatView transcript geometry (full app)", () => {
       expect(branchSearch.value).toBe("stale-query");
 
       await mounted.router.navigate({
-        to: "/$threadId",
-        params: { threadId: OTHER_THREAD_ID },
+        to: "/chat/$chatId",
+        params: { chatId: OTHER_THREAD_ID },
       });
       await waitForURL(
         mounted.router,
@@ -8690,8 +8886,8 @@ describe("ChatView transcript geometry (full app)", () => {
             .getState()
             .setPanePanelState(splitViewId, actionPaneId, { panel: "diff" });
           await mounted.router.navigate({
-            to: "/$threadId",
-            params: { threadId: THREAD_ID },
+            to: "/chat/$chatId",
+            params: { chatId: THREAD_ID },
             search: () => ({ splitViewId }),
           });
           await vi.waitFor(() =>
@@ -9784,8 +9980,8 @@ describe("ChatView transcript geometry (full app)", () => {
       );
 
       await mounted.router.navigate({
-        to: "/$threadId",
-        params: { threadId: OTHER_THREAD_ID },
+        to: "/chat/$chatId",
+        params: { chatId: OTHER_THREAD_ID },
       });
       await waitForLayout();
 
@@ -9798,8 +9994,8 @@ describe("ChatView transcript geometry (full app)", () => {
       );
 
       await mounted.router.navigate({
-        to: "/$threadId",
-        params: { threadId: THREAD_ID },
+        to: "/chat/$chatId",
+        params: { chatId: THREAD_ID },
       });
       await waitForLayout();
 
@@ -9860,7 +10056,7 @@ describe("ChatView transcript geometry (full app)", () => {
       const returnedChat = () => useStore.getState().sidebarThreadSummaryById[THREAD_ID]!;
       expect(hasUnseenSnoozeReturn(returnedChat())).toBe(true);
 
-      await mounted.router.navigate({ to: "/$threadId", params: { threadId: THREAD_ID } });
+      await mounted.router.navigate({ to: "/chat/$chatId", params: { chatId: THREAD_ID } });
       await vi.waitFor(() => expect(hasUnseenSnoozeReturn(returnedChat())).toBe(false));
     } finally {
       await mounted.cleanup();
@@ -10895,8 +11091,7 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
-  it("uses the latest ordinary project from Home when the global New thread button is clicked", async () => {
-    useLatestProjectStore.setState({ latestProjectId: PROJECT_ID });
+  it("keeps the project New thread action off the Home panel", async () => {
     const mounted = await mountChatView({
       viewport: DEFAULT_VIEWPORT,
       snapshot: withActiveHomeChatThread(
@@ -10908,223 +11103,27 @@ describe("ChatView transcript geometry (full app)", () => {
     });
 
     try {
-      const newThreadButton = page.getByRole("button", { name: "New thread", exact: true });
-      await expect.element(newThreadButton).toBeInTheDocument();
-      await newThreadButton.click();
-
-      const newThreadPath = await waitForURL(
-        mounted.router,
-        (path) => UUID_ROUTE_RE.test(path),
-        "Global New thread should create a draft in the latest ordinary project.",
-      );
-      const newThreadId = newThreadPath.slice(1) as ThreadId;
-      expect(useComposerDraftStore.getState().getDraftThread(newThreadId)?.projectId).toBe(
-        PROJECT_ID,
-      );
-      await expect.element(page.getByText("Type path", { exact: true })).not.toBeInTheDocument();
-    } finally {
-      await mounted.cleanup();
-    }
-  });
-
-  it("opens a thread in the latest project from the Home tab strip", async () => {
-    useLatestProjectStore.setState({ latestProjectId: PROJECT_ID });
-    const mounted = await mountChatView({
-      viewport: DEFAULT_VIEWPORT,
-      snapshot: withActiveHomeChatThread(
-        createSnapshotForTargetUser({
-          targetMessageId: "msg-home-tab-new-thread" as MessageId,
-          targetText: "Home conversation",
-        }),
-      ),
-    });
-
-    try {
-      await page.getByRole("button", { name: "New thread in this workspace" }).click();
-      const path = await waitForURL(
-        mounted.router,
-        (value) => UUID_ROUTE_RE.test(value),
-        "The tab strip should open a draft in the latest project.",
-      );
-      expect(
-        useComposerDraftStore.getState().getDraftThread(path.slice(1) as ThreadId)?.projectId,
-      ).toBe(PROJECT_ID);
       await expect
-        .element(page.getByRole("button", { name: "New thread in this workspace" }))
-        .toBeVisible();
-    } finally {
-      await mounted.cleanup();
-    }
-  });
-
-  it("opens project creation from the Home tab strip when no project is available", async () => {
-    const snapshot = withActiveHomeChatThread(
-      createSnapshotForTargetUser({
-        targetMessageId: "msg-home-tab-no-project" as MessageId,
-        targetText: "Home conversation",
-      }),
-    );
-    const mounted = await mountChatView({
-      viewport: DEFAULT_VIEWPORT,
-      snapshot: {
-        ...snapshot,
-        projects: snapshot.projects.filter((project) => project.kind !== "project"),
-      },
-    });
-    try {
-      await page.getByRole("button", { name: "New thread in this workspace" }).click();
-      await expect
-        .element(page.getByRole("heading", { name: "Create project" }))
-        .toBeInTheDocument();
-    } finally {
-      await mounted.cleanup();
-    }
-  });
-
-  it("keeps the project environment when global New thread creates a draft from Home", async () => {
-    useLatestProjectStore.setState({ latestProjectId: PROJECT_ID });
-    useProjectEnvironmentStore.setState({ envModeByProjectId: { [PROJECT_ID]: "worktree" } });
-    const mounted = await mountChatView({
-      viewport: DEFAULT_VIEWPORT,
-      snapshot: withActiveHomeChatThread(
-        createSnapshotForTargetUser({
-          targetMessageId: "msg-user-global-new-thread-project-environment" as MessageId,
-          targetText: "global new thread project environment",
-        }),
-      ),
-    });
-
-    try {
-      await page.getByRole("button", { name: "New thread", exact: true }).click();
-      const path = await waitForURL(
-        mounted.router,
-        (path) => UUID_ROUTE_RE.test(path),
-        "Global New thread should use the project's saved Worktree choice.",
-      );
-      const draftId = ThreadId.makeUnsafe(path.slice(1));
-      await vi.waitFor(() =>
-        expect(useComposerDraftStore.getState().getDraftThread(draftId)).toMatchObject({
-          projectId: PROJECT_ID,
-          envMode: "worktree",
-          worktreePath: null,
-        }),
-      );
-      await expect.element(await waitForWorktreeCheckbox()).toHaveAttribute("aria-checked", "true");
-      expect(useProjectEnvironmentStore.getState().envModeByProjectId[PROJECT_ID]).toBe("worktree");
-    } finally {
-      await mounted.cleanup();
-    }
-  });
-
-  it("keeps the stored draft environment when global New thread reopens it from Home", async () => {
-    const draftId = ThreadId.makeUnsafe("00000000-0000-4000-8000-000000000369");
-    useLatestProjectStore.setState({ latestProjectId: PROJECT_ID });
-    useProjectEnvironmentStore.setState({ envModeByProjectId: { [PROJECT_ID]: "local" } });
-    useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, draftId, {
-      entryPoint: "chat",
-      envMode: "worktree",
-    });
-    useComposerDraftStore.getState().setPrompt(draftId, "Preserve this Worktree draft");
-    const mounted = await mountChatView({
-      viewport: DEFAULT_VIEWPORT,
-      snapshot: withActiveHomeChatThread(
-        createSnapshotForTargetUser({
-          targetMessageId: "msg-user-global-new-thread-draft-environment" as MessageId,
-          targetText: "global new thread draft environment",
-        }),
-      ),
-    });
-
-    try {
-      await page.getByRole("button", { name: "New thread", exact: true }).click();
-      await waitForURL(
-        mounted.router,
-        (path) => path === `/${draftId}`,
-        "Global New thread should reopen the existing project draft.",
-      );
-      expect(
-        useComposerDraftStore.getState().getDraftThreadByProjectId(PROJECT_ID, "chat"),
-      ).toMatchObject({
-        threadId: draftId,
-        envMode: "worktree",
-      });
-      const composerEditor = await waitForComposerEditor();
-      await vi.waitFor(() =>
-        expect(composerEditor.textContent).toBe("Preserve this Worktree draft"),
-      );
-      await expect.element(await waitForWorktreeCheckbox()).toHaveAttribute("aria-checked", "true");
-      expect(useProjectEnvironmentStore.getState().envModeByProjectId[PROJECT_ID]).toBe("local");
-    } finally {
-      await mounted.cleanup();
-    }
-  });
-
-  it("opens Add project when the global New thread action has no usable project target", async () => {
-    useLatestProjectStore.setState({ latestProjectId: PROJECT_ID });
-    const snapshot = withActiveHomeChatThread(
-      createSnapshotForTargetUser({
-        targetMessageId: "msg-user-global-new-thread-no-project" as MessageId,
-        targetText: "global new thread no project",
-      }),
-    );
-    const mounted = await mountChatView({
-      viewport: DEFAULT_VIEWPORT,
-      snapshot: {
-        ...snapshot,
-        projects: snapshot.projects.filter((project) => project.kind !== "project"),
-      },
-    });
-
-    try {
-      const initialPath = mounted.router.state.location.pathname;
-      const newThreadButton = page.getByRole("button", { name: "New thread", exact: true });
-      await expect.element(newThreadButton).toBeInTheDocument();
-      await newThreadButton.click();
-
-      await expect
-        .element(page.getByRole("heading", { name: "Create project" }))
-        .toBeInTheDocument();
-      expect(mounted.router.state.location.pathname).toBe(initialPath);
-    } finally {
-      await mounted.cleanup();
-    }
-  });
-
-  it("does not open Add project before project hydration completes", async () => {
-    useLatestProjectStore.setState({ latestProjectId: PROJECT_ID });
-    const mounted = await mountChatView({
-      viewport: DEFAULT_VIEWPORT,
-      snapshot: withActiveHomeChatThread(
-        createSnapshotForTargetUser({
-          targetMessageId: "msg-user-global-new-thread-before-hydration" as MessageId,
-          targetText: "global new thread before hydration",
-        }),
-      ),
-    });
-
-    try {
-      // Neutralize the WS fixture so an in-flight getShellSnapshot cannot restore
-      // projects and defeat the pre-hydration guard under CI load.
-      fixture = buildFixture({
-        ...fixture.snapshot,
-        projects: [],
-        updatedAt: NOW_ISO,
-      });
-      useStore.setState({ projects: [], threadsHydrated: false });
-      await waitForLayout();
-      // Wait until Sidebar has committed the loading empty-state from the cleared store.
-      await expect.element(page.getByLabelText("Loading projects")).toBeInTheDocument();
-      const initialPath = mounted.router.state.location.pathname;
-      expect(initialPath).toBe(`/${THREAD_ID}`);
-      const newThreadButton = page.getByRole("button", { name: "New thread", exact: true });
-      await expect.element(newThreadButton).toBeInTheDocument();
-      await newThreadButton.click();
-      await waitForLayout();
-
-      await expect
-        .element(page.getByRole("heading", { name: "Create project" }))
+        .element(page.getByRole("button", { name: "New thread", exact: true }))
         .not.toBeInTheDocument();
-      expect(mounted.router.state.location.pathname).toBe(initialPath);
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
+  it("keeps the project New thread action in a project panel", async () => {
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: createSnapshotForTargetUser({
+        targetMessageId: "msg-user-project-new-thread-panel" as MessageId,
+        targetText: "project new thread panel",
+      }),
+    });
+
+    try {
+      await expect
+        .element(page.getByRole("button", { name: "New thread", exact: true }))
+        .toBeInTheDocument();
     } finally {
       await mounted.cleanup();
     }
@@ -11271,7 +11270,7 @@ describe("ChatView transcript geometry (full app)", () => {
   });
 
   it.each(["/hubs", "/groups", "/studio"])(
-    "restores the saved hub draft from %s and coalesces repeated new-chat clicks",
+    "lands on the Hubs page from %s without opening or minting a hub chat",
     async (initialEntry) => {
       useComposerDraftStore.setState({
         draftThreadsByThreadId: {
@@ -11293,13 +11292,10 @@ describe("ChatView transcript geometry (full app)", () => {
 
       const mounted = await mountChatView({
         viewport: DEFAULT_VIEWPORT,
-        // Keep one non-group server thread in the snapshot. This matches the real failure: Groups
-        // has no persisted chats, while the global missing-thread recovery sees known threads and
-        // immediately redirects a transiently-cleared group draft to the home index.
         snapshot: withStudioProject(
           withHomeChatProject(
             createSnapshotForTargetUser({
-              targetMessageId: "msg-user-studio-draft-regression" as MessageId,
+              targetMessageId: "msg-user-hubs-route-regression" as MessageId,
               targetText: "projects-side thread",
             }),
           ),
@@ -11317,89 +11313,154 @@ describe("ChatView transcript geometry (full app)", () => {
       });
 
       try {
-        expect(mounted.router.state.location.pathname).toBe(`/${STUDIO_DRAFT_THREAD_ID}`);
+        // The Hubs route is a page now: it neither restores the stored draft nor mints
+        // a chat, so a direct or legacy link cannot displace the user's hub draft.
+        await vi.waitFor(
+          () => {
+            expect(mounted.router.state.location.pathname).toBe("/hubs");
+          },
+          { timeout: 8_000, interval: 16 },
+        );
+        await expect.element(page.getByRole("heading", { name: "Hubs" })).toBeInTheDocument();
+        await expect.element(page.getByRole("button", { name: "Open studio" })).toBeInTheDocument();
         expect(
-          useComposerDraftStore.getState().getDraftThread(STUDIO_DRAFT_THREAD_ID)?.projectId,
-        ).toBe(STUDIO_PROJECT_ID);
-        // Fire the surface-aware new-chat chord twice: on the Groups segment it maps to
-        // the group chat create path, and the second fire must coalesce with the first.
-        await dispatchConfiguredShortcutWhenReady(window, { key: "n", altKey: true });
-        await dispatchConfiguredShortcutWhenReady(window, { key: "n", altKey: true });
-
-        const newThreadPath = await waitForURL(
-          mounted.router,
-          (path) => UUID_ROUTE_RE.test(path),
-          "A fresh hub chat should navigate to a new draft UUID.",
-        );
-        const newThreadId = newThreadPath.slice(1) as ThreadId;
-
-        await vi.waitFor(
-          () => {
-            expect(useComposerDraftStore.getState().getDraftThread(newThreadId)).toMatchObject({
-              projectId: STUDIO_PROJECT_ID,
-              entryPoint: "chat",
-              envMode: "local",
-              branch: null,
-              worktreePath: null,
-              workingDirectory: null,
-            });
-            expect(
-              document.querySelector('[data-testid="workspace-picker-trigger"]'),
-            ).not.toBeNull();
-            expect(
-              useComposerDraftStore.getState().projectDraftThreadIdByProjectId[HOME_PROJECT_ID],
-            ).toBeUndefined();
-            expect(mounted.router.state.location.pathname).toBe(newThreadPath);
-          },
-          { timeout: 8_000, interval: 16 },
-        );
-
-        await page.getByTestId("workspace-picker-trigger").click();
-        const projectFolderOption = await waitForElement(
-          () =>
-            Array.from(document.querySelectorAll<HTMLElement>('[data-slot="combobox-item"]')).find(
-              (item) => item.textContent?.trim() === "project",
-            ) ?? null,
-          "Unable to find the reference folder option.",
-        );
-        projectFolderOption.click();
-        await vi.waitFor(
-          () => {
-            expect(useComposerDraftStore.getState().getDraftThread(newThreadId)).toMatchObject({
-              projectId: STUDIO_PROJECT_ID,
-              envMode: "local",
-              branch: null,
-              worktreePath: null,
-              workingDirectory: "/repo/project",
-            });
-          },
-          { timeout: 8_000, interval: 16 },
-        );
-
-        // A superseded navigation resolves the older navigate() promise before the newer route has
-        // committed. Give route effects enough time to expose a late Home redirect, then assert the
-        // stable final state and cleanup of the displaced group draft.
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 100));
-        await vi.waitFor(
-          () => {
-            const state = useComposerDraftStore.getState();
-            const studioDraftIds = Object.entries(state.draftThreadsByThreadId)
-              .filter(([, draft]) => draft.projectId === STUDIO_PROJECT_ID)
-              .map(([threadId]) => threadId);
-            expect(mounted.router.state.status).toBe("idle");
-            expect(mounted.router.state.location.pathname).toBe(newThreadPath);
-            expect(state.getDraftThread(STUDIO_DRAFT_THREAD_ID)).toBeNull();
-            expect(studioDraftIds).toEqual([newThreadId]);
-            expect(state.projectDraftThreadIdByProjectId[STUDIO_PROJECT_ID]).toBe(newThreadId);
-            expect(state.projectDraftThreadIdByProjectId[HOME_PROJECT_ID]).toBeUndefined();
-          },
-          { timeout: 8_000, interval: 16 },
-        );
+          useComposerDraftStore.getState().getDraftThread(STUDIO_DRAFT_THREAD_ID),
+        ).toMatchObject({ projectId: STUDIO_PROJECT_ID });
+        expect(
+          useComposerDraftStore.getState().projectDraftThreadIdByProjectId[STUDIO_PROJECT_ID],
+        ).toBe(STUDIO_DRAFT_THREAD_ID);
       } finally {
         await mounted.cleanup();
       }
     },
   );
+
+  it("coalesces repeated new-chat clicks from a hub chat", async () => {
+    const initialEntry = `/${STUDIO_DRAFT_THREAD_ID}`;
+    useComposerDraftStore.setState({
+      draftThreadsByThreadId: {
+        [STUDIO_DRAFT_THREAD_ID]: {
+          projectId: STUDIO_PROJECT_ID,
+          createdAt: NOW_ISO,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          entryPoint: "chat",
+          branch: null,
+          worktreePath: null,
+          envMode: "local",
+        },
+      },
+      projectDraftThreadIdByProjectId: {
+        [STUDIO_PROJECT_ID]: STUDIO_DRAFT_THREAD_ID,
+      },
+    });
+
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      // Keep one non-group server thread in the snapshot. This matches the real failure: Groups
+      // has no persisted chats, while the global missing-thread recovery sees known threads and
+      // immediately redirects a transiently-cleared group draft to the home index.
+      snapshot: withStudioProject(
+        withHomeChatProject(
+          createSnapshotForTargetUser({
+            targetMessageId: "msg-user-studio-draft-regression" as MessageId,
+            targetText: "projects-side thread",
+          }),
+        ),
+      ),
+      initialEntry,
+      configureFixture: (nextFixture) => {
+        nextFixture.welcome = {
+          ...nextFixture.welcome,
+          homeDir: "/Users/tester",
+          chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
+          studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
+          groupsWorkspaceRoot: "/Users/tester/Documents/Fhra/Groups",
+        };
+      },
+    });
+
+    try {
+      expect(mounted.router.state.location.pathname).toBe(initialEntry);
+      expect(
+        useComposerDraftStore.getState().getDraftThread(STUDIO_DRAFT_THREAD_ID)?.projectId,
+      ).toBe(STUDIO_PROJECT_ID);
+      // Fire the surface-aware new-chat chord twice: on the Groups segment it maps to
+      // the group chat create path, and the second fire must coalesce with the first.
+      await dispatchConfiguredShortcutWhenReady(window, { key: "n", altKey: true });
+      await dispatchConfiguredShortcutWhenReady(window, { key: "n", altKey: true });
+
+      const newThreadPath = await waitForURL(
+        mounted.router,
+        (path) => UUID_ROUTE_RE.test(path),
+        "A fresh hub chat should navigate to a new draft UUID.",
+      );
+      const newThreadId = newThreadPath.slice(1) as ThreadId;
+
+      await vi.waitFor(
+        () => {
+          expect(useComposerDraftStore.getState().getDraftThread(newThreadId)).toMatchObject({
+            projectId: STUDIO_PROJECT_ID,
+            entryPoint: "chat",
+            envMode: "local",
+            branch: null,
+            worktreePath: null,
+            workingDirectory: null,
+          });
+          expect(document.querySelector('[data-testid="workspace-picker-trigger"]')).not.toBeNull();
+          expect(
+            useComposerDraftStore.getState().projectDraftThreadIdByProjectId[HOME_PROJECT_ID],
+          ).toBeUndefined();
+          expect(mounted.router.state.location.pathname).toBe(newThreadPath);
+        },
+        { timeout: 8_000, interval: 16 },
+      );
+
+      await page.getByTestId("workspace-picker-trigger").click();
+      const projectFolderOption = await waitForElement(
+        () =>
+          Array.from(document.querySelectorAll<HTMLElement>('[data-slot="combobox-item"]')).find(
+            (item) => item.textContent?.trim() === "project",
+          ) ?? null,
+        "Unable to find the reference folder option.",
+      );
+      projectFolderOption.click();
+      await vi.waitFor(
+        () => {
+          expect(useComposerDraftStore.getState().getDraftThread(newThreadId)).toMatchObject({
+            projectId: STUDIO_PROJECT_ID,
+            envMode: "local",
+            branch: null,
+            worktreePath: null,
+            workingDirectory: "/repo/project",
+          });
+        },
+        { timeout: 8_000, interval: 16 },
+      );
+
+      // A superseded navigation resolves the older navigate() promise before the newer route has
+      // committed. Give route effects enough time to expose a late Home redirect, then assert the
+      // stable final state and cleanup of the displaced group draft.
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 100));
+      await vi.waitFor(
+        () => {
+          const state = useComposerDraftStore.getState();
+          const studioDraftIds = Object.entries(state.draftThreadsByThreadId)
+            .filter(([, draft]) => draft.projectId === STUDIO_PROJECT_ID)
+            .map(([threadId]) => threadId);
+          expect(mounted.router.state.status).toBe("idle");
+          expect(mounted.router.state.location.pathname).toBe(newThreadPath);
+          expect(state.getDraftThread(STUDIO_DRAFT_THREAD_ID)).toBeNull();
+          expect(studioDraftIds).toEqual([newThreadId]);
+          expect(state.projectDraftThreadIdByProjectId[STUDIO_PROJECT_ID]).toBe(newThreadId);
+          expect(state.projectDraftThreadIdByProjectId[HOME_PROJECT_ID]).toBeUndefined();
+        },
+        { timeout: 8_000, interval: 16 },
+      );
+    } finally {
+      await mounted.cleanup();
+    }
+  });
 
   it("keeps hub suggestions above the composer as image attachments change", async () => {
     const previousSummaries = useProjectAgentSummariesStore.getState();
@@ -11644,6 +11705,7 @@ describe("ChatView transcript geometry (full app)", () => {
           workspaceRoot: "/Users/tester/Groups/team-alpha",
           defaultModelSelection: { provider: "codex", model: "gpt-5" },
           scripts: [],
+          spaceId: TEST_SPACE_ID,
           createdAt: NOW_ISO,
           updatedAt: NOW_ISO,
           deletedAt: null,
@@ -11680,9 +11742,66 @@ describe("ChatView transcript geometry (full app)", () => {
         { timeout: 8_000, interval: 16 },
       );
       await expect.element(page.getByRole("navigation", { name: "Open threads" })).toBeVisible();
-      await expect
-        .element(page.getByRole("button", { name: "New thread in this workspace" }))
-        .not.toBeInTheDocument();
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
+  it("lands on the Hubs list when a hub's coordinator chat is deleted", async () => {
+    const groupProjectId = "project-group-alpha" as ProjectId;
+    const snapshot = createSnapshotForTargetUser({
+      targetMessageId: "msg-hub-coordinator-deleted" as MessageId,
+      targetText: "hub coordinator chat",
+    });
+    const groupSnapshot: OrchestrationReadModel = {
+      ...snapshot,
+      projects: [
+        ...snapshot.projects,
+        {
+          id: groupProjectId,
+          kind: "group",
+          title: "Team Alpha",
+          workspaceRoot: "/Users/tester/Groups/team-alpha",
+          defaultModelSelection: { provider: "codex", model: "gpt-5" },
+          scripts: [],
+          spaceId: TEST_SPACE_ID,
+          createdAt: NOW_ISO,
+          updatedAt: NOW_ISO,
+          deletedAt: null,
+        },
+      ],
+      threads: snapshot.threads.map((thread) =>
+        thread.id === THREAD_ID ? Object.assign({}, thread, { projectId: groupProjectId }) : thread,
+      ),
+    };
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: groupSnapshot,
+      initialEntry: `/hub/${groupProjectId}`,
+      configureFixture: (nextFixture) => {
+        nextFixture.welcome = {
+          ...nextFixture.welcome,
+          homeDir: "/Users/tester",
+          chatWorkspaceRoot: "/Users/tester/Documents/Fhra",
+          studioWorkspaceRoot: "/Users/tester/Documents/Fhra/Studio",
+          groupsWorkspaceRoot: "/Users/tester/Groups",
+        };
+        nextFixture.projectAgentOverviews[groupProjectId] = createCoordinatorOverview(
+          groupProjectId,
+          THREAD_ID,
+        );
+      },
+    });
+    try {
+      // Deleting a hub project clears its threads before the project row, so the
+      // missing-thread fallback owns the landing route: the Hubs list, not Home.
+      useStore.getState().removeDeletedThreadFromClientState(THREAD_ID);
+      await waitForURL(
+        mounted.router,
+        (path) => path === "/hubs",
+        "A hub route whose coordinator chat is deleted should land on the Hubs list.",
+      );
+      await expect.element(page.getByRole("heading", { name: "Hubs" })).toBeInTheDocument();
     } finally {
       await mounted.cleanup();
     }
@@ -12341,11 +12460,10 @@ describe("ChatView transcript geometry (full app)", () => {
     });
 
     try {
-      await page.getByRole("button", { name: "New thread in this workspace" }).click();
-      const path = await waitForURL(
+      const path = await triggerNewThreadShortcutUntilPath(
         mounted.router,
         (value) => UUID_ROUTE_RE.test(value),
-        "The tab strip should open a chat draft.",
+        "The New thread shortcut should open a chat draft.",
       );
       const draftId = ThreadId.makeUnsafe(path.slice(1));
       await vi.waitFor(() => {
@@ -12411,7 +12529,10 @@ describe("ChatView transcript geometry (full app)", () => {
 
       let previousDraftId = newThreadId;
       for (const expectedMode of ["worktree", "local"] as const) {
-        await mounted.router.navigate({ to: "/$threadId", params: { threadId: THREAD_ID } });
+        await mounted.router.navigate({
+          to: "/chat/$chatId",
+          params: { chatId: THREAD_ID },
+        });
         useComposerDraftStore.getState().clearDraftThread(previousDraftId);
         await newThreadButton.click();
         const nextPath = await waitForURL(
@@ -12559,7 +12680,10 @@ describe("ChatView transcript geometry (full app)", () => {
             useKanbanUiStore.getState().optimisticDispatchByThreadId[THREAD_ID],
           ).toBeUndefined(),
         );
-        await mounted.router.navigate({ to: "/$threadId", params: { threadId: THREAD_ID } });
+        await mounted.router.navigate({
+          to: "/chat/$chatId",
+          params: { chatId: THREAD_ID },
+        });
         await vi.waitFor(() => {
           expect(useComposerDraftStore.getState().draftsByThreadId[THREAD_ID]?.prompt).toBe(
             newerPrompt,
@@ -12875,11 +12999,10 @@ describe("ChatView transcript geometry (full app)", () => {
         }
       }
 
-      await page.getByRole("button", { name: "New thread in this workspace" }).click();
-      await waitForURL(
+      await triggerNewThreadShortcutUntilPath(
         mounted.router,
         (path) => path !== `/${THREAD_ID}`,
-        "The thread-strip + should open the project draft.",
+        "The New thread shortcut should open the project draft.",
       );
       const targetId = ThreadId.makeUnsafe(mounted.router.state.location.pathname.slice(1));
       if (reusesDraft) expect(targetId).toBe(OTHER_THREAD_ID);
@@ -13022,7 +13145,7 @@ describe("ChatView transcript geometry (full app)", () => {
     };
     const goToChat = () => {
       useSettingsDialogStore.getState().closeSettings();
-      return mounted.router.navigate({ to: "/$threadId", params: { threadId: THREAD_ID } });
+      return mounted.router.navigate({ to: "/chat/$chatId", params: { chatId: THREAD_ID } });
     };
     try {
       await expect.poll(emptyChatBackdropStyle).toBe("rings");
@@ -13295,7 +13418,10 @@ describe("ChatView transcript geometry (full app)", () => {
           );
         }
         if (outcome === "revisit") {
-          await mounted.router.navigate({ to: "/$threadId", params: { threadId: THREAD_ID } });
+          await mounted.router.navigate({
+            to: "/chat/$chatId",
+            params: { chatId: THREAD_ID },
+          });
           useComposerDraftStore.getState().setPrompt(THREAD_ID, "Existing task draft");
           await vi.waitFor(() =>
             expect(document.querySelector('[contenteditable="true"]')?.textContent).toContain(
@@ -14057,8 +14183,8 @@ describe("ChatView transcript geometry (full app)", () => {
 
       // Switch to another thread to check on it
       await mounted.router.navigate({
-        to: "/$threadId",
-        params: { threadId: OTHER_THREAD_ID },
+        to: "/chat/$chatId",
+        params: { chatId: OTHER_THREAD_ID },
       });
       await waitForLayout();
       await vi.waitFor(
@@ -14351,7 +14477,10 @@ describe("ChatView transcript geometry (full app)", () => {
         .toBeVisible();
       await page.getByRole("textbox", { name: "Worktree name" }).fill("source-thread-worktree");
       // Browser/history navigation remains possible while the dialog makes background clicks inert.
-      await mounted.router.navigate({ to: "/$threadId", params: { threadId: OTHER_THREAD_ID } });
+      await mounted.router.navigate({
+        to: "/chat/$chatId",
+        params: { chatId: OTHER_THREAD_ID },
+      });
       await vi.waitFor(() => {
         expect(mounted.router.state.location.pathname).toBe(`/${OTHER_THREAD_ID}`);
         expect(document.querySelector('[contenteditable="true"]')?.textContent).toBe(
@@ -14420,8 +14549,8 @@ describe("ChatView transcript geometry (full app)", () => {
         expect(labels[1]!.getAttribute("aria-current")).toBeNull();
         // Navigation may still arrive while dragging; it must preserve the sortable strip.
         await mounted.router.navigate({
-          to: "/$threadId",
-          params: { threadId: OTHER_THREAD_ID },
+          to: "/chat/$chatId",
+          params: { chatId: OTHER_THREAD_ID },
         });
         await vi.waitFor(() =>
           expect(mounted.router.state.location.pathname).toBe(`/${OTHER_THREAD_ID}`),
@@ -14528,7 +14657,7 @@ describe("ChatView transcript geometry (full app)", () => {
         .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 320, clientY: 24 }));
       await vi.waitFor(() =>
         expect(contextMenuRows().map((row) => row.textContent)).toEqual(
-          expect.arrayContaining(["Rename thread", "Pin thread", "Archive", "Delete"]),
+          expect.arrayContaining(["Rename thread", "Pin thread", "Archive thread", "Delete"]),
         ),
       );
       // Nothing sits to the right of the last tab, so that row is left out.
@@ -14568,8 +14697,8 @@ describe("ChatView transcript geometry (full app)", () => {
       useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, draftId, {});
       useComposerDraftStore.getState().setPrompt(draftId, "Keep this unsent prompt");
       await mounted.router.navigate({
-        to: "/$threadId",
-        params: { threadId: draftId },
+        to: "/chat/$chatId",
+        params: { chatId: draftId },
         search: () => ({ view: "editor" as const }),
       });
       await vi.waitFor(() =>
@@ -14644,11 +14773,11 @@ describe("ChatView transcript geometry (full app)", () => {
             const result = navigate(options);
             if (
               !pressedLaterTab &&
-              options.to === "/$threadId" &&
+              options.to === "/chat/$chatId" &&
               options.params &&
               typeof options.params === "object" &&
-              "threadId" in options.params &&
-              (options.params as { threadId?: string }).threadId === OTHER_THREAD_ID
+              "chatId" in options.params &&
+              (options.params as { chatId?: string }).chatId === OTHER_THREAD_ID
             ) {
               firstNavigation = result;
               // The second click happens after activate returns, before React commits
@@ -14683,8 +14812,8 @@ describe("ChatView transcript geometry (full app)", () => {
           frames.splice(0, firstFrames.length);
         } else if (laterNavigation) {
           await mounted.router.navigate({
-            to: "/$threadId",
-            params: { threadId: laterThreadId },
+            to: "/chat/$chatId",
+            params: { chatId: laterThreadId },
             search: () => ({ view: "editor" as const }),
           });
           await expect
@@ -14692,8 +14821,8 @@ describe("ChatView transcript geometry (full app)", () => {
             .toHaveAttribute("aria-pressed", "true");
           if (action === "navigation-back") {
             await mounted.router.navigate({
-              to: "/$threadId",
-              params: { threadId: THREAD_ID },
+              to: "/chat/$chatId",
+              params: { chatId: THREAD_ID },
               search: () => ({ view: "editor" as const }),
             });
             expect(mounted.router.state.location.pathname).toBe(`/${THREAD_ID}`);
@@ -14975,7 +15104,10 @@ describe("ChatView transcript geometry (full app)", () => {
       useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, draftId, {});
       useComposerDraftStore.getState().setPrompt(draftId, "Keep this unsent draft");
       useOpenThreadTabsStore.setState({ threadIds: [draftId, THREAD_ID, OTHER_THREAD_ID] });
-      await mounted.router.navigate({ to: "/$threadId", params: { threadId: OTHER_THREAD_ID } });
+      await mounted.router.navigate({
+        to: "/chat/$chatId",
+        params: { chatId: OTHER_THREAD_ID },
+      });
       await vi.waitFor(() =>
         expect(
           document.querySelector('nav[aria-label="Open threads"] button[aria-current="page"]')
@@ -15472,8 +15604,8 @@ describe("ChatView transcript geometry (full app)", () => {
 
       // Switch to another thread and come back via the same shortcut
       await mounted.router.navigate({
-        to: "/$threadId",
-        params: { threadId: OTHER_THREAD_ID },
+        to: "/chat/$chatId",
+        params: { chatId: OTHER_THREAD_ID },
       });
       await waitForLayout();
       await vi.waitFor(

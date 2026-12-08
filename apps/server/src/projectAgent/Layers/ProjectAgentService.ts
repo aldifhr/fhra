@@ -5575,17 +5575,17 @@ export const makeProjectAgentService = Effect.gen(function* () {
           .map((report) => report.content.trim())
           .filter((content) => content.length > 0);
         const groupGoal = Option.isSome(config) ? (config.value.goal?.trim() ?? "") : "";
-        const hubRoles = Option.isSome(config) ? (config.value.workerRouting?.roles ?? []) : [];
-        // A user who writes `@Frontend ...` in the coordinator chat is routing
-        // that work; the coordinator must honour it by passing that roleId.
+        const hubBots = Option.isSome(config) ? (config.value.workerRouting?.roles ?? []) : [];
+        // A user who writes `@Reviewer ...` in the coordinator chat is handing
+        // that work to that bot; the coordinator must pass its roleId.
         const roleMentions =
-          isCoordinator && turnText !== undefined ? hubRoleMentionsInText(turnText, hubRoles) : [];
-        // A worker sees only the role frozen on its own task. The roster stays
+          isCoordinator && turnText !== undefined ? hubRoleMentionsInText(turnText, hubBots) : [];
+        // A worker reads only the bot frozen on its own task. The roster stays
         // coordinator-only; workers never learn how other tasks are routed.
         const workerRole =
           workItem?.roleId === undefined
             ? undefined
-            : hubRoles.find((candidate) => candidate.id === workItem.roleId);
+            : hubBots.find((candidate) => candidate.id === workItem.roleId);
         const memoryEnabled = Option.isSome(config)
           ? Boolean(config.value.autoMemoryEnabled)
           : false;
@@ -5658,13 +5658,13 @@ export const makeProjectAgentService = Effect.gen(function* () {
           ...(workerRole
             ? [
                 {
-                  label: sectionLabel(`Your role: ${workerRole.label}`, "host-policy"),
+                  label: sectionLabel(`Your bot: ${workerRole.label}`, "host-policy"),
                   text: hubWorkerRolePacketText(workerRole),
                 },
               ]
             : []),
           // Coordinator-only: the playbook (custom or system-authored) and the
-          // watch/roster sections below never reach a worker or member packet.
+          // watch sections below never reach a worker or member packet.
           ...(isCoordinator
             ? [
                 {
@@ -5721,18 +5721,18 @@ export const makeProjectAgentService = Effect.gen(function* () {
                 ? `${config.value.workerRouting.modelSelection.provider} ${config.value.workerRouting.modelSelection.model}`
                 : "Provider default.",
           },
-          ...(isCoordinator && hubRoles.length > 0
+          ...(isCoordinator && hubBots.length > 0
             ? [
                 {
-                  label: sectionLabel("Hub roles", "host-policy"),
-                  text: hubRoleRosterPacketText(hubRoles),
+                  label: sectionLabel("Hub bots", "host-policy"),
+                  text: hubRoleRosterPacketText(hubBots),
                 },
               ]
             : []),
           ...(isCoordinator && roleMentions.length > 0
             ? [
                 {
-                  label: sectionLabel("Role mentions", "host-policy"),
+                  label: sectionLabel("Bot mentions", "host-policy"),
                   text: hubRoleMentionPacketText(roleMentions),
                 },
               ]

@@ -6,12 +6,16 @@ const native = vi.hoisted(() => ({
   canvas: {
     list: vi.fn(),
     update: vi.fn(),
+    delete: vi.fn(),
     duplicate: vi.fn(),
     create: vi.fn(),
     createFolder: vi.fn(),
   },
+  dialogs: { confirm: vi.fn() },
 }));
 const navigate = vi.hoisted(() => vi.fn());
+/** The route's project filter: a project's panel opens the library with its id. */
+const routeSearch = vi.hoisted(() => ({ projectId: undefined as string | undefined }));
 vi.mock("../../nativeApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../nativeApi")>()),
   ensureNativeApi: () => native,
@@ -20,6 +24,7 @@ vi.mock("../../nativeApi", async (importOriginal) => ({
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useNavigate: () => navigate,
+  useSearch: () => (routeSearch.projectId ? { projectId: routeSearch.projectId } : {}),
 }));
 vi.mock("./useCanvasLibrary", () => ({
   useCanvasLibrary: () => ({ supported: true, negotiating: false, disconnected: false }),
@@ -34,17 +39,20 @@ vi.mock("../RouteInsetSurface", () => ({
 }));
 vi.mock("../hosts/ComputerPicker", () => ({ WorkspaceSurfaceComputerPicker: () => null }));
 
-import type {
-  CanvasFolder,
-  CanvasListInput,
-  CanvasResourceUpdateInput,
-  CanvasWorkSummary,
+import {
+  ProjectId,
+  type CanvasFolder,
+  type CanvasListInput,
+  type CanvasResourceUpdateInput,
+  type CanvasWorkSummary,
 } from "@fhra/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { getFormatLocale } from "~/i18n";
+import { useStore } from "../../store";
+import { makeProject } from "../../storeTestFixtures";
 import { toastManager } from "../ui/toast";
 import CanvasLibraryView from "./CanvasLibraryView";
 import { useCanvasActivityStore } from "./canvasStores";
@@ -119,6 +127,9 @@ function serveList() {
     );
     return works.find((item) => item.id === input.id);
   });
+  native.canvas.delete.mockImplementation(async ({ workId }: { workId: string }) => {
+    works = works.filter((item) => item.id !== workId);
+  });
 }
 
 async function mountLibrary() {
@@ -179,7 +190,9 @@ describe("canvas library", () => {
   beforeEach(() => {
     localStorage.clear();
     navigate.mockReset();
+    routeSearch.projectId = undefined;
     for (const mock of Object.values(native.canvas)) mock.mockReset();
+    native.dialogs.confirm.mockReset();
     works = [
       work("loose", null, 5),
       work("filed", "outer", 9),
@@ -192,6 +205,7 @@ describe("canvas library", () => {
   afterEach(() => {
     document.body.innerHTML = "";
     useCanvasActivityStore.setState({ frames: {}, layers: {} });
+    useStore.setState(useStore.getInitialState(), true);
   });
 
   it("shows Recent across folders, Files one folder at a time and Archive apart", async () => {
@@ -338,6 +352,89 @@ describe("canvas library", () => {
       await expect
         .element(page.getByRole("combobox", { name: "Folder" }))
         .toHaveTextContent("Folder inner");
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("offers the project field only when the library is not filtered by a project", async () => {
+    routeSearch.projectId = "project-1";
+    const filtered = await mountLibrary();
+    try {
+      await vi.waitFor(() => expect(shownWorks()).toHaveLength(3));
+      // The project is the filter: the list asks for it and the dialog does not offer it again.
+      expect(lastInput()).toMatchObject({ projectId: "project-1" });
+      await page.getByRole("button", { name: "New canvas" }).click();
+      await expect.element(page.getByRole("combobox", { name: "Folder" })).toBeVisible();
+      expect(
+        document.querySelector('[role="combobox"][aria-label="Associated project"]'),
+      ).toBeNull();
+    } finally {
+      await filtered.unmount();
+    }
+
+    routeSearch.projectId = undefined;
+    const unfiltered = await mountLibrary();
+    try {
+      await vi.waitFor(() => expect(shownWorks()).toHaveLength(3));
+      await page.getByRole("button", { name: "New canvas" }).click();
+      await expect
+        .element(page.getByRole("combobox", { name: "Associated project" }))
+        .toBeVisible();
+    } finally {
+      await unfiltered.unmount();
+    }
+  });
+
+  it("hides the project menu once the library is filtered by a project", async () => {
+    useStore.setState({
+      projects: [
+        makeProject({ id: ProjectId.makeUnsafe("project-1"), name: "Alpha" }),
+        makeProject({ id: ProjectId.makeUnsafe("project-2"), name: "Beta" }),
+      ],
+    });
+    const menuLabels = () =>
+      [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);
+
+    const unfiltered = await mountLibrary();
+    try {
+      await vi.waitFor(() => expect(shownWorks()).toHaveLength(3));
+      await page.getByRole("button", { name: "Actions for LOOSE" }).click();
+      await expect.element(page.getByRole("menuitem", { name: "Project" })).toBeVisible();
+      await userEvent.keyboard("{Escape}");
+    } finally {
+      await unfiltered.unmount();
+    }
+
+    routeSearch.projectId = "project-1";
+    const filtered = await mountLibrary();
+    try {
+      await vi.waitFor(() => expect(shownWorks()).toHaveLength(3));
+      await page.getByRole("button", { name: "Actions for LOOSE" }).click();
+      await expect.element(page.getByRole("menuitem", { name: "Move to" })).toBeVisible();
+      // The filter already chose the project: no row offers another one.
+      expect(menuLabels()).not.toContain("Project");
+    } finally {
+      await filtered.unmount();
+    }
+  });
+
+  it("offers only real projects when filing a canvas", async () => {
+    useStore.setState({
+      projects: [
+        makeProject({ id: ProjectId.makeUnsafe("project-1"), name: "Alpha" }),
+        makeProject({ id: ProjectId.makeUnsafe("chat-1"), name: "Chats", kind: "chat" }),
+        makeProject({ id: ProjectId.makeUnsafe("studio-1"), name: "Studio", kind: "studio" }),
+      ],
+    });
+    const screen = await mountLibrary();
+    try {
+      await vi.waitFor(() => expect(shownWorks()).toHaveLength(3));
+      await page.getByRole("button", { name: "New canvas" }).click();
+      await page.getByRole("combobox", { name: "Associated project" }).click();
+      await expect.element(page.getByRole("option", { name: "Alpha" })).toBeVisible();
+      await expect.element(page.getByRole("option", { name: "Chats" })).not.toBeInTheDocument();
+      await expect.element(page.getByRole("option", { name: "Studio" })).not.toBeInTheDocument();
     } finally {
       await screen.unmount();
     }
@@ -509,6 +606,45 @@ describe("canvas library", () => {
         expect(native.canvas.update).toHaveBeenLastCalledWith({ id: "old", archived: false }),
       );
       expect(add.mock.calls.some(([options]) => "data" in (options as object))).toBe(false);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("deletes a work from its menu after confirmation", async () => {
+    const screen = await mountLibrary();
+    try {
+      await vi.waitFor(() => expect(shownWorks()).toEqual(["filed", "loose", "deep"]));
+      // Cancel keeps it: the menu row is destructive and never acts before a yes.
+      native.dialogs.confirm.mockResolvedValueOnce(false);
+      await page.getByRole("button", { name: "Actions for LOOSE" }).click();
+      await page.getByRole("menuitem", { name: "Delete canvas" }).click();
+      await vi.waitFor(() =>
+        expect(native.dialogs.confirm).toHaveBeenCalledWith(
+          "Delete “LOOSE” and all its pages? This cannot be undone.",
+        ),
+      );
+      expect(native.canvas.delete).not.toHaveBeenCalled();
+      expect(shownWorks()).toEqual(["filed", "loose", "deep"]);
+
+      native.dialogs.confirm.mockResolvedValueOnce(true);
+      await page.getByRole("button", { name: "Actions for LOOSE" }).click();
+      await page.getByRole("menuitem", { name: "Delete canvas" }).click();
+      await vi.waitFor(() =>
+        expect(native.canvas.delete).toHaveBeenCalledWith({ workId: "loose" }),
+      );
+      await vi.waitFor(() => expect(shownWorks()).toEqual(["filed", "deep"]));
+
+      // Folders have no permanent delete: only works do.
+      await page.getByRole("radio", { name: "Files" }).click();
+      await vi.waitFor(() => expect(shownFolders()).toEqual(["outer"]));
+      rightClick(document.querySelector('[data-canvas-folder="outer"]')!);
+      await expect.element(page.getByRole("menuitem", { name: "Archive" })).toBeVisible();
+      expect(
+        [...document.querySelectorAll('[role="menuitem"]')].some(
+          (item) => item.textContent === "Delete canvas",
+        ),
+      ).toBe(false);
     } finally {
       await screen.unmount();
     }

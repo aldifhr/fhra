@@ -12,6 +12,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from "react";
 
@@ -21,11 +22,46 @@ import {
 } from "~/hooks/useDesktopTopBarGutter";
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { AppNavigationButtons } from "./AppNavigationButtons";
-import { SIDEBAR_OFFCANVAS_MOTION_CLASS, SidebarTrigger, useSidebar } from "./ui/sidebar";
+import { ChevronLeftIcon } from "~/lib/icons";
+import {
+  SIDEBAR_OFFCANVAS_MOTION_CLASS,
+  SidebarTrigger,
+  useOptionalSidebar,
+  useSidebar,
+} from "./ui/sidebar";
 import { cn, getNavigatorPlatform, isLinuxPlatform } from "~/lib/utils";
 import { useTranslation } from "~/i18n";
 
 const LEADING_CONTROLS_CLASS = "flex shrink-0 items-center gap-0.5";
+
+type LeadingControlsReveal = {
+  /** True while the pointer is over the panel strip or the docked cluster itself. */
+  revealed: boolean;
+  setPanelChromeHovered: (hovered: boolean) => void;
+};
+
+// Hosts without a dock (phones, non-shell surfaces) keep the cluster fully visible.
+const ALWAYS_REVEALED: LeadingControlsReveal = {
+  revealed: true,
+  setPanelChromeHovered: () => {},
+};
+
+const LeadingControlsRevealContext = createContext<LeadingControlsReveal | null>(null);
+
+/** Panel chrome wraps in this so hovering it reveals the docked sidebar toggle. */
+export function LeadingControlsHoverRegion({ children, ...props }: ComponentProps<"div">) {
+  const { setPanelChromeHovered } = useContext(LeadingControlsRevealContext) ?? ALWAYS_REVEALED;
+
+  return (
+    <div
+      {...props}
+      onPointerEnter={() => setPanelChromeHovered(true)}
+      onPointerLeave={() => setPanelChromeHovered(false)}
+    >
+      {children}
+    </div>
+  );
+}
 
 /**
  * The leading chrome cluster: the sidebar toggle followed by the route nav arrows.
@@ -33,14 +69,25 @@ const LEADING_CONTROLS_CLASS = "flex shrink-0 items-center gap-0.5";
  * Keeping it in ONE component is what keeps every place it shows visually identical:
  * same trigger tone, icon size, and gap. The wrapper layout (hidden/md:flex, ml-auto, …)
  * varies per host, so it is passed in via `className`; the inner controls stay constant.
+ *
+ * While the panel is open the dock paints this cluster over an otherwise quiet strip, so
+ * the toggle waits for the strip to be hovered or focused; the arrows stay put (they are
+ * the only visible thing there). A collapsed panel always shows the toggle: it is the
+ * affordance that brings the panel back.
  */
 export function SidebarLeadingControls({ className }: { className?: string }) {
   const { t } = useTranslation();
+  const sidebar = useOptionalSidebar();
+  const reveal = useContext(LeadingControlsRevealContext) ?? ALWAYS_REVEALED;
+  const toggleWaitsForHover = (sidebar?.open ?? false) && !sidebar?.isMobile && !reveal.revealed;
 
   return (
     <div className={cn(LEADING_CONTROLS_CLASS, className)}>
       <SidebarTrigger
-        className="size-7 shrink-0 text-[var(--color-text-foreground-tertiary)] hover:text-foreground"
+        className={cn(
+          "size-7 shrink-0 text-[var(--color-text-foreground-tertiary)] transition-opacity hover:text-foreground focus-visible:opacity-100 motion-reduce:transition-none",
+          toggleWaitsForHover ? "opacity-0" : "opacity-100",
+        )}
         aria-label={t("workspace:sidebar_toggleThreadSidebar")}
       />
       <AppNavigationButtons className="ms-0" />
@@ -104,6 +151,14 @@ export function SidebarLeadingControlsDock({
   const anchors = useRef(new Set<HTMLElement>());
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [position, setPosition] = useState<{ x: number; y: number; animate: boolean } | null>(null);
+  // Two hover sources that must not cancel each other: the strip (a DOM sibling the dock
+  // paints over) and the painted cluster itself, so aiming at the revealed toggle keeps it out.
+  const [panelChromeHovered, setPanelChromeHovered] = useState(false);
+  const [dockHovered, setDockHovered] = useState(false);
+  const revealValue = useMemo(
+    () => ({ revealed: panelChromeHovered || dockHovered, setPanelChromeHovered }),
+    [dockHovered, panelChromeHovered],
+  );
   const registerAnchor = useCallback<RegisterLeadingControlsAnchor>((element) => {
     const selectLeadingAnchor = () => {
       // Split panes reserve several boxes; shell chrome belongs to the first header.
@@ -184,26 +239,30 @@ export function SidebarLeadingControlsDock({
   );
 
   return (
-    <LeadingControlsDockContext.Provider value={contextValue}>
-      {/* Fixed painting must not put the leading controls after route content in tab order. */}
-      {!isMobile && position ? (
-        <div
-          className={cn(
-            "fixed top-0 left-0 z-30 font-system-ui [-webkit-app-region:no-drag]",
-            // Where the two boxes differ (no traffic-light gutter), glide with the panel.
-            position.animate &&
-              cn(
-                "transition-transform motion-reduce:transition-none",
-                SIDEBAR_OFFCANVAS_MOTION_CLASS,
-              ),
-          )}
-          style={{ transform: `translate3d(${position.x}px, ${position.y}px, 0)` }}
-        >
-          <SidebarLeadingControls />
-        </div>
-      ) : null}
-      {children}
-    </LeadingControlsDockContext.Provider>
+    <LeadingControlsRevealContext.Provider value={revealValue}>
+      <LeadingControlsDockContext.Provider value={contextValue}>
+        {/* Fixed painting must not put the leading controls after route content in tab order. */}
+        {!isMobile && position ? (
+          <div
+            className={cn(
+              "fixed top-0 left-0 z-30 font-system-ui [-webkit-app-region:no-drag]",
+              // Where the two boxes differ (no traffic-light gutter), glide with the panel.
+              position.animate &&
+                cn(
+                  "transition-transform motion-reduce:transition-none",
+                  SIDEBAR_OFFCANVAS_MOTION_CLASS,
+                ),
+            )}
+            style={{ transform: `translate3d(${position.x}px, ${position.y}px, 0)` }}
+            onPointerEnter={() => setDockHovered(true)}
+            onPointerLeave={() => setDockHovered(false)}
+          >
+            <SidebarLeadingControls />
+          </div>
+        ) : null}
+        {children}
+      </LeadingControlsDockContext.Provider>
+    </LeadingControlsRevealContext.Provider>
   );
 }
 
@@ -253,6 +312,37 @@ export function SidebarLeadingControlsSlot() {
   );
 }
 
+/**
+ * Browser-only collapse affordance: a chevron chip straddling the panel's right seam at
+ * mid-height. The panel carries no leading-controls slot in a browser, so this button owns
+ * the toggle while the panel is open; collapsed, it unmounts and the dock paints the
+ * cluster into the route header instead. It stays visible: the browser has no window strip
+ * to keep quiet, so the seam is its home. Electron hosts keep the chrome-row slot unchanged.
+ */
+export function SidebarSeamCollapseToggle() {
+  const { t } = useTranslation();
+  const { isMobile, open, toggleSidebar } = useSidebar();
+
+  if (isMobile || !open || isDesktopPresentation) {
+    return null;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={toggleSidebar}
+      aria-label={t("workspace:sidebar_toggleThreadSidebar")}
+      className={cn(
+        "absolute top-1/2 left-0 z-[26] flex size-6 -translate-x-1/2 -translate-y-1/2",
+        "items-center justify-center rounded-full border border-border bg-background",
+        "text-muted-foreground shadow-sm transition-colors hover:text-foreground",
+        "motion-reduce:transition-none",
+      )}
+    >
+      <ChevronLeftIcon aria-hidden className="size-4" />
+    </button>
+  );
+}
 /**
  * Host-header variant: only appears once the strip over the panel is gone (sidebar
  * collapsed, or mobile where the drawer floats over content).

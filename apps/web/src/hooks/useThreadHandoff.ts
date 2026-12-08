@@ -225,8 +225,8 @@ export function useThreadHandoff() {
     const snapshot = await api.orchestration.getShellSnapshot();
     syncServerShellSnapshot(snapshot);
     await navigate({
-      to: "/$threadId",
-      params: { threadId: nextThreadId },
+      to: "/chat/$chatId",
+      params: { chatId: nextThreadId },
     });
 
     return nextThreadId;

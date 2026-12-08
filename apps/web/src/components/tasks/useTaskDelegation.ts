@@ -128,7 +128,7 @@ export function useTaskDelegation(options: {
             ? t("common:task_worktreeSetupInChat")
             : t("common:task_nothingToSend"),
       });
-      void navigate({ to: "/$threadId", params: { threadId } });
+      void navigate({ to: "/chat/$chatId", params: { chatId: threadId } });
       return true;
     }
     toastManager.add({

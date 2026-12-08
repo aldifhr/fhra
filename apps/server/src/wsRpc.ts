@@ -39,6 +39,7 @@ import {
   DEVICE_WS_METHODS,
   ORCHESTRATION_WS_METHODS,
   ORCHESTRATION_STREAM_OVERFLOW_CODE,
+  PROJECT_MEMORY_PAGE_MAX,
   ThreadId,
   WS_BOOTSTRAP_METHOD,
   WS_BOOTSTRAP_PATH,
@@ -123,6 +124,7 @@ import {
   withLibraryRootLock,
 } from "./projectAgent/libraryGit";
 import { ProjectAgentRepository } from "./persistence/Services/ProjectAgentRepository";
+import { readProjectMemoryEntries } from "./projectMemory/store";
 import { authErrorResponse, makeEffectAuthRequest } from "./auth/effectHttp";
 import {
   decideWithBillingPolicy,
@@ -148,6 +150,10 @@ import { realpathNearestExisting } from "./realpathNearestExisting";
 import { isGroupContainerKind } from "@fhra/shared/projectContainers";
 import { workspaceRootsEqual } from "@fhra/shared/threadWorkspace";
 import { WORKSPACE_FILE_WRITE_CONFLICT_CODE } from "@fhra/shared/workspaceFileWrite";
+import {
+  LOCAL_PREVIEW_PATH_IS_DIRECTORY_CODE,
+  WORKSPACE_PATH_IS_DIRECTORY_CODE,
+} from "@fhra/shared/workspacePathErrors";
 import {
   mergeProviderStartOptions,
   providerStartOptionsFromInstance,
@@ -183,7 +189,7 @@ import {
   recordGitHandoffResult,
 } from "./gitHandoffOperations";
 import { DEFAULT_RESOLVED_KEYBINDINGS, Keybindings } from "./keybindings";
-import { createLocalPreviewGrant } from "./localImageFiles";
+import { createLocalPreviewGrant, LocalPreviewPathIsDirectoryError } from "./localImageFiles";
 import { listLocalServers, stopLocalServer } from "./localServerMonitor";
 import {
   archivedWorktreeHasNoOtherOwners,
@@ -232,6 +238,8 @@ import { consumeCodexResetCreditEffect, listProviderUsage } from "./providerUsag
 import { getProviderUsageSnapshot } from "./providerUsageSnapshot";
 import { ProfileStatsQuery } from "./profileStats";
 import { RecapStatsQuery } from "./recapStats";
+import { ThreadLivenessQuery } from "./threadLiveness";
+import { ToolReportQuery } from "./toolReport";
 import { UsageAnalyticsQuery } from "./usageAnalyticsStats";
 import { ThreadSearchQuery } from "./threadSearch";
 import { redactSensitiveProcessArgs } from "./processArgumentRedaction";
@@ -253,6 +261,7 @@ import {
   WorkspaceFileConflictError,
   WorkspaceFileDeletedError,
   WorkspaceFileSystem,
+  WorkspacePathIsDirectoryError,
 } from "./workspace/Services/WorkspaceFileSystem";
 import {
   MAX_STREAMS_PER_RPC_CLIENT,
@@ -454,6 +463,20 @@ export function toWsRpcError(cause: unknown, fallbackMessage: string) {
   });
 }
 
+// A bare `Effect.tryPromise` would replace this message with Effect's generic
+// "An error occurred in Effect.tryPromise", so carry the directory signal and
+// the original failure through the RPC boundary.
+function toLocalPreviewGrantError(cause: unknown) {
+  if (cause instanceof LocalPreviewPathIsDirectoryError) {
+    return new WsRpcError({
+      message: cause.message,
+      code: LOCAL_PREVIEW_PATH_IS_DIRECTORY_CODE,
+      retryable: false,
+    });
+  }
+  return cause instanceof Error ? cause : new Error("Failed to create local file preview grant");
+}
+
 // Process-wide so a subscriber's restart chain survives its own reconnects
 // (the client id is stable across a socket reconnect), but keyed per
 // subscriber inside the tracker — see makeResnapshotEscalationTracker.
@@ -524,58 +547,39 @@ function isShellRelevantEvent(event: OrchestrationEvent): boolean {
   );
 }
 
-const localOnlyAccountAndHostsUnavailable = () =>
+const localOnlyHostsUnavailable = () =>
   Effect.fail(
     new WsRpcError({
-      message: "Account and remote-access features are unavailable in this local-only build.",
+      message: "Remote-access features are unavailable in this local-only build.",
       retryable: false,
     }),
   );
 
-// This build removes the account/sign-in and remote-host surface. The contract
-// group still declares those methods, so register inert refusals to keep the
-// handler map complete without wiring an account session, host trust, device
-// trust, or remote connectivity. Remove these keys together with the contract
-// methods when @fhra/contracts drops the account/hosts RPCs.
-const localOnlyAccountAndHostsRpcHandlers = {
-  [WS_METHODS.accountStatus]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountBillingStatus]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountBillingCheckout]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountBillingPortal]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountSendOtp]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountAuthenticateOtp]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountBeginSso]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountCompleteSso]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountCancelSso]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountUsageSummary]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountSaveInboxRecap]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountListInboxRecaps]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountDeleteInboxRecap]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountUpdateProfile]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountUploadAvatar]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountDeleteAvatar]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountDelete]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountSignOut]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.accountOpenVerificationUrl]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsList]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsUpdate]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsDelete]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsListDevices]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsRevokeDevice]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsApproveDeviceLink]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsRequestGrant]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsEnrollment]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsUnlinkLocalHost]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsListSessions]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsEndSession]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsBeginSyncKeyPairing]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsOfferSyncKey]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsReceiveSyncKey]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsConfirmSyncKey]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsRemoteAccess]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsConnect]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsDisconnect]: localOnlyAccountAndHostsUnavailable,
-  [WS_METHODS.hostsListConnections]: localOnlyAccountAndHostsUnavailable,
+// This build removes the remote-host surface. The contract group still
+// declares those methods, so register inert refusals to keep the handler map
+// complete without wiring host trust, device trust, or remote connectivity.
+// Remove these keys together with the contract methods when @fhra/contracts
+// drops the hosts RPCs.
+const localOnlyHostsRpcHandlers = {
+  [WS_METHODS.hostsList]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsUpdate]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsDelete]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsListDevices]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsRevokeDevice]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsApproveDeviceLink]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsRequestGrant]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsEnrollment]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsUnlinkLocalHost]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsListSessions]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsEndSession]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsBeginSyncKeyPairing]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsOfferSyncKey]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsReceiveSyncKey]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsConfirmSyncKey]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsRemoteAccess]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsConnect]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsDisconnect]: localOnlyHostsUnavailable,
+  [WS_METHODS.hostsListConnections]: localOnlyHostsUnavailable,
 };
 
 const makeWsRpcHandlersLayer = () =>
@@ -638,6 +642,8 @@ const makeWsRpcHandlersLayer = () =>
       const recapStatsQuery = yield* RecapStatsQuery;
       const usageAnalyticsQuery = yield* UsageAnalyticsQuery;
       const threadSearchQuery = yield* ThreadSearchQuery;
+      const threadLivenessQuery = yield* ThreadLivenessQuery;
+      const toolReportQuery = yield* ToolReportQuery;
       const projectionReadModelQuery = yield* ProjectionSnapshotQuery;
 
       const providerAdapterRegistry = yield* ProviderAdapterRegistry;
@@ -1315,6 +1321,7 @@ const makeWsRpcHandlersLayer = () =>
                 kind: "space-removed" as const,
                 sequence: event.sequence,
                 spaceId: event.payload.spaceId,
+                reassignSpaceId: event.payload.reassignSpaceId,
                 updatedAt: event.payload.deletedAt,
               }),
             );
@@ -1646,6 +1653,10 @@ const makeWsRpcHandlersLayer = () =>
               .pipe(Effect.map(Option.getOrNull)),
             "Failed to load orchestration thread detail snapshot",
           ),
+        [ORCHESTRATION_WS_METHODS.getThreadLiveness]: (input) =>
+          rpcEffect(threadLivenessQuery.getThreadLiveness(input), "Failed to load thread liveness"),
+        [ORCHESTRATION_WS_METHODS.getToolReport]: (input) =>
+          rpcEffect(toolReportQuery.getToolReport(input), "Failed to load the tool report"),
         [ORCHESTRATION_WS_METHODS.searchThreads]: (input) =>
           rpcEffect(threadSearchQuery.searchThreads(input), "Failed to search threads"),
         [ORCHESTRATION_WS_METHODS.repairState]: () =>
@@ -1974,7 +1985,17 @@ const makeWsRpcHandlersLayer = () =>
         [WS_METHODS.projectsSearchLocalEntries]: (input) =>
           rpcEffect(workspaceEntries.searchLocal(input), "Failed to search local entries"),
         [WS_METHODS.projectsReadFile]: (input) =>
-          rpcEffect(workspaceFileSystem.readFile(input), "Failed to read workspace file"),
+          workspaceFileSystem.readFile(input).pipe(
+            Effect.mapError((cause) =>
+              cause instanceof WorkspacePathIsDirectoryError
+                ? new WsRpcError({
+                    message: cause.message,
+                    code: WORKSPACE_PATH_IS_DIRECTORY_CODE,
+                    retryable: false,
+                  })
+                : toWsRpcError(cause, "Failed to read workspace file"),
+            ),
+          ),
         [WS_METHODS.projectsSubscribeFileChange]: (input, { clientId }) =>
           streamAdmission.guard(
             clientId,
@@ -2010,14 +2031,17 @@ const makeWsRpcHandlersLayer = () =>
             })),
             "Failed to resolve file reference outside the workspace",
           ),
+        [WS_METHODS.projectsResolveEntry]: (input) =>
+          rpcEffect(workspaceEntries.resolveEntry(input), "Failed to resolve workspace entry"),
         [WS_METHODS.projectsCreateLocalFilePreviewGrant]: (input) =>
           rpcEffect(
             Effect.gen(function* () {
               // Absolute requests retain their existing explicit-file semantics.
               if (path.isAbsolute(input.path)) {
-                return yield* Effect.tryPromise(() =>
-                  createLocalPreviewGrant({ requestedPath: input.path }),
-                );
+                return yield* Effect.tryPromise({
+                  try: () => createLocalPreviewGrant({ requestedPath: input.path }),
+                  catch: toLocalPreviewGrantError,
+                });
               }
               let workspaceCwd = input.cwd;
               if (input.threadId !== undefined) {
@@ -2043,14 +2067,16 @@ const makeWsRpcHandlersLayer = () =>
                 cwd,
                 requestedPaths: [input.path],
               }).pipe(Effect.provideService(GitCore, git));
-              return yield* Effect.tryPromise(() =>
-                createLocalPreviewGrant({
-                  requestedPath: input.path,
-                  cwd,
-                  homeDir: config.homeDir,
-                  worktreeRoots,
-                }),
-              );
+              return yield* Effect.tryPromise({
+                try: () =>
+                  createLocalPreviewGrant({
+                    requestedPath: input.path,
+                    cwd,
+                    homeDir: config.homeDir,
+                    worktreeRoots,
+                  }),
+                catch: toLocalPreviewGrantError,
+              });
             }),
             "Failed to create local file preview grant",
           ),
@@ -3100,7 +3126,7 @@ const makeWsRpcHandlersLayer = () =>
           rpcEffect(providerDiscoveryService.listModels(input), "Failed to list models"),
         [WS_METHODS.providerListAgents]: (input) =>
           rpcEffect(providerDiscoveryService.listAgents(input), "Failed to list agents"),
-        ...localOnlyAccountAndHostsRpcHandlers,
+        ...localOnlyHostsRpcHandlers,
         [WS_METHODS.automationList]: (input) =>
           rpcEffect(automationService.list(input), "Failed to list automations"),
         [WS_METHODS.automationGetMemory]: ({ automationId }) =>
@@ -3133,6 +3159,26 @@ const makeWsRpcHandlersLayer = () =>
           rpcEffect(
             projectAgentService.listSummaries(input, { kind: "user" }),
             "Failed to list project agents",
+          ),
+        [WS_METHODS.projectMemoryList]: (input) =>
+          rpcEffect(
+            Effect.gen(function* () {
+              // Hubs, chats, and studios have their own memory systems; only
+              // regular projects store notes in this file-backed store.
+              const project = yield* projectionReadModelQuery
+                .getProjectShellById(input.projectId)
+                .pipe(Effect.catch(() => Effect.succeed(Option.none())));
+              if (!Option.isSome(project) || project.value.kind !== "project") {
+                return { entries: [] };
+              }
+              const entries = yield* readProjectMemoryEntries({
+                stateDir: config.stateDir,
+                projectId: input.projectId,
+                limit: PROJECT_MEMORY_PAGE_MAX,
+              });
+              return { entries };
+            }),
+            "Failed to load project memory",
           ),
         [WS_METHODS.projectAgentConfigure]: (input) =>
           // Library fields move real directories and remotes; only the owner

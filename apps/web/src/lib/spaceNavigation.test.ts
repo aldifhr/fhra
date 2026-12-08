@@ -20,8 +20,9 @@ const paths: ServerWorkspacePaths = {
 };
 
 const workSpaceId = SpaceId.makeUnsafe("space-work");
+const otherSpaceId = SpaceId.makeUnsafe("space-other");
 
-function project(input: { id: string; spaceId?: SpaceId | null; kind?: Project["kind"] }): Project {
+function project(input: { id: string; spaceId?: SpaceId; kind?: Project["kind"] }): Project {
   return {
     id: ProjectId.makeUnsafe(input.id),
     kind: input.kind ?? "project",
@@ -32,7 +33,7 @@ function project(input: { id: string; spaceId?: SpaceId | null; kind?: Project["
     cwd: `/tmp/${input.id}`,
     defaultModelSelection: null,
     expanded: false,
-    spaceId: input.spaceId ?? null,
+    spaceId: input.spaceId ?? otherSpaceId,
     scripts: [],
   };
 }
@@ -58,9 +59,9 @@ function thread(input: { id: string; projectId: string }): SidebarThreadSummary 
   };
 }
 
-// The upgraded-install shape that produced the bug report: every pre-existing project kept
-// `space_id = NULL`, so the user's own Space is genuinely empty while Void holds everything.
-const voidProject = project({ id: "project-void", spaceId: null });
+// A project from another Space: the user's own Space is genuinely empty while the other
+// Space holds everything.
+const voidProject = project({ id: "project-void", spaceId: otherSpaceId });
 const homeChatContainer = project({ id: "project-home", kind: "chat" });
 const voidThread = thread({ id: "thread-void", projectId: "project-void" });
 const projectById = new Map([
@@ -259,7 +260,7 @@ describe("resolveSpaceSelectionTarget", () => {
         projects: [voidProject],
         projectById,
         threads: [voidThread],
-        // Both were remembered for this Space but their project has since moved to Void.
+        // Both were remembered for this Space but their project has since moved elsewhere.
         rememberedThreadId: voidThread.id,
         rememberedProjectId: voidProject.id,
         paths,

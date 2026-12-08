@@ -15,6 +15,7 @@ import {
 import type { ReactNode, SVGProps } from "react";
 
 import { CentralIcon } from "~/lib/central-icons";
+import { RouteIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import type { Icon } from "./Icons";
 
@@ -64,6 +65,9 @@ const OpenCodeProviderIcon = ({
 export const PROVIDER_ICON_COMPONENT_BY_PROVIDER: Record<ProviderKind, Icon> = {
   ...PROVIDER_GLYPHS,
   opencode: OpenCodeProviderIcon,
+  // Fhra runs the endpoint itself, so it has no brand mark: a route glyph says
+  // it, in the same tone as every other provider icon.
+  customEndpoint: RouteIcon,
 };
 
 export type ProviderIconProps = Omit<SVGProps<SVGSVGElement>, "ref"> & {

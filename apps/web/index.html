@@ -3,6 +3,58 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Resolve the theme before the first paint. The app's CSS falls back to the light
+      palette until the theme module toggles the `dark` class during boot, so a
+      dark-mode user would flash black → paper → dark. This mirrors the resolution in
+      src/hooks/useTheme.ts (stored mode, system when unset) and reads the applied pack's
+      surface and ink so the boot face matches the app theme, not the OS appearance. Keep
+      the storage key, modes and pack shape in sync with src/theme/theme.logic.ts.
+    -->
+    <script>
+      (() => {
+        const root = document.documentElement;
+        let mode = "system";
+        let stored = null;
+        try {
+          const raw = localStorage.getItem("fhra:theme");
+          if (raw === "light" || raw === "dark" || raw === "system") {
+            mode = raw;
+          } else if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") {
+              stored = parsed;
+              if (parsed.mode === "light" || parsed.mode === "dark" || parsed.mode === "system") {
+                mode = parsed.mode;
+              }
+            }
+          }
+        } catch {
+          // Unreadable storage keeps the system appearance, as the store does.
+        }
+        const dark =
+          mode === "dark" ||
+          (mode !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        root.classList.toggle("dark", dark);
+        // The applied theme pack lives next to the mode, so the boot face can already wear
+        // its surface and ink instead of the OS window appearance. Fhra's seed colors are
+        // the fallback for a first run, a legacy stored mode, or an unreadable pack.
+        const variant = dark ? "dark" : "light";
+        const fallback = dark
+          ? { surface: "#171410", ink: "#f0e7d7" }
+          : { surface: "#f3ecdf", ink: "#1c1812" };
+        const pack = stored?.chromeThemes?.[variant];
+        const readColor = (value, fallbackColor) =>
+          typeof value === "string" &&
+          typeof CSS !== "undefined" &&
+          typeof CSS.supports === "function" &&
+          CSS.supports("color", value)
+            ? value
+            : fallbackColor;
+        root.style.setProperty("--boot-splash-surface", readColor(pack?.surface, fallback.surface));
+        root.style.setProperty("--boot-splash-ink", readColor(pack?.ink, fallback.ink));
+      })();
+    </script>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -16,7 +68,7 @@
       the sheet is promoted once it arrives.
     -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Inter:opsz,wght@14..32,100..900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Instrument+Serif:ital@0;1&family=Inter:opsz,wght@14..32,100..900&display=swap"
       rel="preload"
       as="style"
       onload="
@@ -26,7 +78,7 @@
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Inter:opsz,wght@14..32,100..900&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Instrument+Serif:ital@0;1&family=Inter:opsz,wght@14..32,100..900&display=swap"
         rel="stylesheet"
       />
     </noscript>
@@ -37,17 +89,21 @@
          wipes #root's children: painted there, it would blink out between React's first
          commit and the route splash that has nothing to show yet. The app takes it over and
          fades it out itself (see src/lib/bootSplash.ts). */
+      /* The canvas color the browser paints behind the app follows the resolved variant,
+         not the OS: the splash keeps the system scheme out of the handoff. */
       html,
       body {
         margin: 0;
         padding: 0;
-        /* Prevent a white flash before the app's own styles load. */
-        color-scheme: light dark;
       }
       /* Only `html`: an unlayered `body` background here would override the layered
          `body` rule in index.css that paints the whole-window glass coat. */
       html {
         background: transparent;
+        color-scheme: light;
+      }
+      html.dark {
+        color-scheme: dark;
       }
       #root {
         min-height: 100vh;
@@ -64,64 +120,44 @@
         pointer-events: none;
         /* Faded out by bootSplash.ts once the app has a route to show. */
         transition: opacity 200ms ease-out;
-        /* The wordmark follows the system appearance until the app's theme applies. */
-        color: light-dark(#262626, #f5f5f5);
+        /* The stored theme pack's surface and ink, resolved by the script above, so the boot
+           face matches the app instead of the OS window appearance. */
+        background: var(--boot-splash-surface, transparent);
+        color: var(--boot-splash-ink, light-dark(#1c1812, #f0e7d7));
       }
-      /* The wordmark is drawn with a pen: each stroke is stroked on, the full stop lands
-         last. Keep this in step with FhraLoadingWordmark, which draws the same face for
-         in-app loads. */
+      /* A route splash owns the face once the app has painted under it: drop the boot fill so
+         the route's own surface, rail and glass show through instead of a flat theme color. */
+      .app-boot-splash--adopted {
+        background: transparent;
+      }
+      /* The wordmark lockup inks in once. Its face, size, weight and tracking are a copy
+         of FHRA_WORDMARK_* in FhraLoadingWordmark, which paints the same lockup for in-app
+         loads: both resolve to the same stack, so the handoff does not reflow. */
       .app-boot-splash__wordmark {
         display: block;
-        width: auto;
-        height: 56px;
-        /* Caps, joins, and the f's hook reach past the box. */
-        overflow: visible;
+        color: inherit;
+        font-family: "Geist", system-ui, sans-serif;
+        font-size: 60px;
+        font-weight: 400;
+        line-height: 1;
+        letter-spacing: -0.02em;
+        /* Keeps the tracking's negative side bearing inside the box. */
+        padding-inline-end: 0.02em;
+        white-space: nowrap;
+        /* Ink settling onto the page: the lockup rises and sharpens as it fades in,
+           once. Em units keep the travel and blur proportional to the face. */
+        animation: app-boot-splash-ink 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
-      .app-boot-splash__wordmark path {
-        stroke: currentColor;
-        stroke-width: 3.2;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        stroke-dasharray: 1;
-        stroke-dashoffset: 1;
-        animation: app-boot-splash-write 620ms ease-in-out forwards;
-      }
-      .app-boot-splash__wordmark path:nth-child(2) {
-        animation-delay: 40ms;
-      }
-      .app-boot-splash__wordmark path:nth-child(3) {
-        animation-delay: 80ms;
-      }
-      .app-boot-splash__wordmark path:nth-child(4) {
-        animation-delay: 120ms;
-      }
-      .app-boot-splash__wordmark path:nth-child(5) {
-        animation-delay: 160ms;
-      }
-      .app-boot-splash__wordmark path:nth-child(6) {
-        animation-delay: 200ms;
-      }
-      .app-boot-splash__wordmark path:nth-child(7) {
-        animation-delay: 240ms;
-      }
-      .app-boot-splash__wordmark path:nth-child(8) {
-        animation-delay: 280ms;
-      }
-      .app-boot-splash__wordmark .app-boot-splash__full-stop {
-        stroke: none;
-        animation: app-boot-splash-full-stop 320ms ease-out 820ms forwards;
-      }
-      @keyframes app-boot-splash-write {
-        to {
-          stroke-dashoffset: 0;
-        }
-      }
-      @keyframes app-boot-splash-full-stop {
+      @keyframes app-boot-splash-ink {
         from {
           opacity: 0;
+          transform: translateY(0.12em);
+          filter: blur(0.14em);
         }
         to {
           opacity: 1;
+          transform: none;
+          filter: blur(0);
         }
       }
       .app-boot-splash--leaving {
@@ -131,13 +167,8 @@
         .app-boot-splash {
           transition: none;
         }
-        .app-boot-splash__wordmark path {
+        .app-boot-splash__wordmark {
           animation: none;
-          stroke-dashoffset: 0;
-        }
-        .app-boot-splash__wordmark .app-boot-splash__full-stop {
-          animation: none;
-          opacity: 1;
         }
       }
     </style>
@@ -150,29 +181,9 @@
       Last in the body, so it paints above the app while it is up.
     -->
     <div id="app-boot-splash" class="app-boot-splash" aria-hidden="true">
-      <!-- The wordmark, drawn in before the bundle parses. Same paths as
-           FHRA_LOADING_WORDMARK_PATHS, which bootstrap.test.ts holds this to. -->
-      <svg class="app-boot-splash__wordmark" viewBox="0 0 180 80" fill="none">
-        <path
-          pathLength="1"
-          d="M24 72 C28.5 69 30 65.5 30 60 C30 42 28 22 34 15 C38 11 43 15 41 20"
-        />
-        <path pathLength="1" d="M25 37 H39" />
-        <path pathLength="1" d="M58 14 C57.6 30 56.4 48 56 64" />
-        <path pathLength="1" d="M56.5 44 C56 33 69 33 72 44 C74 50 74 57 74.5 64" />
-        <path pathLength="1" d="M90 36 C89.8 45 89.4 55 89.5 64" />
-        <path pathLength="1" d="M89.5 47 C91 39.5 97 36.5 103 40" />
-        <path
-          pathLength="1"
-          d="M139.3 42.5 C135.5 34 125.5 34 121.5 43.5 C117.5 54 124 64 131.5 63.5 C135 63 137.5 61 139.5 58"
-        />
-        <path pathLength="1" d="M140 36 C139.7 46 139.4 55 139.5 64" />
-        <path
-          class="app-boot-splash__full-stop"
-          d="M151.5 59.2 C152.8 59.2 153.9 60.3 153.9 61.6 C153.9 62.9 152.8 64 151.5 64 C150.2 64 149.1 62.9 149.1 61.6 C149.1 60.3 150.2 59.2 151.5 59.2 Z"
-          fill="currentColor"
-        />
-      </svg>
+      <!-- The wordmark, inked in before the bundle parses. Same copy and face as
+           FhraLoadingWordmark, which bootstrap.test.ts holds this to. -->
+      <span class="app-boot-splash__wordmark">fhra.</span>
     </div>
     <script type="module" src="/src/bootstrap.ts"></script>
   </body>

@@ -347,6 +347,7 @@ const KNOWN_PROVIDERS: ReadonlyArray<ProviderKind> = [
   "opencode",
   "pi",
   "omp",
+  "customEndpoint",
 ];
 
 describe("createThreadActivityAccumulator", () => {
@@ -682,6 +683,13 @@ describe("toLegacyProvider", () => {
     // fell through to "codex", mislabeling every OMP thread across the UI
     // (ChatHeader, Sidebar, ChatView activeProvider, kanban, threadDisplay).
     expect(toLegacyProvider("omp")).toBe("omp");
+  });
+
+  it("maps customEndpoint to customEndpoint (regression: custom-endpoint threads were coerced to codex)", () => {
+    // The server stamps providerName "customEndpoint" for custom-endpoint
+    // threads; before the fix this fell through to "codex", so every such
+    // thread showed the Codex glyph in the sidebar/ChatHeader.
+    expect(toLegacyProvider("customEndpoint")).toBe("customEndpoint");
   });
 
   it("falls back to codex for an unknown provider name", () => {

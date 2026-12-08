@@ -10,6 +10,7 @@ import { useComposerDraftStore } from "../composerDraftStore";
 import { isGroupContainerProject } from "./groupProjects";
 import type { ServerWorkspacePaths } from "./serverWorkspacePaths";
 import type { NewThreadOptions } from "./threadBootstrap";
+import type { NewThreadNavigationOptions } from "../hooks/useHandleNewThread";
 
 export type ContainerThreadDefaults = {
   readonly modelSelection?: ModelSelection | undefined;
@@ -51,9 +52,12 @@ export async function startContainerChat(input: {
   readonly handleNewThread: (
     projectId: ProjectId,
     options?: NewThreadOptions,
+    navigation?: NewThreadNavigationOptions,
   ) => Promise<ThreadId | null>;
   readonly fresh?: boolean | undefined;
   readonly forceLocalWorkspace?: boolean | undefined;
+  /** Route ownership for draft preparation; the Home landing defers navigation. */
+  readonly navigation?: NewThreadNavigationOptions | undefined;
   // Container-scoped defaults for the fresh thread's draft (e.g. a group's
   // coordinator workerRouting model selection / provider options). Resolved
   // BEFORE the thread is minted so the apply step is synchronous — no
@@ -80,7 +84,9 @@ export async function startContainerChat(input: {
           }
         : undefined;
     const draftsBeforeCreate = useComposerDraftStore.getState().draftsByThreadId;
-    const threadId = await input.handleNewThread(projectId, threadOptions);
+    const threadId = input.navigation
+      ? await input.handleNewThread(projectId, threadOptions, input.navigation)
+      : await input.handleNewThread(projectId, threadOptions);
     if (threadId && threadDefaults && input.applyThreadDefaults) {
       // A thread id that already had a draft is a reused draft, not a fresh
       // one — the user's existing selections win over container defaults.

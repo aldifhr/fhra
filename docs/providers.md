@@ -6,18 +6,19 @@ consistent workspace.
 
 ## Supported providers
 
-| Provider                                                           | What Fhra connects to                                          |
-| ------------------------------------------------------------------ | -------------------------------------------------------------- |
-| [Claude Code](https://www.fhra.com/docs/providers/claude-code)     | Your installed Claude Code runtime and authenticated account   |
-| [Codex](https://www.fhra.com/docs/providers/codex)                 | Your installed and authenticated Codex CLI                     |
-| [OpenCode](https://www.fhra.com/docs/providers/opencode)           | Your local OpenCode runtime and configured model providers     |
-| [Cursor](https://www.fhra.com/docs/providers/cursor)               | Your local Cursor agent runtime and account                    |
-| [Devin](https://docs.devin.ai)                                     | Your installed and authenticated Devin CLI                     |
-| [Antigravity](https://www.fhra.com/docs/providers/antigravity)     | Your installed and authenticated Antigravity CLI               |
-| [Grok Build](https://www.fhra.com/docs/providers/grok)             | Your configured Grok Build runtime and access                  |
-| [Pi](https://www.fhra.com/docs/providers/pi)                       | Pi and the model providers configured through it               |
-| [Oh My Pi](https://www.fhra.com/docs/providers/omp)                | Your installed Oh My Pi runtime and configured model providers |
-| [Factory Droid](https://www.fhra.com/docs/providers/factory-droid) | Your installed and authenticated Droid runtime                 |
+| Provider                                                           | What Fhra connects to                                            |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| [Claude Code](https://www.fhra.com/docs/providers/claude-code)     | Your installed Claude Code runtime and authenticated account     |
+| [Codex](https://www.fhra.com/docs/providers/codex)                 | Your installed and authenticated Codex CLI                       |
+| [OpenCode](https://www.fhra.com/docs/providers/opencode)           | Your local OpenCode runtime and configured model providers       |
+| [Cursor](https://www.fhra.com/docs/providers/cursor)               | Your local Cursor agent runtime and account                      |
+| [Devin](https://docs.devin.ai)                                     | Your installed and authenticated Devin CLI                       |
+| [Antigravity](https://www.fhra.com/docs/providers/antigravity)     | Your installed and authenticated Antigravity CLI                 |
+| [Grok Build](https://www.fhra.com/docs/providers/grok)             | Your configured Grok Build runtime and access                    |
+| [Pi](https://www.fhra.com/docs/providers/pi)                       | Pi and the model providers configured through it                 |
+| [Oh My Pi](https://www.fhra.com/docs/providers/omp)                | Your installed Oh My Pi runtime and configured model providers   |
+| [Factory Droid](https://www.fhra.com/docs/providers/factory-droid) | Your installed and authenticated Droid runtime                   |
+| **Custom endpoints**                                               | A Settings → Providers → Custom providers entry Fhra runs itself |
 
 Provider availability can differ between the current stable release and development builds. Use the
 provider settings in your installed Fhra version as the authoritative list for that build.
@@ -26,6 +27,20 @@ Provider settings report a provider as connected when an enabled account is read
 A ready secondary account keeps the provider available when its default account is
 disabled. Implicit new-chat selection prefers a usable configured account from the
 selected provider. Explicit account picks and live sessions keep their exact account.
+
+Installed, discoverable, and runnable are separate states. A provider can have its
+CLI installed and its model catalog readable while dispatch still fails because no
+credential is configured. Provider status therefore carries `runnable`
+(`runnable`, `not_runnable`, or `unknown`): the picker blocks a provider only when it
+is known not to be runnable, and keeps `unknown` sendable with a warning because the
+health probe cannot prove dispatch readiness without starting a session. For Pi,
+each discovered model also reports `credentialStatus`; a model whose upstream
+provider has no credential is shown as needing credentials and cannot be selected.
+
+The composer's model-source tabs follow the agent switches in Settings → Providers,
+not whether a runtime happens to be installed: every agent that is turned on keeps
+its tab, and an agent that still needs its CLI or sign-in says so inside the tab
+instead of disappearing from the strip.
 
 For Codex, the model picker's Speed menu offers Ultrafast when the selected account's
 Codex CLI catalog advertises it for that model. Availability depends on the account
@@ -383,13 +398,45 @@ and should stay off for anything but a server you own on a trusted network. Loop
 HTTP needs no opt-in.
 
 Saving an entry stores the API key in the server settings file, as the OpenCode server
-password is stored. An enabled entry with a fetched catalog registers on the Pi runtime as
-its own provider, so its models appear in the model picker under Pi as
-`custom-<name>/<model>` and a chat can run on them. Registration uses the catalog the
-last **Fetch models** stored, so a session start makes no extra request and an offline
-endpoint keeps its models. The endpoint reports no context window or output limit, so
-Fhra assumes conservative ones (`32768`/`8192`) until an endpoint advertises better
-values. Disable an entry to take its models out of the picker; its saved settings stay.
+password is stored. An endpoint never asks to sign in — it answers with the key you save
+here, so the Agents list, the Accounts page, and the model picker offer it no sign-in
+step.
+
+An enabled entry is also a provider of its own: the Agents list in Settings → Providers
+gives each endpoint its own row beside the coding-agent runtimes — the entry's own
+name, its own setup status and switch, and its config docs, with no row standing in for
+the whole endpoint driver. The Accounts page lists each endpoint as an account (opening
+it opens this same editor, and that list offers no "add account" or directory import),
+and the model picker offers its catalog under the entry's own name. An endpoint's row
+reads the state its own settings give it — ready once a base URL and a model are set,
+and needing those until then — so it never waits on a health check or asks to sign in.
+Fhra runs those turns itself: no CLI is installed and no child process is spawned for
+an endpoint session, and
+[`customOpenAiCompatible.ts`](../apps/server/src/provider/customOpenAiCompatible.ts)
+owns the turn loop against the endpoint's `/chat/completions` route. Its catalog is the
+one the last **Fetch models** stored, so starting a session makes no extra request and
+an offline endpoint keeps the models it last reported. The endpoint reports no context
+window or output limit, so Fhra assumes conservative ones (`32768`/`8192`) until an
+endpoint advertises better values. An endpoint session gets Fhra's own workspace tools from
+[`customEndpointTools.ts`](../apps/server/src/provider/customEndpointTools.ts): `read`,
+`grep` and `glob` always, `write`, `edit`, `apply_patch` and `bash` unless the session runs
+read-only, and `webfetch`. `bash` can start a command in the background; `bash_output`
+reads its output, writes to its stdin, or stops it, and stopping the session stops every
+command it started. Because an in-process shell cannot be sandboxed, a call that
+writes, runs a command or reaches the network asks for approval unless the session runs
+full access: approval-required asks for each of them, `auto` asks only for `bash` and
+`webfetch`, and a declined call returns a refusal to the model instead of running.
+`webfetch` refuses private and loopback addresses. Every
+file path is canonicalized and refused outside the workspace; tool calls and their results
+stay in the transcript the next turn reads, and a model that repeats one identical call is
+stopped after three attempts. Disable an
+entry to take it out of the picker and out of the Agents list; its saved settings stay.
+
+A Pi package that registers the same endpoint — the `pi-9router-ext` package, for
+example — still loads inside Pi, but its copy of those models is not offered: a model
+an endpoint already owns is listed once, on the endpoint's own provider, never again
+under Pi. The package's own startup messages still appear in Pi's output, because that
+process is Pi's; remove the package from the Pi settings if you do not want it at all.
 
 An entry without an API key still registers, with a placeholder credential (`no-key`):
 Pi offers a provider's models only when the provider has one, and a local server without
@@ -647,10 +694,10 @@ Codex runtime preparation preserves an unchanged private configuration file so r
 session starts do not generate unnecessary config-change notifications. Changed content,
 linked files, and overly broad file permissions still use atomic replacement.
 
-### Claude Auto / 200k / 1M selection
+### Claude Auto / 200k / 400k / 1M selection
 
 The auto-compact selector chooses an override, not a measured context limit. Auto leaves the
-window to Claude Code's settings and runtime. Explicit 200k or 1M targets are applied when the
+window to Claude Code's settings and runtime. Explicit 200k, 400k or 1M targets are applied when the
 Claude process starts. Changing this override resumes the same native conversation in a new
 process once it is idle. Model-only changes, non-max effort, thinking and fast mode retain their
 existing live controls; max effort also requires a restart.
@@ -666,7 +713,7 @@ The meter uses fresh runtime reporting for its denominator and percentage. The a
 comes from the configuration event, including an explicit Auto state; when that history is
 unavailable, Fhra does not infer a target from a threshold. Output reserves, environment
 settings and model caps can make the effective threshold differ from the target (for example,
-967k for 1M or 167k for 200k). Old usage is invalidated after a new configuration or compaction.
+967k for 1M, 367k for 400k or 167k for 200k). Old usage is invalidated after a new configuration or compaction.
 The composer model button shows the observed budget after the model and effort, for example
 `Fable 5.1 High (1M)`. Auto can show `(1M)` when matching-model runtime reporting supports it;
 the tooltip still identifies Auto as the target. A pending change shows `(200k · 1M next)`.

@@ -28,13 +28,12 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { isElectron } from "../env";
 import { useAdditionalProjectFolders } from "../hooks/useAdditionalProjectFolders";
 import { useWindowFolderDrop } from "../hooks/useWindowFolderDrop";
-import { VOID_SPACE_KEY, spaceKey, toSpaceIconName } from "../lib/spaceGrouping";
+import { DEFAULT_SPACE_ICON } from "../lib/spaceGrouping";
 import { createSpace } from "../lib/spaces";
 import { readNativeApi, readNativeApiServerCapability } from "../nativeApi";
 import { randomUUID } from "../lib/utils";
 import { joinProjectPath } from "../lib/projectPaths";
 import type { Space } from "../types";
-import { useVoidSpace } from "../voidSpaceStore";
 import { cn } from "~/lib/utils";
 
 import { FolderAddIcon, FolderIcon } from "~/lib/icons";
@@ -71,7 +70,7 @@ interface CreateLocalProjectSubmitValue {
   readonly workspaceRoot: string;
   /** Extra source folders of a multi-folder project; `workspaceRoot` is the primary one. */
   readonly additionalFolders: ReadonlyArray<string>;
-  /** Destination Space; `null` is Void (unassigned). */
+  /** Destination Space; `null` only when the workspace has no Space yet (server picks one). */
   readonly spaceId: SpaceId | null;
   /** True when the path was typed/edited by hand, so a missing folder may be created. */
   readonly createIfMissing: boolean;
@@ -137,12 +136,14 @@ export function CreateProjectDialog(props: {
    * opt into create-if-missing — the same split the old Browse/Type-path pair had.
    */
   const [pickedPath, setPickedPath] = useState<string | null>(null);
-  const [selectedSpaceKey, setSelectedSpaceKey] = useState<string>(VOID_SPACE_KEY);
+  const [selectedSpaceKey, setSelectedSpaceKey] = useState<string>(
+    props.activeSpaceId ?? props.spaces[0]?.id ?? "",
+  );
   const [spaceEditorOpen, setSpaceEditorOpen] = useState(false);
   /**
    * A space created from this dialog, kept locally until the refreshed shell
    * snapshot delivers it through `props.spaces` — otherwise submitting right
-   * after creating would not find the id and silently fall back to Void.
+   * after creating would not find the id and silently fall back to the server's default Space.
    */
   const [createdSpace, setCreatedSpace] = useState<Space | null>(null);
   const [isPickingFolder, setIsPickingFolder] = useState(false);
@@ -196,7 +197,7 @@ export function CreateProjectDialog(props: {
     submitAbortRef.current = null;
     activeOperationIdRef.current = null;
     setPickedPath(null);
-    setSelectedSpaceKey(spaceKey(props.activeSpaceId));
+    setSelectedSpaceKey(props.activeSpaceId ?? props.spaces[0]?.id ?? "");
     setSpaceEditorOpen(false);
     setCreatedSpace(null);
     setIsPickingFolder(false);
@@ -236,7 +237,6 @@ export function CreateProjectDialog(props: {
     createdSpace && !props.spaces.some((space) => space.id === createdSpace.id)
       ? [...props.spaces, createdSpace]
       : props.spaces;
-  const voidSpace = useVoidSpace();
 
   useEffect(() => {
     if (!props.open || remote) return;
@@ -423,7 +423,8 @@ export function CreateProjectDialog(props: {
     submitAbortRef.current = abortController;
     await settleAttempt(
       async () => {
-        const spaceId = spaces.find((space) => space.id === selectedSpaceKey)?.id ?? null;
+        const spaceId =
+          spaces.find((space) => space.id === selectedSpaceKey)?.id ?? spaces[0]?.id ?? null;
         if (remote) {
           const navigation = remoteSession?.navigation;
           if (!navigation) throw new Error("This computer is no longer connected.");
@@ -540,7 +541,7 @@ export function CreateProjectDialog(props: {
   const handleCreateSpace = async (value: SpaceEditorValue) => {
     const api = readNativeApi();
     if (!api) throw new Error("The app server is unavailable.");
-    const icon = toSpaceIconName(value.icon);
+    const icon = value.icon;
     const { spaceId } = await createSpace({ api, name: value.name, icon });
     const createdAt = new Date().toISOString();
     setCreatedSpace({
@@ -554,7 +555,7 @@ export function CreateProjectDialog(props: {
     setSelectedSpaceKey(spaceId);
   };
 
-  const selectedSpace = spaces.find((space) => space.id === selectedSpaceKey) ?? null;
+  const selectedSpace = spaces.find((space) => space.id === selectedSpaceKey) ?? spaces[0] ?? null;
   // Only echo the drop/browse result while the path field still matches it;
   // hand-editing the path afterwards puts the box back in its idle state.
   const pickedFolderName =
@@ -811,20 +812,14 @@ export function CreateProjectDialog(props: {
                     <SelectValue>
                       <span className="flex items-center gap-2">
                         <SpaceIcon
-                          icon={selectedSpace?.icon ?? voidSpace.icon}
+                          icon={selectedSpace?.icon ?? DEFAULT_SPACE_ICON}
                           className="size-3.5"
                         />
-                        {selectedSpace?.name ?? voidSpace.name}
+                        {selectedSpace?.name ?? t("workspace:noSpace")}
                       </span>
                     </SelectValue>
                   </SelectTrigger>
                   <ComposerPickerSelectPopup align="start">
-                    <SelectItem value={VOID_SPACE_KEY}>
-                      <span className="flex items-center gap-2">
-                        <SpaceIcon icon={voidSpace.icon} className="size-3.5" />
-                        {voidSpace.name}
-                      </span>
-                    </SelectItem>
                     {spaces.map((space) => (
                       <SelectItem key={space.id} value={space.id}>
                         <span className="flex items-center gap-2">
@@ -891,7 +886,7 @@ export function CreateProjectDialog(props: {
         <SpaceEditorDialog
           open={spaceEditorOpen}
           mode="create"
-          existingNames={[...spaces.map((space) => space.name), voidSpace.name]}
+          existingNames={spaces.map((space) => space.name)}
           onOpenChange={setSpaceEditorOpen}
           onSubmit={handleCreateSpace}
         />

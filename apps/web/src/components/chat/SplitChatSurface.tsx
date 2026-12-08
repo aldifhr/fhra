@@ -550,8 +550,8 @@ export function SplitChatSurface(props: { splitViewId: SplitViewId; routeThreadI
   useEffect(() => {
     if (!activeSplitView) {
       void navigate({
-        to: "/$threadId",
-        params: { threadId: props.routeThreadId },
+        to: "/chat/$chatId",
+        params: { chatId: props.routeThreadId },
         replace: true,
         search: (previous) => ({
           ...stripDiffSearchParams(previous),
@@ -572,8 +572,8 @@ export function SplitChatSurface(props: { splitViewId: SplitViewId; routeThreadI
         return;
       }
       void navigate({
-        to: "/$threadId",
-        params: { threadId: fallbackThreadId },
+        to: "/chat/$chatId",
+        params: { chatId: fallbackThreadId },
         replace: true,
         search: (previous) => ({
           ...stripDiffSearchParams(previous),
@@ -599,8 +599,8 @@ export function SplitChatSurface(props: { splitViewId: SplitViewId; routeThreadI
     const normalizedFocusedThreadId = resolveSplitViewFocusedThreadId(activeSplitView);
     if (normalizedFocusedThreadId && props.routeThreadId !== normalizedFocusedThreadId) {
       void navigate({
-        to: "/$threadId",
-        params: { threadId: normalizedFocusedThreadId },
+        to: "/chat/$chatId",
+        params: { chatId: normalizedFocusedThreadId },
         replace: true,
         search: (previous) => ({
           ...stripDiffSearchParams(previous),
@@ -627,8 +627,8 @@ export function SplitChatSurface(props: { splitViewId: SplitViewId; routeThreadI
       return;
     }
     void navigate({
-      to: "/$threadId",
-      params: { threadId: nextThreadId },
+      to: "/chat/$chatId",
+      params: { chatId: nextThreadId },
       replace: true,
       search: (previous) => ({
         ...stripDiffSearchParams(previous),
@@ -756,8 +756,8 @@ export function SplitChatSurface(props: { splitViewId: SplitViewId; routeThreadI
     const survivingThreadId = remainingLeaves.length === 1 ? remainingLeaves[0]!.threadId : null;
     if (survivingThreadId) {
       void navigate({
-        to: "/$threadId",
-        params: { threadId: survivingThreadId },
+        to: "/chat/$chatId",
+        params: { chatId: survivingThreadId },
         replace: true,
         search: (previous) => ({
           ...stripDiffSearchParams(previous),
@@ -785,8 +785,8 @@ export function SplitChatSurface(props: { splitViewId: SplitViewId; routeThreadI
 
     if (decision.kind === "single-thread") {
       void navigate({
-        to: "/$threadId",
-        params: { threadId: decision.threadId },
+        to: "/chat/$chatId",
+        params: { chatId: decision.threadId },
         replace: true,
         search: (previous) => ({
           ...stripDiffSearchParams(previous),
@@ -798,8 +798,8 @@ export function SplitChatSurface(props: { splitViewId: SplitViewId; routeThreadI
 
     if (decision.kind === "split-thread") {
       void navigate({
-        to: "/$threadId",
-        params: { threadId: decision.threadId },
+        to: "/chat/$chatId",
+        params: { chatId: decision.threadId },
         replace: true,
         search: (previous) => ({
           ...stripDiffSearchParams(previous),
@@ -836,8 +836,8 @@ export function SplitChatSurface(props: { splitViewId: SplitViewId; routeThreadI
     if (!ok) return;
     startTransition(() => {
       void navigate({
-        to: "/$threadId",
-        params: { threadId: payload.droppedThreadId },
+        to: "/chat/$chatId",
+        params: { chatId: payload.droppedThreadId },
         replace: true,
         search: () => ({ splitViewId: activeSplitView.id }),
       });
@@ -877,8 +877,8 @@ export function SplitChatSurface(props: { splitViewId: SplitViewId; routeThreadI
     }
 
     void navigate({
-      to: "/$threadId",
-      params: { threadId },
+      to: "/chat/$chatId",
+      params: { chatId: threadId },
       replace: true,
       search: (previous) => ({
         ...stripDiffSearchParams(previous),

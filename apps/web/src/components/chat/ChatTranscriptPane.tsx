@@ -26,6 +26,7 @@ import { type TurnDiffSummary, type WorktreeSetupSnapshot } from "../../types";
 import { ArrowDownIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { getAudioLevelSubscriber, isAudioLevelAvailable } from "~/lib/audioLevel";
+import { registerChatTranscriptTarget } from "~/lib/chatTranscriptTarget";
 import { DISCLOSURE_CONTENT_MOTION_CLASS } from "~/lib/disclosureMotion";
 import { type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { ChatEmptyStateHero } from "./ChatEmptyStateHero";
@@ -90,6 +91,7 @@ interface ChatTranscriptPaneProps {
   canPinMessage?: (messageId: MessageId) => boolean;
   onTogglePinMessage?: (messageId: MessageId) => void;
   onForkFromMessage?: (messageId: MessageId) => void;
+  onReplyToMessage?: (messageId: MessageId, text: string) => void;
   goalAchievements?: ComponentProps<typeof MessagesTimeline>["goalAchievements"];
   enteringUserMessageIds?: ComponentProps<typeof MessagesTimeline>["enteringUserMessageIds"];
   tailAnchorMessageId?: ComponentProps<typeof MessagesTimeline>["tailAnchorMessageId"];
@@ -135,6 +137,7 @@ interface ChatTranscriptPaneProps {
   timelineEntries: ComponentProps<typeof MessagesTimeline>["timelineEntries"];
   messageChangeSignal?: ComponentProps<typeof MessagesTimeline>["messageChangeSignal"];
   hubWorkItemsByMessageId?: ComponentProps<typeof MessagesTimeline>["hubWorkItemsByMessageId"];
+  hubBots?: ComponentProps<typeof MessagesTimeline>["hubBots"];
   timestampFormat: TimestampFormat;
   /** Sound the message trail moves with (macOS desktop setting). */
   messageTrailAudioSource?: MessageTrailAudioSource;
@@ -196,6 +199,7 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
   canPinMessage,
   onTogglePinMessage,
   onForkFromMessage,
+  onReplyToMessage,
   goalAchievements,
   enteringUserMessageIds,
   tailAnchorMessageId,
@@ -239,6 +243,7 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
   timelineEntries,
   messageChangeSignal,
   hubWorkItemsByMessageId,
+  hubBots,
   timestampFormat,
   messageTrailAudioSource,
   messageTrailMicrophoneId,
@@ -319,6 +324,14 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
       olderTimelineEntries.length ? [...olderTimelineEntries, ...timelineEntries] : timelineEntries,
     [olderTimelineEntries, timelineEntries],
   );
+  const hasTimelineEntries = visibleTimelineEntries.length > 0;
+  // The shell's skip control lives outside this pane, and the list's scroll container is
+  // not a DOM node it can hold by ref, so the pane hands it over while it is mounted.
+  // An empty transcript renders its landing instead of the list, hence the entry signal.
+  useEffect(() => {
+    const element = listRef.current?.getScrollableNode?.();
+    return element ? registerChatTranscriptTarget(element) : undefined;
+  }, [listRef, hasTimelineEntries]);
   const olderMessageIds = useMemo(
     () => new Set(importedHistory.messages.map((message) => message.messageId)),
     [importedHistory.messages],
@@ -426,6 +439,7 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
               canPinMessage={canActOnMessage}
               {...(onTogglePinMessage ? { onTogglePinMessage } : {})}
               {...(onForkFromMessage ? { onForkFromMessage } : {})}
+              {...(onReplyToMessage ? { onReplyToMessage } : {})}
               {...(goalAchievements ? { goalAchievements } : {})}
               {...(enteringUserMessageIds ? { enteringUserMessageIds } : {})}
               tailAnchorMessageId={tailAnchorMessageId ?? null}
@@ -439,6 +453,7 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
               {...(onContinueFailedTurn ? { onContinueFailedTurn } : {})}
               {...(onChangeRecoveryModel ? { onChangeRecoveryModel } : {})}
               hubWorkItemsByMessageId={hubWorkItemsByMessageId}
+              {...(hubBots ? { hubBots } : {})}
               messageChangeSignal={messageChangeSignal ?? timelineEntries}
               turnDiffSummaryByAssistantMessageId={turnDiffSummaryByAssistantMessageId}
               turnTimingByTurnId={turnTimingByTurnId}

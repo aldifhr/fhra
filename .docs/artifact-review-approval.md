@@ -18,16 +18,16 @@ blob SHA of a path, not to a filename and not to a whole commit.
 
 ## 2. Current state (verified)
 
-| Concern | Where | Today |
-| --- | --- | --- |
-| Library contract | `packages/contracts/src/projectAgent.ts:941` | `LibraryEntry`, `LibraryCommit`, list/add/mkdir/rename/delete/history/restore |
-| Library RPC | `packages/contracts/src/ws.ts:581`, `packages/contracts/src/rpc.ts:2508` | `projectAgent.library.*` |
-| Library writes | `apps/server/src/wsRpc.ts:3300+` | serialized by `withLibraryQueue`, committed by `commitLibraryChange`, pushed in background |
-| Library root lock | `apps/server/src/projectAgent/libraryGit.ts` | `withLibraryQueue`, `withLibraryRootLock` |
-| Library UI | `apps/web/src/components/chat/group/LibraryPanel.tsx` | list/grid, history, restore, rename, delete, preview |
-| Agent access | `apps/server/src/agentGateway/projectAgentTools.ts:320+` | `fhra_project_library_list`, `fhra_project_library_add` |
-| Persistence | `apps/server/src/persistence/Migrations/` (latest `147`) | SQLite via Effect SQL, migrations registered in `Migrations.ts` |
-| Existing approvals | `packages/contracts/src/orchestration.ts:1064` | provider tool approval (`approval`, `userInput`) — unrelated, do not reuse |
+| Concern            | Where                                                                    | Today                                                                                      |
+| ------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| Library contract   | `packages/contracts/src/projectAgent.ts:941`                             | `LibraryEntry`, `LibraryCommit`, list/add/mkdir/rename/delete/history/restore              |
+| Library RPC        | `packages/contracts/src/ws.ts:581`, `packages/contracts/src/rpc.ts:2508` | `projectAgent.library.*`                                                                   |
+| Library writes     | `apps/server/src/wsRpc.ts:3300+`                                         | serialized by `withLibraryQueue`, committed by `commitLibraryChange`, pushed in background |
+| Library root lock  | `apps/server/src/projectAgent/libraryGit.ts`                             | `withLibraryQueue`, `withLibraryRootLock`                                                  |
+| Library UI         | `apps/web/src/components/chat/group/LibraryPanel.tsx`                    | list/grid, history, restore, rename, delete, preview                                       |
+| Agent access       | `apps/server/src/agentGateway/projectAgentTools.ts:320+`                 | `fhra_project_library_list`, `fhra_project_library_add`                                    |
+| Persistence        | `apps/server/src/persistence/Migrations/` (latest `147`)                 | SQLite via Effect SQL, migrations registered in `Migrations.ts`                            |
+| Existing approvals | `packages/contracts/src/orchestration.ts:1064`                           | provider tool approval (`approval`, `userInput`) — unrelated, do not reuse                 |
 
 Permissions: every library mutation currently requires
 `requireWsOwnerSession`. Review decisions must keep that guard.
@@ -51,7 +51,7 @@ Review unit: `(project_id, relative_path, blob_sha)`.
 - `blob_sha` = `git rev-parse <commit_sha>:<relative_path>` at the commit that
   produced the revision. Two different commits that leave a file untouched keep
   the same blob SHA, so unrelated writes do not invalidate approval.
-- One *current* review row per `(project_id, relative_path)`; append-only events
+- One _current_ review row per `(project_id, relative_path)`; append-only events
   table records transitions.
 - If no row exists the artifact is `draft`. UI shows `Request review`.
 - Deleting the path closes the current review (`superseded`); restoring an old
@@ -161,14 +161,23 @@ Add near the Library section of `packages/contracts/src/projectAgent.ts`:
 
 ```ts
 export const LibraryReviewStatus = Schema.Literals([
-  "draft", "needs_review", "changes_requested", "approved", "superseded",
+  "draft",
+  "needs_review",
+  "changes_requested",
+  "approved",
+  "superseded",
 ]);
 
 export const LibraryReviewCommentAnchor = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("file") }),
   Schema.Struct({ kind: Schema.Literal("line"), start: NonNegativeInt, end: NonNegativeInt }),
-  Schema.Struct({ kind: Schema.Literal("region"),
-    x: Schema.Number, y: Schema.Number, width: Schema.Number, height: Schema.Number }),
+  Schema.Struct({
+    kind: Schema.Literal("region"),
+    x: Schema.Number,
+    y: Schema.Number,
+    width: Schema.Number,
+    height: Schema.Number,
+  }),
 ]);
 
 export const LibraryReviewId = makeEntityId("LibraryReviewId");
@@ -205,13 +214,13 @@ export const LibraryReview = Schema.Struct({
 
 RPCs, following the existing naming and `tagRequestBody` list:
 
-| Method | Input | Result | Guard |
-| --- | --- | --- | --- |
-| `projectAgent.library.review.list` | `{ projectId }` | `{ reviews, counts }` | owner read |
-| `projectAgent.library.review.request` | `{ projectId, relativePath, note? }` | `{ review }` | owner or agent |
-| `projectAgent.library.review.decide` | `{ projectId, relativePath, expectedBlobSha, decision, note? }` | `{ review }` | owner only |
-| `projectAgent.library.review.comment.add` | `{ projectId, relativePath, body, anchor? }` | `{ comment }` | owner or agent |
-| `projectAgent.library.review.comment.resolve` | `{ projectId, commentId }` | `{ ok }` | owner only |
+| Method                                        | Input                                                           | Result                | Guard          |
+| --------------------------------------------- | --------------------------------------------------------------- | --------------------- | -------------- |
+| `projectAgent.library.review.list`            | `{ projectId }`                                                 | `{ reviews, counts }` | owner read     |
+| `projectAgent.library.review.request`         | `{ projectId, relativePath, note? }`                            | `{ review }`          | owner or agent |
+| `projectAgent.library.review.decide`          | `{ projectId, relativePath, expectedBlobSha, decision, note? }` | `{ review }`          | owner only     |
+| `projectAgent.library.review.comment.add`     | `{ projectId, relativePath, body, anchor? }`                    | `{ comment }`         | owner or agent |
+| `projectAgent.library.review.comment.resolve` | `{ projectId, commentId }`                                      | `{ ok }`              | owner only     |
 
 `decision` is `"approve" | "request_changes"`. `expectedBlobSha` makes stale
 approvals impossible without a separate read.
@@ -229,7 +238,7 @@ export function libraryBlobSha(
   root: string,
   commitSha: string,
   relativePath: string,
-): Effect.Effect<string, GitCommandError>
+): Effect.Effect<string, GitCommandError>;
 // git rev-parse --verify `<commitSha>:<relativePath>`
 ```
 
@@ -267,7 +276,7 @@ export function assertApprovedForPublish(
   projectId: ProjectId,
   relativePath: string,
   currentBlobSha: string,
-): Effect.Effect<void, LibraryArtifactNotApproved>
+): Effect.Effect<void, LibraryArtifactNotApproved>;
 ```
 
 Also expose it internally as a WS method so the publish implementation cannot
@@ -319,11 +328,11 @@ and grouping counts. Unit-test there, not in the component.
 
 ## 11. Rollout
 
-| Milestone | Content | Estimate |
-| --- | --- | --- |
-| M1 | migration 148, repository, contracts, list/request/decide + gate helper, server tests | 4–5 days |
-| M2 | LibraryPanel status chip, filter, review drawer, comments (file anchor) | 4–5 days |
-| M3 | agent status/request tools, hub context packet, end-to-end manual pass | 2–3 days |
+| Milestone | Content                                                                               | Estimate |
+| --------- | ------------------------------------------------------------------------------------- | -------- |
+| M1        | migration 148, repository, contracts, list/request/decide + gate helper, server tests | 4–5 days |
+| M2        | LibraryPanel status chip, filter, review drawer, comments (file anchor)               | 4–5 days |
+| M3        | agent status/request tools, hub context packet, end-to-end manual pass                | 2–3 days |
 
 M1 is independently shippable: API + tests, no UI change.
 

@@ -1,8 +1,6 @@
 import { HOST_SESSION_CLOSE_AUTH_FAILED, HOST_SESSION_CLOSE_REVOKED } from "@fhra/contracts";
 import { WsCompatibilityError, type HostConnectionState } from "@fhra/contracts";
-import { AccountApiError } from "@fhra/shared/account";
 import { Schema } from "effect";
-import { SessionExpiredError } from "../accountAuth";
 import { HostDialError } from "./dialer";
 
 /** A changed or absent durable trust relationship requires an explicit owner action. */
@@ -33,16 +31,6 @@ export function classifyConnectionFailure(error: unknown): HostConnectionState {
     )
       return "revoked";
     if (Schema.is(WsCompatibilityError)(value)) return "incompatible";
-    if (value instanceof SessionExpiredError) return "needs-sign-in";
-    if (value instanceof AccountApiError) {
-      if (
-        value.code === "device_not_registered" ||
-        value.code === "device_revoked" ||
-        value.code === "not_host_owner"
-      )
-        return "revoked";
-      if (value.status === 401) return "needs-sign-in";
-    }
     value = value instanceof Error ? value.cause : undefined;
   }
   // Published routes can disappear temporarily while the host or connector restarts.

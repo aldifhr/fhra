@@ -120,6 +120,7 @@ export const DEFAULT_AGENT_CHIP_COLOR: AgentChipColor = {
   bg: "rgb(245 158 11 / 0.15)",
   text: "rgb(245 158 11)",
 };
+
 const AGENT_CHIP_COLOR_BY_NAME: Record<string, AgentChipColor> = {
   violet: { bg: "rgb(139 92 246 / 0.15)", text: "rgb(139 92 246)" },
   fuchsia: { bg: "rgb(217 70 239 / 0.15)", text: "rgb(217 70 239)" },
@@ -175,6 +176,10 @@ function formatComposerInlineTokenLabel(name: string): string {
 // Formats raw skill ids like `check-code` into the label used by inline skill chips.
 export function formatComposerSkillChipLabel(name: string): string {
   return formatComposerInlineTokenLabel(name);
+}
+
+export function formatComposerBotMentionLabel(label: string): string {
+  return `@${label}`;
 }
 
 export function formatComposerSlashCommandChipLabel(command: string): string {

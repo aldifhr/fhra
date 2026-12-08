@@ -994,6 +994,12 @@ const FHRA_MCP_TOOL_PRESENTATION_KEYS = {
     failed: "common:readBrowserDiagnostics",
     cancelled: "common:cancelledReadBrowserDiagnostics",
   },
+  fhra_browser_history: {
+    running: "common:searchBrowserHistory",
+    completed: "common:searchBrowserHistory",
+    failed: "common:searchBrowserHistory",
+    cancelled: "common:cancelledSearchBrowserHistory",
+  },
   fhra_browser_upload: {
     running: "common:uploadWorkspaceFiles",
     completed: "common:uploadWorkspaceFiles",

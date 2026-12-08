@@ -65,7 +65,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { CanvasResourceDialog, type CanvasResourceFields } from "./CanvasResourceDialog";
 import { showCanvasArchiveUndo } from "./canvasPane";
 import { useActiveAgentPages } from "./canvasStores";
-import { canvasQueryKey } from "./canvasWorkCache";
+import { canvasQueryKey, canvasWorkQueryKey } from "./canvasWorkCache";
 import { useCanvasLibrary } from "./useCanvasLibrary";
 import { useCanvasPreviewContext } from "./canvasAssets";
 import { canvasFolderRowIndent, canvasFolderTree } from "./canvasFolderTree";
@@ -301,7 +301,7 @@ export default function CanvasLibraryView() {
     void navigate({
       to: "/canvas/$workId",
       params: { workId: resource.id },
-      search: { page: undefined, chat: undefined },
+      search: { page: undefined, chat: undefined, projectId: projectId ?? undefined },
     });
   };
   const action = async (failedTitle: string, run: () => Promise<unknown>) => {
@@ -336,6 +336,21 @@ export default function CanvasLibraryView() {
         failedTitle: t("workspace:canvasOperationFailed"),
       });
     });
+  /** Deletes a work permanently after asking; folders only archive, so their works stay. */
+  const deleteWork = async (work: CanvasWorkSummary) => {
+    if (busy) return;
+    if (
+      !(await ensureNativeApi().dialogs.confirm(
+        t("workspace:canvasDeleteWorkHint", { title: work.title }),
+      ))
+    )
+      return;
+    await action(t("workspace:canvasDeleteWorkFailed", { title: work.title }), async () => {
+      await ensureNativeApi().canvas.delete({ workId: work.id });
+      // The open editor, if any, has nothing left to show.
+      client.removeQueries({ queryKey: canvasWorkQueryKey(work.id) });
+    });
+  };
 
   /**
    * A work's or folder's menu: behind its "…" button, or at `anchor`, where a right-click on its
@@ -426,7 +441,9 @@ export default function CanvasLibraryView() {
               </ComposerPickerMenuSubPopup>
             </MenuSub>
           )}
-          {!archived && resource.kind === "work" && (
+          {/* A project-filtered library already fixed the work's project: there is nowhere else
+              to file it from here. */}
+          {!archived && resource.kind === "work" && projectId === null && (
             <MenuSub>
               <MenuSubTrigger disabled={busy}>{t("workspace:canvasProject")}</MenuSubTrigger>
               <ComposerPickerMenuSubPopup>
@@ -467,6 +484,18 @@ export default function CanvasLibraryView() {
                 ? t("workspace:canvasRestore")
                 : t("workspace:canvasArchive")}
           </MenuItem>
+          {resource.kind === "work" && (
+            <>
+              <MenuSeparator />
+              <MenuItem
+                variant="destructive"
+                disabled={busy}
+                onClick={() => void deleteWork(resource)}
+              >
+                {t("workspace:canvasDeleteWork")}
+              </MenuItem>
+            </>
+          )}
         </ComposerPickerMenuPopup>
       </Menu>
     );
@@ -512,7 +541,11 @@ export default function CanvasLibraryView() {
       await navigate({
         to: "/canvas/$workId",
         params: { workId: work.id },
-        search: { page: work.pages[0]!.id, chat: undefined },
+        search: {
+          page: work.pages[0]!.id,
+          chat: undefined,
+          projectId: projectId ?? work.projectId ?? undefined,
+        },
       });
     }
     await refreshList(client);
@@ -829,6 +862,7 @@ export default function CanvasLibraryView() {
             }}
             folders={folders.filter((folder) => !folder.archivedAt)}
             work={dialog.kind === "work"}
+            projectLocked={projectId !== null}
             onClose={() => setDialog(null)}
             onSave={saveResource}
           />

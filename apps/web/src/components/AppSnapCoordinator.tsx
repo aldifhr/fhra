@@ -352,8 +352,8 @@ function LocalAppSnapCoordinator() {
           .setFocusedPane(splitActivation.splitViewId, splitActivation.paneId);
       }
       await navigate({
-        to: "/$threadId",
-        params: { threadId: target.threadId },
+        to: "/chat/$chatId",
+        params: { chatId: target.threadId },
         search: () => (splitActivation ? { splitViewId: splitActivation.splitViewId } : {}),
       });
     },

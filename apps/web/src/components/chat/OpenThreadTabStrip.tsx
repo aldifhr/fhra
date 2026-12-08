@@ -21,7 +21,7 @@ import {
 import { useOptimisticTabSelection } from "~/hooks/useOptimisticTabSelection";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { resolveShortcutCommand, threadTabJumpIndexFromCommand } from "~/keybindings";
-import { PlusSignIcon, TerminalIcon } from "~/lib/icons";
+import { TerminalIcon } from "~/lib/icons";
 import { isTerminalFocused } from "~/lib/terminalFocus";
 import { showThreadContextMenu } from "~/lib/threadContextMenu";
 import { readNativeApi } from "~/nativeApi";
@@ -39,11 +39,9 @@ import { useOpenThreadTabsStore } from "~/openThreadTabsStore";
 import { ProviderIcon } from "../ProviderIcon";
 import { getNextVisibleSidebarThreadId } from "../Sidebar.logic";
 import { ThreadRunningSpinner } from "../ThreadRunningSpinner";
-import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { DOCK_HEADER_ICON_BUTTON_CLASS } from "./chatHeaderControls";
 import { SurfaceContentTabs } from "./SurfaceContentTabs";
+import { useThreadDetailPrewarm } from "~/threadDetailPrewarm";
 import { useTranslation } from "~/i18n";
 
 const CLOSE_TABS_MENU_ID_PREFIX = "close-tabs:";
@@ -58,11 +56,6 @@ export function OpenThreadTabStrip(props: {
   keybindings: ResolvedKeybindingsConfig;
   closeActiveTabRef?: RefObject<(() => boolean) | null>;
   onRenameActiveThread: () => void;
-  /**
-   * Creates a thread in the active workspace, rendered as the strip's trailing `+` right
-   * after the last tab. Null hides it: a thread with no project has no workspace to inherit.
-   */
-  onNewThread: (() => void) | null;
 }) {
   const { t } = useTranslation();
 
@@ -73,6 +66,7 @@ export function OpenThreadTabStrip(props: {
   const pruneThreadTabs = useOpenThreadTabsStore((state) => state.pruneThreadTabs);
   const moveThreadTab = useOpenThreadTabsStore((state) => state.moveThreadTab);
   const activateThreadTab = useActivateThreadTab();
+  const { prewarmThreadDetailForActivation } = useThreadDetailPrewarm();
   const { handleNewThread, projects } = useHandleNewThread();
   const readRouteThreadId = useReadRouteThreadId();
   const [enqueueClose] = useState(createOpenThreadTabCloseQueue);
@@ -257,8 +251,16 @@ export function OpenThreadTabStrip(props: {
             ) : (
               <ProviderIcon provider={tab.provider} className="size-3.5" />
             ),
+          onPointerDown: () => {
+            if (!active) prewarmThreadDetailForActivation(tab.threadId);
+          },
           onSelect: () => {
-            if (!active) selectTab(tab.threadId);
+            if (!active) {
+              // Start warming immediately rather than waiting for the post-paint
+              // optimistic-selection frame before navigation kicks off subscribeThread.
+              prewarmThreadDetailForActivation(tab.threadId);
+              selectTab(tab.threadId);
+            }
           },
           onClose: () => closeTab(tab.threadId, tab.projectId),
           onTitleDoubleClick:
@@ -266,27 +268,6 @@ export function OpenThreadTabStrip(props: {
           onContextMenu: (position) => openTabContextMenu(tab, position),
         };
       })}
-      trailing={
-        props.onNewThread ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="chrome"
-                  size="icon-xs"
-                  aria-label={t("chat:newThreadInWorkspace")}
-                  className={DOCK_HEADER_ICON_BUTTON_CLASS}
-                  onClick={() => props.onNewThread?.()}
-                />
-              }
-            >
-              <PlusSignIcon className="size-3.5" />
-            </TooltipTrigger>
-            <TooltipPopup side="bottom">{t("chat:newThreadInWorkspace")}</TooltipPopup>
-          </Tooltip>
-        ) : null
-      }
     />
   );
 }

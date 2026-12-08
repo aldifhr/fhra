@@ -13,20 +13,6 @@ import { defineConfig } from "tsdown";
 const sourcemapEnv = process.env.FHRA_DESKTOP_SOURCEMAP?.trim().toLowerCase();
 const buildSourcemap = sourcemapEnv === "1" || sourcemapEnv === "true";
 const windowsUpdaterPublisher = process.env.AZURE_TRUSTED_SIGNING_SUBJECT_DN?.trim() ?? "";
-const configuredStableAccountUrl = process.env.FHRA_STABLE_ACCOUNT_URL?.trim();
-const stableAccountUrl = configuredStableAccountUrl ? URL.parse(configuredStableAccountUrl) : null;
-if (
-  configuredStableAccountUrl &&
-  (!stableAccountUrl ||
-    stableAccountUrl.protocol !== "https:" ||
-    stableAccountUrl.username ||
-    stableAccountUrl.password ||
-    stableAccountUrl.pathname !== "/" ||
-    stableAccountUrl.search ||
-    stableAccountUrl.hash)
-) {
-  throw new Error("FHRA_STABLE_ACCOUNT_URL must be an HTTPS account API origin.");
-}
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const migrationRuntimeSource = fs.readFileSync(
   path.join(repoRoot, "apps/server/src/persistence/Migrations.ts"),
@@ -61,7 +47,6 @@ export default defineConfig([
       // Rolldown would otherwise warn about while emitting the same `{}`.
       "import.meta": "{}",
       __FHRA_WINDOWS_UPDATER_PUBLISHER__: JSON.stringify(windowsUpdaterPublisher),
-      __FHRA_STABLE_ACCOUNT_URL__: JSON.stringify(stableAccountUrl?.origin ?? ""),
       __FHRA_MIGRATION_RUNTIME_SOURCE_DIGEST__: JSON.stringify(migrationRuntimeSourceDigest),
     },
     noExternal: (id) => id.startsWith("@fhra/"),

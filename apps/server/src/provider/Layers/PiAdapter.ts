@@ -1,11 +1,12 @@
 import { providerProcessPriorityEnabled } from "../../providerProcessPriority";
 import { refreshPiOpenCodeCatalog } from "../piOpenCodeCatalog";
-import { customProvidersForModelCatalog, registerPiCustomProviders } from "../piCustomProviders";
+import { ServerSettingsService } from "../../serverSettings.ts";
 import crypto from "node:crypto";
 import path from "node:path";
 import type { ChildProcess } from "node:child_process";
 
 import type { CustomProvider } from "@fhra/contracts";
+
 import type {
   BashOperations,
   ModelRegistry,
@@ -72,7 +73,6 @@ import {
 } from "../../agentGateway/sessionLease.ts";
 import { resolveProviderAttachmentPath } from "../providerAttachmentPaths.ts";
 import { ServerConfig } from "../../config.ts";
-import { ServerSettingsService } from "../../serverSettings.ts";
 import { resolvePiInstallation, type PiPackageImporter } from "../piSdkImports.ts";
 import { buildProviderChildEnvironment } from "../../providerChildEnvironment.ts";
 import {
@@ -210,7 +210,10 @@ const PI_ANTHROPIC_ENSURED_MODEL_TEMPLATES: Record<
   },
 };
 
-type PiModelRegistry = Pick<ModelRegistry, "find" | "getAll" | "getAvailable">;
+type PiModelRegistry = Pick<
+  ModelRegistry,
+  "find" | "getAll" | "getAvailable" | "hasConfiguredAuth"
+>;
 type PiCodingAgentModule = typeof import("@earendil-works/pi-coding-agent");
 type PiAgentRuntime = Awaited<ReturnType<PiCodingAgentModule["createAgentSessionRuntime"]>>;
 type PiShellConfig = ReturnType<PiCodingAgentModule["getShellConfig"]>;
@@ -800,9 +803,41 @@ export function getPiDiscoverableModels(
  * before it crosses Fhra's trimmed-string RPC contract. A single malformed
  * extension model must not make the complete Pi catalog unavailable.
  */
+const normalizeEndpointOwner = (value: string): string =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, "");
+
+/**
+ * Drops the models a Fhra custom endpoint already owns. A Pi package that
+ * registers the same endpoint — by its id or its display name — would otherwise
+ * list every one of its models twice, once on a runtime that does not serve
+ * them; the endpoint's own provider is the one that runs them.
+ */
+export function withoutEndpointOwnedModels(
+  models: ProviderListModelsResult["models"],
+  endpoints: ReadonlyArray<CustomProvider>,
+): ProviderListModelsResult["models"] {
+  const owned = new Set(
+    endpoints
+      .flatMap((endpoint) => [endpoint.id, endpoint.name].map(normalizeEndpointOwner))
+      .filter((owner) => owner.length > 0),
+  );
+  if (owned.size === 0) {
+    return models;
+  }
+  return models.filter((model) => {
+    const id = normalizeEndpointOwner(model.upstreamProviderId ?? "");
+    const name = normalizeEndpointOwner(model.upstreamProviderName ?? "");
+    return !owned.has(id) && !owned.has(name);
+  });
+}
+
 export function toPiProviderModelDescriptor(
   model: Model<Api>,
   getProviderDisplayName: (provider: string) => string,
+  hasConfiguredAuth?: (model: Model<Api>) => boolean,
 ): ProviderListModelsResult["models"][number] | null {
   const provider = trimToUndefined(model.provider);
   const modelId = trimToUndefined(model.id);
@@ -812,11 +847,23 @@ export function toPiProviderModelDescriptor(
 
   const slug = `${provider}/${modelId}`;
   const supportedThinkingOptions = getPiSupportedThinkingOptions(model);
+  const providerName = trimToUndefined(getProviderDisplayName(model.provider)) ?? provider;
+  const credentialReady = hasConfiguredAuth?.(model);
   return {
     slug,
     name: trimToUndefined(model.name) ?? slug,
     upstreamProviderId: provider,
-    upstreamProviderName: trimToUndefined(getProviderDisplayName(model.provider)) ?? provider,
+    upstreamProviderName: providerName,
+    ...(credentialReady === undefined
+      ? {}
+      : {
+          credentialStatus: credentialReady ? ("ready" as const) : ("missing" as const),
+          ...(credentialReady
+            ? {}
+            : {
+                credentialHint: `Configure credentials for ${providerName} in Pi before using this model.`,
+              }),
+        }),
     ...(supportedThinkingOptions.length > 0
       ? {
           supportedReasoningEfforts: supportedThinkingOptions.map((option) => ({
@@ -1760,7 +1807,6 @@ export async function createPiModelRuntime(
   environment?: Readonly<Record<string, string>>,
   instanceId?: string,
   paths?: { readonly stateDir: string; readonly homeDir: string },
-  customProviders: ReadonlyArray<CustomProvider> = [],
 ): Promise<ModelRuntime> {
   const hasAccountBoundary =
     environment !== undefined || (instanceId !== undefined && instanceId !== PROVIDER);
@@ -1828,11 +1874,6 @@ export async function createPiModelRuntime(
     signal,
     environment: runtimeEnvironment,
   });
-  // Settings → Providers → Custom providers: the catalog the panel last fetched,
-  // registered after the built-ins so a user endpoint still owns its models.
-  if (registerPiCustomProviders(runtime, customProviders).length > 0) {
-    await runtime.refresh({ allowNetwork: false });
-  }
   return runtime;
 }
 
@@ -1981,19 +2022,6 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
     const serverSettings = Option.getOrUndefined(
       yield* Effect.serviceOption(ServerSettingsService),
     );
-    // A missing service (an adapter harness) or an unreadable settings file offers
-    // no custom endpoints rather than failing the Pi catalog entirely.
-    const readCustomProviders: Effect.Effect<ReadonlyArray<CustomProvider>> =
-      serverSettings === undefined
-        ? Effect.succeed([])
-        : serverSettings.getSettings.pipe(
-            Effect.map((settings) => customProvidersForModelCatalog(settings.customProviders)),
-            Effect.catch(() =>
-              Effect.logWarning("Pi could not read custom providers from server settings").pipe(
-                Effect.as([] as ReadonlyArray<CustomProvider>),
-              ),
-            ),
-          );
     const fileSystem = yield* FileSystem.FileSystem;
     const agentGatewayCredentials = Option.getOrUndefined(
       yield* Effect.serviceOption(AgentGatewayCredentials),
@@ -2758,6 +2786,13 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
             issue: `Pi model '${selection.model}' is not available. Use a discovered model or a provider-qualified custom model slug like 'openai/gpt-5.5'.`,
           });
         }
+        if (!context.modelRegistry.hasConfiguredAuth(model)) {
+          return yield* new ProviderAdapterValidationError({
+            provider: PROVIDER,
+            operation: "model/set",
+            issue: `Pi has no configured credentials for provider '${model.provider}'. Configure it in Pi (run \`pi\` and sign in, or set its API key) before switching to '${selection.model}'.`,
+          });
+        }
         yield* Effect.tryPromise({
           try: () => context.runtime.session.setModel(model),
           catch: (cause) =>
@@ -3277,7 +3312,6 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
       gatewayTools?: ReadonlyArray<ToolDefinition>;
       signal?: AbortSignal;
       noExtensions?: boolean;
-      customProviders: ReadonlyArray<CustomProvider>;
     }) => {
       const modelRuntime = await createPiModelRuntime(
         input.agentDir,
@@ -3287,7 +3321,6 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
         input.environment,
         input.instanceId,
         { stateDir: serverConfig.stateDir, homeDir: serverConfig.homeDir },
-        input.customProviders,
       );
       input.signal?.throwIfAborted();
       const createRuntime: CreateAgentSessionRuntimeFactory = async ({
@@ -3317,6 +3350,15 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
         if (input.modelId && !model) {
           throw new Error(
             `Pi model '${input.modelId}' is not available. Use a discovered model or a provider-qualified custom model slug like 'openai/gpt-5.5'.`,
+          );
+        }
+        // Discovery can advertise a model from a stale availability snapshot.
+        // Fail before a session is published as ready, with remediation the UI
+        // can show, instead of letting the first turn die with Pi's raw
+        // "No API key for provider: …" error.
+        if (model && !registry.hasConfiguredAuth(model)) {
+          throw new Error(
+            `Pi has no configured credentials for provider '${model.provider}'. Configure it in Pi (run \`pi\` and sign in, or set its API key) before starting a Fhra session with '${input.modelId ?? model.id}'.`,
           );
         }
         const shellPath = services.settingsManager.getShellPath();
@@ -3489,7 +3531,6 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
         if (!gatewayControlAvailable) {
           agentGatewaySessionLease?.release();
         }
-        const customProviders = yield* readCustomProviders;
         const { runtime, modelRegistry } = yield* releaseAgentGatewaySessionLeaseOnInterrupt(
           agentGatewaySessionLease,
           Effect.tryPromise({
@@ -3500,7 +3541,6 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
                 importPackage,
                 cwd,
                 agentDir,
-                customProviders,
                 ...(piEnvironment !== undefined ? { environment: piEnvironment } : {}),
                 ...(providerInstanceId !== undefined ? { instanceId: providerInstanceId } : {}),
                 sessionManager,
@@ -4027,9 +4067,27 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
     const stopAll: PiAdapterShape["stopAll"] = () =>
       settleConcurrentTeardowns(sessions.keys(), stopSession);
 
-    const listModelsWithCustomProviders = (
+    const readCustomEndpoints: Effect.Effect<ReadonlyArray<CustomProvider>> =
+      serverSettings === undefined
+        ? Effect.succeed([])
+        : serverSettings.getSettings.pipe(
+            Effect.map((settings) => settings.customProviders),
+            Effect.catch(() =>
+              Effect.logWarning("Pi could not read custom providers from server settings").pipe(
+                Effect.as<ReadonlyArray<CustomProvider>>([]),
+              ),
+            ),
+          );
+
+    const listModels: NonNullable<PiAdapterShape["listModels"]> = (input) =>
+      Effect.gen(function* () {
+        const endpoints = yield* readCustomEndpoints;
+        return yield* listPiModels(input, endpoints);
+      });
+
+    const listPiModels = (
       input: Parameters<NonNullable<PiAdapterShape["listModels"]>>[0],
-      customProviders: ReadonlyArray<CustomProvider>,
+      endpoints: ReadonlyArray<CustomProvider>,
     ): Effect.Effect<ProviderListModelsResult, ProviderAdapterRequestError> =>
       Effect.tryPromise({
         try: (signal) =>
@@ -4052,7 +4110,6 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
               input.environment,
               input.instanceId,
               { stateDir: serverConfig.stateDir, homeDir: serverConfig.homeDir },
-              customProviders,
             );
             const services = await piSdk.createAgentSessionServices({
               cwd,
@@ -4070,12 +4127,13 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
               const descriptor = toPiProviderModelDescriptor(
                 model,
                 registry.getProviderDisplayName.bind(registry),
+                registry.hasConfiguredAuth.bind(registry),
               );
               return descriptor ? [descriptor] : [];
             });
 
             return {
-              models,
+              models: withoutEndpointOwnedModels(models, endpoints),
               source: extensionCount > 0 ? "pi.sdk+extensions" : "pi.sdk",
               cached: false,
             } satisfies ProviderListModelsResult;
@@ -4087,11 +4145,6 @@ const makePiAdapter = (options?: PiAdapterLiveOptions) =>
             detail: toMessage(cause, "Failed to list Pi models."),
             cause,
           }),
-      });
-
-    const listModels: NonNullable<PiAdapterShape["listModels"]> = (input) =>
-      Effect.gen(function* () {
-        return yield* listModelsWithCustomProviders(input, yield* readCustomProviders);
       });
 
     const listSkills: NonNullable<PiAdapterShape["listSkills"]> = (input) =>

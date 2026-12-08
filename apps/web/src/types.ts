@@ -177,8 +177,8 @@ export interface Project {
   defaultModelSelection: ModelSelection | null;
   expanded: boolean;
   isPinned?: boolean;
-  /** Missing on renderer state written before Spaces; normalized snapshots always set it. */
-  spaceId?: SpaceId | null;
+  /** Every project belongs to a Space; snapshots always set it. */
+  spaceId: SpaceId;
   createdAt?: string | undefined;
   updatedAt?: string | undefined;
   scripts: ProjectScript[];
@@ -407,6 +407,10 @@ export interface ThreadSession {
   supportsNativeTurnSteering?: boolean;
   status: SessionPhase | "error" | "closed";
   activeTurnId?: TurnId | undefined;
+  /** Any provider-runtime activity; informational liveness input, not recovery. */
+  lastActivityAt?: string | null;
+  /** Work-producing activity only; a steer/nudge echo does not advance it. */
+  lastProgressAt?: string | null;
   createdAt: string;
   updatedAt: string;
   lastError?: string;

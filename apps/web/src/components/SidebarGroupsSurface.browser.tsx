@@ -5,7 +5,7 @@
 
 import "../index.css";
 
-import { ProjectId, ThreadId, type ProjectAgentSummary } from "@fhra/contracts";
+import { ProjectId, SpaceId, ThreadId, type ProjectAgentSummary } from "@fhra/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
@@ -75,6 +75,7 @@ function makeGroupProject(input: {
     folderName: input.name,
     localName: null,
     cwd: input.cwd,
+    spaceId: SpaceId.makeUnsafe("space-1"),
     defaultModelSelection: null,
     expanded: input.expanded ?? false,
     scripts: [],
@@ -101,6 +102,7 @@ function makeThreadSummary(
 function projectData(thread: SidebarThreadSummary): SidebarDerivedProjectData {
   return {
     allProjectThreadCount: 1,
+    pinnedEntries: [],
     projectThreads: [thread],
     orderedProjectThreadIds: [thread.id],
     visibleEntries: [{ kind: "thread", rowId: thread.id, thread }],
@@ -115,6 +117,7 @@ function projectData(thread: SidebarThreadSummary): SidebarDerivedProjectData {
 function emptyProjectData(): SidebarDerivedProjectData {
   return {
     allProjectThreadCount: 0,
+    pinnedEntries: [],
     projectThreads: [],
     orderedProjectThreadIds: [],
     visibleEntries: [],
@@ -157,6 +160,7 @@ function Harness(props: { threadsHydrated: boolean; callbacks: Callbacks }) {
         renderListSectionHeader={(label) => <div data-testid="section-header">{label}</div>}
         renderPinnedThreadsSection={() => null}
         onOpenThread={props.callbacks.onOpenThread}
+        onOpenHubPage={props.callbacks.onOpenHubPage}
         onOpenGroupSettings={props.callbacks.onOpenGroupSettings}
         onProjectContextMenu={props.callbacks.onProjectContextMenu}
       />
@@ -167,6 +171,7 @@ function Harness(props: { threadsHydrated: boolean; callbacks: Callbacks }) {
 interface Callbacks {
   dataById: ReadonlyMap<ProjectId, SidebarDerivedProjectData>;
   onOpenThread: (threadId: ThreadId) => void;
+  onOpenHubPage: (projectId: ProjectId) => void;
   onOpenGroupSettings: (projectId: ProjectId, mode: "onboarding" | "edit") => void;
   onProjectContextMenu: (projectId: ProjectId, position: { x: number; y: number }) => void;
 }
@@ -177,6 +182,7 @@ function makeCallbacks(
   return {
     dataById,
     onOpenThread: vi.fn(),
+    onOpenHubPage: vi.fn(),
     onOpenGroupSettings: vi.fn(),
     onProjectContextMenu: vi.fn(),
   };
@@ -325,7 +331,7 @@ describe("SidebarGroupsSurface", () => {
     const coordinatorRow = await waitForText("Team lead");
     coordinatorRow.click();
     await vi.waitFor(() => {
-      expect(callbacks.onOpenThread).toHaveBeenCalledWith(coordinatorThreadId);
+      expect(callbacks.onOpenHubPage).toHaveBeenCalledWith(GROUP_A_ID);
     });
   });
 
@@ -363,7 +369,7 @@ describe("SidebarGroupsSurface", () => {
     expect(document.activeElement).toBe(coordinatorRow);
     coordinatorRow!.click();
     await vi.waitFor(() => {
-      expect(callbacks.onOpenThread).toHaveBeenCalledWith(coordinatorThreadId);
+      expect(callbacks.onOpenHubPage).toHaveBeenCalledWith(GROUP_A_ID);
     });
   });
 

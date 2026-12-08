@@ -9,6 +9,7 @@ export const BROWSER_TOOL_NAMES = [
   "browser_resize",
   "browser_screenshot",
   "browser_logs",
+  "browser_history",
   "browser_upload",
   "browser_run",
   "browser_close",

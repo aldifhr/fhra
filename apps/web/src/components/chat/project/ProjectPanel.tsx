@@ -1,5 +1,8 @@
 import {
+  DEFAULT_HUB_ROLES,
   type AutomationDefinition,
+  type HubBotTemplate,
+  type HubRole,
   type ModelSelection,
   type ProjectId,
   type ProjectTask,
@@ -15,12 +18,21 @@ import { DisclosureChevron } from "~/components/ui/DisclosureChevron";
 import { ProviderIcon } from "~/components/ProviderIcon";
 import { DisclosureRegion } from "~/components/ui/DisclosureRegion";
 import { IconButton } from "~/components/ui/icon-button";
+import { Button } from "~/components/ui/button";
 import { Textarea } from "~/components/ui/textarea";
 import { ENVIRONMENT_PANEL_RECAP_MARKDOWN_CLASS_NAME } from "~/components/chat/environment/environmentPanelStyles";
 import { useThreadPullRequests } from "~/hooks/useThreadPullRequests";
 import { resolveGroupCoordinatorDisplayName } from "~/lib/groupCoordinatorName";
 import { useThreadFastModeNotice } from "~/hooks/useThreadFastModeNotice";
-import { BotIcon, PauseIcon, PlayIcon, SettingsIcon, XIcon } from "~/lib/icons";
+import {
+  BotIcon,
+  PauseIcon,
+  PlayIcon,
+  PlusIcon,
+  SettingsIcon,
+  SparklesIcon,
+  XIcon,
+} from "~/lib/icons";
 import { FastModeBadgeIcon } from "../FastModeBadgeIcon";
 import { formatThreadModelSummaryLabel, resolveThreadModelSummary } from "~/lib/threadModelSummary";
 import { cn } from "~/lib/utils";
@@ -37,7 +49,23 @@ import {
 } from "../environment/EnvironmentRow";
 import { HubWorkItemCards } from "../group/HubWorkItemCard";
 import { GroupSettingsDialog } from "../group/GroupSettingsDialog";
-import type { GroupSettingsSection } from "../group/groupSettingsDialog.logic";
+import { HUB_STATUS_PRESENTATION } from "../group/hubStatusPresentation";
+import {
+  FALLBACK_GROUP_MODEL_SELECTION,
+  type GroupSettingsSection,
+} from "../group/groupSettingsDialog.logic";
+import { HubBotDialog } from "./HubBotDialog";
+import {
+  addHubBot,
+  applyHubBotTemplate as applyHubBotTemplateToRoles,
+  buildHubBotsConfigureInput,
+  hubBotRoles,
+  removeHubBot,
+  resolveHubBotDefaultModel,
+  updateHubBot,
+  type HubBotDraft,
+} from "./hubBots.logic";
+import { HubBotTemplateDialog } from "./HubBotTemplateDialog";
 import {
   GroupAutomationsSection,
   GroupPullRequestsSection,
@@ -67,32 +95,10 @@ import { useTranslation } from "~/i18n";
 const EMPTY_SIDEBAR_THREADS: readonly SidebarThreadSummary[] = [];
 const EMPTY_GROUP_THREAD_ROWS: readonly GroupThreadRowData[] = [];
 const EMPTY_GROUP_PULL_REQUEST_ROWS: readonly GroupPullRequestRow[] = [];
+const EMPTY_HUB_ROLES: ReadonlyArray<HubRole> = [];
 const EMPTY_AUTOMATION_DEFINITIONS: readonly AutomationDefinition[] = [];
 /** The empty save queue every context file starts from; it is only ever chained from. */
 const SETTLED_SAVE_QUEUE: Promise<void> = Promise.resolve();
-
-const GROUP_PANEL_STATUS_DOT: Record<
-  "waiting" | "working" | "paused" | "stopped" | "idle",
-  { readonly dotClassName: string; readonly labelKey: string; readonly pulse: boolean }
-> = {
-  waiting: {
-    dotClassName: "bg-amber-500 dark:bg-amber-300/90",
-    labelKey: "workspace:needsYou",
-    pulse: false,
-  },
-  working: {
-    dotClassName: "bg-sky-500 dark:bg-sky-300/80",
-    labelKey: "workspace:status_working",
-    pulse: true,
-  },
-  paused: {
-    dotClassName: "bg-muted-foreground/50",
-    labelKey: "automation:detail_paused",
-    pulse: false,
-  },
-  stopped: { dotClassName: "bg-muted-foreground/40", labelKey: "chat:stopped", pulse: false },
-  idle: { dotClassName: "bg-muted-foreground/40", labelKey: "chat:idle", pulse: false },
-};
 
 export interface ProjectPanelProps {
   open: boolean;
@@ -130,6 +136,7 @@ export function ProjectPanel({
   onSettingsDialogOpenChange,
 }: ProjectPanelProps) {
   const { t } = useTranslation();
+  const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
 
   const [internalDialogOpen, setInternalDialogOpen] = useState(false);
   const agentDialogOpen = settingsDialogOpen ?? internalDialogOpen;
@@ -218,14 +225,14 @@ export function ProjectPanel({
   const coordinatorStatusDot = !configured
     ? null
     : coordinatorNeedsYou
-      ? GROUP_PANEL_STATUS_DOT.waiting
+      ? HUB_STATUS_PRESENTATION.waiting
       : coordinatorStatus === "running"
-        ? GROUP_PANEL_STATUS_DOT.working
+        ? HUB_STATUS_PRESENTATION.working
         : coordinatorStatus === "paused"
-          ? GROUP_PANEL_STATUS_DOT.paused
+          ? HUB_STATUS_PRESENTATION.paused
           : coordinatorStatus === "stopped"
-            ? GROUP_PANEL_STATUS_DOT.stopped
-            : GROUP_PANEL_STATUS_DOT.idle;
+            ? HUB_STATUS_PRESENTATION.stopped
+            : HUB_STATUS_PRESENTATION.idle;
   const coordinatorModel =
     agent.overview?.config?.coordinatorModelSelection ?? defaultModelSelection;
   const coordinatorModelSummary = resolveThreadModelSummary(coordinatorModel, undefined, t);
@@ -240,6 +247,70 @@ export function ProjectPanel({
       ? (allProjects.find((project) => project.id === projectId)?.remoteName ?? null)
       : null,
   });
+
+  const hubRoles = agent.overview?.config?.workerRouting?.roles ?? EMPTY_HUB_ROLES;
+  const hubBots = hubBotRoles(hubRoles);
+  // A bot without its own pin runs on the hub's thread model default; the
+  // dialog starts from that same selection, so "Use default" means it.
+  const hubBotDefaultModel =
+    resolveHubBotDefaultModel({
+      config: agent.overview?.config ?? null,
+      defaultModelSelection,
+    }) ?? FALLBACK_GROUP_MODEL_SELECTION;
+  const hubBotProjectCwd =
+    (projectId !== null ? projectCwdById.get(projectId) : undefined) ?? workspacePath;
+  const [botDialog, setBotDialog] = useState<{
+    mode: "create" | "edit";
+    botId: string | null;
+  } | null>(null);
+  const closeBotDialog = () => setBotDialog(null);
+  // Saves the whole roster, so a bot edit never drops the rest of the hub's
+  // settings: the configure payload rides on the stored config's revision.
+  const saveHubBots = async (roles: readonly HubRole[]): Promise<string | null> => {
+    if (projectId === null) return "This hub is not ready yet.";
+    const payload = buildHubBotsConfigureInput({
+      projectId,
+      projectName,
+      requestId: crypto.randomUUID(),
+      config: agent.overview?.config ?? null,
+      roles,
+      defaultModelSelection: hubBotDefaultModel,
+    });
+    const saved = await agent.configure({
+      modelSelection: payload.coordinatorModelSelection,
+      ...(payload.workerRouting ? { workerRouting: payload.workerRouting } : {}),
+      ...(payload.expectedRevision !== undefined
+        ? { expectedRevision: payload.expectedRevision }
+        : {}),
+    });
+    if (!saved) return agent.readError() ?? "Could not save this hub's bots.";
+    closeBotDialog();
+    return null;
+  };
+  const createHubBot = async (draft: HubBotDraft) => {
+    const next = addHubBot({
+      roles: hubRoles,
+      draft,
+      defaultModelSelection: hubBotDefaultModel,
+    });
+    return next.ok ? saveHubBots(next.roles) : next.error;
+  };
+  const editHubBot = async (botId: string, draft: HubBotDraft) => {
+    const next = updateHubBot({
+      roles: hubRoles,
+      botId,
+      draft,
+      defaultModelSelection: hubBotDefaultModel,
+    });
+    return next.ok ? saveHubBots(next.roles) : next.error;
+  };
+  // Removing a bot only drops its roster entry: work already dispatched stays
+  // with its frozen role and the coordinator keeps its own role.
+  const deleteHubBot = async (botId: string) =>
+    saveHubBots(removeHubBot({ roles: hubRoles, botId }));
+  const applyHubBotTemplate = async (template: HubBotTemplate) =>
+    saveHubBots(applyHubBotTemplateToRoles({ roles: hubRoles, template: template.bots }));
+  const closeTemplateDialog = () => setTemplateDialogOpen(false);
 
   // Threads always shows: "what is running, what finished, what needs me" is
   // the first question the panel answers. The rows below it open one section.
@@ -278,9 +349,10 @@ export function ProjectPanel({
     [agent.overview?.workers, summaryNeedsYouThreadIds],
   );
 
-  const roleLabelByThreadId = useMemo(() => {
+  const botLabelByThreadId = useMemo(() => {
     const map = new Map<ThreadId, string>();
     for (const item of agent.overview?.hubWorkItems ?? []) {
+      // The wire still names the frozen bot role; the panel shows it as a bot label.
       const label = item.roleLabel ?? item.roleId;
       if (item.workerThreadId && label) map.set(item.workerThreadId, label);
     }
@@ -300,7 +372,7 @@ export function ProjectPanel({
             groupProjectId: projectId,
             groupProjectName: projectName,
             needsYouThreadIds,
-            roleLabelByThreadId,
+            botLabelByThreadId,
           }),
     [
       projectId,
@@ -311,7 +383,7 @@ export function ProjectPanel({
       projectNameById,
       projectName,
       needsYouThreadIds,
-      roleLabelByThreadId,
+      botLabelByThreadId,
     ],
   );
   const threadSections = useMemo(() => partitionGroupThreadRows(threadRows), [threadRows]);
@@ -491,6 +563,75 @@ export function ProjectPanel({
 
         {configured && projectId !== null ? (
           <>
+            <div className={GROUP_PANEL_TILE_CLASS_NAME}>
+              <div className="flex items-center justify-between gap-2 px-2 pt-1">
+                <p className="text-ui-sm font-medium text-muted-foreground">
+                  {t("workspace:bots")}
+                  {hubBots.length > 0 ? ` (${hubBots.length})` : ""}
+                </p>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <IconButton
+                    type="button"
+                    label={t("workspace:botTemplates")}
+                    tooltip={t("workspace:botTemplates")}
+                    onClick={() => setTemplateDialogOpen(true)}
+                  >
+                    <SparklesIcon className="size-3.5" />
+                  </IconButton>
+                  <IconButton
+                    type="button"
+                    label={t("workspace:newBot")}
+                    tooltip={t("workspace:newBot")}
+                    onClick={() => setBotDialog({ mode: "create", botId: null })}
+                  >
+                    <PlusIcon className="size-3.5" />
+                  </IconButton>
+                </div>
+              </div>
+              {hubBots.length === 0 ? (
+                <div className="space-y-1.5 px-2 pb-1.5">
+                  <p className="text-ui-sm leading-relaxed text-muted-foreground">
+                    {t("workspace:noBotsYet")}
+                  </p>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => void saveHubBots([...DEFAULT_HUB_ROLES])}
+                  >
+                    {t("workspace:useDefaultBots")}
+                  </Button>
+                </div>
+              ) : (
+                hubBots.map((bot) => {
+                  const modelSummary = resolveThreadModelSummary(
+                    bot.modelSelection ?? null,
+                    undefined,
+                    t,
+                  );
+                  const modelLabel = modelSummary
+                    ? formatThreadModelSummaryLabel(modelSummary)
+                    : null;
+                  return (
+                    <EnvironmentRow
+                      key={bot.id}
+                      icon={<BotIcon className={ENVIRONMENT_ROW_ICON_CLASS_NAME} aria-hidden />}
+                      label={bot.label}
+                      aria-label={t("workspace:editBot", { value0: bot.label })}
+                      onClick={() => setBotDialog({ mode: "edit", botId: bot.id })}
+                      trailing={
+                        modelLabel ? (
+                          <span className="max-w-32 truncate text-ui-sm text-muted-foreground">
+                            {modelLabel}
+                          </span>
+                        ) : null
+                      }
+                    />
+                  );
+                })
+              )}
+            </div>
+
             {agent.overview?.blockers.map((blocker) => (
               <p key={blocker.taskId} className="px-2 text-ui-sm text-destructive">
                 {t("workspace:blocked")} {blocker.title} — {blocker.reason}
@@ -586,29 +727,56 @@ export function ProjectPanel({
     </div>
   );
 
+  const editingBotId = botDialog?.botId ?? null;
+  const editingBot = editingBotId ? (hubBots.find((bot) => bot.id === editingBotId) ?? null) : null;
+
   return (
     <>
       <SidePanelOverlay open={open} variant={variant} cardClassName="max-h-full w-72">
         {content}
       </SidePanelOverlay>
       {projectId !== null ? (
-        <GroupSettingsDialog
-          key={projectId}
-          open={agentDialogOpen}
-          mode={configured ? "edit" : "onboarding"}
-          projectId={projectId}
-          projectName={projectName}
-          workspacePath={workspacePath}
-          defaultModelSelection={defaultModelSelection}
-          initialSection={settingsInitialSection}
-          importedInstructions={importedInstructions}
-          onOpenChange={setAgentDialogOpen}
-          onSaved={(overview) => {
-            if (configured) return;
-            const coordinatorThreadId = overview.config?.coordinatorThreadId;
-            if (coordinatorThreadId) onOpenCoordinator(coordinatorThreadId);
-          }}
-        />
+        <>
+          <HubBotTemplateDialog
+            open={templateDialogOpen}
+            bots={hubBots}
+            onOpenChange={(next) => {
+              if (!next) closeTemplateDialog();
+            }}
+            onApply={applyHubBotTemplate}
+          />
+          <HubBotDialog
+            open={botDialog !== null}
+            mode={botDialog?.mode ?? "create"}
+            bot={editingBot ?? null}
+            defaultModelSelection={hubBotDefaultModel}
+            projectCwd={hubBotProjectCwd}
+            onOpenChange={(open) => {
+              if (!open) setBotDialog(null);
+            }}
+            onSave={(draft) =>
+              editingBotId ? editHubBot(editingBotId, draft) : createHubBot(draft)
+            }
+            onRemove={editingBotId ? () => deleteHubBot(editingBotId) : undefined}
+          />
+          <GroupSettingsDialog
+            key={projectId}
+            open={agentDialogOpen}
+            mode={configured ? "edit" : "onboarding"}
+            projectId={projectId}
+            projectName={projectName}
+            workspacePath={workspacePath}
+            defaultModelSelection={defaultModelSelection}
+            initialSection={settingsInitialSection}
+            importedInstructions={importedInstructions}
+            onOpenChange={setAgentDialogOpen}
+            onSaved={(overview) => {
+              if (configured) return;
+              const coordinatorThreadId = overview.config?.coordinatorThreadId;
+              if (coordinatorThreadId) onOpenCoordinator(coordinatorThreadId);
+            }}
+          />
+        </>
       ) : null}
     </>
   );

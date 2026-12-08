@@ -2,7 +2,7 @@
 // Purpose: Characterizes Sidebar project-run lifecycle, attribution, and dialog behavior.
 // Layer: Web hook tests
 
-import { ProjectId } from "@fhra/contracts";
+import { ProjectId, SpaceId } from "@fhra/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // These fixtures invoke the hook directly with a slot-based React harness.
@@ -173,6 +173,7 @@ const PROJECT: Project = {
   cwd: "/repo",
   defaultModelSelection: null,
   expanded: true,
+  spaceId: SpaceId.makeUnsafe("space-test"),
   scripts: [
     {
       id: "dev",

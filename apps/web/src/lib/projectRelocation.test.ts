@@ -1,4 +1,4 @@
-import { ProjectId, type OrchestrationProjectShell } from "@fhra/contracts";
+import { ProjectId, SpaceId, type OrchestrationProjectShell } from "@fhra/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import { relocateProjectFromClient } from "./projectRelocation";
@@ -12,7 +12,7 @@ const project: OrchestrationProjectShell = {
   defaultModelSelection: null,
   scripts: [],
   isPinned: false,
-  spaceId: null,
+  spaceId: SpaceId.makeUnsafe("space-test"),
   createdAt: now,
   updatedAt: now,
 };

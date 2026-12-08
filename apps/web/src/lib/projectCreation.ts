@@ -43,7 +43,7 @@ export async function createOrRecoverProjectFromPath(input: {
   /** Extra source folders of a multi-folder project; `workspaceRoot` is the primary one. */
   additionalFolders?: ReadonlyArray<string>;
   createIfMissing?: boolean;
-  /** Overrides the active-space default; `null` files the project in Void. */
+  /** Overrides the active-space default; `null` lets the server pick a Space. */
   spaceId?: SpaceId | null;
   /** New-chat default (see resolveNewChatDefault) that seeds the new project's
    * default model selection. pi and omp fall back to codex because they have no
@@ -87,7 +87,7 @@ export async function createOrRecoverProjectFromPath(input: {
         newChatDefault: input.newChatDefault,
       }),
       // A project created while a space is active belongs to that space — filing it
-      // afterwards would bounce the sidebar back to Void to follow the new project.
+      // afterwards would bounce the sidebar back to the first Space to follow the new project.
       // Callers with an explicit destination (the Create Project dialog) override it.
       spaceId: input.spaceId !== undefined ? input.spaceId : readActiveSpaceId(),
       createdAt,

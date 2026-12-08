@@ -115,7 +115,7 @@ describe("desktopIdentity", () => {
     });
   });
 
-  it("gives Remote its own app, account service, protocol, storage and updater identity", () => {
+  it("gives Remote its own app, protocol, storage and updater identity", () => {
     expect(fhraDesktopIdentity("remote")).toEqual({
       flavor: "remote",
       displayName: "Fhra Remote",
@@ -125,7 +125,6 @@ describe("desktopIdentity", () => {
       entryUrl: "fhra-remote://app/index.html",
       userDataDirectoryName: "fhra-remote",
       defaultHomeDirectoryName: ".fhra-remote",
-      defaultAccountUrl: "https://fhra-account-api-trial.fhra-orgs.workers.dev",
       usesScriptedUpdates: false,
     });
     expect(FHRA_REMOTE_BUNDLE_ID).toBe("com.fhra.app.remote");

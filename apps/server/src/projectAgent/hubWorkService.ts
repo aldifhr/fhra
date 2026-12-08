@@ -11,6 +11,7 @@ import {
   type HubWorkSourceMessage,
   type HubWorkState,
   type InlineVisualActivityPayload,
+  type ModelSelection,
   type ProjectId,
   type ThreadId,
   type TurnId,
@@ -307,9 +308,11 @@ export function makeHubWorkService(dependencies: HubWorkDependencies): HubWorkSe
           claimedKeys.add(taskKey);
           // The frozen key belongs to the plan, so a retry that proposes the same key
           // differently still addresses the same decision. The routing reason
-          // annotates that decision and is not part of its identity.
-          const frozenSpec = { ...task.spec, taskKey };
-          const { routingReason, ...decisionSpec } = frozenSpec;
+          // annotates that decision and is not part of its identity. A bot's pinned
+          // model is applied below, after the proposal is fingerprinted, so it never
+          // changes what the coordinator's plan is compared against.
+          const proposedSpec = { ...task.spec, taskKey };
+          const { routingReason, ...decisionSpec } = proposedSpec;
           const fingerprint = hubWorkTaskFingerprint({
             sourceMessages: taskSources,
             spec: decisionSpec,
@@ -334,6 +337,7 @@ export function makeHubWorkService(dependencies: HubWorkDependencies): HubWorkSe
           const roleId = task.spec.roleId;
           let roleLabel: string | undefined;
           let roleCapabilities: readonly HubRoleCapability[] | undefined;
+          let pinnedModel: ModelSelection | undefined;
           if (!existing) {
             const resolution = resolveHubRoleForTask({
               roles: config.workerRouting?.roles,
@@ -344,6 +348,10 @@ export function makeHubWorkService(dependencies: HubWorkDependencies): HubWorkSe
               return yield* Effect.fail(fail(resolution.message, "invalid"));
             if (resolution.kind === "role") {
               roleLabel = resolution.role.label;
+              // A bot that names a model owns its worker's model: overriding here
+              // keeps the task on the bot's model even if the coordinator passed
+              // another target or never knew the pin.
+              pinnedModel = resolution.role.modelSelection;
               const ceiling = hubRoleCapabilityCeiling(resolution.role);
               if (ceiling !== null) roleCapabilities = ceiling;
             }
@@ -351,7 +359,7 @@ export function makeHubWorkService(dependencies: HubWorkDependencies): HubWorkSe
           decisions.push({
             taskKey,
             fingerprint,
-            spec: frozenSpec,
+            spec: pinnedModel ? { ...proposedSpec, target: pinnedModel } : proposedSpec,
             task,
             taskSources,
             targetProjectId,

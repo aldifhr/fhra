@@ -1,6 +1,6 @@
 // FILE: ThreadArchiveActionButton.tsx
-// Purpose: Hover-revealed archive action shared by classic thread rows and
-//          Activity rows — one icon, label, sizing, and row-activation guard.
+// Purpose: Hover-revealed archive action shared by chat and thread rows — one icon,
+//          label, sizing, and row-activation guard.
 // Layer: Sidebar UI primitive
 // Exports: ThreadArchiveActionButton, THREAD_ARCHIVE_ICON
 
@@ -11,28 +11,33 @@ import type { ThreadId } from "@fhra/contracts";
 import { cn } from "~/lib/utils";
 import { SIDEBAR_TRAILING_ICON_CLASS } from "./sidebarGlyphs";
 import { SidebarIconButton } from "./SidebarIconButton";
+import type { ThreadNoun } from "~/lib/threadNoun";
 import { useTranslation } from "~/i18n";
 
 export const THREAD_ARCHIVE_ICON = HiOutlineArchiveBox;
 
 export function ThreadArchiveActionButton({
   threadId,
+  noun = "thread",
   toneClassName,
   disabled,
   onArchive,
 }: {
   threadId: ThreadId;
+  /** The row's noun: a chat outside a project, a thread inside one. */
+  noun?: ThreadNoun;
   toneClassName?: string;
   disabled?: boolean;
   onArchive: () => void;
 }) {
   const { t } = useTranslation();
+  const label = t(noun === "chat" ? "common:archive_archiveChat" : "common:archive_archiveThread");
 
   return (
     <SidebarIconButton
       icon={THREAD_ARCHIVE_ICON}
-      label={t("common:archive_archiveThread")}
-      title={t("common:archive_archiveThread")}
+      label={label}
+      title={label}
       disabled={disabled}
       data-testid={`thread-archive-${threadId}`}
       size="md"

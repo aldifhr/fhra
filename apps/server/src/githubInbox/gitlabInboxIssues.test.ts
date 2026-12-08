@@ -1,4 +1,4 @@
-import { ProjectId, type OrchestrationProject } from "@fhra/contracts";
+import { ProjectId, SpaceId, type OrchestrationProject } from "@fhra/contracts";
 import type { GitLabProjectRef } from "@fhra/shared/gitlabRepository";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
@@ -26,6 +26,7 @@ function makeProject(id: string, title: string): OrchestrationProject {
     defaultModelSelection: null,
     scripts: [],
     isPinned: false,
+    spaceId: SpaceId.makeUnsafe("space-gitlab-inbox"),
     createdAt: now,
     updatedAt: now,
     deletedAt: null,

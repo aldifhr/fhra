@@ -8,6 +8,7 @@ import {
   extractComposerMentionPath,
   findConnectorProviderMentionReferenceForToken,
   findThreadProviderMentionReferenceForToken,
+  findHubBotMentionReferenceForToken,
   isPluginProviderMentionReference,
   providerMentionMatchesToken,
 } from "./lib/composerMentions";
@@ -19,6 +20,13 @@ import {
 import { resolveAgentAlias } from "@fhra/contracts";
 import type { ProviderMentionReference } from "@fhra/contracts";
 import { threadIdFromThreadMentionPath } from "@fhra/shared/threadMentions";
+
+/**
+ * Re-exported so mention callers (ComposerPromptEditor, ChatView) can type the
+ * roster subset without depending on the resolver module. The subset is the
+ * `id` + `label` of a Hub roster entry; a `@Label` token becomes a bot chip.
+ */
+export type HubBotMentionSource = import("./lib/composerMentions").HubBotMentionSource;
 
 export type ComposerPromptSegment =
   | {
@@ -48,6 +56,13 @@ export type ComposerPromptSegment =
   | {
       type: "terminal-context";
       context: TerminalContextDraft | null;
+    }
+  | {
+      /** A Hub bot mention: `@Name` inserted from the picker — host-policy text. */
+      type: "hub-bot-mention";
+      botId: string;
+      label: string;
+      tokenLength: number;
     }
   | {
       /** Agent mention: @alias - chip for subagent reference (parens are plain text) */
@@ -141,6 +156,13 @@ type InlineTokenMatch =
       end: number;
     }
   | {
+      kind: "hub-bot-mention";
+      botId: string;
+      label: string;
+      start: number;
+      end: number;
+    }
+  | {
       kind: "slash-command";
       command: ComposerSlashCommand;
       start: number;
@@ -185,6 +207,8 @@ function collectInlineTokenMatches(
   options: {
     includeTrailingTokenAtEnd: boolean;
     includeSlashCommandChips: boolean;
+    mentionReferences?: ReadonlyArray<ProviderMentionReference>;
+    hubBots?: readonly HubBotMentionSource[];
   },
 ): InlineTokenMatch[] {
   const matches: InlineTokenMatch[] = [];
@@ -261,7 +285,12 @@ function collectInlineTokenMatches(
     if (isInsideAgentMention(start) || isReserved(start)) continue;
 
     if (path.length > 0) {
-      matches.push({ kind: "mention", value: path, start, end });
+      const bot = findHubBotMentionReferenceForToken(path, options.hubBots);
+      if (bot) {
+        matches.push({ kind: "hub-bot-mention", botId: bot.id, label: bot.label, start, end });
+      } else if (path.length > 0) {
+        matches.push({ kind: "mention", value: path, start, end });
+      }
     }
   }
 
@@ -303,6 +332,7 @@ function splitTextIntoPromptSegments(
     includeTrailingTokenAtEnd: boolean;
     includeSlashCommandChips: boolean;
     mentionReferences?: ReadonlyArray<ProviderMentionReference>;
+    hubBots?: readonly HubBotMentionSource[];
   },
 ): ComposerPromptSegment[] {
   const segments: ComposerPromptSegment[] = [];
@@ -360,6 +390,13 @@ function splitTextIntoPromptSegments(
               ? { type: "mention", path: match.value, kind: "plugin", tokenLength }
               : { type: "mention", path: match.value, tokenLength },
       );
+    } else if (match.kind === "hub-bot-mention") {
+      segments.push({
+        type: "hub-bot-mention",
+        botId: match.botId,
+        label: match.label,
+        tokenLength: match.end - match.start,
+      });
     } else if (match.kind === "slash-command") {
       segments.push({ type: "slash-command", command: match.command });
     } else {
@@ -382,6 +419,7 @@ function splitTextIntoPromptSegments(
 export function splitPromptIntoDisplaySegments(
   prompt: string,
   mentionReferences: ReadonlyArray<ProviderMentionReference> = [],
+  hubBots: readonly HubBotMentionSource[] = [],
 ): ComposerPromptSegment[] {
   return splitTextIntoPromptSegments(prompt, {
     // Sent messages echo the same chips the composer showed while typing, so a
@@ -390,6 +428,7 @@ export function splitPromptIntoDisplaySegments(
     includeTrailingTokenAtEnd: true,
     includeSlashCommandChips: true,
     mentionReferences,
+    hubBots,
   });
 }
 
@@ -397,6 +436,7 @@ export function splitPromptIntoComposerSegments(
   prompt: string,
   terminalContexts: ReadonlyArray<TerminalContextDraft> = [],
   mentionReferences: ReadonlyArray<ProviderMentionReference> = [],
+  hubBots: readonly HubBotMentionSource[] = [],
 ): ComposerPromptSegment[] {
   if (!prompt) {
     return [];
@@ -417,6 +457,7 @@ export function splitPromptIntoComposerSegments(
           includeTrailingTokenAtEnd: false,
           includeSlashCommandChips: true,
           mentionReferences,
+          hubBots,
         }),
       );
     }
@@ -434,6 +475,7 @@ export function splitPromptIntoComposerSegments(
         includeTrailingTokenAtEnd: false,
         includeSlashCommandChips: true,
         mentionReferences,
+        hubBots,
       }),
     );
   }

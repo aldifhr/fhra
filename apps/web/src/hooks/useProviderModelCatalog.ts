@@ -201,7 +201,13 @@ export function useProviderModelCatalog(input: {
     [queryClient, settings, discoveryCwd],
   );
   const customModelsByProvider = useMemo(() => getCustomModelsByProvider(settings), [settings]);
-  const providerInstances = useMemo(() => getProviderInstanceOptions(settings), [settings]);
+  // Endpoints live in server settings, so the picker learns their instances here
+  // rather than through the browser's own provider settings.
+  const customProviders = serverSettings?.customProviders;
+  const providerInstances = useMemo(
+    () => getProviderInstanceOptions(settings, customProviders ?? []),
+    [settings, customProviders],
+  );
   // Callers without an explicit instance selection route to the provider's
   // default instance, so that is the only instance discovery must warm.
   const effectiveSelectedInstanceId = (selectedProviderInstanceId?.trim() ||
@@ -320,6 +326,10 @@ export function useProviderModelCatalog(input: {
     pi: queryOptionsForProvider("pi", piModelDiscoveryEnabled),
     devin: queryOptionsForProvider("devin", devinModelDiscoveryEnabled),
     omp: queryOptionsForProvider("omp", ompModelDiscoveryEnabled),
+    customEndpoint: queryOptionsForProvider(
+      "customEndpoint",
+      shouldDiscoverProvider("customEndpoint"),
+    ),
   } as const;
 
   const claudeDynamicModelsQuery = useQuery(modelQueryOptionsByProvider.claudeAgent);
@@ -363,6 +373,7 @@ export function useProviderModelCatalog(input: {
     prioritizeProviderModelDiscovery(selectedProviderModelsQueryKey),
   );
   const ompDynamicModelsQuery = useQuery(modelQueryOptionsByProvider.omp);
+  const customEndpointModelsQuery = useQuery(modelQueryOptionsByProvider.customEndpoint);
 
   const selectedProviderModelsEnabled = modelQueryOptionsByProvider[selectedProvider].enabled;
 
@@ -509,6 +520,8 @@ export function useProviderModelCatalog(input: {
         customModelsByProvider.omp,
         modelHintByProvider?.omp?.trim().startsWith("role:") ? null : modelHintByProvider?.omp,
       ),
+      // No built-in list: the endpoint's own catalog supplies every model.
+      customEndpoint: [],
     };
     const result: Record<
       ProviderKind,
@@ -528,6 +541,7 @@ export function useProviderModelCatalog(input: {
       pi: piDynamicModelsQuery.data,
       devin: devinDynamicModelsQuery.data,
       omp: ompDynamicModelsQuery.data,
+      customEndpoint: customEndpointModelsQuery.data,
     };
     for (const provider of [
       "claudeAgent",
@@ -665,6 +679,7 @@ export function useProviderModelCatalog(input: {
       pi: piDynamicModelsQuery.data?.models ?? [],
       devin: devinDynamicModelsQuery.data?.models ?? [],
       omp: ompDynamicModelsQuery.data?.models ?? [],
+      customEndpoint: customEndpointModelsQuery.data?.models ?? [],
     }),
     [
       antigravityModelsQuery.data?.models,
@@ -677,6 +692,7 @@ export function useProviderModelCatalog(input: {
       piDynamicModelsQuery.data?.models,
       devinDynamicModelsQuery.data?.models,
       ompDynamicModelsQuery.data?.models,
+      customEndpointModelsQuery.data?.models,
     ],
   );
 

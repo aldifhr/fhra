@@ -14,6 +14,7 @@ import {
   extractTrailingPullRequestContexts,
   type ParsedPullRequestContextEntry,
 } from "./pullRequestContext";
+import { extractTrailingReplyQuote, type ParsedReplyQuoteEntry } from "./replyQuote";
 
 export interface TerminalContextSelection {
   terminalId: string;
@@ -47,6 +48,7 @@ export interface DisplayedUserMessageState {
   pastedTexts: ParsedPastedTextEntry[];
   pullRequestContexts: ParsedPullRequestContextEntry[];
   browserAnnotations: BrowserAnnotationDraft[];
+  replyQuote: ParsedReplyQuoteEntry | null;
 }
 
 export interface ParsedTerminalContextEntry {
@@ -67,6 +69,7 @@ const TRAILING_SERIALIZED_COMPOSER_BLOCK_PATTERNS = [
   /\n*(<file_comments>\n[\s\S]*?\n<\/file_comments>)\s*$/u,
   /\n*(<terminal_context>\n[\s\S]*?\n<\/terminal_context>)\s*$/u,
   /\n*(<assistant_selection>\n[\s\S]*?\n<\/assistant_selection>)\s*$/u,
+  /\n*(<reply_to assistant_message="[^"]*">\n[\s\S]*?\n<\/reply_to>)\s*$/u,
 ] as const;
 
 interface DisplayedUserMessageOptions {
@@ -306,7 +309,8 @@ export function deriveDisplayedUserMessageState(
   // Trailing blocks are serialized in order: assistant selections, terminal
   // contexts, file comments, pasted text, pull request contexts, then browser
   // annotations (outermost). Strip them in reverse so each extractor sees its
-  // block at the end.
+  // block at the end. A whole-message reply quote is innermost, directly after
+  // the visible text, so it is stripped last.
   const extractedBrowserAnnotations =
     options.messageId === undefined
       ? { promptText: prompt, annotations: [] }
@@ -320,16 +324,15 @@ export function deriveDisplayedUserMessageState(
   const extractedAssistantSelections = extractTrailingAssistantSelections(
     extractedContexts.promptText,
   );
+  const extractedReplyQuote = extractTrailingReplyQuote(extractedAssistantSelections.promptText);
   const hidePrompt =
     options.hideImageOnlyBootstrapPrompt === true &&
-    extractedAssistantSelections.promptText.trim() === IMAGE_ONLY_BOOTSTRAP_PROMPT;
+    extractedReplyQuote.promptText.trim() === IMAGE_ONLY_BOOTSTRAP_PROMPT;
   return {
     // Keep the internal bootstrap prompt hidden while still giving image-only
     // user messages a visible bubble in the transcript.
-    visibleText: hidePrompt
-      ? IMAGE_ONLY_VISIBLE_PLACEHOLDER
-      : extractedAssistantSelections.promptText,
-    copyText: hidePrompt ? "" : extractedAssistantSelections.promptText,
+    visibleText: hidePrompt ? IMAGE_ONLY_VISIBLE_PLACEHOLDER : extractedReplyQuote.promptText,
+    copyText: hidePrompt ? "" : extractedReplyQuote.promptText,
     contextCount: extractedContexts.contextCount,
     previewTitle: extractedContexts.previewTitle,
     contexts: extractedContexts.contexts,
@@ -338,6 +341,7 @@ export function deriveDisplayedUserMessageState(
     pastedTexts: extractedPastedTexts.pastedTexts,
     pullRequestContexts: extractedPullRequestContexts.pullRequestContexts,
     browserAnnotations: extractedBrowserAnnotations.annotations,
+    replyQuote: extractedReplyQuote.replyQuote,
   };
 }
 

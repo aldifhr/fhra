@@ -221,6 +221,8 @@ export const AGENT_MENTION_ALIASES_BY_PROVIDER: Record<
   opencode: OPENCODE_AGENT_MENTION_ALIASES,
   pi: {},
   omp: {},
+  // An endpoint runs Fhra's own turn loop, so it has no subagent aliases.
+  customEndpoint: {},
 } as const satisfies Record<ProviderKind, Record<string, AgentAliasDefinition>>;
 
 // Backward compatibility for legacy call sites that still expect a flat alias table.
@@ -240,6 +242,7 @@ const AGENT_MENTION_AUTOCOMPLETE_ALIASES_BY_PROVIDER: Record<ProviderKind, reado
   opencode: [],
   pi: [],
   omp: [],
+  customEndpoint: [],
 };
 
 function mapAgentEntries(input: Record<string, AgentAliasDefinition>): ResolvedAgentAlias[] {

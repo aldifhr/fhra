@@ -2,7 +2,7 @@ import { useTranslation } from "~/i18n";
 import { ensureHomeChatProject } from "../lib/chatProjects";
 import { startContainerChat, type StartContainerChatResult } from "../lib/startContainerChat";
 import { useWorkspacePathsStore } from "../workspacePathsStore";
-import { useHandleNewThread } from "./useHandleNewThread";
+import { type NewThreadNavigationOptions, useHandleNewThread } from "./useHandleNewThread";
 
 export function useHandleNewChat() {
   const { t } = useTranslation();
@@ -13,6 +13,8 @@ export function useHandleNewChat() {
 
   const handleNewChat = async (options?: {
     fresh?: boolean;
+    /** Prepare the draft only; the caller owns the route (the Home landing). */
+    navigation?: NewThreadNavigationOptions;
   }): Promise<StartContainerChatResult> => {
     if (!homeDir) {
       return {
@@ -25,6 +27,7 @@ export function useHandleNewChat() {
       ensureProjectId: () => ensureHomeChatProject({ homeDir, chatWorkspaceRoot }),
       handleNewThread,
       fresh: options?.fresh,
+      ...(options?.navigation ? { navigation: options.navigation } : {}),
       errorLabel: t("chat:unableToPrepareANewChat"),
     });
   };

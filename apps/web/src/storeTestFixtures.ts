@@ -6,6 +6,7 @@ import {
   ProviderInstanceId,
   EventId,
   ProjectId,
+  SpaceId,
   ThreadId,
   TurnId,
   type OrchestrationEvent,
@@ -165,7 +166,7 @@ export function makeProject(
       model: "gpt-5-codex",
     },
     expanded: true,
-    spaceId: null,
+    spaceId: SpaceId.makeUnsafe("space-1"),
     scripts: [],
     ...overrides,
   };
@@ -221,7 +222,7 @@ export function makeReadModel(
         updatedAt: "2026-02-27T00:00:00.000Z",
         deletedAt: null,
         scripts: [],
-        spaceId: null,
+        spaceId: SpaceId.makeUnsafe("space-1"),
       },
     ],
     threads: [thread],
@@ -245,7 +246,7 @@ export function makeShellSnapshot(thread: OrchestrationShellSnapshot["threads"][
         createdAt: "2026-02-27T00:00:00.000Z",
         updatedAt: "2026-02-27T00:00:00.000Z",
         scripts: [],
-        spaceId: null,
+        spaceId: SpaceId.makeUnsafe("space-1"),
       },
     ],
     threads: [thread],
@@ -268,7 +269,7 @@ export function makeReadModelProject(
     updatedAt: "2026-02-27T00:00:00.000Z",
     deletedAt: null,
     scripts: [],
-    spaceId: null,
+    spaceId: SpaceId.makeUnsafe("space-1"),
     ...overrides,
   };
 }

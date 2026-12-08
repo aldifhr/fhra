@@ -30,6 +30,7 @@ import {
   toPiProviderModelDescriptor,
   resolvePiStartInstanceId,
   resolvePiExtensionMode,
+  withoutEndpointOwnedModels,
 } from "./PiAdapter";
 import { importTestPiPackage } from "../testing/piSdkFixture.ts";
 import { makePiStoragePaths } from "../piStoragePaths.ts";
@@ -45,6 +46,47 @@ const createTestPiModelRuntime = (
     stateDir: path.join(agentDir, "state"),
     homeDir: agentDir,
   });
+
+describe("withoutEndpointOwnedModels", () => {
+  const model = (upstreamProviderId: string, upstreamProviderName: string) => ({
+    slug: `${upstreamProviderId}/faray`,
+    name: "Faray",
+    upstreamProviderId,
+    upstreamProviderName,
+  });
+
+  const endpoint = (overrides: Record<string, unknown> = {}) => ({
+    id: "custom-endpoint",
+    name: "9router",
+    baseUrl: "http://127.0.0.1:20128/v1",
+    apiKey: "",
+    model: "faray",
+    models: [{ id: "faray" }],
+    enabled: true,
+    allowInsecureHttp: true,
+    ...overrides,
+  });
+
+  it("drops a Pi package's copy of a model an endpoint already runs", () => {
+    expect(
+      withoutEndpointOwnedModels(
+        [model("9router", "9router"), model("anthropic", "Anthropic")],
+        [endpoint()],
+      ),
+    ).toEqual([model("anthropic", "Anthropic")]);
+  });
+
+  it("matches the endpoint id as well as its display name", () => {
+    expect(withoutEndpointOwnedModels([model("custom-endpoint", "Router")], [endpoint()])).toEqual(
+      [],
+    );
+  });
+
+  it("keeps every Pi model when Fhra has no endpoint", () => {
+    const models = [model("9router", "9router"), model("anthropic", "Anthropic")];
+    expect(withoutEndpointOwnedModels(models, [])).toEqual(models);
+  });
+});
 
 describe("makePiStoragePaths", () => {
   it("resolves modelSelection-only account identity before Pi storage setup", () => {
@@ -583,6 +625,39 @@ describe("getPiDiscoverableModels", () => {
       upstreamProviderId: "openrouter",
       upstreamProviderName: "OpenRouter",
     });
+  });
+
+  it("marks models whose provider has no configured credential as missing", () => {
+    const model = {
+      provider: "openai-codex",
+      id: "gpt-5.6",
+      name: "GPT-5.6",
+      reasoning: false,
+    } as Model<Api>;
+
+    expect(
+      toPiProviderModelDescriptor(
+        model,
+        () => "OpenAI",
+        () => true,
+      ),
+    ).toMatchObject({
+      credentialStatus: "ready",
+    });
+    expect(
+      toPiProviderModelDescriptor(
+        model,
+        () => "OpenAI",
+        () => false,
+      ),
+    ).toMatchObject({
+      credentialStatus: "missing",
+      credentialHint: "Configure credentials for OpenAI in Pi before using this model.",
+    });
+    // Without an auth probe the descriptor stays silent on credential readiness.
+    expect(toPiProviderModelDescriptor(model, () => "OpenAI")).not.toHaveProperty(
+      "credentialStatus",
+    );
   });
 
   it("omits models whose normalized identity would no longer resolve in the registry", () => {

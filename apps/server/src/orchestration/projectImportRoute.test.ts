@@ -232,7 +232,7 @@ function harness(input: {
             title: command.title,
             defaultModelSelection: command.defaultModelSelection ?? null,
             isPinned: false,
-            spaceId: command.spaceId ?? null,
+            spaceId: command.spaceId ?? existingProject(command.workspaceRoot).spaceId,
           });
         if (command.type === "thread.create")
           threads.push({

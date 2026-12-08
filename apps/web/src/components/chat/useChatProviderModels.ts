@@ -18,6 +18,7 @@ import { resolveProviderDiscoveryCwd } from "~/lib/providerDiscovery";
 import {
   hasReconciledServerProviderStatuses,
   serverConfigQueryOptions,
+  serverSettingsQueryOptions,
 } from "~/lib/serverReactQuery";
 import type { AppSettings, NewChatDefault } from "../../appSettings";
 import {
@@ -70,7 +71,13 @@ export function useChatProviderModels({
   const queryClient = useQueryClient();
   const prompt = composerDraft.prompt;
   const sessionProvider = activeThread?.session?.provider ?? null;
-  const providerInstances = useMemo(() => getProviderInstanceOptions(settings), [settings]);
+  // Endpoints live in server settings, so the picker lists their instances beside
+  // the CLI runtimes' accounts instead of through the browser's own settings.
+  const customProviders = useQuery(serverSettingsQueryOptions()).data?.customProviders;
+  const providerInstances = useMemo(
+    () => getProviderInstanceOptions(settings, customProviders ?? []),
+    [settings, customProviders],
+  );
   const selectedProviderInstanceIdByThreadId = composerDraft.activeProvider ?? null;
   const selectedProviderByThreadId = selectedProviderInstanceIdByThreadId
     ? (composerDraft.modelSelectionByProvider[selectedProviderInstanceIdByThreadId]?.provider ??
@@ -178,10 +185,14 @@ export function useChatProviderModels({
   ) {
     candidateInstanceId = activeProject.defaultModelSelection.instanceId;
   }
+  // Endpoint accounts live in server settings, so resolve the account among the
+  // instances the composer offers; the browser's own settings would answer with
+  // the endpoint's default id and lose the account the user picked.
   const configuredInstanceId = resolveSelectableProviderInstanceId(
     settings,
     selectedProvider,
     candidateInstanceId,
+    providerInstances,
   );
   // An explicit enabled choice can report its own setup error; only implicit
   // selection may switch to a healthy sibling.
@@ -235,6 +246,7 @@ export function useChatProviderModels({
       pi: resolveHint("pi"),
       devin: resolveHint("devin"),
       omp: resolveHint("omp"),
+      customEndpoint: resolveHint("customEndpoint"),
     };
   }, [
     activeProject?.defaultModelSelection,

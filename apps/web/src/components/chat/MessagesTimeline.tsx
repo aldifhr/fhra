@@ -71,11 +71,13 @@ import {
   type LucideIcon,
   PencilIcon,
   PinIcon,
+  ReplyIcon,
   SteerIcon,
   Undo2Icon,
   WorktreeIcon,
 } from "~/lib/icons";
 import { pinActionLabel } from "~/lib/pin";
+import { CHAT_TRANSCRIPT_REGION_PROPS } from "~/lib/chatTranscriptTarget";
 import { syncAnimationsToTimelineOrigin } from "~/lib/animationTimelineSync";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useExecutionImageSource } from "~/hooks/useExecutionImageSource";
@@ -113,6 +115,7 @@ import { FileAttachmentChip } from "./FileAttachmentChip";
 import { FileCommentsSummaryChip } from "./FileCommentsSummaryChip";
 import { BrowserAnnotationStrip } from "./BrowserAnnotationStrip";
 import { UserMessagePastedTextCard } from "./PastedTextChip";
+import { UserMessageReplyQuoteCard } from "./ComposerReplyQuoteCard";
 import { UserMessagePullRequestContextCard } from "./PullRequestContextCard";
 import {
   EditedFileRowContent,
@@ -179,7 +182,10 @@ import {
 } from "./composerPickerStyles";
 import { formatDayAwareTimestamp } from "../../timestampFormat";
 import { resolveUserMessageMarkdownText } from "./userMessageTerminalContexts";
-import { splitPromptIntoDisplaySegments } from "~/composer-editor-mentions";
+import {
+  splitPromptIntoDisplaySegments,
+  type HubBotMentionSource,
+} from "~/composer-editor-mentions";
 import {
   getChatMessageFooterTextStyle,
   getChatTranscriptTextStyle,
@@ -478,6 +484,8 @@ interface MessagesTimelineProps {
   onTogglePinMessage?: (messageId: MessageId) => void;
   /** Fork the thread from the assistant footer, carrying the transcript up to that turn. */
   onForkFromMessage?: (messageId: MessageId) => void;
+  /** Quote an assistant message into a composer reply from the assistant footer. */
+  onReplyToMessage?: (messageId: MessageId, text: string) => void;
   /** Recorded goal achievements; each renders a footer badge on its turn's terminal assistant message. */
   goalAchievements?: readonly ThreadGoalAchievement[];
   /** User messages inserted locally by send actions, eligible for the subtle enter affordance. */
@@ -505,6 +513,8 @@ interface MessagesTimelineProps {
   /** Stable source messages, before plans/tools reshape the presentation rows. */
   messageChangeSignal?: unknown;
   hubWorkItemsByMessageId?: ReadonlyMap<MessageId, readonly HubWorkItem[]> | undefined;
+  /** Hub worker bots: `@Bot` tokens render as bot chips in sent user messages. */
+  hubBots?: readonly HubBotMentionSource[];
   turnDiffSummaryByAssistantMessageId: Map<MessageId, TurnDiffSummary>;
   /** Real start/end/outcome per turn for settled "Worked for" headers. */
   turnTimingByTurnId?: ReadonlyMap<TurnId, TurnTiming> | undefined;
@@ -592,6 +602,7 @@ interface MessagesTimelineProps {
 }
 
 const EMPTY_LIVE_SUBAGENT_RUN_ENTRY_IDS: ReadonlySet<string> = new Set();
+const EMPTY_HUB_BOT_MENTION_SOURCES: readonly HubBotMentionSource[] = [];
 
 export const MessagesTimeline = memo(function MessagesTimeline({
   hasMessages,
@@ -614,6 +625,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   canPinMessage,
   onTogglePinMessage,
   onForkFromMessage: onForkFromMessageProp,
+  onReplyToMessage: onReplyToMessageProp,
   goalAchievements: goalAchievementsProp,
   enteringUserMessageIds: enteringUserMessageIdsProp,
   tailAnchorMessageId: tailAnchorMessageIdProp,
@@ -625,6 +637,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   timelineEntries,
   messageChangeSignal: messageChangeSignalProp,
   hubWorkItemsByMessageId,
+  hubBots: hubBotsProp,
   turnDiffSummaryByAssistantMessageId,
   turnTimingByTurnId,
   conversationOnly: conversationOnlyProp,
@@ -710,6 +723,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   // LegendList and re-render only when something they read changes, and the owner rebuilds
   // these from the streaming thread on every flush, which would re-render every row.
   const onForkFromMessage = useOptionalEventCallback(onForkFromMessageProp);
+  const onReplyToMessage = useOptionalEventCallback(onReplyToMessageProp);
   const onChangeRecoveryModel = useOptionalEventCallback(onChangeRecoveryModelProp);
   const onRevertUserMessage = useStableCallback(onRevertUserMessageProp);
   const onUndoTurnFiles = useOptionalEventCallback(onUndoTurnFilesProp);
@@ -898,6 +912,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
 
   const presentedWorktreeSetup = useWorktreeSetupPresentation(worktreeSetup);
   const conversationOnly = conversationOnlyProp === true;
+  const hubBotMentionSources = hubBotsProp ?? EMPTY_HUB_BOT_MENTION_SOURCES;
   const rawRows = useMemo(
     () =>
       deriveMessagesTimelineRows({
@@ -1626,7 +1641,6 @@ export const MessagesTimeline = memo(function MessagesTimeline({
             directionMode="auto-blocks"
             isStreaming={false}
             style={{ ...chatTypographyStyle, color: MUTED_LABEL_TEXT_COLOR }}
-            shareParse
             onImageExpand={onImageExpand}
             knownAbsoluteFilePaths={knownAbsoluteFilePaths}
             {...threadFindMarkdownProps(findHighlight, item.message.id)}
@@ -2040,7 +2054,6 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                   directionMode="auto-blocks"
                   isStreaming={false}
                   style={chatTypographyStyle}
-                  shareParse
                   onImageExpand={onImageExpand}
                   {...threadFindMarkdownProps(findHighlight, row.message.id, row.segmentIndex)}
                 />
@@ -2232,6 +2245,16 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                       ))}
                     </div>
                   )}
+                  {displayedUserMessage.replyQuote && (
+                    <div className="mb-1 flex w-full max-w-full flex-col items-end self-end">
+                      <UserMessageReplyQuoteCard
+                        quote={{
+                          messageId: displayedUserMessage.replyQuote.assistantMessageId,
+                          text: displayedUserMessage.replyQuote.text,
+                        }}
+                      />
+                    </div>
+                  )}
                   {isEditingThisMessage ? (
                     <UserMessageEditForm
                       key={row.message.id}
@@ -2273,6 +2296,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                         <UserMessageBody
                           text={userMessageText}
                           mentionReferences={row.message.mentions ?? []}
+                          hubBots={hubBotMentionSources}
                           terminalContexts={terminalContexts}
                           chatTypographyStyle={userMessageTypographyStyle}
                           resolvedTheme={resolvedTheme}
@@ -2446,6 +2470,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
           // ephemeral or still-streaming bubble has no turn to fork from.
           const showForkAction =
             messageCanPin && Boolean(onForkFromMessage) && assistantCopyState.visible;
+          const showReplyAction = Boolean(onReplyToMessage) && assistantCopyState.visible;
           const turnSummary = row.assistantTurnDiffSummary;
           const fileDiffStatByPath = fileDiffStatByPathForTurnSummary(turnSummary);
           const inlineEditedFilesFromTurnSummary =
@@ -2721,7 +2746,6 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                         imageAttachments={row.message.attachments}
                         directionMode="auto-blocks"
                         isStreaming={Boolean(row.message.streaming)}
-                        shareParse
                         style={chatTypographyStyle}
                         onImageExpand={onImageExpand}
                         knownAbsoluteFilePaths={knownAbsoluteFilePaths}
@@ -2984,12 +3008,13 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                   </div>
                 ) : null}
                 {(showPinToggle ||
+                  showReplyAction ||
                   showForkAction ||
                   assistantCopyState.visible ||
                   assistantMeta.length > 0 ||
                   goalAchievement !== null ||
                   showDeliveredNote) && (
-                  // Turn-end actions read Copy → Fork → Pin → time and stay visible at
+                  // Turn-end actions read Copy → Reply → Fork → Pin → time and stay visible at
                   // rest: they belong to a settled turn, so hiding them behind hover made
                   // the whole row feel undiscoverable. The leading button pulls left by
                   // its own icon inset — (2em button − 1.125em glyph) / 2 — so the first
@@ -3003,6 +3028,18 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                         text={assistantCopyState.text ?? ""}
                         {...(responseActionClassName ? { className: responseActionClassName } : {})}
                       />
+                    ) : null}
+                    {showReplyAction ? (
+                      <MessageActionButton
+                        label={t("chat:replyToMessageAction")}
+                        tooltip={t("chat:replyToMessageAction")}
+                        className={responseActionClassName}
+                        onClick={() =>
+                          onReplyToMessage?.(row.message.id, assistantCopyState.text ?? "")
+                        }
+                      >
+                        <ReplyIcon className={MESSAGE_ACTION_ICON_CLASS_NAME} />
+                      </MessageActionButton>
                     ) : null}
                     {showForkAction ? (
                       <MessageActionButton
@@ -3276,6 +3313,10 @@ export const MessagesTimeline = memo(function MessagesTimeline({
       <div ref={timelineRootRef} className="contents" data-messages-timeline-root="true">
         <LegendList<MessagesTimelineRow>
           ref={resolvedListRef}
+          // A named region the shell can focus, so keyboard and screen-reader users land
+          // on the conversation instead of walking every row from the sidebar.
+          {...CHAT_TRANSCRIPT_REGION_PROPS}
+          aria-label={t("chat:transcript_regionLabel")}
           data={rows}
           keyExtractor={(row) => row.id}
           renderItem={({ item }) => renderRowContent(item)}
@@ -3923,75 +3964,91 @@ function renderUserMessageInlineText(
   mentionReferences: ReadonlyArray<ProviderMentionReference> = [],
   findQuery?: string,
   findActiveRange: { startOffset: number; endOffset: number } | null = null,
+  hubBots: readonly HubBotMentionSource[] = [],
 ): ReactNode[] {
   let sourceOffset = 0;
-  return splitPromptIntoDisplaySegments(text, mentionReferences).flatMap((segment, index) => {
-    const key = `${keyPrefix}:${index}`;
-    if (segment.type === "text") {
-      const content =
-        segment.text.length > 0
-          ? [
-              <span key={`${key}:text`}>
-                {renderFindWrappedText(
-                  segment.text,
-                  `${key}:find`,
-                  findQuery,
-                  findActiveRange,
-                  sourceOffset,
-                )}
-              </span>,
-            ]
-          : [];
-      sourceOffset += segment.text.length;
-      return content;
-    }
-    if (segment.type === "skill") {
-      const chip = <InlineSkillChip skillName={segment.name} />;
-      const highlighted =
-        findQuery && collectCaseInsensitiveSubstringRanges(segment.name, findQuery).length > 0 ? (
-          <span
-            key={`${key}:skill`}
-            className="chat-find-match"
-            data-chat-find-match="true"
-            data-chat-find-start={sourceOffset}
-          >
-            {chip}
-          </span>
-        ) : (
-          <span key={`${key}:skill`}>{chip}</span>
-        );
-      sourceOffset += segment.name.length;
-      return [highlighted];
-    }
-    if (segment.type === "mention") {
-      return [
-        <InlineMentionChip
-          key={`${key}:mention`}
-          path={segment.path}
-          theme={resolvedTheme}
-          mentionReferences={mentionReferences}
-          {...(segment.kind ? { kind: segment.kind } : {})}
-        />,
-      ];
-    }
-    if (segment.type === "agent-mention") {
-      return [<InlineAgentChip key={`${key}:agent`} alias={segment.alias} color={segment.color} />];
-    }
-    if (segment.type === "link") {
-      return [<InlineLinkChip key={`${key}:link`} url={segment.url} interactive />];
-    }
-    if (segment.type === "slash-command") {
-      return [<InlineSlashCommandChip key={`${key}:command`} command={segment.command} />];
-    }
-    return [];
-  });
+  return splitPromptIntoDisplaySegments(text, mentionReferences, hubBots).flatMap(
+    (segment, index) => {
+      const key = `${keyPrefix}:${index}`;
+      if (segment.type === "text") {
+        const content =
+          segment.text.length > 0
+            ? [
+                <span key={`${key}:text`}>
+                  {renderFindWrappedText(
+                    segment.text,
+                    `${key}:find`,
+                    findQuery,
+                    findActiveRange,
+                    sourceOffset,
+                  )}
+                </span>,
+              ]
+            : [];
+        sourceOffset += segment.text.length;
+        return content;
+      }
+      if (segment.type === "skill") {
+        const chip = <InlineSkillChip skillName={segment.name} />;
+        const highlighted =
+          findQuery && collectCaseInsensitiveSubstringRanges(segment.name, findQuery).length > 0 ? (
+            <span
+              key={`${key}:skill`}
+              className="chat-find-match"
+              data-chat-find-match="true"
+              data-chat-find-start={sourceOffset}
+            >
+              {chip}
+            </span>
+          ) : (
+            <span key={`${key}:skill`}>{chip}</span>
+          );
+        sourceOffset += segment.name.length;
+        return [highlighted];
+      }
+      if (segment.type === "mention") {
+        return [
+          <InlineMentionChip
+            key={`${key}:mention`}
+            path={segment.path}
+            theme={resolvedTheme}
+            mentionReferences={mentionReferences}
+            {...(segment.kind ? { kind: segment.kind } : {})}
+          />,
+        ];
+      }
+      if (segment.type === "hub-bot-mention") {
+        return [
+          <InlineMentionChip
+            key={`${key}:hub-bot-mention`}
+            path={segment.label}
+            theme={resolvedTheme}
+            kind="hub-bot"
+          />,
+        ];
+      }
+      if (segment.type === "agent-mention") {
+        return [
+          <InlineAgentChip key={`${key}:agent`} alias={segment.alias} color={segment.color} />,
+        ];
+      }
+      if (segment.type === "link") {
+        return [<InlineLinkChip key={`${key}:link`} url={segment.url} interactive />];
+      }
+      if (segment.type === "slash-command") {
+        return [<InlineSlashCommandChip key={`${key}:command`} command={segment.command} />];
+      }
+      return [];
+    },
+  );
 }
 
 function hasOnlyInlineSkillChips(
   text: string,
   mentionReferences: ReadonlyArray<ProviderMentionReference> = [],
+  hubBots: readonly HubBotMentionSource[] = [],
 ): boolean {
-  const segments = splitPromptIntoDisplaySegments(text, mentionReferences);
+  const segments = splitPromptIntoDisplaySegments(text, mentionReferences, hubBots);
   let skillCount = 0;
 
   for (const segment of segments) {
@@ -4187,6 +4244,7 @@ const UserMessageCollapsibleText = memo(function UserMessageCollapsibleText(prop
 const UserMessageBody = memo(function UserMessageBody(props: {
   text: string;
   mentionReferences: ReadonlyArray<ProviderMentionReference>;
+  hubBots: readonly HubBotMentionSource[];
   terminalContexts: ParsedTerminalContextEntry[];
   chatTypographyStyle: CSSProperties;
   resolvedTheme: "light" | "dark";
@@ -4206,6 +4264,7 @@ const UserMessageBody = memo(function UserMessageBody(props: {
         directionMode="auto-blocks"
         variant="user"
         mentionReferences={props.mentionReferences}
+        hubBots={props.hubBots}
         terminalContexts={props.terminalContexts}
         className="font-system-ui wrap-break-word"
         style={props.chatTypographyStyle}
@@ -4221,7 +4280,7 @@ const UserMessageBody = memo(function UserMessageBody(props: {
 
   if (
     props.terminalContexts.length === 0 &&
-    hasOnlyInlineSkillChips(props.text, props.mentionReferences)
+    hasOnlyInlineSkillChips(props.text, props.mentionReferences, props.hubBots)
   ) {
     return (
       <div
@@ -4235,6 +4294,7 @@ const UserMessageBody = memo(function UserMessageBody(props: {
           props.mentionReferences,
           props.findQuery,
           props.findActiveRange ?? null,
+          props.hubBots,
         )}
       </div>
     );
@@ -4251,6 +4311,7 @@ const UserMessageBody = memo(function UserMessageBody(props: {
       directionMode="auto-blocks"
       isStreaming={false}
       mentionReferences={props.mentionReferences}
+      hubBots={props.hubBots}
       className="font-system-ui"
       style={props.chatTypographyStyle}
       findQuery={props.findQuery}

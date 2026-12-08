@@ -1,4 +1,4 @@
-import { ProjectId } from "@fhra/contracts";
+import { ProjectId, SpaceId } from "@fhra/contracts";
 import type { OrchestrationProject } from "@fhra/contracts";
 import { Deferred, Effect, Fiber } from "effect";
 import { describe, expect, it } from "vitest";
@@ -28,6 +28,7 @@ function makeProject(id: string, title: string, workspaceRoot: string): Orchestr
     defaultModelSelection: null,
     scripts: [],
     isPinned: false,
+    spaceId: SpaceId.makeUnsafe("space-pull-requests"),
     createdAt: now,
     updatedAt: now,
     deletedAt: null,

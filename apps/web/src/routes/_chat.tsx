@@ -15,6 +15,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Outlet, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChatShell } from "../components/ChatShell";
+import { SkipToTranscriptLink } from "../components/chat/SkipToTranscriptLink";
+import { ChatPaneKeepAliveProvider } from "../components/chat/ChatPaneKeepAlive";
 
 import {
   goBackInAppHistory,
@@ -22,11 +24,17 @@ import {
   resolveAppNavigationState,
 } from "../appNavigation";
 import { AppRailSlotProvider } from "../components/AppRail";
-import { SidebarLeadingControlsDock } from "../components/SidebarHeaderNavigationControls";
+import {
+  SidebarLeadingControlsDock,
+  SidebarSeamCollapseToggle,
+} from "../components/SidebarHeaderNavigationControls";
 import { resolveSelectableProviderInstanceId, useAppSettings } from "../appSettings";
 import { RecentViewSwitcher } from "../components/RecentViewSwitcher";
 
 const ShortcutsDialog = lazy(() => import("../components/ShortcutsDialog"));
+const CommandPalette = lazy(() =>
+  import("../components/CommandPalette").then((module) => ({ default: module.CommandPalette })),
+);
 import { shouldRenderTerminalWorkspace } from "../components/ChatView.logic";
 import ThreadSidebar from "../components/Sidebar";
 import { isElectron } from "../env";
@@ -223,6 +231,7 @@ function ChatRouteGlobalShortcuts() {
   const isGroupsRoute = useLocation({
     select: (location) =>
       location.pathname.startsWith("/hubs") ||
+      location.pathname.startsWith("/hub/") ||
       location.pathname.startsWith("/groups") ||
       location.pathname.startsWith("/studio"),
   });
@@ -232,6 +241,11 @@ function ChatRouteGlobalShortcuts() {
   useEffect(() => {
     if (shortcutsDialogOpen) setHasOpenedShortcutsDialog(true);
   }, [shortcutsDialogOpen]);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [hasOpenedCommandPalette, setHasOpenedCommandPalette] = useState(false);
+  useEffect(() => {
+    if (commandPaletteOpen) setHasOpenedCommandPalette(true);
+  }, [commandPaletteOpen]);
   const clearSelection = useThreadSelectionStore((state) => state.clearSelection);
   const selectedThreadIdsSize = useThreadSelectionStore((state) => state.selectedThreadIds.size);
   const terminalStateByThreadId = useTerminalStateStore((state) => state.terminalStateByThreadId);
@@ -326,7 +340,7 @@ function ChatRouteGlobalShortcuts() {
   // the app entirely, not merely absent from the Space you happen to be in.
   const persistedLatestProjectStillExists = resolveLatestProjectTargetId(projects, latestProjectId);
   // A bare "new chat" on the Groups surface lands in the active (or first) group; with
-  // no groups at all there is no implicit container — the /hubs empty state shows.
+  // no groups at all there is no implicit container — the Hubs page's empty state shows.
   const handleNewGroupChatForSurface = useCallback(
     (options?: { fresh?: boolean }) => {
       const targetProjectId = resolveGroupChatTargetProjectId({
@@ -495,6 +509,13 @@ function ChatRouteGlobalShortcuts() {
       }
 
       const command = resolveShortcutCommand(event, keybindings, { context: shortcutContext });
+      if (command === "palette.commands") {
+        event.preventDefault();
+        event.stopPropagation();
+        setCommandPaletteOpen(true);
+        return;
+      }
+
       if (command === "sidebar.toggle") {
         event.preventDefault();
         event.stopPropagation();
@@ -589,6 +610,11 @@ function ChatRouteGlobalShortcuts() {
 
   return (
     <>
+      {commandPaletteOpen || hasOpenedCommandPalette ? (
+        <Suspense fallback={null}>
+          <CommandPalette open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen} />
+        </Suspense>
+      ) : null}
       {shortcutsDialogOpen || hasOpenedShortcutsDialog ? (
         <Suspense fallback={null}>
           <ShortcutsDialog
@@ -664,6 +690,15 @@ function ChatRouteLayout() {
     </Sidebar>
   );
 
+  // Chats stay mounted while the surface hosting them swaps: the index landing promotes its
+  // draft into a thread route, and single/split surfaces trade the same thread. The provider
+  // lives above the route outlet so those swaps keep one ChatView (and an in-flight send).
+  const routeOutlet = (
+    <ChatPaneKeepAliveProvider>
+      <Outlet />
+    </ChatPaneKeepAliveProvider>
+  );
+
   // Chat column shell. The content-seam rail is the resize hit-area for the seam —
   // the visible straight divider + depth shadow live on the route surface (see
   // `.chat-content-card` in index.css). It sits OUTSIDE <Sidebar> so it stacks above
@@ -675,9 +710,10 @@ function ChatRouteLayout() {
       {isEditorView ? null : (
         <SidebarInstanceProvider side="left" resizable={THREAD_SIDEBAR_RESIZABLE}>
           <SidebarRail placement="content-seam" />
+          <SidebarSeamCollapseToggle />
         </SidebarInstanceProvider>
       )}
-      <Outlet />
+      {routeOutlet}
       <WorkspacePanels />
     </div>
   );
@@ -685,11 +721,10 @@ function ChatRouteLayout() {
   if (readWorkspaceFrame()) {
     return (
       <ChatShell open={false} controls={workspaceSidebarControls}>
+        <SkipToTranscriptLink />
         <WorkspaceFrameNavigation />
         <ChatRouteGlobalShortcuts />
-        <div className="relative flex h-svh min-h-0 min-w-0 flex-1">
-          <Outlet />
-        </div>
+        <div className="relative flex h-svh min-h-0 min-w-0 flex-1">{routeOutlet}</div>
       </ChatShell>
     );
   }
@@ -703,6 +738,8 @@ function ChatRouteLayout() {
   // at the rail.
   return (
     <ChatShell defaultOpen open={resolvedSidebarOpen} onOpenChange={handleSidebarOpenChange}>
+      {/* The shell's first tab stop: it skips the rail and panel to the conversation. */}
+      <SkipToTranscriptLink />
       <ThreadRetentionMaintenanceToast />
       <ChatRouteGlobalShortcuts />
       <AppRailSlotProvider value={railSlot}>
@@ -713,7 +750,9 @@ function ChatRouteLayout() {
             sidebarElement
           ) : (
             <div className="flex min-h-0 shrink-0">
-              <div ref={setRailSlot} className="drag-region flex shrink-0 pt-11" />
+              {/* The masthead clears the window-chrome zone only where one exists (see
+                  .app-rail-chrome-slot): a browser window has no traffic lights there. */}
+              <div ref={setRailSlot} className="drag-region app-rail-chrome-slot flex shrink-0" />
               <div className="app-rail-panel relative flex shrink-0 overflow-hidden [contain:paint]">
                 {sidebarElement}
               </div>

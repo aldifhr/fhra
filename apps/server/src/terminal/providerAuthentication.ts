@@ -109,6 +109,12 @@ export async function resolveProviderAuthenticationLaunch(input: {
     (candidate) => candidate.instanceId === input.instanceId,
   );
   if (!instance?.enabled) throw new Error("This provider account is missing or disabled.");
+  // An endpoint has no CLI to sign in to: its own key travels in Settings.
+  if (instance.driver === "customEndpoint") {
+    throw new Error(
+      "This endpoint has no sign-in step. Set its base URL, API key, and model in Settings.",
+    );
+  }
   const profile = (
     await deriveManagedTerminalProfiles({
       ...input,

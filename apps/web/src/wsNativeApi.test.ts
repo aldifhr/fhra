@@ -14,6 +14,7 @@ import {
   ORCHESTRATION_WS_METHODS,
   type OrchestrationEvent,
   ProjectId,
+  SpaceId,
   ThreadId,
   TurnId,
   type WsPushChannel,
@@ -226,7 +227,6 @@ describe("wsNativeApi", () => {
     transportInstances.forEach((instance) => {
       instance.requests.length = 0;
     });
-    await api.account.status();
     await api.server.getEnvironment();
     await api.server.listMcpConnectors();
     await api.server.disconnectMcpConnector({ connectorId: "owner-connector" });
@@ -237,9 +237,7 @@ describe("wsNativeApi", () => {
       api.server.connectMcpConnector({ url: "https://connector.example/mcp" }),
     ).rejects.toThrow("unavailable for remote workspaces");
     expect(transportInstances).toHaveLength(2);
-    expect(transportInstances[0]!.requests.map((call) => call[0])).toEqual([
-      WS_METHODS.accountStatus,
-    ]);
+    expect(transportInstances[0]!.requests.map((call) => call[0])).toEqual([]);
     expect(transportInstances[1]!.url).toBe("ws://127.0.0.1:58001/ws/remote/mini-host/ws");
     expect(transportInstances[1]!.requests.map((call) => call[0])).toEqual([
       WS_METHODS.serverGetEnvironment,
@@ -441,6 +439,7 @@ describe("wsNativeApi", () => {
         sourceControlCustomInstructions: "",
         gitAttributionEnabled: true,
         textGenerationModelSelection: { provider: "codex", model: "gpt-5.4-mini" },
+        projectMemoryModelSelection: null,
         providers: {
           codex: {
             enabled: true,
@@ -474,6 +473,7 @@ describe("wsNativeApi", () => {
           },
           pi: { enabled: true, binaryPath: "pi", agentDir: "", customModels: [] },
           omp: { enabled: true, binaryPath: "omp", agentDir: "", customModels: [] },
+          customEndpoint: { enabled: true, binaryPath: "", customModels: [] },
         },
         providerInstances: {},
         customProviders: [],
@@ -562,6 +562,7 @@ describe("wsNativeApi", () => {
         scripts: [],
         createdAt: "2026-02-24T00:00:00.000Z",
         updatedAt: "2026-02-24T00:00:00.000Z",
+        spaceId: SpaceId.makeUnsafe("space-test"),
       },
     } satisfies Extract<OrchestrationEvent, { type: "project.created" }>;
     emitPush(ORCHESTRATION_WS_CHANNELS.domainEvent, orchestrationEvent);

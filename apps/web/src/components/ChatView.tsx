@@ -19,6 +19,7 @@ import {
   type PinnedMessage,
   type PendingClaudeCacheReview,
   type ProjectId,
+  type ProjectKind,
   type ProjectScript,
   type ProviderInstanceId,
   type ProviderKind,
@@ -52,6 +53,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useCommittedPathname } from "~/hooks/useCommittedPathname";
 import { useCopyThreadIdToClipboard } from "~/hooks/useCopyToClipboard";
 import {
   useDesktopTopBarTrafficLightGutterClassName,
@@ -85,6 +87,7 @@ import {
 import {
   CheckboxCheckedIcon,
   CheckboxUncheckedIcon,
+  CircleQuestionIcon,
   LoaderCircleIcon,
   RefreshCwIcon,
   TemporaryThreadIcon,
@@ -94,6 +97,7 @@ import { getLocalFolderBrowseRootPath } from "~/lib/localFolderMentions";
 import { findProviderStatus, resolveVoiceTranscriptionTarget } from "~/lib/providerAvailability";
 import { resolveProviderInstanceLabel } from "~/lib/providerInstancePresentation";
 import { holdQueuedComposerTurnsForStop } from "~/lib/queuedComposerDrain";
+import { createComposerReplyQuote } from "~/lib/replyQuote";
 import { resolveAuxiliaryTextGenerationSelection } from "~/lib/textGenerationCapabilities";
 import { cn, isMacNavigatorPlatform, newCommandId, newThreadId, randomUUID } from "~/lib/utils";
 import { readNativeApi } from "~/nativeApi";
@@ -139,14 +143,10 @@ import {
 import { stripDiffSearchParams } from "../diffRouteSearch";
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { useFeatureFlags } from "../featureFlags";
-import {
-  resolveThreadMentionForThreadId,
-  useComposerCommandMenuItems,
-} from "../hooks/useComposerCommandMenuItems";
+import { useComposerCommandMenuItems } from "../hooks/useComposerCommandMenuItems";
 import { MCP_CONNECTORS_ON } from "../betaFeatures";
 import { mcpConnectorsQueryOptions } from "../lib/mcpConnectorsReactQuery";
 import { providerSupportsMcpConnectors } from "@fhra/shared/mcpConnectors";
-import { useComposerThreadMentionDrop } from "../hooks/useComposerThreadMentionDrop";
 import { splitComposerDropzoneFiles, useComposerDropzone } from "../hooks/useComposerDropzone";
 import { useComposerImageIntake } from "../hooks/useComposerImageIntake";
 import { useComposerSlashCommands } from "../hooks/useComposerSlashCommands";
@@ -242,16 +242,11 @@ import {
   type SplitViewPanePanelState,
 } from "../splitViewStore";
 import { useStore } from "../store";
-import { useCreateProjectDialogStore } from "../createProjectDialogStore";
-import { useLatestProjectStore } from "../latestProjectStore";
 import { useSettingsDialogStore } from "../settingsDialogStore";
-import { useSpacesUiStore } from "../spacesUiStore";
-import { isOrdinarySpaceProject } from "../lib/spaces";
-import { resolveLatestProjectTargetIdWithFallback } from "../lib/projectShortcutTargets";
 import {
   createComposerThreadMentionSourcesSelector,
-  createProjectLastActivityAtSelector,
   createProjectSelector,
+  createSidebarThreadSummariesSelector,
   createThreadSelector,
 } from "../storeSelectors";
 import { useTemporaryThreadStore } from "../temporaryThreadStore";
@@ -263,6 +258,7 @@ import {
   DEFAULT_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
   type ChatMessage,
+  type SidebarThreadSummary,
   type Thread,
 } from "../types";
 import { useWorkflowRunUiStore } from "../workflowRunUiStore";
@@ -301,6 +297,7 @@ import {
   shouldShowComposerProviderInstancePicker,
   shouldStartActiveTurnLayoutGrace,
   turnNeedsProviderHandoff,
+  unstartedThreadNeedsStoredModelSelection,
   type PendingFileUndo,
 } from "./ChatView.logic";
 import {
@@ -314,8 +311,17 @@ import { RenameThreadDialog } from "./RenameThreadDialog";
 import { hasUnseenSnoozeReturn, resolveThreadProjectLabel } from "./Sidebar.logic";
 import { SidebarHeaderNavigationControls } from "./SidebarHeaderNavigationControls";
 import { EmptyChatBackdrop } from "./chat/EmptyChatBackdrop";
-import { FhraLoadingWordmark } from "./FhraLoadingWordmark";
-import { SponsorLandingBanner } from "./SponsorLandingBanner";
+import { EmptyLandingGreeting } from "./chat/EmptyLandingGreeting";
+import { EmptyLandingDesk } from "./chat/EmptyLandingDesk";
+import {
+  selectOverviewAttention,
+  selectOverviewThreads,
+  summarizeOverviewActivity,
+  type LandingOverviewCounts,
+} from "./chat/emptyLandingOverview.logic";
+import { EmptyLandingIdeaChips } from "./chat/EmptyLandingIdeaChips";
+import { resolveContinueThread } from "./chat/emptyLandingIdeas.logic";
+import { FHRA_LANDING_REWRITE_MS, FhraLoadingWordmark } from "./FhraLoadingWordmark";
 import { ThreadWorktreeHandoffDialog } from "./ThreadWorktreeHandoffDialog";
 
 import { ChatComposerFooter } from "./chat/ChatComposerFooter";
@@ -325,14 +331,16 @@ import { ChatSurfaceHeader } from "./chat/ChatSurfaceHeader";
 import { useAsyncUserInputResponse } from "./chat/useAsyncUserInputResponse";
 import { BackgroundTaskStopContext } from "./chat/BackgroundTaskRow";
 import { ChatTranscriptPane } from "./chat/ChatTranscriptPane";
+import { ChatTranscriptAnnouncement } from "./chat/ChatTranscriptAnnouncement";
 import { ComposerActiveTaskListCard } from "./chat/ComposerActiveTaskListCard";
 import { ComposerBranchMismatchBanner } from "./chat/ComposerBranchMismatchBanner";
-import { ComposerCapsuleRow } from "./chat/ComposerCapsule";
+import { ComposerCapsule, ComposerCapsuleRow } from "./chat/ComposerCapsule";
 import { ComposerColumnFrame } from "./chat/ComposerColumnFrame";
 import { ComposerCommandItem, ComposerCommandMenu } from "./chat/ComposerCommandMenu";
 import { ComposerBlockedHandoffNotice } from "./chat/ComposerBlockedHandoffNotice";
 import { ComposerExpiredUserInputNotice } from "./chat/ComposerExpiredUserInputNotice";
 import { ComposerExtrasPanel } from "./chat/ComposerExtrasPanel";
+import { ComposerEmojiPicker } from "./chat/ComposerEmojiPicker";
 import { ComposerExtrasTrigger } from "./chat/ComposerExtrasTrigger";
 import { ComposerGoalHeader } from "./chat/ComposerGoalHeader";
 import {
@@ -362,6 +370,7 @@ import {
   type ClaudeCacheReviewDecision,
 } from "./chat/ComposerClaudeCacheReviewPanel";
 import { ComposerPendingUserInputPanel } from "./chat/ComposerPendingUserInputPanel";
+import { ComposerPendingUserInputPicks } from "./chat/ComposerPendingUserInputPicks";
 import { ComposerQueuedHeader } from "./chat/ComposerQueuedHeader";
 import {
   COMPUTER_CONTROL_HINT_EFFORT,
@@ -372,6 +381,7 @@ import { ComposerTipRow } from "./chat/ComposerTipRow";
 import { COMPOSER_STACKED_PANEL_ICON_CLASS_NAME } from "./chat/composerStackedPanelStyles";
 import { ComposerPullRequestAutoFixHint } from "./chat/ComposerPullRequestAutoFixHint";
 import { ComposerReferenceAttachments } from "./chat/ComposerReferenceAttachments";
+import { ComposerReplyQuoteCard } from "./chat/ComposerReplyQuoteCard";
 import { ComposerSlashStatusDialog } from "./chat/ComposerSlashStatusDialog";
 import {
   scanSubagentRunCards,
@@ -449,6 +459,7 @@ import {
   CHAT_COLUMN_FRAME_CLASS_NAME,
   CHAT_COLUMN_GUTTER_CLASS_NAME,
   COMPOSER_COLUMN_FRAME_CLASS_NAME,
+  COMPOSER_MAX_WIDTH_CLASS_NAME,
   COMPOSER_COMMAND_MENU_FLOATING_WRAPPER_CLASS_NAME,
   COMPOSER_EDITOR_PADDING_CLASS_NAME,
   COMPOSER_TOOLBAR_CHIP_TRIGGER_CLASS_NAME,
@@ -534,6 +545,12 @@ const COMPOSER_EXTRAS_PANEL_ID = "composer-extras-panel";
 const EMPTY_AVAILABLE_EDITORS: EditorId[] = [];
 
 const EMPTY_TERMINAL_RUNTIME_ENV: Record<string, string> = {};
+const EMPTY_LANDING_OVERVIEW_THREADS: readonly SidebarThreadSummary[] = [];
+const EMPTY_LANDING_OVERVIEW_COUNTS: LandingOverviewCounts = {
+  running: 0,
+  waiting: 0,
+  background: 0,
+};
 const MAX_DISMISSED_PROVIDER_HEALTH_BANNERS = 50;
 
 const EMPTY_DISMISSED_PROVIDER_HEALTH_BANNERS: ReadonlyArray<string> = [];
@@ -734,6 +751,9 @@ export default function ChatView({
     composerTerminalContexts,
     composerPastedTexts,
     composerPullRequestContexts,
+    composerReplyQuote,
+    setComposerReplyQuote,
+    clearComposerReplyQuote,
     composerSkills,
     composerMentions,
     queuedComposerTurns,
@@ -752,6 +772,7 @@ export default function ChatView({
     enqueueQueuedComposerTurn,
     insertQueuedComposerTurn,
     removeQueuedComposerTurnFromDraft,
+    moveQueuedComposerTurn,
     removeComposerDraftFile,
     addComposerDraftBrowserAnnotations,
     insertComposerDraftTerminalContext,
@@ -916,6 +937,11 @@ export default function ChatView({
   // The usage-limit card opens on its own for each limit episode; collapsing it keeps
   // only its capsule until a new wait or reset reopens it.
   const [collapsedUsageLimitCardKey, setCollapsedUsageLimitCardKey] = useState<string | null>(null);
+  // A pending question opens on its own for each request; hiding it keeps a capsule so
+  // the transcript stays readable without answering or cancelling the question.
+  const [collapsedPendingUserInputKey, setCollapsedPendingUserInputKey] = useState<string | null>(
+    null,
+  );
   const [dismissedClaudeSwitchKey, setDismissedClaudeSwitchKey] = useState<string | null>(null);
   const [submittedClaudeSwitchKey, setSubmittedClaudeSwitchKey] = useState<string | null>(null);
   const [isModelPickerOpen, setIsModelPickerOpen] = useState(false);
@@ -1208,8 +1234,8 @@ export default function ChatView({
             : null;
           if (nextSplitView && nextThreadId) {
             await navigate({
-              to: "/$threadId",
-              params: { threadId: nextThreadId },
+              to: "/chat/$chatId",
+              params: { chatId: nextThreadId },
               replace: true,
               search: () => ({ splitViewId: nextSplitView.id }),
             });
@@ -1395,8 +1421,8 @@ export default function ChatView({
         setProjectDraftThreadId(activeProject.id, storedDraftThread.threadId, draftThreadContext);
         if (storedDraftThread.threadId !== threadId) {
           await navigate({
-            to: "/$threadId",
-            params: { threadId: storedDraftThread.threadId },
+            to: "/chat/$chatId",
+            params: { chatId: storedDraftThread.threadId },
           });
         }
         return;
@@ -1422,8 +1448,8 @@ export default function ChatView({
         interactionMode: DEFAULT_INTERACTION_MODE,
       });
       await navigate({
-        to: "/$threadId",
-        params: { threadId: nextThreadId },
+        to: "/chat/$chatId",
+        params: { chatId: nextThreadId },
       });
     },
     [
@@ -1538,8 +1564,9 @@ export default function ChatView({
     settings,
     newChatDefault,
     resolvedThreadWorktreePath,
-    // Same gate as the Hand off menu: a coordinator is one per-group identity.
-    allowProviderHandoff: isServerThread && !isCoordinatorConversation,
+    // Composer provider changes continue this thread in place. Keep the separate
+    // handoff menu gated below so a Hub coordinator cannot create a second copy.
+    allowProviderHandoff: isServerThread,
   });
   useLiveThreadModelSelection({
     threadId,
@@ -1725,7 +1752,6 @@ export default function ChatView({
     activePendingQuestionIndex,
     activePendingProgress,
     activePendingQuestion,
-    activePendingResolvedAnswers,
     activePendingIsResponding,
     activePendingApproval,
     onRespondToApproval,
@@ -1734,6 +1760,8 @@ export default function ChatView({
     onToggleActivePendingUserInputOption,
     onChangeActivePendingUserInputCustomAnswer,
     onAdvanceActivePendingUserInput,
+    onSubmitActivePendingUserInputPartially,
+    onSelectActivePendingUserInputQuestion,
     onPreviousActivePendingUserInputQuestion,
   } = useChatPendingInteractions({
     threadId,
@@ -1745,6 +1773,9 @@ export default function ChatView({
     setComposerTrigger,
     setComposerHighlightedItemId,
   });
+  const pendingQuestionOpen =
+    activePendingUserInputKey !== null &&
+    activePendingUserInputKey !== collapsedPendingUserInputKey;
   const activeProposedPlan = useMemo(() => {
     if (!latestTurnSettled) {
       return null;
@@ -2157,6 +2188,17 @@ export default function ChatView({
       hasPendingUserInput: pendingUserInputs.length > 0,
     })
   );
+  const composerProviderHandoffDisabled = !(
+    activeThread &&
+    activeProject &&
+    isServerThread &&
+    canCreateThreadHandoff({
+      thread: activeThread,
+      isBusy: isWorking,
+      hasPendingApprovals: pendingApprovals.length > 0,
+      hasPendingUserInput: pendingUserInputs.length > 0,
+    })
+  );
   // A handoff the source's background tasks refused stays explained above the
   // composer until the thread moves on or the user dismisses it.
   const activeThreadActivities = activeThread?.activities;
@@ -2323,6 +2365,71 @@ export default function ChatView({
     threadDetailHydration === "ready";
   const isEmptyChatLanding =
     isCenteredEmptyLanding && Boolean(homeDir) && isContainerLandingProject;
+  // The landing's "continue" suggestion points at the thread the user touched last, which
+  // the sidebar summaries already rank by visit and latest user message.
+  const recentLandingThread = useMemo(
+    () => resolveContinueThread(composerThreadSummaries, threadId),
+    [composerThreadSummaries, threadId],
+  );
+  // Home is an overview rather than a place to type: it summarizes the sidebar's own work
+  // and leaves starting a chat to the sidebar's New chat, so it needs no composer. Only the
+  // bare "/" route counts — the home draft's own "/chat/$chatId" route keeps the composer.
+  const committedPathname = useCommittedPathname();
+  const isHomeLandingOverview =
+    isCenteredEmptyLanding && isHomeChatContainer && committedPathname === "/";
+  const openLandingChat = useCallback(() => {
+    void handleNewChat();
+  }, [handleNewChat]);
+  // Left to React Compiler like `threadWorkspaceCwd` below: a hand-written dep array here
+  // could not be preserved, which bails the whole component out of compilation.
+  const sidebarThreadSummaries = useStore(
+    useMemo(() => createSidebarThreadSummariesSelector(), []),
+  );
+  const landingOverviewProjectKindById = new Map<ProjectId, ProjectKind>();
+  const landingOverviewProjectNames = new Map<ProjectId, string>();
+  for (const project of composerThreadProjects) {
+    landingOverviewProjectKindById.set(project.id, project.kind);
+    if (project.kind === "project" && project.name.trim().length > 0) {
+      landingOverviewProjectNames.set(project.id, project.name);
+    }
+  }
+  const landingOverviewAttention = isHomeLandingOverview
+    ? selectOverviewAttention(sidebarThreadSummaries, landingOverviewProjectKindById)
+    : EMPTY_LANDING_OVERVIEW_THREADS;
+  // The strip already carries these rows; repeating them in the lists would make the page
+  // look busier without saying anything new.
+  const landingOverviewAttentionIds = new Set(landingOverviewAttention.map((thread) => thread.id));
+  const landingOverviewThreads = isHomeLandingOverview
+    ? selectOverviewThreads(sidebarThreadSummaries, landingOverviewProjectKindById, "thread", {
+        excludeIds: landingOverviewAttentionIds,
+      })
+    : EMPTY_LANDING_OVERVIEW_THREADS;
+  const landingOverviewChats = isHomeLandingOverview
+    ? selectOverviewThreads(sidebarThreadSummaries, landingOverviewProjectKindById, "chat", {
+        excludeIds: landingOverviewAttentionIds,
+      })
+    : EMPTY_LANDING_OVERVIEW_THREADS;
+  const landingOverviewCounts = isHomeLandingOverview
+    ? summarizeOverviewActivity(sidebarThreadSummaries)
+    : EMPTY_LANDING_OVERVIEW_COUNTS;
+  const recentLandingOverviewThread = landingOverviewThreads[0];
+  const landingOverviewChangesProject = recentLandingOverviewThread
+    ? (composerThreadProjects.find(
+        (candidate) => candidate.id === recentLandingOverviewThread.projectId,
+      ) ?? null)
+    : null;
+  const landingOverviewDiffTotals = useRepoDiffTotals({
+    gitCwd:
+      landingOverviewChangesProject?.kind === "project" ? landingOverviewChangesProject.cwd : null,
+    isGitRepo: landingOverviewChangesProject?.kind === "project",
+  });
+  const landingOverviewChanges =
+    landingOverviewChangesProject?.kind === "project" && landingOverviewDiffTotals.hasChanges
+      ? {
+          fileCount: landingOverviewDiffTotals.fileCount,
+          projectName: landingOverviewChangesProject.name,
+        }
+      : null;
   const { turnDiffSummaries, inferredCheckpointTurnCountByTurnId } =
     useTurnDiffSummaries(activeThread);
   const turnDiffSummaryByAssistantMessageId = useMemo(() => {
@@ -2601,11 +2708,18 @@ export default function ChatView({
         : [],
     [connectorsMentionable, connectorsQuery.data],
   );
-  // Only a Hub coordinator routes work to roles; the roster comes from the
-  // summary of the active Hub so role edits apply without another fetch.
-  const hubRoles = isCoordinatorConversation
+  // Only a Hub coordinator routes work to bots; the roster comes from the
+  // summary of the active Hub so bot edits apply without another fetch.
+  const hubBots = isCoordinatorConversation
     ? (summaryFor(activeThread?.projectId)?.hubRoles ?? [])
     : [];
+  const hubBotMentionSources = useMemo(
+    () =>
+      hubBots
+        .filter((role) => role.kind === "worker")
+        .map((role) => ({ id: role.id, label: role.label })),
+    [hubBots],
+  );
   const normalComposerMenuItems = useComposerCommandMenuItems({
     composerTrigger: effectiveComposerTrigger,
     provider: selectedProvider,
@@ -2625,12 +2739,7 @@ export default function ChatView({
     canOfferExportCommand,
     providerArtifacts,
     dynamicAgents,
-    hubRoles,
-    threadMentionSources: {
-      threads: composerThreadSummaries,
-      projects: composerThreadProjects,
-      currentThreadId: threadId,
-    },
+    hubBots,
     connectors: mentionableConnectors,
   });
   const composerMenuItems = useMemo(() => {
@@ -2839,8 +2948,8 @@ export default function ChatView({
       return;
     }
     void navigate({
-      to: "/$threadId",
-      params: { threadId },
+      to: "/chat/$chatId",
+      params: { chatId: threadId },
       replace: true,
       search: (previous) => {
         const rest = stripDiffSearchParams(previous);
@@ -2856,8 +2965,8 @@ export default function ChatView({
       return;
     }
     void navigate({
-      to: "/$threadId",
-      params: { threadId },
+      to: "/chat/$chatId",
+      params: { chatId: threadId },
       replace: true,
       search: (previous) => {
         const rest = stripDiffSearchParams(previous);
@@ -2881,8 +2990,8 @@ export default function ChatView({
         return;
       }
       void navigate({
-        to: "/$threadId",
-        params: { threadId },
+        to: "/chat/$chatId",
+        params: { chatId: threadId },
         replace: true,
         search: (previous) => ({
           ...stripDiffSearchParams(previous),
@@ -2921,6 +3030,7 @@ export default function ChatView({
             to: "/pull-requests",
             search: {
               kind,
+              projectId: activeProjectId,
               selectedProjectId: activeProjectId,
               selectedRepo: repository,
               number,
@@ -3049,6 +3159,18 @@ export default function ChatView({
       focusComposer();
     });
   }, [pendingComposerFocusRef, focusComposer]);
+  // Stable identity for the memoized timeline, like the pin/fork handlers above.
+  const handleReplyToMessage = useCallback(
+    (messageId: MessageId, text: string) => {
+      const quote = createComposerReplyQuote({ messageId, text });
+      if (!quote) {
+        return;
+      }
+      setComposerReplyQuote(quote);
+      scheduleComposerFocus();
+    },
+    [scheduleComposerFocus, setComposerReplyQuote],
+  );
   const { change: handleComputerControlModeChange, sequence: computerControlChangeSequence } =
     useComputerControlModeChange({
       threadId,
@@ -3135,6 +3257,18 @@ export default function ChatView({
         return;
       }
 
+      promptRef.current = nextPrompt;
+      setPrompt(nextPrompt);
+      setComposerCursor(collapseExpandedComposerCursor(nextPrompt, nextPrompt.length));
+      setComposerTrigger(detectComposerTrigger(nextPrompt, nextPrompt.length));
+      scheduleComposerFocus();
+    },
+    [promptRef, setComposerCursor, setComposerTrigger, scheduleComposerFocus, setPrompt],
+  );
+  // A landing idea fills the draft rather than sending it: the suggested prompt is a starting
+  // point the user can edit, and sending stays the explicit action.
+  const applyEmptyLandingIdea = useCallback(
+    (nextPrompt: string) => {
       promptRef.current = nextPrompt;
       setPrompt(nextPrompt);
       setComposerCursor(collapseExpandedComposerCursor(nextPrompt, nextPrompt.length));
@@ -4049,6 +4183,33 @@ export default function ChatView({
     markWorkflowRunDismissed(activeThreadId, workflowTaskId);
   }, [activeThreadId, markWorkflowRunDismissed, workflowRunState]);
 
+  // A thread that has not started yet stores the pick as its own selection: the
+  // server binds its first turn to the thread's stored model selection, so a pick
+  // saved only in the composer comes back as a refused provider switch.
+  const persistUnstartedThreadModelSelection = useCallback(
+    async (thread: Thread, selection: ModelSelection) => {
+      // A draft has no stored selection on the server, and a thread that already
+      // started only moves through Hand off.
+      if (
+        !isServerThread ||
+        !unstartedThreadNeedsStoredModelSelection({ thread, modelSelection: selection })
+      ) {
+        return;
+      }
+      const api = readNativeApi();
+      if (!api) {
+        return;
+      }
+      await api.orchestration.dispatchCommand({
+        type: "thread.meta.update",
+        commandId: newCommandId(),
+        threadId: thread.id,
+        modelSelection: selection,
+      });
+    },
+    [isServerThread],
+  );
+
   const onProviderModelSelect = useCallback(
     async (
       provider: ProviderKind,
@@ -4134,6 +4295,7 @@ export default function ChatView({
         scheduleComposerFocus();
         return;
       }
+      await persistUnstartedThreadModelSelection(activeThread, nextModelSelection);
       scheduleComposerFocus();
     },
     [
@@ -4143,6 +4305,7 @@ export default function ChatView({
       modelOptionsByProvider,
       modelOptionsByProviderInstance,
       persistRuntimeModeChange,
+      persistUnstartedThreadModelSelection,
       providerStatuses,
       runtimeMode,
       runtimeModelsByProvider,
@@ -4361,35 +4524,6 @@ export default function ChatView({
     dragDepthRef,
     focusComposer,
     setIsDragOverComposer,
-  });
-
-  // Dropping a sidebar/activity chat row on the composer references it exactly
-  // like picking it from the `@` menu: token in the prompt + mention binding.
-  const { isThreadDragOverComposer, threadMentionDropzoneProps } = useComposerThreadMentionDrop({
-    disabled: isComposerEditorDisabled,
-    currentThreadId: threadId,
-    onDropThread: (droppedThreadId) => {
-      const mention = resolveThreadMentionForThreadId({
-        threads: composerThreadSummaries,
-        projects: composerThreadProjects,
-        currentThreadId: threadId,
-        threadId: droppedThreadId,
-      });
-      if (!mention) {
-        toastManager.add({
-          type: "error",
-          title: t("chat:couldNotReferenceThisChat"),
-          description: t("chat:thisChatIsUnavailableOrCannotBeMentionedHere"),
-        });
-        return;
-      }
-      discardPromptHistoryNavigationForComposerMutation();
-      appendComposerPromptText(threadId, formatComposerMentionToken(mention.name));
-      updateSelectedComposerMentions((existing) => [
-        ...existing.filter((existingMention) => existingMention.name !== mention.name),
-        mention,
-      ]);
-    },
   });
 
   const onRevertToTurnCount = useCallback(
@@ -4628,6 +4762,7 @@ export default function ChatView({
     removeQueuedComposerTurn,
     onSteerQueuedComposerTurn,
     onEditQueuedComposerTurn,
+    onMoveQueuedComposerTurn,
     queuePause,
     onResumeQueuedComposerTurns,
     onEditPausedQueuedComposerTurn,
@@ -4647,6 +4782,7 @@ export default function ChatView({
     addComposerTerminalContextsToDraft,
     addComposerPastedTextsToDraft,
     addComposerPullRequestContextsToDraft,
+    setComposerReplyQuote,
     updateSelectedComposerSkills,
     updateSelectedComposerMentions,
     setRestoredQueuedSourceProposedPlan,
@@ -4659,6 +4795,7 @@ export default function ChatView({
     setComposerTrigger,
     scheduleComposerFocus,
     removeQueuedComposerTurnFromDraft,
+    moveQueuedComposerTurn,
     lateComposerSendHandlersRef,
     insertQueuedComposerTurn,
     phase,
@@ -4684,7 +4821,7 @@ export default function ChatView({
       const target = modelSelection ?? selectedModelSelection;
       if (
         !activeThread ||
-        !handoffDisabled ||
+        !composerProviderHandoffDisabled ||
         !turnNeedsProviderHandoff({ thread: activeThread, modelSelection: target })
       ) {
         return true;
@@ -4790,6 +4927,7 @@ export default function ChatView({
     composerTerminalContexts,
     composerPastedTexts,
     composerPullRequestContexts,
+    composerReplyQuote,
     restoredQueuedSourceProposedPlanRef,
     enqueueQueuedComposerTurn,
     setComposerDraftPrompt,
@@ -5132,6 +5270,7 @@ export default function ChatView({
       hideContextWindowLabel={!composerFooterControlsPlan.showContextWindowLabel}
       contextWindowLabel={composerContextWindowLabel}
       showEffortBars={settings.composerEffortBars && composerFooterControlsPlan.showEffortBars}
+      showEffortLabel={settings.composerEffortLabel}
       fastModeNotice={composerFastModeNotice}
       effortControl={settings.composerEffortSlider ? "slider" : "menu"}
       provider={selectedProvider}
@@ -5235,6 +5374,7 @@ export default function ChatView({
     applyComposerTriggerReplacement,
     handleSelectLocalDirectoryMention,
     handleNavigateLocalFolder,
+    insertComposerText,
     setComposerPromptValue,
     clearComposerSlashDraft,
   } = useChatComposerEditing({
@@ -5345,8 +5485,8 @@ export default function ChatView({
     syncServerShellSnapshot,
     navigateToThread: (nextThreadId, options) =>
       navigate({
-        to: "/$threadId",
-        params: { threadId: nextThreadId },
+        to: "/chat/$chatId",
+        params: { chatId: nextThreadId },
         ...(options?.splitViewId ? { search: () => ({ splitViewId: options.splitViewId }) } : {}),
       }),
     handleClearConversation: async () => {
@@ -5479,6 +5619,7 @@ export default function ChatView({
     composerMenuItemsRef,
     activeComposerMenuItemRef,
     activePendingProgress,
+    onSubmitPendingUserInputPartially: onSubmitActivePendingUserInputPartially,
     isComposerApprovalState,
     pendingUserInputs,
     composerDraft,
@@ -5502,8 +5643,8 @@ export default function ChatView({
         return;
       }
       void navigate({
-        to: "/$threadId",
-        params: { threadId },
+        to: "/chat/$chatId",
+        params: { chatId: threadId },
         search: (previous) => {
           const rest = stripDiffSearchParams(previous);
           return filePath
@@ -5529,14 +5670,30 @@ export default function ChatView({
   const onNavigateToThread = useCallback(
     (nextThreadId: ThreadId) =>
       navigate({
-        to: "/$threadId",
-        params: { threadId: nextThreadId },
+        to: "/chat/$chatId",
+        params: { chatId: nextThreadId },
         search: (previous) =>
           isEditorRail
             ? { ...stripDiffSearchParams(previous), view: "editor" }
             : stripDiffSearchParams(previous),
       }),
     [isEditorRail, navigate],
+  );
+  // A hub's conversation lives under the hub's own URL, so opening the coordinator
+  // from the Hubs panel keeps `/hub/<hubId>` instead of a bare chat address.
+  const onOpenHubConversation = useCallback(
+    (nextThreadId: ThreadId) => {
+      if (!isGroupContainer || activeProjectId === null) {
+        onNavigateToThread(nextThreadId);
+        return;
+      }
+      void navigate({
+        to: "/hub/$hubId",
+        params: { hubId: activeProjectId },
+        search: (previous) => ({ ...previous, splitViewId: undefined }),
+      });
+    },
+    [activeProjectId, isGroupContainer, navigate, onNavigateToThread],
   );
   // What the transcript's subagent cards read from this chat. Stop and
   // background go through the same per-row dispatches the keyboard uses.
@@ -5596,8 +5753,8 @@ export default function ChatView({
         ownerProjectId,
       });
       void navigate({
-        to: "/$threadId",
-        params: { threadId: nextThreadId },
+        to: "/chat/$chatId",
+        params: { chatId: nextThreadId },
         replace: true,
         search: () => ({ splitViewId }),
       });
@@ -5650,32 +5807,6 @@ export default function ChatView({
   );
   const onRunProjectScriptFromHeader = useStableCallback((script: ProjectScript) => {
     void runProjectScript(script);
-  });
-  // Header "New thread" opens a chat in the current project. Home falls back to the
-  // most recently used ordinary project in the active Space.
-  const onNewThreadFromHeader = useStableCallback(() => {
-    const state = useStore.getState();
-    if (!state.threadsHydrated) return;
-    const spaceId = useSpacesUiStore.getState().activeSpaceId;
-    const projects = state.projects.filter(
-      (project) =>
-        (project.spaceId ?? null) === spaceId &&
-        isOrdinarySpaceProject(project, useWorkspacePathsStore.getState()),
-    );
-    const currentProjectId = projects.find((project) => project.id === activeProject?.id)?.id;
-    const targetProjectId =
-      currentProjectId ??
-      resolveLatestProjectTargetIdWithFallback(
-        projects,
-        useLatestProjectStore.getState().latestProjectId,
-        createProjectLastActivityAtSelector()(state),
-      );
-    if (!targetProjectId) {
-      useCreateProjectDialogStore.getState().setOpen(true);
-      return;
-    }
-    // Only a terminal joins the workspace on screen.
-    void handleNewThread(targetProjectId);
   });
   const dismissActiveThreadError = useCallback(() => {
     if (!activeThread) return;
@@ -5951,6 +6082,9 @@ export default function ChatView({
       }}
     />
   );
+  // Sits beside the `+` so both insert actions live together: the picker hands the caret
+  // back to the editor after an emoji lands in the draft.
+  const composerEmojiPicker = <ComposerEmojiPicker onPick={insertComposerText} />;
   const composerContextMeter =
     (composerStatusBelow || (!isVoiceRecording && !isVoiceTranscribing)) &&
     runtimeUsageContextWindow &&
@@ -5986,6 +6120,7 @@ export default function ChatView({
   const renderComposerLeadingControls = (options: { iconOnly: boolean }) => (
     <>
       {composerExtrasTrigger}
+      {composerEmojiPicker}
       {!isVoiceRecording && !isVoiceTranscribing ? (
         <RuntimeUsageControls
           {...runtimeUsageControlsProps}
@@ -6015,6 +6150,10 @@ export default function ChatView({
   };
   const showTrailingBranchToolbar = isGitRepo && !environmentEnabled;
   const showEmptyLandingBranchToolbar =
+    isCenteredEmptyLanding && activeProject?.kind === "project" && !isHomeChatContainer;
+  // The starter chips assume a checkout to look at, so the home landing keeps only the
+  // greeting and the heading.
+  const showEmptyLandingIdeas =
     isCenteredEmptyLanding && activeProject?.kind === "project" && !isHomeChatContainer;
   // Temporary is chosen while starting a chat. Draft metadata covers local reloads;
   // the in-memory marker keeps the badge + auto-delete alive through promotion.
@@ -6223,6 +6362,7 @@ export default function ChatView({
     pinnedMessageTextById,
     notes: threadNotes,
     activeProjectId,
+    projectMemoryEnabled: activeProject?.kind === "project" && !isGroupContainer,
     projectInstructions,
     canCopyProjectInstructionsToNotes: !isLocalDraftThread,
     onProjectInstructionsChange: serverProjectInstructions.serverBacked
@@ -6322,523 +6462,572 @@ export default function ChatView({
       )}
       <div className="ml-auto flex min-w-0 shrink items-center gap-2 pr-0.5">
         {composerPickerControls}
-        {composerContextMeter}
+        {/* Same 22px from the effort bars as the mic gets in the landing footer. */}
+        {composerContextMeter ? <span className="ms-1 flex">{composerContextMeter}</span> : null}
       </div>
     </div>
   ) : null;
 
-  const composerSection = shouldRenderChatPaneContent ? (
-    <div
-      className={cn(isCenteredEmptyLanding ? "w-full overflow-visible" : "contents")}
-      // The transcript dissolves at this composer's top edge, so on a glass window it can
-      // take the sheer raised tint instead of the dense overlay fill (see index.css).
-      data-chat-composer-slot=""
-      data-empty-landing-composer-block={isCenteredEmptyLanding ? "true" : undefined}
-    >
-      <form
-        ref={composerFormRef}
-        onSubmit={onSend}
-        className="relative z-10 w-full overflow-visible"
-        data-chat-composer-form="true"
-        // The input sits in a grey tray; the stacked rail above it takes the tray's tone.
-        data-composer-tray-host=""
-        data-chat-pane-scope={paneScopeId}
+  const composerSection =
+    shouldRenderChatPaneContent && !isHomeLandingOverview ? (
+      <div
+        className={cn(isCenteredEmptyLanding ? "w-full overflow-visible" : "contents")}
+        // The transcript dissolves at this composer's top edge, so on a glass window it can
+        // take the sheer raised tint instead of the dense overlay fill (see index.css).
+        data-chat-composer-slot=""
+        data-empty-landing-composer-block={isCenteredEmptyLanding ? "true" : undefined}
       >
-        <ComposerColumnFrame>
-          {/* A bare wrapper keeps the normal-flow panels' -mb-px seam onto the input shell
+        <form
+          ref={composerFormRef}
+          onSubmit={onSend}
+          className="relative z-10 w-full overflow-visible"
+          data-chat-composer-form="true"
+          // The input sits in a grey tray; the stacked rail above it takes the tray's tone.
+          data-composer-tray-host=""
+          data-chat-pane-scope={paneScopeId}
+        >
+          <ComposerColumnFrame>
+            {/* A bare wrapper keeps the normal-flow panels' -mb-px seam onto the input shell
                 via margin collapse. */}
-          <div>
-            {/* Activity above the input floats as capsules; only queued follow-ups keep
+            <div>
+              {/* Activity above the input floats as capsules; only queued follow-ups keep
                 the stacked rail fused onto the input. */}
-            <ComposerCapsuleRow>
-              <ComposerTransportNotice />
-              <ComposerUsageLimitCapsules
-                {...usageLimitInputs}
-                // Environment → Usage carries the approaching-limit warning when it is shown.
-                showWarning={!environmentEnabled && visibleActiveRateLimitStatus !== null}
-                cardOpen={usageLimitCardOpen}
-                onOpenCard={() => setCollapsedUsageLimitCardKey(null)}
-                onDismissWarning={dismissActiveRateLimitBanner}
-                onCancelRecovery={onInterruptFromStopControl}
+              <ComposerCapsuleRow>
+                <ComposerTransportNotice />
+                <ComposerUsageLimitCapsules
+                  {...usageLimitInputs}
+                  // Environment → Usage carries the approaching-limit warning when it is shown.
+                  showWarning={!environmentEnabled && visibleActiveRateLimitStatus !== null}
+                  cardOpen={usageLimitCardOpen}
+                  onOpenCard={() => setCollapsedUsageLimitCardKey(null)}
+                  onDismissWarning={dismissActiveRateLimitBanner}
+                  onCancelRecovery={onInterruptFromStopControl}
+                />
+                {showComposerLiveChangesHeader ? (
+                  <ComposerLiveChangesHeader
+                    fileCount={activeTurnLiveDiffState.fileCount}
+                    additions={activeTurnLiveDiffState.additions}
+                    deletions={activeTurnLiveDiffState.deletions}
+                    onReview={
+                      activeTurnLiveDiffState.turnId ? onReviewComposerLiveChanges : undefined
+                    }
+                  />
+                ) : null}
+                {activeTaskList && showComposerActiveTaskListCard ? (
+                  <ComposerActiveTaskListCard
+                    activeTaskList={activeTaskList}
+                    backgroundTaskCount={composerBackgroundTaskCount}
+                    onOpenSidebar={() => setPlanSidebarOpen(true)}
+                  />
+                ) : null}
+                {workflowRunState ? (
+                  <WorkflowRunCapsule
+                    workflowRun={workflowRunState}
+                    onOpenThread={onNavigateToThread}
+                    onStop={onStopWorkflowRun}
+                    onPause={onPauseWorkflowRun}
+                    onResume={onResumeWorkflowRun}
+                    onDismiss={onDismissWorkflowRun}
+                  />
+                ) : null}
+                {activeThreadGoalText.length > 0 && activeThread ? (
+                  <ComposerGoalHeader
+                    goal={activeThreadGoalText}
+                    goalStartedAt={activeThread.goalStartedAt}
+                    goalPausedAt={activeThread.goalPausedAt}
+                    canPause={isServerThread}
+                    onEdit={editThreadGoalInComposer}
+                    onSetPaused={async (paused) => {
+                      await setThreadGoalPaused(paused);
+                    }}
+                    onClear={clearThreadGoal}
+                  />
+                ) : null}
+                {runningAgents.count > 0 ? (
+                  <ComposerRunningAgentsCapsule
+                    count={runningAgents.count}
+                    onShow={onShowRunningAgents}
+                  />
+                ) : null}
+                {isServerThread ? (
+                  <ComposerDelegatedThreadsCapsule
+                    creatorThreadId={activeThread.id}
+                    onOpenThread={onNavigateToThread}
+                  />
+                ) : null}
+                {showComposerComputerControlEffortHint ? (
+                  <ComposerComputerControlEffortHint
+                    onApply={applyComputerControlEffortHint}
+                    onDismiss={dismissComputerControlEffortHint}
+                  />
+                ) : null}
+                {showClaudeModelSwitchNote ? (
+                  <ComposerTipRow
+                    icon={
+                      <RefreshCwIcon
+                        aria-hidden="true"
+                        className={COMPOSER_STACKED_PANEL_ICON_CLASS_NAME}
+                      />
+                    }
+                    message={
+                      selectedProvider !== "claudeAgent"
+                        ? "Chat context uses the new provider’s allowance."
+                        : switchesClaudeAccount
+                          ? "Chat context uses the new account’s allowance."
+                          : "Next reply may use more Claude allowance."
+                    }
+                    onDismiss={() => setDismissedClaudeSwitchKey(claudeSwitchKey)}
+                    testId="composer-claude-model-switch-note"
+                  />
+                ) : null}
+                <ComposerPullRequestAutoFixHint
+                  threadId={threadId}
+                  isServerThread={isServerThread}
+                  pullRequest={gitStatusQuery.data?.pr ?? null}
+                  isWorking={isWorking}
+                />
+                {!activePendingApproval &&
+                pendingUserInputs.length > 0 &&
+                activePendingUserInputKey !== null &&
+                !pendingQuestionOpen ? (
+                  <ComposerCapsule
+                    icon={<CircleQuestionIcon aria-hidden="true" className="size-3.5 shrink-0" />}
+                    onClick={() => setCollapsedPendingUserInputKey(null)}
+                    ariaLabel={t("chat:composerPendingUserInputPanel_showQuestion")}
+                    title={activePendingQuestion?.question}
+                    contentDir="auto"
+                    testId="composer-pending-question-capsule"
+                  >
+                    {activePendingQuestion?.question ??
+                      t("chat:composerPendingUserInputPanel_questionPending")}
+                  </ComposerCapsule>
+                ) : null}
+              </ComposerCapsuleRow>
+              <ComposerQueuedHeader
+                queuedTurns={queuedComposerTurns}
+                onSteer={onSteerQueuedComposerTurn}
+                onRemove={removeQueuedComposerTurn}
+                onEdit={onEditQueuedComposerTurn}
+                onMove={onMoveQueuedComposerTurn}
+                pause={queuePause}
+                onResume={onResumeQueuedComposerTurns}
+                resumeDisabled={activeThread?.usageLimitRecovery != null}
+                onEditPaused={onEditPausedQueuedComposerTurn}
+                cwd={threadWorkspaceCwd ?? undefined}
               />
-              {showComposerLiveChangesHeader ? (
-                <ComposerLiveChangesHeader
-                  fileCount={activeTurnLiveDiffState.fileCount}
-                  additions={activeTurnLiveDiffState.additions}
-                  deletions={activeTurnLiveDiffState.deletions}
-                  onReview={
-                    activeTurnLiveDiffState.turnId ? onReviewComposerLiveChanges : undefined
-                  }
-                />
+              {settledThreadBranchMismatch ? (
+                <div className="pb-2">
+                  <ComposerBranchMismatchBanner {...settledThreadBranchMismatch} />
+                </div>
               ) : null}
-              {activeTaskList && showComposerActiveTaskListCard ? (
-                <ComposerActiveTaskListCard
-                  activeTaskList={activeTaskList}
-                  backgroundTaskCount={composerBackgroundTaskCount}
-                  onOpenSidebar={() => setPlanSidebarOpen(true)}
-                />
-              ) : null}
-              {workflowRunState ? (
-                <WorkflowRunCapsule
-                  workflowRun={workflowRunState}
-                  onOpenThread={onNavigateToThread}
-                  onStop={onStopWorkflowRun}
-                  onPause={onPauseWorkflowRun}
-                  onResume={onResumeWorkflowRun}
-                  onDismiss={onDismissWorkflowRun}
-                />
-              ) : null}
-              {activeThreadGoalText.length > 0 && activeThread ? (
-                <ComposerGoalHeader
-                  goal={activeThreadGoalText}
-                  goalStartedAt={activeThread.goalStartedAt}
-                  goalPausedAt={activeThread.goalPausedAt}
-                  canPause={isServerThread}
-                  onEdit={editThreadGoalInComposer}
-                  onSetPaused={async (paused) => {
-                    await setThreadGoalPaused(paused);
-                  }}
-                  onClear={clearThreadGoal}
-                />
-              ) : null}
-              {runningAgents.count > 0 ? (
-                <ComposerRunningAgentsCapsule
-                  count={runningAgents.count}
-                  onShow={onShowRunningAgents}
-                />
-              ) : null}
-              {isServerThread ? (
-                <ComposerDelegatedThreadsCapsule
-                  creatorThreadId={activeThread.id}
-                  onOpenThread={onNavigateToThread}
-                />
-              ) : null}
-              {showComposerComputerControlEffortHint ? (
-                <ComposerComputerControlEffortHint
-                  onApply={applyComputerControlEffortHint}
-                  onDismiss={dismissComputerControlEffortHint}
-                />
-              ) : null}
-              {showClaudeModelSwitchNote ? (
-                <ComposerTipRow
-                  icon={
-                    <RefreshCwIcon
-                      aria-hidden="true"
-                      className={COMPOSER_STACKED_PANEL_ICON_CLASS_NAME}
-                    />
-                  }
-                  message={
-                    selectedProvider !== "claudeAgent"
-                      ? "Chat context uses the new provider’s allowance."
-                      : switchesClaudeAccount
-                        ? "Chat context uses the new account’s allowance."
-                        : "Next reply may use more Claude allowance."
-                  }
-                  onDismiss={() => setDismissedClaudeSwitchKey(claudeSwitchKey)}
-                  testId="composer-claude-model-switch-note"
-                />
-              ) : null}
-              <ComposerPullRequestAutoFixHint
-                threadId={threadId}
-                isServerThread={isServerThread}
-                pullRequest={gitStatusQuery.data?.pr ?? null}
-                isWorking={isWorking}
-              />
-            </ComposerCapsuleRow>
-            <ComposerQueuedHeader
-              queuedTurns={queuedComposerTurns}
-              onSteer={onSteerQueuedComposerTurn}
-              onRemove={removeQueuedComposerTurn}
-              onEdit={onEditQueuedComposerTurn}
-              pause={queuePause}
-              onResume={onResumeQueuedComposerTurns}
-              resumeDisabled={activeThread?.usageLimitRecovery != null}
-              onEditPaused={onEditPausedQueuedComposerTurn}
-              cwd={threadWorkspaceCwd ?? undefined}
-            />
-            {settledThreadBranchMismatch ? (
-              <div className="pb-2">
-                <ComposerBranchMismatchBanner {...settledThreadBranchMismatch} />
-              </div>
-            ) : null}
-            {/* Pending approvals and AskUserQuestion prompts both render as a detached
+              {/* Pending approvals and AskUserQuestion prompts both render as a detached
                   card floating just above the composer (padding gives the measured gap),
                   instead of a banner fused into the composer surface. An approval takes
                   precedence and suppresses the question card while one is active. */}
-            {isCoordinatorConversation && activeThread ? (
-              <HubPendingApprovals
-                threadIds={hubApprovalThreadIds}
-                hubProjectId={activeThread.projectId}
-                coordinatorThreadId={activeThread.id}
-                onOpenThread={onNavigateToThread}
-              />
-            ) : null}
-            {activePendingApproval ? (
-              <div className="pb-2">
-                <ComposerPendingApprovalPanel
-                  approval={activePendingApproval}
-                  pendingCount={pendingApprovals.length}
-                  isResponding={respondingRequestKeys.includes(
-                    pendingRequestInstanceKey(
-                      activePendingApproval.requestId,
-                      activePendingApproval.lifecycleGeneration,
-                    ),
-                  )}
-                  onRespond={onRespondToApproval}
+              {isCoordinatorConversation && activeThread ? (
+                <HubPendingApprovals
+                  threadIds={hubApprovalThreadIds}
+                  hubProjectId={activeThread.projectId}
+                  coordinatorThreadId={activeThread.id}
+                  onOpenThread={onNavigateToThread}
                 />
-              </div>
-            ) : pendingUserInputs.length > 0 ? (
-              <div className="pb-2">
-                <ComposerPendingUserInputPanel
-                  pendingUserInputs={pendingUserInputs}
-                  submissionVersion={userInputSubmissionVersion}
-                  isResponding={activePendingIsResponding}
-                  answers={activePendingDraftAnswers}
-                  questionIndex={activePendingQuestionIndex}
-                  onToggleOption={onToggleActivePendingUserInputOption}
-                  onAdvance={onAdvanceActivePendingUserInput}
-                  onPrevious={onPreviousActivePendingUserInputQuestion}
-                  onCancel={onCancelActivePendingUserInput}
+              ) : null}
+              {activePendingApproval ? (
+                <div className="pb-2">
+                  <ComposerPendingApprovalPanel
+                    approval={activePendingApproval}
+                    pendingCount={pendingApprovals.length}
+                    isResponding={respondingRequestKeys.includes(
+                      pendingRequestInstanceKey(
+                        activePendingApproval.requestId,
+                        activePendingApproval.lifecycleGeneration,
+                      ),
+                    )}
+                    onRespond={onRespondToApproval}
+                  />
+                </div>
+              ) : pendingUserInputs.length > 0 && pendingQuestionOpen ? (
+                <div className="pb-2">
+                  <ComposerPendingUserInputPanel
+                    pendingUserInputs={pendingUserInputs}
+                    submissionVersion={userInputSubmissionVersion}
+                    isResponding={activePendingIsResponding}
+                    answers={activePendingDraftAnswers}
+                    questionIndex={activePendingQuestionIndex}
+                    onToggleOption={onToggleActivePendingUserInputOption}
+                    onAdvance={onAdvanceActivePendingUserInput}
+                    onPrevious={onPreviousActivePendingUserInputQuestion}
+                    onCancel={onCancelActivePendingUserInput}
+                    onHide={() => setCollapsedPendingUserInputKey(activePendingUserInputKey)}
+                  />
+                </div>
+              ) : null}
+              {usageLimitCardOpen ? (
+                <div className="pb-2">
+                  <ComposerUsageLimitCard
+                    {...usageLimitInputs}
+                    provider={threadProvider}
+                    instanceId={quotaInstanceId}
+                    onCollapse={() => setCollapsedUsageLimitCardKey(activeUsageLimitCardKey)}
+                    onCancelRecovery={onInterruptFromStopControl}
+                    onChangeModel={() => handleModelPickerOpenChange(true)}
+                  />
+                </div>
+              ) : null}
+              {activeThread?.claudeCacheReview &&
+              isClaudeCacheReviewPanelVisible(activeThread.claudeCacheReview) ? (
+                <div className="pb-2">
+                  <ComposerClaudeCacheReviewPanel
+                    key={`${threadId}:${activeThread.claudeCacheReview.reviewId}`}
+                    review={activeThread.claudeCacheReview}
+                    compactDisabledReason={claudeCompactDisabledReason}
+                    isCompactionRequest={cacheReviewIsCompactionRequest}
+                    onRespond={onRespondToClaudeCacheReview}
+                  />
+                </div>
+              ) : null}
+              {visibleBlockedProviderHandoff ? (
+                <ComposerBlockedHandoffNotice
+                  key={visibleBlockedProviderHandoff.activityId}
+                  blocked={visibleBlockedProviderHandoff}
+                  onStopTasksAndSwitch={onStopTasksAndSwitchProvider}
+                  onDismiss={() =>
+                    setDismissedBlockedHandoffId(visibleBlockedProviderHandoff.activityId)
+                  }
                 />
-              </div>
-            ) : null}
-            {usageLimitCardOpen ? (
-              <div className="pb-2">
-                <ComposerUsageLimitCard
-                  {...usageLimitInputs}
-                  provider={threadProvider}
-                  instanceId={quotaInstanceId}
-                  onCollapse={() => setCollapsedUsageLimitCardKey(activeUsageLimitCardKey)}
-                  onCancelRecovery={onInterruptFromStopControl}
-                  onChangeModel={() => handleModelPickerOpenChange(true)}
+              ) : null}
+              {expiredQuestionDrafts[0] &&
+              pendingUserInputs.length === 0 &&
+              !activePendingApproval ? (
+                <ComposerExpiredUserInputNotice
+                  threadId={threadId}
+                  requestKey={expiredQuestionDrafts[0][0]}
+                  draft={expiredQuestionDrafts[0][1]}
+                  onRestore={(nextPrompt) => {
+                    promptRef.current = nextPrompt;
+                    setComposerCursor(
+                      collapseExpandedComposerCursor(nextPrompt, nextPrompt.length),
+                    );
+                    scheduleComposerFocus();
+                  }}
                 />
-              </div>
-            ) : null}
-            {activeThread?.claudeCacheReview &&
-            isClaudeCacheReviewPanelVisible(activeThread.claudeCacheReview) ? (
-              <div className="pb-2">
-                <ComposerClaudeCacheReviewPanel
-                  key={`${threadId}:${activeThread.claudeCacheReview.reviewId}`}
-                  review={activeThread.claudeCacheReview}
-                  compactDisabledReason={claudeCompactDisabledReason}
-                  isCompactionRequest={cacheReviewIsCompactionRequest}
-                  onRespond={onRespondToClaudeCacheReview}
-                />
-              </div>
-            ) : null}
-            {visibleBlockedProviderHandoff ? (
-              <ComposerBlockedHandoffNotice
-                key={visibleBlockedProviderHandoff.activityId}
-                blocked={visibleBlockedProviderHandoff}
-                onStopTasksAndSwitch={onStopTasksAndSwitchProvider}
-                onDismiss={() =>
-                  setDismissedBlockedHandoffId(visibleBlockedProviderHandoff.activityId)
-                }
-              />
-            ) : null}
-            {expiredQuestionDrafts[0] &&
-            pendingUserInputs.length === 0 &&
-            !activePendingApproval ? (
-              <ComposerExpiredUserInputNotice
-                threadId={threadId}
-                requestKey={expiredQuestionDrafts[0][0]}
-                draft={expiredQuestionDrafts[0][1]}
-                onRestore={(nextPrompt) => {
-                  promptRef.current = nextPrompt;
-                  setComposerCursor(collapseExpandedComposerCursor(nextPrompt, nextPrompt.length));
-                  scheduleComposerFocus();
-                }}
-              />
-            ) : null}
-          </div>
-          <div
-            className={cn(
-              COMPOSER_INPUT_SHELL_CLASS_NAME,
-              composerProviderState.composerFrameClassName,
-              composerOverlayOpen && !isComposerApprovalState && "overflow-visible",
-              isThreadDragOverComposer && "ring-1 ring-info/65",
-            )}
-            // Soft grey tray behind the composer (new chat and started threads alike).
-            data-composer-tray=""
-            data-composer-layout={composerSingleRow ? "row" : undefined}
-            {...threadMentionDropzoneProps}
-          >
-            {emptyLandingControls}
+              ) : null}
+              {/* Reply quote floats outside the composer, like the approval/question cards. */}
+              {!isComposerApprovalState &&
+              pendingUserInputs.length === 0 &&
+              composerReplyQuote != null ? (
+                <div className="pb-2">
+                  <ComposerReplyQuoteCard
+                    quote={composerReplyQuote}
+                    onRemove={clearComposerReplyQuote}
+                  />
+                </div>
+              ) : null}
+            </div>
             <div
-              data-chat-composer-surface=""
               className={cn(
-                COMPOSER_INPUT_SURFACE_CLASS_NAME,
-                composerProviderState.composerSurfaceClassName,
-                composerSingleRow && COMPOSER_SINGLE_ROW_SURFACE_CLASS_NAME,
+                COMPOSER_INPUT_SHELL_CLASS_NAME,
+                composerProviderState.composerFrameClassName,
                 composerOverlayOpen && !isComposerApprovalState && "overflow-visible",
               )}
+              // Soft grey tray behind the composer (new chat and started threads alike).
+              data-composer-tray=""
+              data-composer-layout={composerSingleRow ? "row" : undefined}
             >
-              <ComposerInputBanners
-                roundedTopReset={false}
-                planFollowUp={
-                  !activePendingApproval &&
-                  pendingUserInputs.length === 0 &&
-                  showPlanFollowUpPrompt &&
-                  activeProposedPlan
-                    ? {
-                        id: activeProposedPlan.id,
-                        title: proposedPlanTitle(activeProposedPlan.planMarkdown) ?? null,
-                      }
-                    : null
-                }
-                automationSetup={
-                  !activePendingApproval &&
-                  pendingUserInputs.length === 0 &&
-                  pendingAutomationConversation &&
-                  pendingAutomationConversation.threadId === threadId
-                    ? { onCancel: cancelAutomationConversation }
-                    : null
-                }
-                snooze={
-                  serverThread?.snoozedUntil != null && serverThread.archivedAt == null
-                    ? {
-                        snoozedUntil: serverThread.snoozedUntil,
-                        onReturnNow: () => void dispatchThreadSnoozedUntil(serverThread.id, null),
-                        onReschedule: (duration) =>
-                          void dispatchThreadSnoozedUntil(
-                            serverThread.id,
-                            resolveSnoozeDeadline(duration, Date.now()).toISOString(),
-                          ),
-                      }
-                    : null
-                }
-              />
+              {emptyLandingControls}
               <div
+                data-chat-composer-surface=""
                 className={cn(
-                  composerSingleRow
-                    ? COMPOSER_SINGLE_ROW_EDITOR_CLASS_NAME
-                    : COMPOSER_EDITOR_PADDING_CLASS_NAME,
-                  // While dictating, the recorder bar takes the editor's cell.
-                  composerSingleRow && (isVoiceRecording || isVoiceTranscribing) && "hidden",
+                  COMPOSER_INPUT_SURFACE_CLASS_NAME,
+                  composerProviderState.composerSurfaceClassName,
+                  composerSingleRow && COMPOSER_SINGLE_ROW_SURFACE_CLASS_NAME,
                   composerOverlayOpen && !isComposerApprovalState && "overflow-visible",
                 )}
               >
-                {composerOverlayOpen && !isComposerApprovalState ? (
-                  <div className={COMPOSER_COMMAND_MENU_FLOATING_WRAPPER_CLASS_NAME}>
-                    {composerExtrasPanelOpen ? (
-                      <ComposerExtrasPanel
-                        panelId={COMPOSER_EXTRAS_PANEL_ID}
-                        interactionMode={interactionMode}
-                        supportsFastMode={composerTraitSelection.caps.supportsFastMode}
-                        fastModeEnabled={composerTraitSelection.fastModeEnabled}
-                        threadId={threadId}
-                        onAddAttachments={addComposerAttachments}
-                        onToggleFastMode={toggleFastMode}
-                        onInteractionModeChange={handleInteractionModeChange}
-                        onInsertGoal={insertGoalSlashCommandInComposer}
-                        onClose={() => {
-                          setIsComposerExtrasPanelOpen(false);
-                          scheduleComposerFocus();
-                        }}
-                      />
-                    ) : isLocalFolderBrowserOpen ? (
-                      <ComposerLocalDirectoryMenu
-                        mentionQuery={mentionTriggerQuery}
-                        rootLabel={localFolderBrowseRootPath ?? "Local folders unavailable"}
-                        homeDir={serverConfigQuery.data?.homeDir ?? null}
-                        onSelectEntry={(absolutePath) =>
-                          handleSelectLocalDirectoryMention(absolutePath)
+                <ComposerInputBanners
+                  roundedTopReset={false}
+                  planFollowUp={
+                    !activePendingApproval &&
+                    pendingUserInputs.length === 0 &&
+                    showPlanFollowUpPrompt &&
+                    activeProposedPlan
+                      ? {
+                          id: activeProposedPlan.id,
+                          title: proposedPlanTitle(activeProposedPlan.planMarkdown) ?? null,
                         }
-                        onNavigateFolder={handleNavigateLocalFolder}
-                        handleRef={localDirectoryMenuRef}
-                      />
-                    ) : (
-                      <ComposerCommandMenu
-                        items={composerMenuItems}
-                        resolvedTheme={resolvedTheme}
-                        isLoading={isComposerMenuLoading}
-                        triggerKind={
-                          composerCommandPicker !== null
-                            ? "slash-command"
-                            : effectiveComposerTriggerKind
+                      : null
+                  }
+                  automationSetup={
+                    !activePendingApproval &&
+                    pendingUserInputs.length === 0 &&
+                    pendingAutomationConversation &&
+                    pendingAutomationConversation.threadId === threadId
+                      ? { onCancel: cancelAutomationConversation }
+                      : null
+                  }
+                  snooze={
+                    serverThread?.snoozedUntil != null && serverThread.archivedAt == null
+                      ? {
+                          snoozedUntil: serverThread.snoozedUntil,
+                          onReturnNow: () => void dispatchThreadSnoozedUntil(serverThread.id, null),
+                          onReschedule: (duration) =>
+                            void dispatchThreadSnoozedUntil(
+                              serverThread.id,
+                              resolveSnoozeDeadline(duration, Date.now()).toISOString(),
+                            ),
                         }
-                        activeItemId={activeComposerMenuItem?.id ?? null}
-                        onHighlightedItemChange={onComposerMenuItemHighlighted}
-                        onSelect={onSelectComposerItem}
+                      : null
+                  }
+                />
+                <div
+                  className={cn(
+                    composerSingleRow
+                      ? COMPOSER_SINGLE_ROW_EDITOR_CLASS_NAME
+                      : COMPOSER_EDITOR_PADDING_CLASS_NAME,
+                    // While dictating, the recorder bar takes the editor's cell.
+                    composerSingleRow && (isVoiceRecording || isVoiceTranscribing) && "hidden",
+                    composerOverlayOpen && !isComposerApprovalState && "overflow-visible",
+                  )}
+                >
+                  {composerOverlayOpen && !isComposerApprovalState ? (
+                    <div className={COMPOSER_COMMAND_MENU_FLOATING_WRAPPER_CLASS_NAME}>
+                      {composerExtrasPanelOpen ? (
+                        <ComposerExtrasPanel
+                          panelId={COMPOSER_EXTRAS_PANEL_ID}
+                          interactionMode={interactionMode}
+                          supportsFastMode={composerTraitSelection.caps.supportsFastMode}
+                          fastModeEnabled={composerTraitSelection.fastModeEnabled}
+                          threadId={threadId}
+                          onAddAttachments={addComposerAttachments}
+                          onToggleFastMode={toggleFastMode}
+                          onInteractionModeChange={handleInteractionModeChange}
+                          onInsertGoal={insertGoalSlashCommandInComposer}
+                          onClose={() => {
+                            setIsComposerExtrasPanelOpen(false);
+                            scheduleComposerFocus();
+                          }}
+                        />
+                      ) : isLocalFolderBrowserOpen ? (
+                        <ComposerLocalDirectoryMenu
+                          mentionQuery={mentionTriggerQuery}
+                          rootLabel={localFolderBrowseRootPath ?? "Local folders unavailable"}
+                          homeDir={serverConfigQuery.data?.homeDir ?? null}
+                          onSelectEntry={(absolutePath) =>
+                            handleSelectLocalDirectoryMention(absolutePath)
+                          }
+                          onNavigateFolder={handleNavigateLocalFolder}
+                          handleRef={localDirectoryMenuRef}
+                        />
+                      ) : (
+                        <ComposerCommandMenu
+                          items={composerMenuItems}
+                          resolvedTheme={resolvedTheme}
+                          isLoading={isComposerMenuLoading}
+                          triggerKind={
+                            composerCommandPicker !== null
+                              ? "slash-command"
+                              : effectiveComposerTriggerKind
+                          }
+                          activeItemId={activeComposerMenuItem?.id ?? null}
+                          onHighlightedItemChange={onComposerMenuItemHighlighted}
+                          onSelect={onSelectComposerItem}
+                        />
+                      )}
+                    </div>
+                  ) : null}
+                  {!isComposerApprovalState && activePendingUserInput ? (
+                    <ComposerPendingUserInputPicks
+                      questions={activePendingUserInput.questions}
+                      answers={activePendingDraftAnswers}
+                      activeQuestionIndex={activePendingQuestionIndex}
+                      isResponding={activePendingIsResponding}
+                      onSelectQuestion={onSelectActivePendingUserInputQuestion}
+                    />
+                  ) : null}
+                  {!isComposerApprovalState &&
+                    pendingUserInputs.length === 0 &&
+                    isPreparingComposerImages && (
+                      <div
+                        className="flex items-center gap-1.5 px-1 text-ui leading-snug text-muted-foreground"
+                        role="status"
+                      >
+                        <LoaderCircleIcon className="size-3.5 animate-spin" />
+                        {t("chat:optimizing")}{" "}
+                        {pendingComposerImageCount === 1 ? t("common:image") : t("chat:images")}…
+                      </div>
+                    )}
+                  {!isComposerApprovalState &&
+                    pendingUserInputs.length === 0 &&
+                    (canvasSelectionCard !== null ||
+                      composerAssistantSelections.length > 0 ||
+                      composerBrowserAnnotations.length > 0 ||
+                      composerFileComments.length > 0 ||
+                      composerPastedTexts.length > 0 ||
+                      composerPullRequestContexts.length > 0 ||
+                      composerFiles.length > 0 ||
+                      composerImages.length > 0) && (
+                      <ComposerReferenceAttachments
+                        leadingAttachment={
+                          canvasSelectionCard ? (
+                            <CanvasSelectionCard card={canvasSelectionCard} />
+                          ) : null
+                        }
+                        assistantSelections={composerAssistantSelections}
+                        browserAnnotations={composerBrowserAnnotations}
+                        fileComments={composerFileComments}
+                        pastedTexts={composerPastedTexts}
+                        pullRequestContexts={composerPullRequestContexts}
+                        files={composerFiles}
+                        images={composerImages}
+                        nonPersistedImageIdSet={nonPersistedComposerImageIdSet}
+                        onExpandImage={setExpandedImage}
+                        onRemoveAssistantSelections={clearComposerAssistantSelectionsFromDraft}
+                        onRemoveBrowserAnnotation={removeComposerBrowserAnnotationFromDraft}
+                        onRemoveFileComments={clearComposerFileCommentsFromDraft}
+                        onRemovePastedText={removeComposerPastedTextFromDraft}
+                        onShowPastedTextInField={showComposerPastedTextInField}
+                        onRemovePullRequestContext={removeComposerPullRequestContextFromDraft}
+                        onRemoveFile={removeComposerFile}
+                        onRemoveImage={removeComposerImage}
                       />
                     )}
-                  </div>
-                ) : null}
-                {!isComposerApprovalState &&
-                  pendingUserInputs.length === 0 &&
-                  isPreparingComposerImages && (
-                    <div
-                      className="flex items-center gap-1.5 px-1 text-ui leading-snug text-muted-foreground"
-                      role="status"
-                    >
-                      <LoaderCircleIcon className="size-3.5 animate-spin" />
-                      {t("chat:optimizing")}{" "}
-                      {pendingComposerImageCount === 1 ? t("common:image") : t("chat:images")}…
-                    </div>
-                  )}
-                {!isComposerApprovalState &&
-                  pendingUserInputs.length === 0 &&
-                  (canvasSelectionCard !== null ||
-                    composerAssistantSelections.length > 0 ||
-                    composerBrowserAnnotations.length > 0 ||
-                    composerFileComments.length > 0 ||
-                    composerPastedTexts.length > 0 ||
-                    composerPullRequestContexts.length > 0 ||
-                    composerFiles.length > 0 ||
-                    composerImages.length > 0) && (
-                    <ComposerReferenceAttachments
-                      leadingAttachment={
-                        canvasSelectionCard ? (
-                          <CanvasSelectionCard card={canvasSelectionCard} />
-                        ) : null
-                      }
-                      assistantSelections={composerAssistantSelections}
-                      browserAnnotations={composerBrowserAnnotations}
-                      fileComments={composerFileComments}
-                      pastedTexts={composerPastedTexts}
-                      pullRequestContexts={composerPullRequestContexts}
-                      files={composerFiles}
-                      images={composerImages}
-                      nonPersistedImageIdSet={nonPersistedComposerImageIdSet}
-                      onExpandImage={setExpandedImage}
-                      onRemoveAssistantSelections={clearComposerAssistantSelectionsFromDraft}
-                      onRemoveBrowserAnnotation={removeComposerBrowserAnnotationFromDraft}
-                      onRemoveFileComments={clearComposerFileCommentsFromDraft}
-                      onRemovePastedText={removeComposerPastedTextFromDraft}
-                      onShowPastedTextInField={showComposerPastedTextInField}
-                      onRemovePullRequestContext={removeComposerPullRequestContextFromDraft}
-                      onRemoveFile={removeComposerFile}
-                      onRemoveImage={removeComposerImage}
-                    />
-                  )}
-                {/* Keep chrome mounted; reset only the editor's undo history per chat. */}
-                <ComposerPromptEditor
-                  key={threadId}
-                  ref={composerEditorRef}
-                  value={
-                    isComposerApprovalState
-                      ? ""
-                      : activePendingProgress
-                        ? activePendingProgress.customAnswer
-                        : prompt
-                  }
-                  cursor={composerCursor}
-                  terminalContexts={
-                    !isComposerApprovalState && pendingUserInputs.length === 0
-                      ? composerTerminalContexts
-                      : []
-                  }
-                  mentionReferences={selectedComposerMentions}
-                  onRemoveTerminalContext={removeComposerTerminalContextFromDraft}
-                  onChange={handlePromptChange}
-                  onCommandKeyDown={handleComposerCommandKey}
-                  onPaste={handleComposerPaste}
-                  {...(canCollapsePastedTextToDraft
-                    ? { onCollapsePastedText: handleCollapsePastedText }
-                    : {})}
-                  placeholder={
-                    isNativeSubagentMessagingUnavailable
-                      ? t("chat:subagentReadOnly")
-                      : isComposerApprovalState
-                        ? t("chat:placeholder_resolveApproval")
+                  {/* Keep chrome mounted; reset only the editor's undo history per chat. */}
+                  <ComposerPromptEditor
+                    key={threadId}
+                    ref={composerEditorRef}
+                    value={
+                      isComposerApprovalState
+                        ? ""
                         : activePendingProgress
-                          ? activePendingProgress.activeQuestion?.allowCustomAnswer === false
-                            ? ""
-                            : activePendingProgress.activeQuestion?.options.length === 0
-                              ? t("chat:placeholder_typeAnswer")
-                              : t("chat:orTypeYourOwnAnswer")
-                          : showPlanFollowUpPrompt && activeProposedPlan
-                            ? t("chat:placeholder_refinePlan")
-                            : activeThread?.parentThreadId
-                              ? t("chat:messageThisSubagent")
-                              : hasLiveTurn
-                                ? t("chat:placeholder_followUp")
-                                : t("chat:doAnythingInFhra")
-                  }
-                  prediction={composerPrediction.ghost}
-                  disabled={
-                    isComposerEditorDisabled ||
-                    activePendingProgress?.activeQuestion?.allowCustomAnswer === false
-                  }
-                  singleLine={composerSingleRow}
-                />
-              </div>
-              {/* Bottom toolbar — hidden while an approval takes over the composer,
+                          ? activePendingProgress.customAnswer
+                          : prompt
+                    }
+                    cursor={composerCursor}
+                    terminalContexts={
+                      !isComposerApprovalState && pendingUserInputs.length === 0
+                        ? composerTerminalContexts
+                        : []
+                    }
+                    mentionReferences={selectedComposerMentions}
+                    hubBots={hubBotMentionSources}
+                    onRemoveTerminalContext={removeComposerTerminalContextFromDraft}
+                    onChange={handlePromptChange}
+                    onCommandKeyDown={handleComposerCommandKey}
+                    onPaste={handleComposerPaste}
+                    {...(canCollapsePastedTextToDraft
+                      ? { onCollapsePastedText: handleCollapsePastedText }
+                      : {})}
+                    placeholder={
+                      isNativeSubagentMessagingUnavailable
+                        ? t("chat:subagentReadOnly")
+                        : isComposerApprovalState
+                          ? t("chat:placeholder_resolveApproval")
+                          : activePendingProgress
+                            ? activePendingProgress.activeQuestion?.allowCustomAnswer === false
+                              ? ""
+                              : activePendingProgress.activeQuestion?.options.length === 0
+                                ? t("chat:placeholder_typeAnswer")
+                                : t("chat:orTypeYourOwnAnswer")
+                            : showPlanFollowUpPrompt && activeProposedPlan
+                              ? t("chat:placeholder_refinePlan")
+                              : activeThread?.parentThreadId
+                                ? t("chat:messageThisSubagent")
+                                : hasLiveTurn
+                                  ? t("chat:placeholder_followUp")
+                                  : isCenteredEmptyLanding
+                                    ? activeProject?.kind === "project"
+                                      ? t("chat:placeholder_askAboutProject", {
+                                          value0:
+                                            activeProjectDisplayName ??
+                                            t("chat:emptyState_thisFolder"),
+                                        })
+                                      : t("chat:placeholder_askAnything")
+                                    : t("chat:doAnythingInFhra")
+                    }
+                    prediction={composerPrediction.ghost}
+                    disabled={
+                      isComposerEditorDisabled ||
+                      activePendingProgress?.activeQuestion?.allowCustomAnswer === false
+                    }
+                    singleLine={composerSingleRow}
+                  />
+                </div>
+                {/* Bottom toolbar — hidden while an approval takes over the composer,
                     since the approve/decline actions live in the detached approval card
                     floating above (see ComposerPendingApprovalPanel). */}
-              {activePendingApproval ? null : (
-                <ChatComposerFooter
-                  layout={composerSingleRow ? "row" : "block"}
-                  isComposerFooterCompact={isComposerFooterCompact}
-                  leadingControls={
-                    composerStatusBelow
-                      ? composerExtrasTrigger
-                      : relocateComposerLeadingControls
-                        ? null
-                        : renderComposerLeadingControls({ iconOnly: false })
-                  }
-                  composerPickerControls={composerStatusBelow ? null : composerPickerControls}
-                  contextMeter={composerStatusBelow ? null : composerContextMeter}
-                  interactionMode={interactionMode}
-                  resetInteractionMode={handleResetInteractionMode}
-                  sidebarAction={
-                    activeTaskList || sidebarProposedPlan || planSidebarOpen
-                      ? {
-                          title: planSidebarToggleTitle,
-                          label: planSidebarToggleLabel,
-                          onClick: togglePlanSidebar,
-                        }
-                      : null
-                  }
-                  voice={{
-                    enabled: showVoiceNotesControl,
-                    recording: isVoiceRecording,
-                    starting: isVoiceStarting,
-                    waitingForAudio: isVoiceWaitingForAudio,
-                    transcribing: isVoiceTranscribing,
-                    durationLabel: voiceRecordingDurationLabel,
-                    waveformLevels: voiceWaveformLevels,
-                    onCancel: cancelComposerVoiceRecording,
-                    onSubmit: submitComposerVoiceRecording,
-                    onToggle: toggleComposerVoiceRecording,
-                  }}
-                  pendingInput={
-                    activePendingProgress
-                      ? {
-                          progress: activePendingProgress,
-                          responding: activePendingIsResponding,
-                          answersComplete: Boolean(activePendingResolvedAnswers),
-                        }
-                      : null
-                  }
-                  submission={{
-                    phase,
-                    recoveryStopAvailable: isProviderDeliveryBlockDetail(activeThread?.error),
-                    usageLimitStopAvailable:
-                      activeThread?.usageLimitRecovery != null && phase !== "running",
-                    busy: isSendBusy,
-                    connecting: isConnecting,
-                    expired: isNativeSubagentMessagingUnavailable,
-                    hasPendingCacheReview: activeThread?.claudeCacheReview != null,
-                    preparingImages: isPreparingComposerImages,
-                    preparingWorktree: isPreparingWorktree,
-                    hasContent: composerSendState.hasSendableContent,
-                    hasPendingUserInputs: pendingUserInputs.length > 0,
-                    showPlanFollowUp: showPlanFollowUpPrompt,
-                    hasPrompt: prompt.trim().length > 0,
-                    onInterrupt: onInterruptFromStopControl,
-                    onImplementInNewThread: onImplementPlanInNewThread,
-                    ...(showComposerResume ? { onResume: onResumeFromComposer } : {}),
-                  }}
-                />
-              )}
+                {activePendingApproval ? null : (
+                  <ChatComposerFooter
+                    layout={composerSingleRow ? "row" : "block"}
+                    isComposerFooterCompact={isComposerFooterCompact}
+                    leadingControls={
+                      composerStatusBelow
+                        ? composerExtrasTrigger
+                        : relocateComposerLeadingControls
+                          ? null
+                          : renderComposerLeadingControls({ iconOnly: false })
+                    }
+                    composerPickerControls={composerStatusBelow ? null : composerPickerControls}
+                    contextMeter={composerStatusBelow ? null : composerContextMeter}
+                    interactionMode={interactionMode}
+                    resetInteractionMode={handleResetInteractionMode}
+                    sidebarAction={
+                      activeTaskList || sidebarProposedPlan || planSidebarOpen
+                        ? {
+                            title: planSidebarToggleTitle,
+                            label: planSidebarToggleLabel,
+                            onClick: togglePlanSidebar,
+                          }
+                        : null
+                    }
+                    voice={{
+                      enabled: showVoiceNotesControl,
+                      recording: isVoiceRecording,
+                      starting: isVoiceStarting,
+                      waitingForAudio: isVoiceWaitingForAudio,
+                      transcribing: isVoiceTranscribing,
+                      durationLabel: voiceRecordingDurationLabel,
+                      waveformLevels: voiceWaveformLevels,
+                      onCancel: cancelComposerVoiceRecording,
+                      onSubmit: submitComposerVoiceRecording,
+                      onToggle: toggleComposerVoiceRecording,
+                    }}
+                    pendingInput={
+                      activePendingProgress
+                        ? {
+                            progress: activePendingProgress,
+                            responding: activePendingIsResponding,
+                            answersComplete: activePendingProgress.isComplete,
+                          }
+                        : null
+                    }
+                    submission={{
+                      phase,
+                      recoveryStopAvailable: isProviderDeliveryBlockDetail(activeThread?.error),
+                      usageLimitStopAvailable:
+                        activeThread?.usageLimitRecovery != null && phase !== "running",
+                      busy: isSendBusy,
+                      connecting: isConnecting,
+                      expired: isNativeSubagentMessagingUnavailable,
+                      hasPendingCacheReview: activeThread?.claudeCacheReview != null,
+                      preparingImages: isPreparingComposerImages,
+                      preparingWorktree: isPreparingWorktree,
+                      hasContent: composerSendState.hasSendableContent,
+                      hasPendingUserInputs: pendingUserInputs.length > 0,
+                      showPlanFollowUp: showPlanFollowUpPrompt,
+                      hasPrompt: prompt.trim().length > 0,
+                      onInterrupt: onInterruptFromStopControl,
+                      onImplementInNewThread: onImplementPlanInNewThread,
+                      ...(showComposerResume ? { onResume: onResumeFromComposer } : {}),
+                    }}
+                  />
+                )}
+              </div>
+              {composerStatusRow}
             </div>
-            {composerStatusRow}
-          </div>
-        </ComposerColumnFrame>
-      </form>
-    </div>
-  ) : null;
+          </ComposerColumnFrame>
+        </form>
+      </div>
+    ) : null;
 
   const chatView = (
     <div
@@ -6887,7 +7076,12 @@ export default function ChatView({
               .then(async (linked) => {
                 const work = linked.works[0];
                 if (!work) {
-                  await navigate({ to: "/canvas" });
+                  await navigate({
+                    to: "/canvas",
+                    search: {
+                      projectId: activeProject?.kind === "project" ? activeProject.id : undefined,
+                    },
+                  });
                   return;
                 }
                 const document = await api.canvas.get({ workId: work.id });
@@ -6897,7 +7091,12 @@ export default function ChatView({
                 openCanvasPane(activeThread.id, work.id, page);
               })
               .catch(() => {
-                void navigate({ to: "/canvas" });
+                void navigate({
+                  to: "/canvas",
+                  search: {
+                    projectId: activeProject?.kind === "project" ? activeProject.id : undefined,
+                  },
+                });
               });
           }}
           activeThreadId={activeThread.id}
@@ -6931,11 +7130,6 @@ export default function ChatView({
                     keybindings={keybindings}
                     closeActiveTabRef={closeActiveThreadTabRef}
                     onRenameActiveThread={() => setRenameDialogOpen(true)}
-                    onNewThread={
-                      activeProjectScripts !== undefined || isHomeChatContainer
-                        ? onNewThreadFromHeader
-                        : null
-                    }
                   />
                 ),
               }
@@ -7076,85 +7270,120 @@ export default function ChatView({
                     intensity={settings.emptyChatBackdropIntensity}
                   />
                 ) : null}
-                {/* The heading floats centered in the space above the composer, which is
-                    anchored to the bottom of the pane (with its workspace-tools rail
-                    stacked on top of the input) so starting a chat keeps the composer
-                    where it lives for the rest of the conversation. */}
-                <div className="relative flex min-h-0 flex-1 items-center justify-center">
-                  {/* Pinned to the top so the heading stays optically centered; hidden on
-                      short panes where it would crowd the heading. */}
+                {/* Home opens as a desk: a compact masthead over the day's work, the
+                    question, then one sheet holding what needs the user beside today's
+                    tallies and the checkout. Every other landing keeps the centered hero
+                    above the composer. */}
+                {isHomeLandingOverview ? (
                   <div
-                    data-empty-chat-backdrop-quiet=""
-                    className="absolute inset-x-0 top-4 flex justify-center px-6 [@media(max-height:620px)]:hidden"
+                    className="relative flex min-h-0 flex-1 flex-col overflow-y-auto"
+                    style={
+                      environmentAppliesContentInset
+                        ? { paddingRight: ENVIRONMENT_DOCKED_CONTENT_INSET_PX }
+                        : undefined
+                    }
                   >
-                    <SponsorLandingBanner className="w-full max-w-[520px]" />
-                  </div>
-                  <div
-                    // The dithered backdrop keeps a clear zone behind the heading for contrast.
-                    data-empty-chat-backdrop-quiet=""
-                    className={cn(
-                      "flex flex-col items-center gap-4 px-6 text-center select-none",
-                      CHAT_COLUMN_FRAME_CLASS_NAME,
-                    )}
-                  >
-                    {/* The loading face draws itself above the question, slowly: the pane
-                        is where a chat starts, so the mark rests rather than spins. Sized to
-                        the question rather than to the route splash, and pulled up into one
-                        lockup with it (the column keeps a 16px gap of its own). */}
-                    <FhraLoadingWordmark className="h-9 text-foreground -mb-2" />
-                    <h2
-                      data-testid="empty-landing-heading"
-                      // A combobox contributes its (empty) value, not its text, to the
-                      // heading's name, which read as "What should we do in ?".
-                      aria-label={
-                        isEmptyChatLanding
-                          ? undefined
-                          : t("chat:whatShouldWeDoIn", {
-                              value0: activeProjectDisplayName ?? t("chat:emptyState_thisFolder"),
-                            })
-                      }
-                      className="text-[26px] font-normal leading-[1.15] tracking-[-0.015em] text-foreground sm:text-[30px]"
-                    >
-                      {isEmptyChatLanding ? (
-                        t("chat:emptyState_whatToWorkOn")
-                      ) : (
-                        <Translation
-                          message="chat:emptyLandingProjectHeading"
-                          components={{
-                            project: showEmptyLandingProjectPicker ? (
-                              <ProjectPicker
-                                align="center"
-                                side="bottom"
-                                selectionMode="project"
-                                selectedProjectId={activeProject.id}
-                                selectedWorkspaceRoot={activeProject.cwd}
-                                showResetToHome
-                                onSelectProject={handleSelectProjectForEmptyDraft}
-                                onCreateProjectFromPath={handleCreateProjectFromPickerPath}
-                                onResetToHome={handleResetWorkspaceToHome}
-                                renderTrigger={
-                                  <button
-                                    type="button"
-                                    data-testid="empty-landing-heading-project-trigger"
-                                    className="cursor-pointer rounded-sm text-inherit underline decoration-dotted decoration-[1.5px] underline-offset-[6px] transition-colors duration-150 ease-out hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
-                                  >
-                                    {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
-                                  </button>
-                                }
-                              />
-                            ) : (
-                              <span className="text-inherit">
-                                {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
-                              </span>
-                            ),
-                          }}
-                        />
+                    <div
+                      // The dithered backdrop keeps a clear zone behind the text for contrast.
+                      data-empty-chat-backdrop-quiet=""
+                      className={cn(
+                        "mx-auto flex w-full flex-col pt-8 pb-10 sm:pt-12",
+                        COMPOSER_MAX_WIDTH_CLASS_NAME,
                       )}
-                    </h2>
+                    >
+                      <EmptyLandingDesk
+                        attention={landingOverviewAttention}
+                        threads={landingOverviewThreads}
+                        chats={landingOverviewChats}
+                        counts={landingOverviewCounts}
+                        projectNameById={landingOverviewProjectNames}
+                        changes={landingOverviewChanges}
+                        onOpenThread={onNavigateToThread}
+                        onNewChat={openLandingChat}
+                      />
+                    </div>
                   </div>
-                </div>
-                {/* Positioned so it paints above the empty chat background. */}
-                <div className="relative w-full shrink-0 pb-3 sm:pb-4">
+                ) : (
+                  <div className="relative flex min-h-0 flex-1 items-center justify-center">
+                    <div
+                      // The dithered backdrop keeps a clear zone behind the heading for contrast.
+                      data-empty-chat-backdrop-quiet=""
+                      className={cn(
+                        "flex flex-col items-center gap-4 px-6 text-center select-none",
+                        CHAT_COLUMN_FRAME_CLASS_NAME,
+                      )}
+                    >
+                      {/* The hour's greeting sits above the mark: a quiet masthead that
+                        changes across the day, while the wordmark and the question stay
+                        the stable lockup. */}
+                      <EmptyLandingGreeting />
+                      {/* The loading face inks in above the question, slowly: the pane
+                        is where a chat starts, so the mark rests rather than spins. Sized
+                        to the question rather than to the route splash, and pulled up into
+                        one lockup with it (the column keeps a 16px gap of its own). */}
+                      <FhraLoadingWordmark
+                        className="text-foreground"
+                        sizePx={26}
+                        rewriteAfterMs={FHRA_LANDING_REWRITE_MS}
+                      />
+                      <h2
+                        data-testid="empty-landing-heading"
+                        // A combobox contributes its (empty) value, not its text, to the
+                        // heading's name, which read as "What should we do in ?".
+                        aria-label={
+                          isEmptyChatLanding
+                            ? undefined
+                            : t("chat:whatShouldWeDoIn", {
+                                value0: activeProjectDisplayName ?? t("chat:emptyState_thisFolder"),
+                              })
+                        }
+                        className="font-display text-[32px] font-normal leading-[1.02] tracking-[-0.015em] text-foreground sm:text-[44px]"
+                      >
+                        {isEmptyChatLanding ? (
+                          t("chat:emptyState_whatToWorkOn")
+                        ) : (
+                          <Translation
+                            message="chat:emptyLandingProjectHeading"
+                            components={{
+                              project: showEmptyLandingProjectPicker ? (
+                                <ProjectPicker
+                                  align="center"
+                                  side="bottom"
+                                  selectionMode="project"
+                                  selectedProjectId={activeProject.id}
+                                  selectedWorkspaceRoot={activeProject.cwd}
+                                  showResetToHome
+                                  onSelectProject={handleSelectProjectForEmptyDraft}
+                                  onCreateProjectFromPath={handleCreateProjectFromPickerPath}
+                                  onResetToHome={handleResetWorkspaceToHome}
+                                  renderTrigger={
+                                    <button
+                                      type="button"
+                                      data-testid="empty-landing-heading-project-trigger"
+                                      className="cursor-pointer rounded-sm text-inherit underline decoration-dotted decoration-[1.5px] underline-offset-[6px] transition-colors duration-150 ease-out hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
+                                    >
+                                      {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
+                                    </button>
+                                  }
+                                />
+                              ) : (
+                                <span className="text-inherit">
+                                  {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
+                                </span>
+                              ),
+                            }}
+                          />
+                        )}
+                      </h2>
+                    </div>
+                  </div>
+                )}
+                {/* Docked at the page foot: the suggestion chip row and the composer share one
+                    printed band whose fill runs edge to edge across the content pane. */}
+                <div
+                  data-chat-composer-band=""
+                  className="relative w-full shrink-0 pt-3 pb-3 sm:pb-4"
+                >
                   {activeThread.error ? (
                     <div className="flex shrink-0 justify-center px-3 pt-2">
                       <ThreadErrorBanner
@@ -7162,6 +7391,25 @@ export default function ChatView({
                         onDismiss={dismissActiveThreadError}
                         onUnblock={unblockThread}
                         unblocking={unblockingActiveThread}
+                      />
+                    </div>
+                  ) : null}
+                  {showEmptyLandingIdeas && prompt.trim().length === 0 ? (
+                    <div
+                      // Above the composer, inside its column: the chips read as the next
+                      // thing to do, not as part of the composer tray. Hidden on short panes,
+                      // where they would crowd the heading and the composer.
+                      data-empty-chat-backdrop-quiet=""
+                      className={cn(
+                        "relative z-10 pb-3 [@media(max-height:620px)]:hidden",
+                        COMPOSER_COLUMN_FRAME_CLASS_NAME,
+                      )}
+                    >
+                      <EmptyLandingIdeaChips
+                        changedFileCount={gitStatusQuery.data?.workingTree.files.length ?? 0}
+                        recentThread={recentLandingThread}
+                        onOpenThread={onNavigateToThread}
+                        onPickIdea={applyEmptyLandingIdea}
                       />
                     </div>
                   ) : null}
@@ -7182,6 +7430,10 @@ export default function ChatView({
             {shouldRenderChatPaneContent && !isCenteredEmptyLanding ? (
               <div className="flex min-h-0 flex-1 flex-col">
                 <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+                  <ChatTranscriptAnnouncement
+                    threadId={activeThread.id}
+                    messages={activeThread.messages}
+                  />
                   <ChatTranscriptPane
                     activeThreadId={activeThread.id}
                     activeTurnId={activeTurnIdForTranscript}
@@ -7216,6 +7468,7 @@ export default function ChatView({
                     canPinMessage={canPinMessage}
                     onTogglePinMessage={handleTogglePinMessageGuarded}
                     onForkFromMessage={handleForkFromMessage}
+                    onReplyToMessage={handleReplyToMessage}
                     goalAchievements={goalAchievements}
                     enteringUserMessageIds={enteringUserMessageIds}
                     tailAnchorMessageId={
@@ -7237,6 +7490,7 @@ export default function ChatView({
                     turnTimingByTurnId={turnTimingByTurnId}
                     conversationOnly={isCoordinatorConversation}
                     hubWorkItemsByMessageId={hubWorkItemsByMessageId}
+                    hubBots={hubBotMentionSources}
                     threadError={activeThread?.error ?? null}
                     recoverableTurnId={
                       activeLatestTurnState === "error" ? activeLatestTurnId : null
@@ -7351,8 +7605,9 @@ export default function ChatView({
                 <div className="relative z-10 w-full shrink-0">
                   <div
                     ref={composerOverlayRef}
+                    data-chat-composer-band=""
                     className={cn(
-                      "pointer-events-none absolute inset-x-0 bottom-full w-full overflow-visible",
+                      "pointer-events-none absolute inset-x-0 bottom-full w-full overflow-visible pt-2",
                       ENVIRONMENT_CONTENT_INSET_MOTION_CLASS,
                       CHAT_COLUMN_GUTTER_CLASS_NAME,
                     )}
@@ -7435,7 +7690,7 @@ export default function ChatView({
               // active thread happens to run (W14).
               defaultModelSelection={groupPanelDefaultModelSelection}
               importedInstructions={projectInstructions}
-              onOpenCoordinator={(threadId) => onNavigateToThread(threadId)}
+              onOpenCoordinator={onOpenHubConversation}
               onOpenThread={(threadId) => onNavigateToThread(threadId)}
               onOpenThreadSplit={onOpenThreadSplit}
               onOpenAutomation={onOpenAutomation}

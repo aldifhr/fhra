@@ -13,7 +13,9 @@ export type ProviderChildKind =
   | "grok"
   | "opencode"
   | "pi"
-  | "omp";
+  | "omp"
+  // Fhra runs an endpoint's turns in process, so it inherits no child credentials.
+  | "customEndpoint";
 
 const PROVIDER_CREDENTIAL_KEYS = new Set([
   "ANTHROPIC_API_KEY",
@@ -72,6 +74,7 @@ const PROVIDER_CREDENTIAL_GRANTS: Record<ProviderChildKind, "all" | ReadonlySet<
   opencode: "all",
   pi: "all",
   omp: "all",
+  customEndpoint: new Set<string>(),
 };
 
 export function providerCredentialKeysFor(provider: ProviderChildKind): readonly string[] {

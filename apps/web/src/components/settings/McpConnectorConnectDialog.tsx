@@ -23,6 +23,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { Spinner } from "~/components/ui/spinner";
 import { readableBrandColor } from "~/lib/brandIcons";
+import { openExternalLink } from "~/lib/linkChips";
 import { mcpConnectorsQueryOptions } from "~/lib/mcpConnectorsReactQuery";
 import { ArrowUpRightIcon } from "~/lib/icons";
 import { ensureNativeApi } from "~/nativeApi";
@@ -251,7 +252,7 @@ export function McpConnectorConnectDialog(props: {
                       className="rounded-sm text-foreground underline decoration-muted-foreground/40 underline-offset-[3px] hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
                       onClick={() => {
                         const url = target.docsUrl;
-                        if (url) void ensureNativeApi().shell.openExternal(url);
+                        if (url) openExternalLink(url);
                       }}
                     >
                       {t("common:learnMore")}
@@ -279,7 +280,7 @@ export function McpConnectorConnectDialog(props: {
                               className="rounded-sm text-foreground underline decoration-muted-foreground/40 underline-offset-[3px] hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
                               onClick={() => {
                                 const url = target.appSetupUrl;
-                                if (url) void ensureNativeApi().shell.openExternal(url);
+                                if (url) openExternalLink(url);
                               }}
                             />
                           ) : (

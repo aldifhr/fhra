@@ -96,11 +96,7 @@ describe("SurfaceContentTabs overflow", () => {
             onSelect: () => {},
           }))}
           trailing={
-            <button
-              type="button"
-              aria-label="New thread in this workspace"
-              onClick={onTrailingClick}
-            >
+            <button type="button" aria-label="New tab" onClick={onTrailingClick}>
               +
             </button>
           }
@@ -109,9 +105,7 @@ describe("SurfaceContentTabs overflow", () => {
     );
     try {
       const strip = document.querySelector<HTMLElement>(".surface-content-tabs")!;
-      const trailing = strip.querySelector<HTMLElement>(
-        '[aria-label="New thread in this workspace"]',
-      );
+      const trailing = strip.querySelector<HTMLElement>('[aria-label="New tab"]');
       expect(trailing).not.toBeNull();
       const lastTab = Array.from(strip.querySelectorAll<HTMLElement>("[data-surface-tab]")).at(-1)!;
       expect(
@@ -119,7 +113,7 @@ describe("SurfaceContentTabs overflow", () => {
       ).toBe(true);
       // The dnd context owns the strip; a click on the trailing control must still reach it
       // instead of being eaten as a drag attempt.
-      await page.getByRole("button", { name: "New thread in this workspace" }).click();
+      await page.getByRole("button", { name: "New tab" }).click();
       expect(onTrailingClick).toHaveBeenCalledTimes(1);
     } finally {
       await screen.unmount();

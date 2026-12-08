@@ -102,6 +102,7 @@ const SIDEBAR_SEARCH_DEFAULT_KEYBINDINGS = [
   // Keep Ctrl+K on Windows/Linux (where `mod` would otherwise be Ctrl).
   { key: "cmd+k", command: "sidebar.search" },
   { key: "ctrl+k", command: "sidebar.search", when: "!isMac" },
+  { key: "mod+shift+p", command: "palette.commands", when: "!terminalFocus" },
 ] as const satisfies ReadonlyArray<KeybindingRule>;
 
 export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
@@ -112,8 +113,8 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+i", command: "sidebar.importThread", when: "!terminalFocus" },
   { key: "mod+alt+arrowleft", command: "space.previous", when: "!terminalFocus" },
   { key: "mod+alt+arrowright", command: "space.next", when: "!terminalFocus" },
-  // Numbered space jumps address tabs in the switcher's visual order, so mod+alt+1 is
-  // always Void. Same `|| isMac` escape hatch as the new-surface chords below: Cmd
+  // Numbered space jumps address tabs in the switcher's visual order, so mod+alt+1 always
+  // selects the first space. Same `|| isMac` escape hatch as the new-surface chords below: Cmd
   // chords never reach the PTY on macOS, while Ctrl+Alt+digit is AltGr territory on
   // Linux/Windows layouts and must keep yielding to focused terminals there.
   { key: "mod+alt+1", command: "space.jump.1", when: "!terminalFocus || isMac" },

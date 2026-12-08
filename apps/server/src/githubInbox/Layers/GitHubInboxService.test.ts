@@ -1,4 +1,9 @@
-import { ProjectId, type GitHubInboxSort, type OrchestrationProject } from "@fhra/contracts";
+import {
+  ProjectId,
+  SpaceId,
+  type GitHubInboxSort,
+  type OrchestrationProject,
+} from "@fhra/contracts";
 import { Deferred, Effect, Fiber } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -44,6 +49,7 @@ function makeProject(
     defaultModelSelection: null,
     scripts: [],
     isPinned: false,
+    spaceId: SpaceId.makeUnsafe("space-github-inbox"),
     createdAt: now,
     updatedAt: now,
     deletedAt: null,

@@ -10,7 +10,7 @@ import type {
   CustomProviderModel,
   CustomProviderTestConnectionResult,
 } from "@fhra/contracts";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -18,11 +18,11 @@ import { Input } from "~/components/ui/input";
 import { Switch } from "~/components/ui/switch";
 import { toastManager } from "~/components/ui/toast";
 import { Loader2Icon } from "~/lib/icons";
-import { providerDiscoveryQueryKeys } from "~/lib/providerDiscoveryReactQuery";
-import { serverQueryKeys, serverSettingsQueryOptions } from "~/lib/serverReactQuery";
+import { serverSettingsQueryOptions } from "~/lib/serverReactQuery";
 import { ensureNativeApi } from "~/nativeApi";
 
 import { SettingsCard, SettingsRow, SettingsSectionShell } from "../SettingsPanelPrimitives";
+import { useSaveCustomProviders } from "./customProviderSettings";
 
 type EditableKey = "name" | "baseUrl" | "apiKey" | "model" | "enabled" | "allowInsecureHttp";
 
@@ -94,14 +94,13 @@ function providerStatusLabel(provider: CustomProvider): string {
 }
 
 export function CustomProvidersSettingsPanel() {
-  const queryClient = useQueryClient();
   const serverSettingsQuery = useQuery(serverSettingsQueryOptions());
   const providers = serverSettingsQuery.data?.customProviders ?? [];
+  const { saveCustomProviders, saving } = useSaveCustomProviders();
 
   const [draft, setDraft] = useState<CustomProvider | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [probe, setProbe] = useState<ProbeState>(EMPTY_PROBE);
-  const [saving, setSaving] = useState(false);
 
   const busy = probe.pending !== null || saving;
 
@@ -126,61 +125,26 @@ export function CustomProvidersSettingsPanel() {
     setProbe((current) => ({ ...current, result: null, error: null }));
   };
 
-  const saveProviders = async (next: ReadonlyArray<CustomProvider>) => {
-    setSaving(true);
-    try {
-      const api = ensureNativeApi();
-      const settings = await api.server.updateSettings({
-        customProviders: next.map((provider) => ({
-          id: provider.id,
-          name: provider.name.trim() || provider.id,
-          baseUrl: provider.baseUrl.trim(),
-          apiKey: provider.apiKey.trim(),
-          model: provider.model.trim(),
-          models: [...provider.models],
-          enabled: provider.enabled,
-          allowInsecureHttp: provider.allowInsecureHttp,
-        })),
-      });
-      queryClient.setQueryData(serverQueryKeys.settings(), settings);
-      // The picker reads models from the provider runtime, so a saved endpoint must
-      // refetch the Pi catalog instead of showing the previous model list.
-      await queryClient
-        .invalidateQueries({ queryKey: providerDiscoveryQueryKeys.all })
-        .catch(() => undefined);
-      return true;
-    } catch (cause) {
-      toastManager.add({
-        type: "error",
-        title: "Could not save custom providers",
-        description: cause instanceof Error ? cause.message : "The server rejected the change.",
-      });
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const saveDraft = async () => {
     if (!draft) return;
     const trimmed = { ...draft, models: probe.models.length > 0 ? probe.models : draft.models };
     const next = isNew
       ? [...providers, trimmed]
       : providers.map((provider) => (provider.id === trimmed.id ? trimmed : provider));
-    if (await saveProviders(next)) {
+    if (await saveCustomProviders(next)) {
       toastManager.add({ type: "success", title: `Saved ${trimmed.name}` });
       closeEditor();
     }
   };
 
   const removeProvider = async (provider: CustomProvider) => {
-    if (await saveProviders(providers.filter((entry) => entry.id !== provider.id))) {
+    if (await saveCustomProviders(providers.filter((entry) => entry.id !== provider.id))) {
       if (draft?.id === provider.id) closeEditor();
     }
   };
 
   const setEnabled = async (provider: CustomProvider, enabled: boolean) => {
-    await saveProviders(
+    await saveCustomProviders(
       providers.map((entry) => (entry.id === provider.id ? { ...entry, enabled } : entry)),
     );
   };

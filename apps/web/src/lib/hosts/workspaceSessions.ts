@@ -1,14 +1,9 @@
 import { useSyncExternalStore } from "react";
-import type {
-  AccountStatus,
-  ListHostConnectionsResponse,
-  RemoteExecutionScope,
-} from "@fhra/contracts";
+import type { RemoteExecutionScope } from "@fhra/contracts";
 import { Schema } from "effect";
 import { RemoteExecutionScope as RemoteScopeSchema } from "@fhra/contracts";
 import type { ActiveHost } from "./activeHost";
 import { readExecutionContext } from "./executionContext";
-import { accountStatusScope, controlAccountScope } from "./controlQueryScope";
 import type {
   WorkspaceConnectionRecovery,
   WorkspaceNavigation,
@@ -26,9 +21,6 @@ export interface WorkspaceSession {
 }
 
 let sessions: readonly WorkspaceSession[] = [];
-/** Automatic remounts of failed frames back off per computer until one becomes ready. */
-const automaticFrameRetries = new Map<string, { count: number; nextAt: number }>();
-const MAX_AUTOMATIC_FRAME_RETRY_MS = 5 * 60_000;
 const listeners = new Set<() => void>();
 let restored = false;
 
@@ -111,75 +103,6 @@ export function resumeWorkspaceSession(
   );
 }
 
-function retryFailedFrameAutomatically(session: WorkspaceSession): void {
-  const environmentId = session.host.executionScope.environmentId;
-  const previous = automaticFrameRetries.get(environmentId);
-  const now = Date.now();
-  if (previous && previous.nextAt > now) return;
-  const count = (previous?.count ?? 0) + 1;
-  automaticFrameRetries.set(environmentId, {
-    count,
-    nextAt: now + Math.min(MAX_AUTOMATIC_FRAME_RETRY_MS, 5_000 * 2 ** Math.min(count - 1, 6)),
-  });
-  resumeWorkspaceSession(session);
-}
-
-/** Recover verified backend connections when a new window has no saved workspace frames. */
-export function restoreConnectedWorkspaces(
-  response: ListHostConnectionsResponse,
-  status: AccountStatus,
-): void {
-  const context = readExecutionContext();
-  if (
-    !context ||
-    context.remote ||
-    !context.controller.capabilities.remoteConnections ||
-    status.state !== "signed-in" ||
-    accountStatusScope(status) !== controlAccountScope()
-  )
-    return;
-  const seen = new Set(sessions.map((session) => session.host.executionScope.environmentId));
-  seen.add(context.controller.environmentId);
-  const recovered: WorkspaceSession[] = [];
-  for (const connection of response.connections) {
-    if (
-      connection.state &&
-      ["stopped", "revoked", "needs-sign-in", "incompatible"].includes(connection.state)
-    )
-      continue;
-    const host = parseWorkspaceHost(connection);
-    if (!host) continue;
-    const scope = host.executionScope;
-    if (
-      scope.userId !== status.me.id ||
-      scope.organizationId !== status.me.organization.id ||
-      scope.accountAuthority !== status.accountAuthority ||
-      !response.pairedHosts?.some(
-        (pair) => pair.hostId === host.hostId && pair.environmentId === scope.environmentId,
-      )
-    )
-      continue;
-    if (seen.has(scope.environmentId)) {
-      const existing = sessions.find((session) => session.host.hostId === host.hostId);
-      if (
-        existing &&
-        JSON.stringify(existing.host.executionScope) === JSON.stringify(scope) &&
-        (connection.state === "connected" || connection.state === "idle")
-      ) {
-        // The controller proved the host reachable, so a failed frame may start again.
-        if (existing.error) retryFailedFrameAutomatically(existing);
-        else existing.resumeConnection?.({ automatic: true });
-      }
-      continue;
-    }
-    seen.add(scope.environmentId);
-    recovered.push({ host });
-  }
-  // Backend desired connections are already durable. Polling must not replace live frames,
-  // activate a remote route, or depend on sessionStorage being writable.
-  if (recovered.length) publish([...sessions, ...recovered]);
-}
-
 export function addWorkspaceSession(value: ActiveHost): WorkspaceSession {
   const host = parseWorkspaceHost(value);
   if (!host) throw new Error("Select and verify this host in Connections first.");
@@ -211,7 +134,6 @@ export function updateWorkspaceSession(
   environmentId: string,
   update: Partial<Omit<WorkspaceSession, "host">>,
 ): void {
-  if (update.navigation) automaticFrameRetries.delete(environmentId);
   publish(
     sessions.map((session) =>
       session.host.executionScope.environmentId === environmentId
@@ -238,8 +160,6 @@ export function prepareWorkspaceSessionRemoval(hostId: string) {
     throw error;
   }
   const complete = () => {
-    for (const session of removed)
-      automaticFrameRetries.delete(session.host.executionScope.environmentId);
     const next = sessions.filter((session) => session.host.hostId !== hostId);
     publish(next);
     try {
@@ -271,33 +191,6 @@ export function prepareWorkspaceSessionRemoval(hostId: string) {
 
 export function removeWorkspaceSession(hostId: string): boolean {
   return prepareWorkspaceSessionRemoval(hostId).complete();
-}
-
-/** Sign-out removes visible remote data; identity-scoped drafts remain recoverable. */
-export function reconcileWorkspaceAccount(status: AccountStatus): void {
-  if (readExecutionContext()?.remote) return;
-  for (const session of sessions) {
-    const scope = session.host.executionScope;
-    if (
-      status.state !== "signed-in" ||
-      status.me.id !== scope.userId ||
-      status.me.organization.id !== scope.organizationId ||
-      status.accountAuthority !== scope.accountAuthority
-    ) {
-      try {
-        session.navigation?.recover();
-      } catch {
-        /* Never expose an old account if recovery storage is unavailable. */
-      } finally {
-        publish(sessions.filter((entry) => entry !== session));
-      }
-    }
-  }
-  try {
-    sessionStorage.setItem(storageKey(), JSON.stringify(sessions.map(({ host }) => host)));
-  } catch {
-    /* in-memory isolation still applies */
-  }
 }
 
 export function readWorkspaceSessions(): readonly WorkspaceSession[] {

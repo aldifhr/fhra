@@ -5,7 +5,8 @@
 
 import type { ChromeTheme, ThemeVariant } from "./theme.logic";
 
-// Fhra uses Codex's complete palette and material, changing only the accent.
+// Codex stays available as a selectable theme; Fhra's own identity is defined below in
+// FHRA_THEME_SEEDS and no longer inherits this palette.
 const CODEX_THEME_SEEDS: Record<ThemeVariant, ChromeTheme> = {
   dark: {
     accent: "#0169cc",
@@ -38,6 +39,48 @@ const CODEX_THEME_SEEDS: Record<ThemeVariant, ChromeTheme> = {
       skill: "#751ed9",
     },
     surface: "#ffffff",
+  },
+};
+
+/**
+ * Fhra's own identity: warm paper and ink rather than Codex's neutral grayscale. The
+ * light surface is unbleached paper, the dark surface is warm charcoal, and the accent
+ * is a burnt terracotta. Windows are opaque by default so the shell reads as printed
+ * stock instead of frosted glass, and the UI/code faces are set here so the default
+ * install is typographically distinct as well.
+ */
+export const FHRA_THEME_SEEDS: Record<ThemeVariant, ChromeTheme> = {
+  dark: {
+    accent: "#e8794a",
+    contrast: 0,
+    fonts: {
+      code: "Geist Mono",
+      ui: "DM Sans",
+    },
+    ink: "#f0e7d7",
+    opaqueWindows: true,
+    semanticColors: {
+      diffAdded: "#6cc495",
+      diffRemoved: "#f2796f",
+      skill: "#b48cf0",
+    },
+    surface: "#171410",
+  },
+  light: {
+    accent: "#a8431c",
+    contrast: 0,
+    fonts: {
+      code: "Geist Mono",
+      ui: "DM Sans",
+    },
+    ink: "#1c1812",
+    opaqueWindows: true,
+    semanticColors: {
+      diffAdded: "#2f7d4f",
+      diffRemoved: "#b3261e",
+      skill: "#6f42c1",
+    },
+    surface: "#f3ecdf",
   },
 };
 
@@ -129,10 +172,7 @@ export const THEME_SEED_CATALOG: Record<string, Partial<Record<ThemeVariant, Chr
     },
   },
   codex: CODEX_THEME_SEEDS,
-  fhra: {
-    dark: { ...CODEX_THEME_SEEDS.dark, accent: "#f2612d" },
-    light: { ...CODEX_THEME_SEEDS.light, accent: "#c74614" },
-  },
+  fhra: FHRA_THEME_SEEDS,
   dracula: {
     dark: {
       accent: "#ff79c6",

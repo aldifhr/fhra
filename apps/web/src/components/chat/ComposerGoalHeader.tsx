@@ -5,7 +5,11 @@
 // Layer: Chat composer UI
 // Exports: ComposerGoalHeader, goalElapsedMs
 
+import { useState } from "react";
+
+import { showConfirmDialogFallback } from "~/confirmDialogFallback";
 import { useNowMs } from "~/hooks/useNowMs";
+import { readNativeApi } from "~/nativeApi";
 import { GoalIcon, PauseOutlineIcon, PencilIcon, PlayOutlineIcon, TrashCanIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { formatClockDuration } from "../../session-logic";
@@ -66,6 +70,7 @@ export function ComposerGoalHeader({
   canPause = true,
 }: ComposerGoalHeaderProps) {
   const { t } = useTranslation();
+  const [pendingAction, setPendingAction] = useState<"pause" | "clear" | null>(null);
 
   const paused = (goalPausedAt ?? null) !== null;
   const nowMs = useNowMs(!paused && goalStartedAt != null);
@@ -118,7 +123,13 @@ export function ComposerGoalHeader({
                   variant="ghost"
                   size="icon-chip"
                   label={paused ? t("chat:resumeGoal") : t("chat:pauseGoal")}
-                  onClick={() => void onSetPaused(!paused)}
+                  disabled={pendingAction !== null}
+                  onClick={() => {
+                    setPendingAction("pause");
+                    void Promise.resolve(onSetPaused(!paused)).finally(() => {
+                      setPendingAction(null);
+                    });
+                  }}
                 >
                   {paused ? <PlayOutlineIcon /> : <PauseOutlineIcon />}
                 </IconButton>
@@ -127,7 +138,20 @@ export function ComposerGoalHeader({
                 variant="ghost"
                 size="icon-chip"
                 label={t("chat:deleteGoal")}
-                onClick={() => void onClear()}
+                disabled={pendingAction !== null}
+                onClick={() => {
+                  const message = t("chat:deleteGoalConfirm");
+                  const api = readNativeApi();
+                  setPendingAction("clear");
+                  void (api ? api.dialogs.confirm(message) : showConfirmDialogFallback(message))
+                    .then((confirmed) => {
+                      if (!confirmed) return;
+                      return onClear();
+                    })
+                    .finally(() => {
+                      setPendingAction(null);
+                    });
+                }}
               >
                 <TrashCanIcon />
               </IconButton>

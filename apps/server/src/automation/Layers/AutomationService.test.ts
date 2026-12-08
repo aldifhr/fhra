@@ -8,6 +8,7 @@ import {
   DEFAULT_AUTOMATION_STOP_CONFIDENCE_THRESHOLD,
   MessageId,
   ProjectId,
+  SpaceId,
   ThreadId,
   TurnId,
   type AutomationCreateInput,
@@ -64,6 +65,7 @@ const project: OrchestrationProjectShell = {
   },
   scripts: [],
   isPinned: false,
+  spaceId: SpaceId.makeUnsafe("space-automation"),
   createdAt: now,
   updatedAt: now,
 };

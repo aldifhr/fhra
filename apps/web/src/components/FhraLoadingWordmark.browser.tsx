@@ -1,19 +1,35 @@
 // FILE: FhraLoadingWordmark.browser.tsx
-// Purpose: Browser regression for the loading wordmark drawing itself and writing again.
+// Purpose: Browser regression for the loading wordmark inking in and re-inking after a rest.
 // Layer: Vitest browser tests
 
 import { page } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-import {
-  FHRA_LOADING_FULL_STOP,
-  FHRA_LOADING_WORDMARK_PATHS,
-  FhraLoadingWordmark,
-} from "./FhraLoadingWordmark";
+import { FHRA_WORDMARK_TEXT, FhraLoadingWordmark } from "./FhraLoadingWordmark";
 
-function readStroke(index = 0): SVGPathElement {
-  return document.querySelectorAll<SVGPathElement>("svg[aria-label='Fhra'] path")[index]!;
+function readWordmark(): HTMLElement {
+  return document.querySelector<HTMLElement>("[role='img'][aria-label='Fhra']")!;
+}
+
+/** Two frames: the re-ink's frame runs, then the style settles for the observer. */
+function nextFrames(): Promise<void> {
+  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+}
+
+/** Records every opacity the mark lands on, so a fast dim is not missed by polling. */
+function watchOpacities(mark: HTMLElement): { seen: Set<string>; stop: () => Set<string> } {
+  const seen = new Set<string>([mark.style.opacity]);
+  const observer = new MutationObserver(() => seen.add(mark.style.opacity));
+  observer.observe(mark, { attributes: true, attributeFilter: ["style"] });
+  return {
+    seen,
+    stop: () => {
+      observer.disconnect();
+      seen.add(mark.style.opacity);
+      return seen;
+    },
+  };
 }
 
 describe("FhraLoadingWordmark", () => {
@@ -21,35 +37,54 @@ describe("FhraLoadingWordmark", () => {
     vi.useRealTimers();
   });
 
-  it("draws every stroke and lands the full stop", async () => {
+  it("renders the lowercase lockup as the mark", async () => {
     await render(<FhraLoadingWordmark />);
 
     await expect.element(page.getByRole("img", { name: "Fhra" })).toBeVisible();
-    const paths = document.querySelectorAll("svg[aria-label='Fhra'] path");
-    expect(paths).toHaveLength(FHRA_LOADING_WORDMARK_PATHS.length + 1);
-    expect(paths[paths.length - 1]!.getAttribute("d")).toBe(FHRA_LOADING_FULL_STOP);
+    expect(readWordmark().textContent).toBe(FHRA_WORDMARK_TEXT);
   });
 
-  it("writes the mark again after it rests, without erasing it", async () => {
-    // Only the loop's interval is fake: the redraw's own frame stays real.
+  it("re-inks after it rests, without vanishing", async () => {
+    // Only the loop's interval is fake: the re-ink's own frame stays real.
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     await render(<FhraLoadingWordmark />);
 
-    const stroke = readStroke();
-    await vi.waitFor(() => expect(stroke.style.strokeDashoffset).toBe("0"));
+    const mark = readWordmark();
+    await vi.waitFor(() => expect(mark.style.opacity).toBe("1"));
 
-    const offsets = new Set<string>();
-    const record = () => offsets.add(stroke.style.strokeDashoffset);
-    const observer = new MutationObserver(record);
-    observer.observe(stroke, { attributes: true, attributeFilter: ["style"] });
-
+    const { stop } = watchOpacities(mark);
     vi.advanceTimersByTime(6_500);
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    observer.disconnect();
-    record();
+    await nextFrames();
+    const seen = stop();
 
-    // It went back to its start, and the next frame sent the pen over it again.
-    expect(offsets.has("1")).toBe(true);
-    expect(stroke.style.strokeDashoffset).toBe("0");
+    // It dimmed and came back, so the face never blanks while it is loading.
+    expect(seen.has("0.4")).toBe(true);
+    expect(mark.style.opacity).toBe("1");
+  });
+
+  it("holds the finished mark for a longer rest before re-inking", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    await render(<FhraLoadingWordmark rewriteAfterMs={9_000} />);
+
+    const mark = readWordmark();
+    // The first ink lands within a frame; waiting for it with `vi.waitFor` would advance
+    // the fake interval and eat the rest we are measuring.
+    await nextFrames();
+    expect(mark.style.opacity).toBe("1");
+
+    const { seen, stop } = watchOpacities(mark);
+
+    // Still resting just before the longer interval elapses.
+    vi.advanceTimersByTime(8_900);
+    await nextFrames();
+    expect(seen.has("0.4")).toBe(false);
+
+    // The mark re-inks on the requested beat.
+    vi.advanceTimersByTime(100);
+    await nextFrames();
+    stop();
+
+    expect(seen.has("0.4")).toBe(true);
+    expect(mark.style.opacity).toBe("1");
   });
 });

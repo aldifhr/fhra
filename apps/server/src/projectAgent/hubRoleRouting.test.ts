@@ -119,25 +119,25 @@ describe("HubRole contract", () => {
   });
 });
 
-describe("hub role roster validation", () => {
-  it("rejects duplicate ids and more than one coordinator role", () => {
+describe("hub bot roster validation", () => {
+  it("rejects duplicate bot ids and more than one coordinator", () => {
     expect(hubRoleRosterIssue(roles)).toBeNull();
     expect(
       hubRoleRosterIssue([
         ...roles,
         { id: "frontend", label: "FE 2", kind: "worker", brief: "Duplicate." },
       ]),
-    ).toContain("appears twice");
+    ).toContain("appears twice in the Hub's roster");
     expect(
       hubRoleRosterIssue([
         ...roles,
         { id: "cto-2", label: "CTO 2", kind: "coordinator", brief: "Second." },
       ]),
-    ).toContain("at most one coordinator");
+    ).toContain("at most one coordinator bot");
   });
 });
 
-describe("hub role capability ceiling", () => {
+describe("hub bot capability ceiling", () => {
   it("returns no ceiling when the role restricts nothing", () => {
     expect(hubRoleCapabilityCeiling(roles[1]!)).toBeNull();
   });
@@ -171,7 +171,7 @@ describe("hub role capability ceiling", () => {
   });
 });
 
-describe("hub role mentions", () => {
+describe("hub bot mentions", () => {
   const roster = [
     ...roles,
     { id: "fe-lead", label: "Frontend Lead", kind: "worker" as const, brief: "Leads UI." },
@@ -215,12 +215,12 @@ describe("hub role mentions", () => {
   });
 });
 
-describe("hub role packet text", () => {
+describe("hub bot packet text", () => {
   it("lists the roster for the coordinator and states the routing rule", () => {
     const text = hubRoleRosterPacketText(roles);
     expect(text).toContain("frontend (Frontend, worker)");
     expect(text).toContain(`scoped to ${projectId}`);
-    expect(text).toContain("Pass roleId on each task you start.");
+    expect(text).toContain("Pass the bot's id as roleId on each task you start.");
     expect(text).toContain("not extra authority");
   });
 
@@ -228,6 +228,29 @@ describe("hub role packet text", () => {
     const text = hubWorkerRolePacketText(roles[1]!);
     expect(text).toContain("Builds UI.");
     expect(text).toContain("never grants permission");
+  });
+
+  it("names each bot's model and says the Hub applies it", () => {
+    const bots: HubRole[] = [
+      {
+        id: "reviewer",
+        label: "Reviewer",
+        kind: "worker",
+        brief: "Reviews diffs.",
+        modelSelection: { provider: "claudeAgent", model: "claude-opus-4" },
+      },
+      { id: "docs", label: "Docs", kind: "worker", brief: "Writes docs." },
+    ];
+    const rosterText = hubRoleRosterPacketText(bots);
+    expect(rosterText).toContain("reviewer (Reviewer, worker) — model claudeAgent claude-opus-4");
+    expect(rosterText).toContain("docs (Docs, worker) — model: the Hub's thread model default");
+    expect(rosterText).toContain("the Hub applies it when the task starts");
+
+    // A worker is told which bot it is instead of being left to guess its model.
+    expect(hubWorkerRolePacketText(bots[0]!)).toContain(
+      "You are this hub's Reviewer bot and this task runs on claudeAgent claude-opus-4.",
+    );
+    expect(hubWorkerRolePacketText(bots[1]!)).not.toContain("this task runs on");
   });
 
   it("asks the designer for exactly three A/B/C layout options", () => {

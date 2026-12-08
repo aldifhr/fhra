@@ -213,7 +213,10 @@ function ConnectedRow(props: {
   const detailsId = useId();
   const needsAuth = connector.status === "needs-auth";
   return (
-    <section className={MCP_CONNECTOR_CARD_CLASS_NAME} aria-label={`${connector.name} connector`}>
+    <section
+      className={MCP_CONNECTOR_CARD_CLASS_NAME}
+      aria-label={t("settings:connectorSectionLabel", { name: connector.name })}
+    >
       <McpConnectorCardHeader
         connector={connector}
         subtitle={presetDescription(connectorPreset(connector), t)}
@@ -254,9 +257,9 @@ function ConnectedRow(props: {
             className={`size-1.5 shrink-0 rounded-full ${needsAuth ? "bg-destructive" : connector.status === "unreachable" ? "bg-muted-foreground" : "bg-success"}`}
           />
           {needsAuth
-            ? "Needs sign-in"
+            ? t("common:needsSignIn")
             : connector.status === "unreachable"
-              ? "Not running"
+              ? t("settings:connectorNotRunningBadge")
               : t("chat:connected")}
         </span>
         {needsAuth ? (
@@ -272,7 +275,7 @@ function ConnectedRow(props: {
           aria-controls={detailsId}
           onClick={() => setDetailsOpen((open) => !open)}
         >
-          Connection details
+          {t("settings:connectionDetails")}
           <DisclosureChevron open={detailsOpen} className="size-3.5" />
         </Button>
       </div>
@@ -324,10 +327,7 @@ function AddCustomConnectorDialog(props: {
       <DialogPopup className="max-w-md">
         <DialogHeader>
           <DialogTitle>{t("settings:addCustomConnector")}</DialogTitle>
-          <DialogDescription>
-            A public HTTPS or loopback HTTP MCP server. Fhra signs in with OAuth when the server
-            asks for it.
-          </DialogDescription>
+          <DialogDescription>{t("settings:customConnectorHttpsDescription")}</DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <form id={formId} className="space-y-1.5" onSubmit={submit} noValidate>
@@ -399,11 +399,11 @@ export function McpConnectorsSettingsPanel(props: { active: boolean }) {
         type: "success",
         title:
           connector.status === "unreachable"
-            ? `${connector.name} saved`
+            ? t("settings:connectorSaved", { name: connector.name })
             : t("settings:connectorConnected", { name: connector.name }),
         description:
           connector.status === "unreachable"
-            ? "Not running. Start the local server to use its tools."
+            ? t("settings:connectorNotRunning")
             : t("settings:connectorToolsNewChats"),
       });
     },
@@ -481,7 +481,7 @@ export function McpConnectorsSettingsPanel(props: { active: boolean }) {
           className="shrink-0"
           onClick={() => setLocalOpen(true)}
         >
-          Add local server
+          {t("settings:addLocalServer")}
         </Button>
       </div>
 
@@ -494,7 +494,7 @@ export function McpConnectorsSettingsPanel(props: { active: boolean }) {
       ) : null}
 
       {visibleConnectors.length > 0 ? (
-        <ConnectorShelf title="Your connectors" cards>
+        <ConnectorShelf title={t("settings:yourConnectors")} cards>
           {visibleConnectors.map((connector) => (
             <ConnectedRow
               key={connector.connectorId}

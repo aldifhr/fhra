@@ -1,6 +1,7 @@
 import { t } from "~/i18n";
 import {
   PROVIDER_DISPLAY_NAMES,
+  type CustomProvider,
   type ProviderInstanceId,
   type ProviderKind,
   type ServerProviderStatus,
@@ -111,15 +112,72 @@ export function providerStatusesByInstance(
   return new Map(statuses.map((status) => [providerStatusInstanceKey(status), status]));
 }
 
+/**
+ * One custom endpoint's status, computed from the settings that own it. A base URL
+ * and a model are all an endpoint needs: it runs its own turn loop in Fhra, so
+ * there is no CLI to install and no sign-in to check.
+ */
+export function customEndpointProviderStatus(
+  endpoint: CustomProvider,
+  checkedAt: string = new Date().toISOString(),
+): ServerProviderStatus {
+  const instanceId = endpoint.id.trim() as ProviderInstanceId;
+  const configured = endpoint.baseUrl.trim().length > 0 && endpoint.model.trim().length > 0;
+  return {
+    provider: "customEndpoint",
+    instanceId,
+    driver: "customEndpoint",
+    displayName: endpoint.name.trim() || instanceId,
+    enabled: endpoint.enabled,
+    status: configured ? "ready" : "warning",
+    available: configured,
+    installed: true,
+    authStatus: "authenticated",
+    checkedAt,
+  };
+}
+
+/**
+ * Adds a status for every configured endpoint the server has not reported yet, so
+ * an endpoint's account reads its connection state instead of waiting for a health
+ * check Fhra runs itself.
+ */
+export function appendCustomEndpointProviderStatuses(
+  statuses: readonly ServerProviderStatus[],
+  customProviders: readonly CustomProvider[],
+): readonly ServerProviderStatus[] {
+  if (customProviders.length === 0) {
+    return statuses;
+  }
+  const reported = new Set(
+    statuses
+      .filter((status) => (status.driver ?? status.provider) === "customEndpoint")
+      .map((status) => providerStatusInstanceKey(status)),
+  );
+  const checkedAt = new Date().toISOString();
+  const missing = customProviders
+    .filter((endpoint) => endpoint.id.trim().length > 0 && !reported.has(endpoint.id.trim()))
+    .map((endpoint) => customEndpointProviderStatus(endpoint, checkedAt));
+  return missing.length === 0 ? statuses : [...statuses, ...missing];
+}
+
 // Advisory warnings the health layer marks available (Pi bundled SDK, Cursor
 // model-discovery warnings, unconfirmed custom binaries) stay sendable; only
-// unavailable or unauthenticated statuses block sends.
+// unavailable, unauthenticated, or known-not-runnable statuses block sends.
+// `runnable: "unknown"` stays sendable with a warning state — the server could
+// not verify dispatch readiness without starting a session, so the dispatch
+// gate remains authoritative.
 export function isProviderUsable(status: ServerProviderStatus | null | undefined): boolean {
   if (!status) {
     // Missing status means the health check has not confirmed an installed provider yet.
     return false;
   }
-  return status.enabled !== false && status.available && status.authStatus !== "unauthenticated";
+  return (
+    status.enabled !== false &&
+    status.available &&
+    status.authStatus !== "unauthenticated" &&
+    status.runnable !== "not_runnable"
+  );
 }
 
 export function providerUnavailableReason(status: ServerProviderStatus | null | undefined): string {
@@ -132,6 +190,9 @@ export function providerUnavailableReason(status: ServerProviderStatus | null | 
   const providerLabel = status.displayName?.trim() || providerLabelFallback || status.provider;
   if (status.authStatus === "unauthenticated") {
     return t("settings:providerNotAuthenticated", { provider: providerLabel });
+  }
+  if (status.runnable === "not_runnable") {
+    return status.message ?? t("settings:providerUnavailableNow", { provider: providerLabel });
   }
   if (!status.available) {
     return status.message ?? t("settings:providerUnavailableNow", { provider: providerLabel });
@@ -339,7 +400,12 @@ export function resolveProviderSendAvailability(input: {
 }
 
 function shouldRefreshBeforeBlocking(status: ServerProviderStatus | null): boolean {
-  return !status || !status.available || status.authStatus === "unauthenticated";
+  return (
+    !status ||
+    !status.available ||
+    status.authStatus === "unauthenticated" ||
+    status.runnable === "not_runnable"
+  );
 }
 
 // Re-check a blocked provider once before surfacing stale install/auth state to the user.

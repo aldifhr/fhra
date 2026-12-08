@@ -14,6 +14,7 @@ import {
 
 const BOOT_SPLASH_ID = "app-boot-splash";
 const BOOT_SPLASH_LEAVING_CLASS = "app-boot-splash--leaving";
+const BOOT_SPLASH_ADOPTED_CLASS = "app-boot-splash--adopted";
 
 type PaintedBootSplash = ReturnType<typeof paintBootSplash>;
 
@@ -58,6 +59,7 @@ describe("boot splash handoff", () => {
     expect(claimBootSplash()).toBe(true);
     expect(claimBootSplash()).toBe(true);
     expect(painted?.classList.has(BOOT_SPLASH_LEAVING_CLASS)).toBe(false);
+    expect(painted?.classList.has(BOOT_SPLASH_ADOPTED_CLASS)).toBe(true);
   });
 
   it("paints its own wordmark when the app booted without one", () => {
@@ -93,6 +95,7 @@ describe("boot splash handoff", () => {
     releaseBootSplashIfUnclaimed();
 
     expect(painted?.classList.has(BOOT_SPLASH_LEAVING_CLASS)).toBe(true);
+    expect(painted?.classList.has(BOOT_SPLASH_ADOPTED_CLASS)).toBe(false);
   });
 
   it("leaves the wordmark to the route splash that adopted it", () => {

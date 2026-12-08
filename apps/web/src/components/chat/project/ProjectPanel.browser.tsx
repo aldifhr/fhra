@@ -9,7 +9,13 @@
 import "~/index.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ProjectAgentConfig, ProjectId, ThreadId, TurnId } from "@fhra/contracts";
+import {
+  DEFAULT_HUB_ROLES,
+  ProjectAgentConfig,
+  ProjectId,
+  ThreadId,
+  TurnId,
+} from "@fhra/contracts";
 import type {
   ProjectAgentOverview,
   ProjectAgentStreamEvent,
@@ -197,7 +203,7 @@ describe("ProjectPanel configured state", () => {
     await page.getByRole("button", { name: "Set up coordinator" }).click();
     await expect.element(page.getByText("Set up your hub")).toBeInTheDocument();
 
-    await page.getByRole("button", { name: "Create hub" }).click();
+    await page.getByRole("button", { name: "Finish setup" }).click();
     await vi.waitFor(() => expect(harness.api.projectAgent.configure).toHaveBeenCalledOnce());
 
     // The panel flips into the configured layout and loads the lists behind it.
@@ -244,6 +250,112 @@ describe("ProjectPanel configured state", () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain("General"));
     expect(document.body.textContent).toContain("alpha");
     expect(document.body.textContent).not.toContain("Set up your hub");
+  });
+
+  it("seeds the default bots when the hub has none", async () => {
+    harness.api.projectAgent.getOverview.mockResolvedValue(overview());
+    harness.api.projectAgent.configure.mockImplementation(async () => {
+      const seeded = overview({
+        config: ProjectAgentConfig.makeUnsafe({
+          ...configPayload(),
+          workerRouting: { roles: [...DEFAULT_HUB_ROLES] },
+        }),
+      });
+      harness.api.projectAgent.getOverview.mockResolvedValue(seeded);
+      emitProjectAgentEvent({ type: "config-upserted", config: seeded.config! });
+      return seeded;
+    });
+    await renderPanel();
+
+    await page.getByRole("button", { name: "Add default bots" }).click();
+
+    await vi.waitFor(() => expect(harness.api.projectAgent.configure).toHaveBeenCalledOnce());
+    const payload = harness.api.projectAgent.configure.mock.calls[0]?.[0] as {
+      workerRouting?: { roles?: Array<{ id: string }> };
+    };
+    expect(payload.workerRouting?.roles?.map((role) => role.id)).toEqual([
+      "cto",
+      "frontend",
+      "backend",
+      "designer",
+      "qa",
+    ]);
+  });
+
+  it("applies a full roster template from the panel", async () => {
+    harness.api.projectAgent.getOverview.mockResolvedValue(overview());
+    harness.api.projectAgent.configure.mockImplementation(async () => {
+      const applied = overview();
+      harness.api.projectAgent.getOverview.mockResolvedValue(applied);
+      emitProjectAgentEvent({ type: "config-upserted", config: applied.config! });
+      return applied;
+    });
+    await renderPanel();
+
+    await page.getByRole("button", { name: "Bot templates" }).click();
+    await page.getByRole("button", { name: /Review team/ }).click();
+
+    await vi.waitFor(() => expect(harness.api.projectAgent.configure).toHaveBeenCalledOnce());
+    const payload = harness.api.projectAgent.configure.mock.calls[0]?.[0] as {
+      workerRouting?: { roles?: Array<{ id: string }> };
+    };
+    expect(payload.workerRouting?.roles?.map((role) => role.id)).toEqual([
+      "reviewer",
+      "docs",
+      "tester",
+    ]);
+  });
+
+  it("creates a hub bot from the panel and removes it again", async () => {
+    const bot = {
+      id: "reviewer",
+      label: "Reviewer",
+      kind: "worker" as const,
+      brief: "Reviews diffs.",
+    };
+    const withBot = overview({
+      config: ProjectAgentConfig.makeUnsafe({
+        ...configPayload(),
+        workerRouting: { roles: [bot] },
+      }),
+    });
+    harness.api.projectAgent.getOverview.mockResolvedValue(overview());
+    harness.api.projectAgent.configure.mockImplementation(async () => {
+      harness.api.projectAgent.getOverview.mockResolvedValue(withBot);
+      emitProjectAgentEvent({ type: "config-upserted", config: withBot.config! });
+      return withBot;
+    });
+    await renderPanel();
+
+    await page.getByRole("button", { name: "New bot" }).click();
+    await page.getByLabelText("What this bot does").fill("Reviews diffs.");
+    await page.getByLabelText("Bot name").fill("Reviewer");
+    await page.getByRole("button", { name: "Save bot" }).click();
+
+    await vi.waitFor(() => expect(harness.api.projectAgent.configure).toHaveBeenCalledOnce());
+    const payload = harness.api.projectAgent.configure.mock.calls[0]?.[0] as {
+      expectedRevision?: number;
+      workerRouting?: { roles?: Array<Record<string, unknown>> };
+    };
+    // The save carries the roster on the stored revision, and the bot follows the
+    // hub's thread model default instead of freezing a model.
+    expect(payload.expectedRevision).toBe(1);
+    expect(payload.workerRouting?.roles).toEqual([bot]);
+
+    // The saved bot is a row of its own, and clicking it reopens it to edit.
+    await expect
+      .element(page.getByRole("button", { name: "Edit bot Reviewer" }))
+      .toBeInTheDocument();
+    await page.getByRole("button", { name: "Edit bot Reviewer" }).click();
+    await expect.element(page.getByLabelText("Bot name")).toHaveValue("Reviewer");
+
+    // Removing it saves the roster without it, leaving the coordinator role.
+    await page.getByRole("button", { name: "Remove bot" }).click();
+    await vi.waitFor(() => expect(harness.api.projectAgent.configure).toHaveBeenCalledTimes(2));
+    const removal = harness.api.projectAgent.configure.mock.calls[1]?.[0] as {
+      workerRouting?: { roles?: Array<Record<string, unknown>> };
+    };
+    expect(removal.workerRouting?.roles).toEqual([]);
   });
 });
 

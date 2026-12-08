@@ -178,6 +178,15 @@ export const DevinModelOptions = Schema.Struct({
 });
 export type DevinModelOptions = typeof DevinModelOptions.Type;
 
+/**
+ * An endpoint reports no window of its own, so a chosen value is the only
+ * window Fhra can compact against; unset keeps the conservative default.
+ */
+export const CustomEndpointModelOptions = Schema.Struct({
+  contextWindow: Schema.optional(Schema.String),
+});
+export type CustomEndpointModelOptions = typeof CustomEndpointModelOptions.Type;
+
 export const ProviderModelOptions = Schema.Struct({
   codex: Schema.optional(CodexModelOptions),
   claudeAgent: Schema.optional(ClaudeModelOptions),
@@ -189,6 +198,7 @@ export const ProviderModelOptions = Schema.Struct({
   opencode: Schema.optional(OpenCodeModelOptions),
   pi: Schema.optional(PiModelOptions),
   omp: Schema.optional(OmpModelOptions),
+  customEndpoint: Schema.optional(CustomEndpointModelOptions),
 });
 export type ProviderModelOptions = typeof ProviderModelOptions.Type;
 
@@ -493,6 +503,7 @@ const DROID_CORE_HIGH_ONLY_CAPABILITIES: ModelCapabilities = {
 const CLAUDE_AUTO_COMPACT_WINDOWS: readonly ContextWindowOption[] = [
   { value: "auto", label: "Auto (Claude Code)", isDefault: true },
   { value: "200k", label: "200k" },
+  { value: "400k", label: "400k" },
   { value: "1m", label: "1M" },
 ];
 
@@ -1170,13 +1181,15 @@ export const MODEL_OPTIONS_BY_PROVIDER = {
     },
   ],
   omp: [],
+  // An endpoint's models come from its own `/models` catalog, never from here.
+  customEndpoint: [],
 } as const satisfies Record<ProviderKind, readonly ModelDefinition[]>;
 export type ModelOptionsByProvider = typeof MODEL_OPTIONS_BY_PROVIDER;
 
 type BuiltInModelSlug = (typeof MODEL_OPTIONS_BY_PROVIDER)[ProviderKind][number]["slug"];
 export type ModelSlug = BuiltInModelSlug | (string & {});
 
-export type ProviderWithDefaultModel = Exclude<ProviderKind, "pi" | "omp">;
+export type ProviderWithDefaultModel = Exclude<ProviderKind, "pi" | "omp" | "customEndpoint">;
 
 export const DEFAULT_MODEL_BY_PROVIDER: Record<ProviderWithDefaultModel, ModelSlug> = {
   codex: "gpt-6-astra",
@@ -1369,6 +1382,7 @@ export const MODEL_SLUG_ALIASES_BY_PROVIDER: Record<ProviderKind, Record<string,
     fable: "claude-fable-5",
   },
   omp: {},
+  customEndpoint: {},
 };
 
 // ── Agent mention aliases ─────────────────────────────────────────────
@@ -1412,4 +1426,5 @@ export const PROVIDER_DISPLAY_NAMES: Record<ProviderKind, string> = {
   opencode: "OpenCode",
   pi: "Pi",
   omp: "Oh My Pi",
+  customEndpoint: "Custom endpoints",
 };

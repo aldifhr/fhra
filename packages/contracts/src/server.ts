@@ -101,6 +101,14 @@ export const ServerProviderAuthStatus = Schema.Literals([
 ]);
 export type ServerProviderAuthStatus = typeof ServerProviderAuthStatus.Type;
 
+// Whether the provider can actually complete a dispatch right now. This is
+// intentionally separate from `installed` (the CLI exists) and from discovery
+// (the model catalog is readable): a provider can be installed and discoverable
+// yet fail every turn because no credential is configured. "unknown" means the
+// health probe could not verify dispatch readiness without starting a session.
+export const ServerProviderRunnable = Schema.Literals(["runnable", "not_runnable", "unknown"]);
+export type ServerProviderRunnable = typeof ServerProviderRunnable.Type;
+
 const ServerProviderStatusWire = Schema.Struct({
   provider: ProviderDriverKind,
   instanceId: ProviderInstanceId,
@@ -114,6 +122,9 @@ const ServerProviderStatusWire = Schema.Struct({
   // the user than "not installed".
   installed: Schema.optional(Schema.Boolean),
   availability: Schema.optional(Schema.Literals(["available", "unavailable"])),
+  // Absent on statuses written before dispatch readiness was tracked; callers
+  // treat it as "unknown" rather than assuming the provider can dispatch.
+  runnable: Schema.optional(ServerProviderRunnable),
   unavailableReason: Schema.optional(TrimmedNonEmptyString),
   authStatus: ServerProviderAuthStatus,
   authType: Schema.optional(TrimmedNonEmptyString),
@@ -166,6 +177,9 @@ const ServerProviderStatusSource = Schema.Struct({
   // the user than "not installed".
   installed: Schema.optional(Schema.Boolean),
   availability: Schema.optional(Schema.Literals(["available", "unavailable"])),
+  // Absent on statuses written before dispatch readiness was tracked; callers
+  // treat it as "unknown" rather than assuming the provider can dispatch.
+  runnable: Schema.optional(ServerProviderRunnable),
   unavailableReason: Schema.optional(TrimmedNonEmptyString),
   authStatus: ServerProviderAuthStatus,
   authType: Schema.optional(TrimmedNonEmptyString),

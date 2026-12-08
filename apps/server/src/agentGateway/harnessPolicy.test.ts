@@ -142,11 +142,11 @@ describe("Fhra harness policy", () => {
     assert.notInclude(policy, "com.apple.Preferences");
   });
 
-  it("keeps hub roles out of reach of a worker without loosening normal conversations", () => {
-    // Sessions with gateway control get the hub role line; sessions without it
+  it("keeps hub bots out of reach of a worker without loosening normal conversations", () => {
+    // Sessions with gateway control get the hub bot line; sessions without it
     // are told nothing about hub routing they cannot perform anyway.
     const policy = renderFhraHarnessPolicy({ gatewayControlAvailable: true });
-    assert.include(policy, "Hub roles come from the server");
+    assert.include(policy, "Hub bots come from the server");
     assert.include(policy, "the coordinator routes assigned hub work and owns hub automations");
     assert.include(
       policy,
@@ -155,7 +155,7 @@ describe("Fhra harness policy", () => {
     assert.include(policy, "Other conversations retain ordinary thread tools.");
     assert.notInclude(
       renderFhraHarnessPolicy({ gatewayControlAvailable: false }),
-      "Hub roles come from the server",
+      "Hub bots come from the server",
     );
   });
 

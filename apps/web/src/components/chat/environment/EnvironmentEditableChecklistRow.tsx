@@ -165,6 +165,7 @@ export function EnvironmentEditableChecklistRow({
           onBlur={handleInputBlur}
           onKeyDown={handleInputKeyDown}
           placeholder={editPlaceholder}
+          aria-label={editPlaceholder}
           className="min-w-0 flex-1 rounded border border-input bg-background px-1 py-0.5 text-ui text-foreground outline-none focus-visible:border-ring"
         />
       ) : (
@@ -176,7 +177,7 @@ export function EnvironmentEditableChecklistRow({
           aria-label={labelAriaLabel}
           title={labelTitle}
           className={cn(
-            "min-w-0 flex-1 truncate text-left text-ui outline-none transition-colors",
+            "min-w-0 flex-1 truncate rounded-xs text-left text-ui outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring",
             checked
               ? "text-[var(--color-text-foreground-tertiary)] line-through"
               : "text-[var(--color-text-foreground)] hover:text-foreground",

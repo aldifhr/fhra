@@ -59,7 +59,7 @@ import {
 } from "../../lib/modelFavorites";
 import { Skeleton } from "../ui/skeleton";
 import { PlusIcon } from "~/lib/icons";
-import { isProviderUsable } from "../../lib/providerAvailability";
+import { isProviderUsable, providerStatusInstanceKey } from "../../lib/providerAvailability";
 import {
   providerAccountIdentityLabel,
   providerAccountQualifiedLabel,
@@ -101,6 +101,15 @@ export function resolveLiveProviderAvailability(provider: ServerProviderStatus |
     return {
       disabled: true,
       label: t("chat:providerModelPicker_signIn"),
+    };
+  }
+
+  // Dispatch readiness can be false even while the CLI is installed and its
+  // catalog is readable (for example a credential was removed).
+  if (provider.runnable === "not_runnable") {
+    return {
+      disabled: true,
+      label: t("chat:providerModelPicker_unavailable"),
     };
   }
 
@@ -146,8 +155,11 @@ function filterProviderOptionsByVisibility<T extends { value: ProviderKind }>(
   );
 }
 
-// Providers the picker may offer: installed ones in the user's order, minus hidden
-// providers, always keeping the active/locked provider reachable.
+// Providers the picker may offer: the agents that are turned on, in the user's
+// order, minus hidden providers, always keeping the active/locked provider
+// reachable. An agent's tab follows its switch, not whether its runtime happens to
+// be installed: an agent that was never probed has no status, and a turned-off one
+// reports `enabled: false`.
 export function resolveVisibleProviderOptions(input: {
   provider: ProviderKind;
   lockedProvider: ProviderKind | null;
@@ -162,14 +174,12 @@ export function resolveVisibleProviderOptions(input: {
   return filterProviderOptionsByVisibility(
     AVAILABLE_PROVIDER_OPTIONS.toSorted((left, right) =>
       compareProvidersByOrder(input.providerOrder ?? [], left.value, right.value),
-    ).filter((option) =>
-      input.providers?.some(
-        (provider) =>
-          (provider.driver ?? provider.provider) === option.value &&
-          provider.enabled !== false &&
-          provider.available,
-      ),
-    ),
+    ).filter((option) => {
+      const statuses = (input.providers ?? []).filter(
+        (provider) => (provider.driver ?? provider.provider) === option.value,
+      );
+      return statuses.length === 0 || statuses.some((status) => status.enabled !== false);
+    }),
     new Set<ProviderKind>(input.hiddenProviders ?? []),
     protectedProviderSet,
   );
@@ -224,6 +234,33 @@ export function findProviderStatusForInstance(input: {
       (entry.driver ?? entry.provider) === input.provider &&
       (entry.instanceId ?? entry.provider) === input.instanceId,
   );
+}
+
+/**
+ * Accounts a provider's own statuses report. A custom endpoint is an account in
+ * server settings, so a picker that only receives statuses still lists its
+ * accounts as instances instead of pairing the provider with an instance id no
+ * status carries — which would read "Checking" for an endpoint that is ready.
+ */
+export function reportedProviderInstances(
+  providers: ReadonlyArray<ServerProviderStatus> | undefined,
+  provider: ProviderKind,
+): ProviderModelPickerInstance[] {
+  const instances: ProviderModelPickerInstance[] = [];
+  for (const status of providers ?? []) {
+    if ((status.driver ?? status.provider) !== provider) {
+      continue;
+    }
+    const instanceId = providerStatusInstanceKey(status);
+    instances.push({
+      instanceId,
+      provider,
+      label: status.displayName?.trim() || instanceId,
+      enabled: status.enabled !== false,
+      isDefault: instanceId === provider,
+    });
+  }
+  return instances;
 }
 
 function resolveModelOptionsForProviderInstance(input: {
@@ -384,8 +421,13 @@ export const ProviderModelMenuItems = function ProviderModelMenuItems(
       }
     }
     for (const provider of AVAILABLE_PROVIDER_OPTIONS.map((option) => option.value)) {
-      const entries = map.get(provider);
-      if (!entries || entries.length === 0) {
+      const configured = map.get(provider) ?? [];
+      // A provider whose accounts the caller did not pass (a custom endpoint lives
+      // in server settings) is listed by the accounts its statuses reported, so
+      // its picker offers them instead of one instance id no status carries.
+      const entries =
+        configured.length > 0 ? configured : reportedProviderInstances(props.providers, provider);
+      if (entries.length === 0) {
         map.set(provider, [defaultProviderInstance(provider)]);
         continue;
       }
@@ -395,9 +437,10 @@ export const ProviderModelMenuItems = function ProviderModelMenuItems(
         }
         return left.label.localeCompare(right.label);
       });
+      map.set(provider, entries);
     }
     return map;
-  }, [props.providerInstances]);
+  }, [props.providerInstances, props.providers]);
 
   const getProviderInstances = useCallback(
     (provider: ProviderKind): ReadonlyArray<ProviderModelPickerInstance> =>
@@ -469,6 +512,12 @@ export const ProviderModelMenuItems = function ProviderModelMenuItems(
     [props.providers, t],
   );
 
+  const hasConfiguredProviderInstance = useCallback(
+    (provider: ProviderKind): boolean =>
+      (props.providerInstances ?? []).some((instance) => instance.provider === provider),
+    [props.providerInstances],
+  );
+
   const resolveProviderOptionAvailability = useCallback(
     (provider: ProviderKind): { disabled: boolean; label: string | null } => {
       const instanceAvailabilities = getProviderInstances(provider).map(
@@ -477,6 +526,23 @@ export const ProviderModelMenuItems = function ProviderModelMenuItems(
       if (instanceAvailabilities.some((availability) => !availability.disabled)) {
         return { disabled: false, label: null };
       }
+      if (!hasConfiguredProviderInstance(provider)) {
+        // Accounts this browser does not list (a custom endpoint lives in server
+        // settings) are described by the statuses the provider reported, so the
+        // row reads its state instead of waiting on an instance id no status
+        // ever carries.
+        const reportedStatus = props.providers?.find(
+          (status) => (status.driver ?? status.provider) === provider,
+        );
+        if (reportedStatus) {
+          return resolveLiveProviderAvailability(reportedStatus);
+        }
+        // An endpoint has no CLI to probe: with none configured the server
+        // reports nothing for it, so the row says so instead of waiting forever.
+        if (provider === "customEndpoint") {
+          return { disabled: true, label: t("chat:providerModelPicker_unavailable") };
+        }
+      }
       return (
         instanceAvailabilities[0] ?? {
           disabled: true,
@@ -484,7 +550,13 @@ export const ProviderModelMenuItems = function ProviderModelMenuItems(
         }
       );
     },
-    [getProviderInstances, resolveInstanceAvailability, t],
+    [
+      getProviderInstances,
+      hasConfiguredProviderInstance,
+      props.providers,
+      resolveInstanceAvailability,
+      t,
+    ],
   );
 
   const handleModelChange = (

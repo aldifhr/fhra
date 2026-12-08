@@ -60,4 +60,70 @@ describe("SidebarThreadRowContent", () => {
     await expect.element(screen.getByLabelText("2 terminals open")).toBeVisible();
     await expect.element(screen.getByText("Project Alpha")).toBeVisible();
   });
+
+  it("shows the provider glyph when no terminal signal owns the leading slot", async () => {
+    const screen = await render(
+      <SidebarThreadRowContent
+        thread={makeThread()}
+        terminalEntryPoint={false}
+        terminalStatus={null}
+        terminalCount={0}
+        isActive={false}
+        variant="standard"
+      />,
+    );
+
+    await expect
+      .element(
+        screen.container.querySelector<SVGElement>('[data-slot="thread-provider-icon"] svg')!,
+      )
+      .toBeVisible();
+  });
+
+  it("keeps the terminal glyph ahead of the provider glyph for terminal entry points", async () => {
+    const screen = await render(
+      <SidebarThreadRowContent
+        thread={makeThread()}
+        terminalEntryPoint
+        terminalStatus={null}
+        terminalCount={0}
+        isActive={false}
+        variant="standard"
+      />,
+    );
+
+    expect(screen.container.querySelector('[data-slot="thread-provider-icon"]')).toBeNull();
+  });
+
+  it("render each thread's own provider glyph instead of one shared default", async () => {
+    const screen = await render(
+      <>
+        <SidebarThreadRowContent
+          thread={makeThread()}
+          terminalEntryPoint={false}
+          terminalStatus={null}
+          terminalCount={0}
+          isActive={false}
+          variant="standard"
+        />
+        <SidebarThreadRowContent
+          thread={makeThread({
+            id: ThreadId.makeUnsafe("thread-row-custom-endpoint"),
+            modelSelection: { provider: "customEndpoint", model: "endpoint-model" },
+          })}
+          terminalEntryPoint={false}
+          terminalStatus={null}
+          terminalCount={0}
+          isActive={false}
+          variant="standard"
+        />
+      </>,
+    );
+
+    const glyphs = Array.from(
+      screen.container.querySelectorAll<SVGElement>('[data-slot="thread-provider-icon"] svg'),
+    );
+    expect(glyphs).toHaveLength(2);
+    expect(glyphs[0]!.innerHTML).not.toBe(glyphs[1]!.innerHTML);
+  });
 });

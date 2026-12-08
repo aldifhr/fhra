@@ -2,7 +2,7 @@
 // Purpose: Verifies Group container detection for group rows, legacy Studio, and boot-time roots.
 // Layer: Web orchestration tests
 
-import { type ProjectId } from "@fhra/contracts";
+import { SpaceId, type ProjectId } from "@fhra/contracts";
 import { describe, expect, it } from "vitest";
 
 import type { Project } from "../types";
@@ -23,7 +23,7 @@ function makeProject(overrides: Partial<Project> = {}): Project {
     cwd: "/Users/tester/Documents/Fhra/Groups/alpha",
     defaultModelSelection: null,
     expanded: false,
-    spaceId: null,
+    spaceId: SpaceId.makeUnsafe("space-test"),
     scripts: [],
     ...overrides,
   };

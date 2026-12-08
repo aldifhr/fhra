@@ -1734,6 +1734,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.deepEqual(yield* readKeybindingsConfig(keybindingsConfigPath), [
         { key: "cmd+k", command: "sidebar.search" },
         { key: "ctrl+k", command: "sidebar.search", when: "!isMac" },
+        { key: "mod+shift+p", command: "palette.commands", when: "!terminalFocus" },
       ]);
 
       // What was cached matches the file, so the next edit is not refused as stale.
@@ -1742,6 +1743,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       ]);
       assert.deepEqual(yield* readKeybindingsConfig(keybindingsConfigPath), [
         { key: "ctrl+k", command: "sidebar.search", when: "!isMac" },
+        { key: "mod+shift+p", command: "palette.commands", when: "!terminalFocus" },
       ]);
     }).pipe(Effect.provide(makeKeybindingsLayer())),
   );
@@ -1773,6 +1775,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
 
       assert.deepEqual(yield* readKeybindingsConfig(keybindingsConfigPath), [
         { key: "ctrl+k", command: "sidebar.search", when: "!isMac" },
+        { key: "mod+shift+p", command: "palette.commands", when: "!terminalFocus" },
       ]);
     }).pipe(Effect.provide(makeKeybindingsLayer())),
   );

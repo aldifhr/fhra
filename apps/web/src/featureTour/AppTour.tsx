@@ -224,7 +224,7 @@ export function AppTour(props: { open: boolean; replay: boolean; onDismiss: () =
       }}
     >
       <DialogPortal>
-        <DialogPrimitive.Backdrop className="fixed inset-0 z-50 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none">
+        <DialogPrimitive.Backdrop className="fixed inset-0 z-[200] transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none">
           {spotlight ? (
             <span
               className={cn(
@@ -250,7 +250,7 @@ export function AppTour(props: { open: boolean; replay: boolean; onDismiss: () =
             initialFocus={focusRef}
             onKeyDown={onKeyDown}
             className={cn(
-              "fixed z-50 rounded-[20px] text-[var(--color-text-foreground)] outline-none",
+              "fixed z-[200] rounded-lg text-[var(--color-text-foreground)] outline-none",
               "shadow-[0_28px_60px_-20px_rgba(0,0,0,0.45)] dark:shadow-[0_28px_60px_-16px_rgba(0,0,0,0.8)]",
               "transition-[opacity,scale] duration-200 data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-none",
               glide && cn("transition-[opacity,scale,left,top]", GLIDE_CLASS_NAME),
@@ -270,7 +270,7 @@ export function AppTour(props: { open: boolean; replay: boolean; onDismiss: () =
             <div
               ref={focusRef}
               tabIndex={-1}
-              className="relative flex max-h-[calc(100dvh-24px)] flex-col overflow-y-auto rounded-[20px] border border-[color:var(--color-border-light)] bg-popover outline-none"
+              className="relative flex max-h-[calc(100dvh-24px)] flex-col overflow-y-auto rounded-lg border border-[color:var(--color-border-light)] bg-popover outline-none"
             >
               <DialogHeroBand className="h-auto min-h-36 py-5">
                 <AppTourPreview key={entry.step.id} step={entry.step.id} />

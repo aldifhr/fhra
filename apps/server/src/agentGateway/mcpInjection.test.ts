@@ -124,12 +124,12 @@ describe("agent gateway MCP injection", () => {
     assert.isTrue(configHasTomlTableHeader("  [ mcp_servers . fhra ]", "[mcp_servers.fhra]"));
     assert.isTrue(configHasTomlTableHeader('[mcp_servers."fhra"]', "[mcp_servers.fhra]"));
     assert.isTrue(configHasTomlTableHeader("['mcp_servers'.'fhra']", "[mcp_servers.fhra]"));
-    assert.isTrue(configHasTomlTableHeader('[mcp_servers."syn\\u0061ra"]', "[mcp_servers.fhra]"));
+    assert.isTrue(configHasTomlTableHeader('[mcp_servers."fh\\u0072a"]', "[mcp_servers.fhra]"));
     assert.isTrue(
       configHasTomlTableHeader('["shell_environment_policy"]', "[shell_environment_policy]"),
     );
     assert.isFalse(configHasTomlTableHeader('["mcp_servers.fhra"]', "[mcp_servers.fhra]"));
-    assert.isFalse(configHasTomlTableHeader('[mcp_servers."syn\\qara"]', "[mcp_servers.fhra]"));
+    assert.isFalse(configHasTomlTableHeader('[mcp_servers."fh\\qara"]', "[mcp_servers.fhra]"));
     // A commented-out example block must not count as the table being present.
     assert.isFalse(configHasTomlTableHeader("# [mcp_servers.fhra]", "[mcp_servers.fhra]"));
     assert.isFalse(

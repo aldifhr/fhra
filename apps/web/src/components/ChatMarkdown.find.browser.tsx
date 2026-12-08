@@ -2,20 +2,23 @@
 // Purpose: Browser regression for parse-free in-thread find decoration updates.
 // Layer: Vitest browser tests
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { page } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-const reactMarkdownRender = vi.hoisted(() => vi.fn());
+const streamdownRender = vi.hoisted(() => vi.fn());
 
-vi.mock("react-markdown", () => {
+// Keeps the renderer's own memo boundary: changing only the find query hands it
+// the same text and components, so it must not render again.
+vi.mock("streamdown", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("streamdown")>();
   return {
-    default: (props: { children?: string }) => {
-      reactMarkdownRender();
+    ...actual,
+    Streamdown: memo((props: { children?: string }) => {
+      streamdownRender();
       return <p>{props.children}</p>;
-    },
-    defaultUrlTransform: (value: string) => value,
+    }),
   };
 });
 
@@ -40,15 +43,15 @@ function FindQueryHarness() {
 
 describe("ChatMarkdown in-thread find", () => {
   afterEach(() => {
-    reactMarkdownRender.mockClear();
+    streamdownRender.mockClear();
   });
 
   it("updates find decoration without rendering the markdown parser again", async () => {
     await render(<FindQueryHarness />);
-    expect(reactMarkdownRender).toHaveBeenCalledTimes(1);
+    expect(streamdownRender).toHaveBeenCalledTimes(1);
 
     await page.getByRole("button", { name: "Change query" }).click();
 
-    expect(reactMarkdownRender).toHaveBeenCalledTimes(1);
+    expect(streamdownRender).toHaveBeenCalledTimes(1);
   });
 });

@@ -597,3 +597,49 @@ describe("composerDraftStore runtime and interaction settings", () => {
     expect(useComposerDraftStore.getState().draftsByThreadId[threadId]).toBeUndefined();
   });
 });
+
+describe("composerDraftStore moveQueuedTurn", () => {
+  const threadId = ThreadId.makeUnsafe("thread-queue-order");
+
+  beforeEach(() => {
+    resetComposerDraftStore();
+  });
+
+  const queuedTurnIds = () =>
+    useComposerDraftStore
+      .getState()
+      .draftsByThreadId[threadId]?.queuedTurns.map((entry) => entry.id);
+
+  it("moves a waiting follow-up into the slot of another one", () => {
+    const store = useComposerDraftStore.getState();
+    for (const id of ["first", "second", "third"]) {
+      store.enqueueQueuedTurn(threadId, makeQueuedChatTurn(id));
+    }
+
+    store.moveQueuedTurn(threadId, "third", "first");
+
+    expect(queuedTurnIds()).toEqual(["third", "first", "second"]);
+  });
+
+  it("moves a follow-up towards the end of the queue", () => {
+    const store = useComposerDraftStore.getState();
+    for (const id of ["first", "second", "third"]) {
+      store.enqueueQueuedTurn(threadId, makeQueuedChatTurn(id));
+    }
+
+    store.moveQueuedTurn(threadId, "first", "third");
+
+    expect(queuedTurnIds()).toEqual(["second", "third", "first"]);
+  });
+
+  it("keeps the queue as it is for the same slot or an unknown follow-up", () => {
+    const store = useComposerDraftStore.getState();
+    store.enqueueQueuedTurn(threadId, makeQueuedChatTurn("first"));
+    store.enqueueQueuedTurn(threadId, makeQueuedChatTurn("second"));
+
+    store.moveQueuedTurn(threadId, "first", "first");
+    store.moveQueuedTurn(threadId, "first", "missing");
+
+    expect(queuedTurnIds()).toEqual(["first", "second"]);
+  });
+});

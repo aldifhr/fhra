@@ -4,6 +4,8 @@ import {
   type BrowserCloseOutput,
   type BrowserRunInput,
   type BrowserForwardInput,
+  type BrowserHistoryInput,
+  BrowserHistoryOutput,
   type BrowserLogsInput,
   type BrowserNavigateOutput,
   type BrowserOpenOutput,
@@ -53,6 +55,7 @@ import {
 } from "./navigationTracker";
 import { runBetterwright } from "./betterwrightRuntime";
 import { describeBetterwrightFailure } from "./betterwrightFailure";
+import type { BrowserHistoryStore } from "./browserHistory";
 import type { BrowserVault } from "./browserVault";
 import type { BrowserVaultCapture } from "./browserVaultCapture";
 
@@ -78,7 +81,19 @@ export interface DesktopBrowserAutomationHostOptions {
   readonly requestOpenPanel?: (threadId: ThreadId) => void | Promise<void>;
   readonly vault?: BrowserVault;
   readonly vaultCapture?: BrowserVaultCapture;
+  /** Local, cross-task record of agent-visited pages. Omit to disable history. */
+  readonly history?: BrowserHistoryStore;
 }
+
+/** Tools whose successful result may have left the target tab on a new page. */
+const HISTORY_RECORDING_TOOLS = new Set<BrowserToolName>([
+  "browser_open",
+  "browser_navigate",
+  "browser_back",
+  "browser_forward",
+  "browser_reload",
+  "browser_run",
+]);
 
 interface SessionAffinity {
   readonly provider: string;
@@ -333,6 +348,7 @@ export class DesktopBrowserAutomationHost {
     if (
       request.name !== "browser_status" &&
       request.name !== "browser_tabs" &&
+      request.name !== "browser_history" &&
       (this.browserManager.isAnnotationInteractive(request.threadId) ||
         this.browserManager.isHumanBrowserOperationActive())
     ) {
@@ -388,7 +404,9 @@ export class DesktopBrowserAutomationHost {
     if (request.signal?.aborted) abortForRequest();
     const requestedTabId = typeof input.tabId === "string" ? input.tabId : affinity.tabId;
     const unsubscribeHumanControl =
-      request.name === "browser_status" || request.name === "browser_tabs"
+      request.name === "browser_status" ||
+      request.name === "browser_tabs" ||
+      request.name === "browser_history"
         ? undefined
         : this.browserManager.subscribeAutomationHumanControl(request.threadId, () => {
             interruptByHuman(
@@ -541,7 +559,9 @@ export class DesktopBrowserAutomationHost {
             serializedByteCount: Buffer.byteLength(JSON.stringify(output.value), "utf8"),
           };
         }
-        return Schema.decodeUnknownSync(definition.hostOutput as never)(output);
+        const decoded = Schema.decodeUnknownSync(definition.hostOutput as never)(output);
+        this.recordVisitHistory(request, decoded);
+        return decoded;
       } catch {
         throw new BrowserAutomationHostError({
           code: "BrowserMalformedResponse",
@@ -911,6 +931,8 @@ export class DesktopBrowserAutomationHost {
         return this.status(affinity);
       case "browser_tabs":
         return this.tabs(affinity);
+      case "browser_history":
+        return this.searchHistory(input as BrowserHistoryInput);
       case "browser_open":
         return this.open(
           affinity,
@@ -1209,6 +1231,47 @@ export class DesktopBrowserAutomationHost {
       activeTabId: state.activeTabId as BrowserTabId | null,
       assignedTabId: affinity.tabId as BrowserTabId | null,
     };
+  }
+
+  private async searchHistory(input: BrowserHistoryInput): Promise<BrowserHistoryOutput> {
+    if (!this.options.history) {
+      return { entries: [], truncated: false };
+    }
+    const result = await this.options.history.search({
+      query: input.query,
+      limit: input.limit ?? 20,
+    });
+    return Schema.decodeUnknownSync(BrowserHistoryOutput)({
+      entries: result.entries.map(({ url, title, visitedAt }) => ({ url, title, visitedAt })),
+      truncated: result.truncated,
+    });
+  }
+
+  /**
+   * History is a best-effort local index: a failed write must never turn a
+   * successful browser action into a failed tool call.
+   */
+  private recordVisitHistory(request: BrowserAutomationToolRequest, output: unknown): void {
+    const history = this.options.history;
+    if (!history || !HISTORY_RECORDING_TOOLS.has(request.name)) return;
+    if (!output || typeof output !== "object") return;
+    const tabIds = new Set<string>();
+    for (const key of ["tabId", "openedTabId"] as const) {
+      const value = (output as Record<string, unknown>)[key];
+      if (typeof value === "string") tabIds.add(value);
+    }
+    if (tabIds.size === 0) return;
+    const state = this.browserManager.getState({ threadId: request.threadId });
+    for (const tab of state.tabs) {
+      if (!tabIds.has(tab.id)) continue;
+      void history
+        .record({
+          url: tab.lastCommittedUrl ?? tab.url,
+          title: tab.title,
+          threadId: request.threadId,
+        })
+        .catch(() => {});
+    }
   }
 
   private async open(

@@ -5,6 +5,7 @@
 // commit-on-change controls (select, toggle, time, commit-on-blur text input).
 
 import type { AutomationMode, AutomationWorktreeMode } from "@fhra/contracts";
+import * as React from "react";
 
 import { CentralIcon } from "~/lib/central-icons";
 import { useCommitDraft, useCommitDraftBlurHandlers } from "~/lib/automationInlineDraft";
@@ -97,6 +98,8 @@ export function StatusValue({
   );
 }
 
+const EditRowLabelIdContext = React.createContext<string | undefined>(undefined);
+
 export function EditRow({
   label,
   children,
@@ -104,11 +107,16 @@ export function EditRow({
   readonly label: React.ReactNode;
   readonly children: React.ReactNode;
 }) {
+  const labelId = React.useId();
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md py-px pl-1.5 pr-0.5 text-ui leading-snug transition-colors hover:bg-foreground/[0.04]">
-      <span className="flex shrink-0 items-center gap-1 text-muted-foreground">{label}</span>
-      {children}
-    </div>
+    <EditRowLabelIdContext.Provider value={labelId}>
+      <div className="flex items-center justify-between gap-2 rounded-md py-px pl-1.5 pr-0.5 text-ui leading-snug transition-colors hover:bg-foreground/[0.04]">
+        <span id={labelId} className="flex shrink-0 items-center gap-1 text-muted-foreground">
+          {label}
+        </span>
+        {children}
+      </div>
+    </EditRowLabelIdContext.Provider>
   );
 }
 
@@ -128,12 +136,14 @@ export function InlineSelect({
   readonly disabled?: boolean | undefined;
   readonly title?: string | undefined;
 }) {
+  const labelId = React.useContext(EditRowLabelIdContext);
   return (
     <div className="relative flex min-w-0 items-center">
       <select
         value={value}
         disabled={disabled}
         title={title}
+        aria-labelledby={labelId}
         onChange={(event) => onChange(event.target.value)}
         className={cn(INLINE_CONTROL_CLASS, "max-w-[11rem] appearance-none truncate pr-5")}
       >
@@ -193,12 +203,14 @@ export function InlineTime({
   readonly disabled?: boolean | undefined;
   readonly title?: string | undefined;
 }) {
+  const labelId = React.useContext(EditRowLabelIdContext);
   return (
     <input
       type="time"
       value={value}
       disabled={disabled}
       title={title}
+      aria-labelledby={labelId}
       onChange={(event) => onChange(event.target.value)}
       className={INLINE_CONTROL_CLASS}
     />
@@ -229,6 +241,7 @@ export function InlineCommitTextInput({
   readonly className?: string;
   readonly placeholder?: string;
 }) {
+  const labelId = React.useContext(EditRowLabelIdContext);
   const draft = useCommitDraft({ value, onCommit, validate, normalize, flushOnUnmount });
   const { onBlur, revertAndBlur } = useCommitDraftBlurHandlers(draft);
 
@@ -238,6 +251,7 @@ export function InlineCommitTextInput({
       disabled={disabled}
       title={title}
       placeholder={placeholder}
+      aria-labelledby={labelId}
       aria-invalid={draft.error !== null || undefined}
       onChange={(event) => draft.setDraft(event.target.value)}
       onBlur={onBlur}

@@ -1,5 +1,6 @@
 import type {
   ComputerProvisionResult,
+  OrchestrationGetToolReportInput,
   ProviderKind,
   ServerConfig,
   ServerConsumeCodexResetCreditInput,
@@ -51,6 +52,17 @@ export const serverQueryKeys = {
     ["server", "profileTokenStats", utcOffsetMinutes] as const,
   recap: (input: StatsGetRecapInput) =>
     ["server", "recap", input.from, input.to, input.slotBoundaries.join(",")] as const,
+  threadLiveness: (threadIds: readonly ThreadId[]) =>
+    ["server", "threadLiveness", threadIds.join(",")] as const,
+  toolReport: (input: OrchestrationGetToolReportInput) =>
+    [
+      "server",
+      "toolReport",
+      input.from,
+      input.to,
+      input.projectId ?? null,
+      input.limit ?? null,
+    ] as const,
   usageAnalytics: (input: StatsGetUsageAnalyticsInput) =>
     ["server", "usageAnalytics", input.from, input.to, input.scope ?? "fhra"] as const,
   studioThreadOutputs: (threadId: ThreadId | null) =>
@@ -640,6 +652,36 @@ export function serverRecapQueryOptions(
   });
 }
 
+export const THREAD_LIVENESS_MAX_IDS = 200;
+export const THREAD_LIVENESS_REFETCH_INTERVAL_MS = 3_000;
+
+// Informational progress for Activity rows: quiet/stalled/slow-tool, pending
+// requests, and the newest context activity. Polled only while the Activity list
+// has a running, starting, or waiting row, and never in a hidden tab.
+export function serverThreadLivenessQueryOptions(
+  threadIds: readonly ThreadId[],
+  options: { enabled?: boolean } = {},
+) {
+  const capped = [...new Set(threadIds)].toSorted().slice(0, THREAD_LIVENESS_MAX_IDS);
+  return queryOptions({
+    queryKey: serverQueryKeys.threadLiveness(capped),
+    enabled: (options.enabled ?? true) && capped.length > 0,
+    staleTime: THREAD_LIVENESS_REFETCH_INTERVAL_MS,
+    refetchInterval: THREAD_LIVENESS_REFETCH_INTERVAL_MS,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
+    // A failed poll keeps the last good labels; it is never rendered as zero agents.
+    placeholderData: (previous) => previous,
+    retry: false,
+    queryFn: async () => {
+      const orchestration = ensureNativeApi().orchestration;
+      // Older servers lack the method; the badge then stays absent.
+      if (!orchestration.getThreadLiveness) return null;
+      return orchestration.getThreadLiveness({ threadIds: capped });
+    },
+  });
+}
+
 // Usage analytics for Settings → Usage → Analytics. A window that ends in the past
 // never changes; the current one refreshes while the tab is open.
 export function serverUsageAnalyticsQueryOptions(
@@ -656,6 +698,31 @@ export function serverUsageAnalyticsQueryOptions(
     retry: shouldRetryExpensiveRead,
     retryDelay: expensiveReadRetryDelay,
     queryFn: async () => ensureNativeApi().stats.getUsageAnalytics(input),
+  });
+}
+
+// Bounded tool/failure report for the Monitor page. A window that ends in the
+// past never changes; the live 24-hour window refreshes while visible.
+export function serverToolReportQueryOptions(
+  input: OrchestrationGetToolReportInput,
+  options: { enabled?: boolean } = {},
+) {
+  return queryOptions({
+    queryKey: serverQueryKeys.toolReport(input),
+    enabled: options.enabled ?? true,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
+    // A failed read keeps the last report; it is never rendered as zero calls.
+    placeholderData: (previous) => previous,
+    retry: false,
+    queryFn: async () => {
+      const orchestration = ensureNativeApi().orchestration;
+      // Older servers lack the method; the section then reads Unavailable.
+      if (!orchestration.getToolReport) return null;
+      return orchestration.getToolReport(input);
+    },
   });
 }
 

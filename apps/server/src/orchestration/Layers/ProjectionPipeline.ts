@@ -545,8 +545,9 @@ const makeOrchestrationProjectionPipeline = Effect.gen(function* () {
       case "space.deleted":
         return applySpaceMetadataProjection({ event, projectionSpaceRepository }).pipe(
           Effect.andThen(
-            projectionProjectRepository.clearSpaceAssignments({
-              spaceId: event.payload.spaceId,
+            projectionProjectRepository.reassignSpace({
+              fromSpaceId: event.payload.spaceId,
+              toSpaceId: event.payload.reassignSpaceId,
               updatedAt: event.payload.deletedAt,
             }),
           ),
@@ -2446,8 +2447,9 @@ const makeOrchestrationProjectionPipeline = Effect.gen(function* () {
       case "space.deleted":
         return applySpaceMetadataProjection({ event, projectionSpaceRepository }).pipe(
           Effect.andThen(
-            projectionProjectRepository.clearSpaceAssignments({
-              spaceId: event.payload.spaceId,
+            projectionProjectRepository.reassignSpace({
+              fromSpaceId: event.payload.spaceId,
+              toSpaceId: event.payload.reassignSpaceId,
               updatedAt: event.payload.deletedAt,
             }),
           ),

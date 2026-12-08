@@ -23,6 +23,36 @@ it("preserves explicit provider instance ids during compatibility normalization"
   );
 });
 
+it("keeps a custom endpoint selection on its own provider", () => {
+  // The endpoint's catalog names models after other providers' families; that
+  // must not move a stored endpoint selection to the built-in provider (or to
+  // codex) when the thread is read back.
+  assert.deepEqual(
+    normalizePersistedModelSelection({
+      provider: "customEndpoint",
+      instanceId: "router9",
+      model: "ag/claude-opus-4-6-thinking",
+    }),
+    {
+      provider: "customEndpoint",
+      instanceId: "router9",
+      model: "ag/claude-opus-4-6-thinking",
+    },
+  );
+  assert.deepEqual(
+    normalizePersistedModelSelection({
+      provider: "customEndpoint",
+      instanceId: "router9",
+      model: "faray",
+    }),
+    {
+      provider: "customEndpoint",
+      instanceId: "router9",
+      model: "faray",
+    },
+  );
+});
+
 it("uses settings to resolve opaque provider instance ids", () => {
   assert.deepEqual(
     normalizePersistedModelSelection(

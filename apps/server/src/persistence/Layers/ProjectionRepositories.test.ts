@@ -231,10 +231,11 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
     }),
   );
 
-  it.effect("clears active and soft-deleted project assignments for a deleted space", () =>
+  it.effect("reassigns active and soft-deleted projects for a deleted space", () =>
     Effect.gen(function* () {
       const projects = yield* ProjectionProjectRepository;
       const spaceId = SpaceId.makeUnsafe("space-delete-bulk");
+      const targetSpaceId = SpaceId.makeUnsafe("space-delete-bulk-target");
       const makeProject = (projectId: string, updatedAt: string, deletedAt: string | null) => ({
         projectId: ProjectId.makeUnsafe(projectId),
         kind: "project" as const,
@@ -257,8 +258,9 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
         ),
       );
 
-      yield* projects.clearSpaceAssignments({
-        spaceId,
+      yield* projects.reassignSpace({
+        fromSpaceId: spaceId,
+        toSpaceId: targetSpaceId,
         updatedAt: "2026-07-20T00:00:02.000Z",
       });
 
@@ -272,12 +274,12 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
         [
           {
             projectId: ProjectId.makeUnsafe("project-space-active"),
-            assignedSpaceId: null,
+            assignedSpaceId: targetSpaceId,
             updatedAt: "2026-07-20T00:00:02.000Z",
           },
           {
             projectId: ProjectId.makeUnsafe("project-space-deleted"),
-            assignedSpaceId: null,
+            assignedSpaceId: targetSpaceId,
             updatedAt: "2026-07-20T00:00:03.000Z",
           },
         ],
@@ -301,7 +303,7 @@ projectionRepositoriesLayer("Projection repositories", (it) => {
         },
         scripts: [],
         isPinned: false,
-        spaceId: null,
+        spaceId: SpaceId.makeUnsafe("space-null-options"),
         createdAt: "2026-03-24T00:00:00.000Z",
         updatedAt: "2026-03-24T00:00:00.000Z",
         deletedAt: null,

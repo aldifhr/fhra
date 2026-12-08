@@ -28,7 +28,7 @@ export const ProjectionProject = Schema.Struct({
   defaultModelSelection: Schema.NullOr(ModelSelection),
   scripts: Schema.Array(ProjectScript),
   isPinned: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
-  spaceId: Schema.NullOr(SpaceId).pipe(Schema.withDecodingDefault(() => null)),
+  spaceId: SpaceId,
   additionalFolders: Schema.optional(ProjectAdditionalFolders).pipe(
     Schema.withDecodingDefault(() => []),
   ),
@@ -48,12 +48,12 @@ export const DeleteProjectionProjectInput = Schema.Struct({
 });
 export type DeleteProjectionProjectInput = typeof DeleteProjectionProjectInput.Type;
 
-export const ClearProjectionProjectSpaceAssignmentsInput = Schema.Struct({
-  spaceId: SpaceId,
+export const ReassignProjectionProjectSpaceInput = Schema.Struct({
+  fromSpaceId: SpaceId,
+  toSpaceId: SpaceId,
   updatedAt: IsoDateTime,
 });
-export type ClearProjectionProjectSpaceAssignmentsInput =
-  typeof ClearProjectionProjectSpaceAssignmentsInput.Type;
+export type ReassignProjectionProjectSpaceInput = typeof ReassignProjectionProjectSpaceInput.Type;
 
 /**
  * ProjectionProjectRepositoryShape - Service API for projected project records.
@@ -90,9 +90,9 @@ export interface ProjectionProjectRepositoryShape {
     input: DeleteProjectionProjectInput,
   ) => Effect.Effect<void, ProjectionRepositoryError>;
 
-  /** Clear every active or soft-deleted project assignment for a deleted space. */
-  readonly clearSpaceAssignments: (
-    input: ClearProjectionProjectSpaceAssignmentsInput,
+  /** Move every active or soft-deleted project from a deleted space to another space. */
+  readonly reassignSpace: (
+    input: ReassignProjectionProjectSpaceInput,
   ) => Effect.Effect<void, ProjectionRepositoryError>;
 }
 

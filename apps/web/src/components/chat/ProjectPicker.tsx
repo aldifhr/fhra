@@ -24,7 +24,6 @@ import { PlusIcon, XIcon, FolderIcon } from "~/lib/icons";
 import { getLocalFoldersGroupLabel } from "~/lib/localFoldersGroupLabel";
 import type { ProjectAppearance } from "~/lib/projectAppearance";
 import { groupItemsBySpace, spaceDisplayName } from "~/lib/spaceGrouping";
-import { useVoidSpace } from "~/voidSpaceStore";
 import { cn } from "~/lib/utils";
 import { ProjectSidebarIcon } from "../ProjectSidebarIcon";
 import { SpaceIcon } from "../SpaceIcon";
@@ -182,7 +181,6 @@ export const ProjectPicker = memo(function ProjectPicker({
   const projects = useStore((state) => state.projects);
   const spaces = useStore((state) => state.spaces);
   const activeSpaceId = useSpacesUiStore((state) => state.activeSpaceId);
-  const voidSpace = useVoidSpace();
   const homeDir = useWorkspacePathsStore((state) => state.homeDir);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -199,8 +197,7 @@ export const ProjectPicker = memo(function ProjectPicker({
   const activeFolderOptions = useMemo(() => {
     const seen = new Set<string>();
     const nextOptions: ActiveFolderOption[] = [];
-    const getSpaceName = (spaceId: SpaceId | null) =>
-      spaceDisplayName(spaceId, spaces, voidSpace, t);
+    const getSpaceName = (spaceId: SpaceId | null) => spaceDisplayName(spaceId, spaces, t);
 
     for (const project of projects.filter((project) => project.kind === "project")) {
       const folderName = basenameOfPath(project.cwd) ?? project.folderName ?? project.name;
@@ -242,15 +239,7 @@ export const ProjectPicker = memo(function ProjectPicker({
     }
 
     return nextOptions;
-  }, [
-    activeSpaceId,
-    isProjectSelectionMode,
-    projects,
-    selectedWorkspaceRoot,
-    spaces,
-    voidSpace,
-    t,
-  ]);
+  }, [activeSpaceId, isProjectSelectionMode, projects, selectedWorkspaceRoot, spaces, t]);
   const activeFolderPathSet = useMemo(
     () => new Set(activeFolderOptions.map((entry) => entry.cwd)),
     [activeFolderOptions],
@@ -289,11 +278,10 @@ export const ProjectPicker = memo(function ProjectPicker({
           spaces,
           activeSpaceId,
           spaceIdOf: (option) => option.spaceId,
-          voidSpace,
         },
         t,
       ),
-    [activeSpaceId, matchingActiveFolderOptions, spaces, voidSpace, t],
+    [activeSpaceId, matchingActiveFolderOptions, spaces, t],
   );
   const filteredActiveFolderOptions = useMemo(
     () => filteredActiveFolderGroups.flatMap((group) => group.items),

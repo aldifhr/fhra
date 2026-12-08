@@ -92,7 +92,8 @@ it("opens a Stable Inbox deep link", async () => {
   }
 });
 
-it("offers Tasks in the Stable Inbox", async () => {  fixture.navigate.mockReset();
+it("offers Tasks in the Stable Inbox", async () => {
+  fixture.navigate.mockReset();
   fixture.listTodos.mockReset();
   fixture.listTodos.mockResolvedValue({ todos: [] });
   fixture.activity.mockReturnValue({ visibleNonGroupThreads: [] });

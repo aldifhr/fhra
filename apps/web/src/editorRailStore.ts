@@ -14,6 +14,8 @@ import type { EditorActivityBarItem } from "./lib/editorCenterMode";
 export interface EditorRailItem {
   readonly id: EditorActivityBarItem;
   readonly glyph: ComponentType<{ className?: string }>;
+  /** Glyph box when the glyph's 24 grid art is inset; see AppRail's rail glyph boxes. */
+  readonly glyphClassName?: string;
   readonly label: string;
   readonly active: boolean;
   readonly onSelect: () => void;

@@ -230,6 +230,37 @@ describe("mergeDynamicModelOptions", () => {
     ).toEqual(["local/glm-5.2"]);
   });
 
+  it("carries per-model credential readiness from discovery into options", () => {
+    const options = mergeDynamicModelOptions({
+      provider: "pi",
+      staticOptions: [],
+      dynamicModels: [
+        {
+          slug: "openai-codex/gpt-5.6",
+          name: "GPT-5.6",
+          credentialStatus: "missing" as const,
+          credentialHint: "Configure credentials for OpenAI Codex in Pi before using this model.",
+        },
+        {
+          slug: "anthropic/claude-sonnet",
+          name: "Claude Sonnet",
+          credentialStatus: "ready" as const,
+        },
+        { slug: "zai/glm-5.3", name: "GLM-5.3" },
+      ],
+    });
+    expect(options.find((option) => option.slug === "openai-codex/gpt-5.6")).toMatchObject({
+      credentialStatus: "missing",
+      credentialHint: "Configure credentials for OpenAI Codex in Pi before using this model.",
+    });
+    expect(options.find((option) => option.slug === "anthropic/claude-sonnet")).toMatchObject({
+      credentialStatus: "ready",
+    });
+    expect(options.find((option) => option.slug === "zai/glm-5.3")).not.toHaveProperty(
+      "credentialStatus",
+    );
+  });
+
   it("uses the live Antigravity catalog as authoritative and includes newly discovered models", () => {
     expect(
       mergeDynamicModelOptions({

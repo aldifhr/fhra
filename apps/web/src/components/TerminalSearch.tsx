@@ -144,7 +144,7 @@ export function TerminalSearch({ searchAddon, isOpen, onClose }: TerminalSearchP
   if (!isOpen) return null;
 
   return (
-    <div className="absolute right-1 top-1 z-10 flex max-w-[calc(100%-0.5rem)] items-center rounded-lg border border-[color:var(--color-border)] bg-[var(--color-background-elevated-primary-opaque)] pl-2 pr-0.5">
+    <div className="absolute right-1 top-1 z-10 flex max-w-[calc(100%-0.5rem)] items-center rounded-lg border border-[color:var(--color-border)] bg-[var(--color-background-elevated-primary-opaque)] pl-2 pr-0.5 focus-within:ring-1 focus-within:ring-ring">
       <input
         ref={inputRef}
         type="text"
@@ -152,6 +152,7 @@ export function TerminalSearch({ searchAddon, isOpen, onClose }: TerminalSearchP
         onChange={handleInputChange}
         onKeyDown={handleKeyDown}
         placeholder={t("common:find")}
+        aria-label={t("common:find")}
         className="h-6 w-28 min-w-0 flex-shrink bg-transparent text-ui leading-snug text-foreground placeholder:text-muted-foreground focus:outline-none"
       />
       {hasResults === false && query && (

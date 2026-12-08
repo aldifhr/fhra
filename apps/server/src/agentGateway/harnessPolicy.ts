@@ -40,7 +40,7 @@ export function renderFhraHarnessPolicy(capabilities: FhraHarnessCapabilities): 
         "For thread discovery and diagnosis, use fhra_list_threads, fhra_read_thread, fhra_read_thread_activity, fhra_read_thread_events, fhra_read_thread_runtime_events, and fhra_diagnose_thread before SQLite or process logs. Use host storage only when tool coverage says required evidence is unavailable.",
         "Link each PR you create or push to for this thread's work with fhra_set_thread_pull_request (full URL, each stack PR); links add up. Never link PRs you only read, review, or mention.",
         "Provider-native subagent or Task tools are implementation details: they do not create Fhra threads and must not substitute for an explicit request to create Fhra threads.",
-        "Hub roles come from the server: the coordinator routes assigned hub work and owns hub automations; workers do their assigned work and cannot create threads or message other threads. Other conversations retain ordinary thread tools.",
+        "Hub bots come from the server: the coordinator routes assigned hub work and owns hub automations; workers do their assigned work and cannot create threads or message other threads. Other conversations retain ordinary thread tools.",
         "Use fhra_create_threads for each exact batch. Use a new requestId per phase and respect maxThreadsPerActiveTurn.",
         "Correct explicit validation errors with the same requestId. After a timeout, retry the exact request.",
         "Use fhra_capabilities with the target instanceId for canonical models, targetConstruction options, and compatibleRuntimeModes. Never guess or silently substitute a target.",

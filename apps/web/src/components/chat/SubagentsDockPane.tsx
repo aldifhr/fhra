@@ -323,8 +323,8 @@ export function SubagentsDockPane({
         return;
       }
       void navigate({
-        to: "/$threadId",
-        params: { threadId },
+        to: "/chat/$chatId",
+        params: { chatId: threadId },
         search: (previousSearch) => stripDiffSearchParams(previousSearch),
       });
     },

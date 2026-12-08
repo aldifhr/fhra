@@ -84,6 +84,7 @@ import { DevinAdapter } from "../Services/DevinAdapter.ts";
 import { DroidAdapter } from "../Services/DroidAdapter.ts";
 import { GrokAdapter } from "../Services/GrokAdapter.ts";
 import { OpenCodeAdapter } from "../Services/OpenCodeAdapter.ts";
+import { CustomEndpointAdapter } from "../Services/CustomEndpointAdapter.ts";
 import { OmpAdapter } from "../Services/OmpAdapter.ts";
 import { PiAdapter } from "../Services/PiAdapter.ts";
 import { ProviderAdapterRegistryLive } from "./ProviderAdapterRegistry.ts";
@@ -1925,6 +1926,7 @@ const makeRegistrySwitchLayer = (
         Layer.succeed(OpenCodeAdapter, adapterFor("opencode")),
         Layer.succeed(OmpAdapter, adapterFor("omp")),
         Layer.succeed(PiAdapter, adapterFor("pi")),
+        Layer.succeed(CustomEndpointAdapter, adapterFor("customEndpoint")),
         settingsLayer,
       ),
     ),
@@ -8857,7 +8859,33 @@ restartRollbackRouting.layer("ProviderServiceLive restart-based rollback", (it) 
       if (Option.isSome(binding)) {
         assert.equal(binding.value.status, "stopped");
         assert.equal(binding.value.resumeCursor, null);
+        assert.equal(
+          (binding.value.runtimePayload as Record<string, unknown> | null)
+            ?.priorTranscriptBootstrapPending,
+          true,
+        );
       }
+
+      const restarted = yield* provider.startSessionWithOutcome!(threadId, {
+        provider: "droid",
+        threadId,
+        cwd: "/tmp/project",
+        runtimeMode: "full-access",
+      });
+      assert.equal(restarted.priorTranscriptBootstrapPending, true);
+
+      yield* provider.completePriorTranscriptBootstrap!({ threadId });
+      const bindingAfterComplete = yield* directory.getBinding(threadId);
+      assert.equal(Option.isSome(bindingAfterComplete), true);
+      if (Option.isSome(bindingAfterComplete)) {
+        assert.equal(
+          (bindingAfterComplete.value.runtimePayload as Record<string, unknown> | null)
+            ?.priorTranscriptBootstrapPending,
+          false,
+        );
+      }
+
+      yield* provider.stopSession({ threadId });
     }),
   );
 });

@@ -24,20 +24,24 @@ async function dispatch(
 }
 
 describe("Spaces", () => {
-  it("reserves the virtual Void identity", async () => {
-    await expect(
-      dispatch(createEmptyReadModel("2026-07-15T10:00:00.000Z"), {
-        type: "space.create",
-        commandId: CommandId.makeUnsafe("cmd-reserved-void-space"),
-        spaceId: SpaceId.makeUnsafe("void"),
-        name: "Custom space",
-        icon: "bag",
-        createdAt: "2026-07-15T10:00:00.000Z",
-      }),
-    ).rejects.toThrow(/reserved Void identity/i);
+  it("allows creating a Space with the former Void identity", async () => {
+    const createdAt = "2026-07-15T10:00:00.000Z";
+    const { events, readModel } = await dispatch(createEmptyReadModel(createdAt), {
+      type: "space.create",
+      commandId: CommandId.makeUnsafe("cmd-void-space"),
+      spaceId: SpaceId.makeUnsafe("void"),
+      name: "Void",
+      icon: "bag",
+      createdAt,
+    });
+
+    expect(events.map((event) => event.type)).toEqual(["space.created"]);
+    expect(readModel.spaces.map((space) => [space.id, space.name])).toEqual([
+      [SpaceId.makeUnsafe("void"), "Void"],
+    ]);
   });
 
-  it("orders custom spaces, assigns projects, and moves them to Void on deletion", async () => {
+  it("orders custom spaces, assigns projects, and reassigns them on deletion", async () => {
     const createdAt = "2026-07-15T10:00:00.000Z";
     const workSpaceId = SpaceId.makeUnsafe("space-work");
     const sideSpaceId = SpaceId.makeUnsafe("space-side");
@@ -86,21 +90,18 @@ describe("Spaces", () => {
       workspaceRoot: "/tmp/fhra",
       createdAt,
     }));
-    expect(readModel.projects[0]?.spaceId).toBeNull();
+    // A project created without a target joins the first active Space, not a Void bucket.
+    expect(readModel.projects[0]?.spaceId).toBe(sideSpaceId);
 
-    await expect(
-      Effect.runPromise(
-        decideOrchestrationCommand({
-          command: {
-            type: "project.meta.update",
-            commandId: CommandId.makeUnsafe("cmd-project-void-noop"),
-            projectId,
-            spaceId: null,
-          },
-          readModel,
-        }),
-      ),
-    ).rejects.toThrow(/already assigned/i);
+    const cleared = await dispatch(readModel, {
+      type: "project.meta.update",
+      commandId: CommandId.makeUnsafe("cmd-project-void-noop"),
+      projectId,
+      spaceId: null,
+    });
+    readModel = cleared.readModel;
+    // An explicit null space id is a no-op: the project keeps its Space.
+    expect(readModel.projects[0]?.spaceId).toBe(sideSpaceId);
 
     ({ readModel } = await dispatch(readModel, {
       type: "project.meta.update",
@@ -131,7 +132,8 @@ describe("Spaces", () => {
     });
     readModel = deletion.readModel;
     expect(deletion.events.map((event) => event.type)).toEqual(["space.deleted"]);
-    expect(readModel.projects[0]?.spaceId).toBeNull();
+    expect(deletion.events[0]?.payload).toMatchObject({ reassignSpaceId: sideSpaceId });
+    expect(readModel.projects[0]?.spaceId).toBe(sideSpaceId);
     expect(readModel.spaces.find((space) => space.id === workSpaceId)?.deletedAt).not.toBeNull();
 
     await expect(
@@ -151,7 +153,7 @@ describe("Spaces", () => {
     ).rejects.toThrow(/cannot be created twice/i);
   });
 
-  it("reserves Void and enforces case-insensitive active-space names", async () => {
+  it("allows the Void name and enforces case-insensitive active-space names", async () => {
     const createdAt = "2026-07-15T10:00:00.000Z";
     const firstSpaceId = SpaceId.makeUnsafe("space-first");
     let readModel = createEmptyReadModel(createdAt);
@@ -177,16 +179,14 @@ describe("Spaces", () => {
     });
     await expect(Effect.runPromise(duplicate)).rejects.toThrow(/already exists/i);
 
-    const reserved = decideOrchestrationCommand({
-      command: {
-        type: "space.meta.update",
-        commandId: CommandId.makeUnsafe("cmd-space-reserved"),
-        spaceId: firstSpaceId,
-        name: "Void",
-      },
-      readModel,
+    const renamed = await dispatch(readModel, {
+      type: "space.meta.update",
+      commandId: CommandId.makeUnsafe("cmd-space-void-name"),
+      spaceId: firstSpaceId,
+      name: "Void",
     });
-    await expect(Effect.runPromise(reserved)).rejects.toThrow(/reserved/i);
+    expect(renamed.events).toHaveLength(1);
+    expect(renamed.readModel.spaces[0]?.name).toBe("Void");
   });
 
   it("rejects dangling assignments, non-project assignments, and partial reorder lists", async () => {
@@ -316,6 +316,7 @@ describe("Spaces", () => {
   it("rejects filing a legacy Home chat container into a space", async () => {
     const createdAt = "2026-07-15T10:00:00.000Z";
     const spaceId = SpaceId.makeUnsafe("space-work");
+    const sideSpaceId = SpaceId.makeUnsafe("space-side");
     const legacyHomeProjectId = ProjectId.makeUnsafe("project-legacy-home");
     const ordinaryProjectId = ProjectId.makeUnsafe("project-ordinary");
     const workspacePaths = {
@@ -324,16 +325,21 @@ describe("Spaces", () => {
     };
     let readModel = createEmptyReadModel(createdAt);
 
-    ({ readModel } = await dispatch(readModel, {
-      type: "space.create",
-      commandId: CommandId.makeUnsafe("cmd-space-work"),
-      spaceId,
-      name: "Work",
-      icon: "bag",
-      createdAt,
-    }));
+    for (const [targetSpaceId, name] of [
+      [spaceId, "Work"],
+      [sideSpaceId, "Side"],
+    ] as const) {
+      ({ readModel } = await dispatch(readModel, {
+        type: "space.create",
+        commandId: CommandId.makeUnsafe(`cmd-space-${targetSpaceId}`),
+        spaceId: targetSpaceId,
+        name,
+        icon: "bag",
+        createdAt,
+      }));
+    }
     // Legacy containers predate the "chat" kind: an ordinary-looking project row named
-    // "Home" whose root is the home directory.
+    // "Home" whose root is the home directory. Creation auto-files it into the first Space.
     ({ readModel } = await dispatch(readModel, {
       type: "project.create",
       commandId: CommandId.makeUnsafe("cmd-create-legacy-home"),
@@ -358,13 +364,22 @@ describe("Spaces", () => {
             type: "project.meta.update",
             commandId: CommandId.makeUnsafe("cmd-assign-legacy-home"),
             projectId: legacyHomeProjectId,
-            spaceId,
+            spaceId: sideSpaceId,
           },
           readModel,
           workspacePaths,
         }),
       ),
     ).rejects.toThrow(/chats container/i);
+
+    // Metadata-only edits stay allowed on the auto-filed container; only moving it fails.
+    const metadataOnly = await dispatch(readModel, {
+      type: "project.meta.update",
+      commandId: CommandId.makeUnsafe("cmd-edit-legacy-home-metadata"),
+      projectId: legacyHomeProjectId,
+      isPinned: true,
+    });
+    expect(metadataOnly.events.map((event) => event.type)).toEqual(["project.meta-updated"]);
 
     // Keep the legacy discriminator stable: ordinary projects may legitimately own these
     // roots, so the old Home row cannot be allowed to shed its canonical title.
@@ -406,7 +421,7 @@ describe("Spaces", () => {
           type: "project.meta.update",
           commandId: CommandId.makeUnsafe("cmd-assign-ordinary"),
           projectId: ordinaryProjectId,
-          spaceId,
+          spaceId: sideSpaceId,
         },
         readModel,
         workspacePaths,
@@ -442,12 +457,7 @@ describe("Spaces", () => {
       workspaceRoot: "/tmp/fhra",
       createdAt,
     }));
-    ({ readModel } = await dispatch(readModel, {
-      type: "project.meta.update",
-      commandId: CommandId.makeUnsafe("cmd-assign-transition-to-home"),
-      projectId,
-      spaceId,
-    }));
+    expect(readModel.projects[0]?.spaceId).toBe(spaceId);
 
     await expect(
       Effect.runPromise(
@@ -495,12 +505,7 @@ describe("Spaces", () => {
       workspaceRoot: "/Users/dev",
       createdAt,
     }));
-    ({ readModel } = await dispatch(readModel, {
-      type: "project.meta.update",
-      commandId: CommandId.makeUnsafe("cmd-assign-renamed-legacy-home"),
-      projectId,
-      spaceId,
-    }));
+    expect(readModel.projects[0]?.spaceId).toBe(spaceId);
 
     await expect(
       Effect.runPromise(
@@ -521,18 +526,24 @@ describe("Spaces", () => {
   it("assigns a batch of projects atomically, skipping settled ones", async () => {
     const createdAt = "2026-07-15T10:00:00.000Z";
     const spaceId = SpaceId.makeUnsafe("space-work");
+    const otherSpaceId = SpaceId.makeUnsafe("space-other");
     const firstProjectId = ProjectId.makeUnsafe("project-first");
     const settledProjectId = ProjectId.makeUnsafe("project-settled");
     let readModel = createEmptyReadModel(createdAt);
 
-    ({ readModel } = await dispatch(readModel, {
-      type: "space.create",
-      commandId: CommandId.makeUnsafe("cmd-space-work"),
-      spaceId,
-      name: "Work",
-      icon: "bag",
-      createdAt,
-    }));
+    for (const [targetSpaceId, name] of [
+      [spaceId, "Work"],
+      [otherSpaceId, "Other"],
+    ] as const) {
+      ({ readModel } = await dispatch(readModel, {
+        type: "space.create",
+        commandId: CommandId.makeUnsafe(`cmd-space-${targetSpaceId}`),
+        spaceId: targetSpaceId,
+        name,
+        icon: "bag",
+        createdAt,
+      }));
+    }
     for (const [projectId, title, workspaceRoot] of [
       [firstProjectId, "First", "/tmp/first"],
       [settledProjectId, "Settled", "/tmp/settled"],
@@ -543,6 +554,7 @@ describe("Spaces", () => {
         projectId,
         title,
         workspaceRoot,
+        spaceId: otherSpaceId,
         createdAt,
       }));
     }
@@ -584,7 +596,7 @@ describe("Spaces", () => {
     ).rejects.toThrow(/none of the selected projects need to be assigned/i);
   });
 
-  it("files new projects into the requested space, degrading unusable targets to Void", async () => {
+  it("files new projects into the requested space, falling back to the first active Space", async () => {
     const createdAt = "2026-07-15T10:00:00.000Z";
     const spaceId = SpaceId.makeUnsafe("space-work");
     let readModel = createEmptyReadModel(createdAt);
@@ -608,7 +620,8 @@ describe("Spaces", () => {
     }));
     expect(readModel.projects.find((p) => p.id === "project-filed")?.spaceId).toBe(spaceId);
 
-    // Creation never fails on an unusable target: a dangling space degrades to Void…
+    // Creation never fails on an unusable target: a dangling Space falls back to the first
+    // active Space instead of leaving the project unassigned.
     ({ readModel } = await dispatch(readModel, {
       type: "project.create",
       commandId: CommandId.makeUnsafe("cmd-create-dangling"),
@@ -618,9 +631,9 @@ describe("Spaces", () => {
       spaceId: SpaceId.makeUnsafe("space-missing"),
       createdAt,
     }));
-    expect(readModel.projects.find((p) => p.id === "project-dangling")?.spaceId).toBeNull();
+    expect(readModel.projects.find((p) => p.id === "project-dangling")?.spaceId).toBe(spaceId);
 
-    // …and non-ordinary kinds ignore the field entirely.
+    // …and non-ordinary kinds also land in the first active Space.
     ({ readModel } = await dispatch(readModel, {
       type: "project.create",
       commandId: CommandId.makeUnsafe("cmd-create-chat-kind"),
@@ -631,36 +644,56 @@ describe("Spaces", () => {
       spaceId,
       createdAt,
     }));
-    expect(readModel.projects.find((p) => p.id === "project-chat-kind")?.spaceId).toBeNull();
+    expect(readModel.projects.find((p) => p.id === "project-chat-kind")?.spaceId).toBe(spaceId);
+  });
+
+  it("creates a General Space for the first project when no Space exists", async () => {
+    const createdAt = "2026-07-15T10:00:00.000Z";
+    const projectId = ProjectId.makeUnsafe("project-bootstrap");
+
+    const { events, readModel } = await dispatch(createEmptyReadModel(createdAt), {
+      type: "project.create",
+      commandId: CommandId.makeUnsafe("cmd-create-bootstrap"),
+      projectId,
+      title: "Bootstrap",
+      workspaceRoot: "/tmp/bootstrap",
+      createdAt,
+    });
+
+    expect(events.map((event) => event.type)).toEqual(["space.created", "project.created"]);
+    expect(readModel.spaces).toHaveLength(1);
+    expect(readModel.spaces[0]?.name).toBe("General");
+    expect(readModel.projects[0]?.spaceId).toBe(readModel.spaces[0]?.id);
   });
 
   it("re-files deleted projects out of a space when the space is deleted", async () => {
     const createdAt = "2026-07-15T10:00:00.000Z";
     const spaceId = SpaceId.makeUnsafe("space-work");
+    const targetSpaceId = SpaceId.makeUnsafe("space-target");
     const projectId = ProjectId.makeUnsafe("project-doomed");
     let readModel = createEmptyReadModel(createdAt);
 
-    ({ readModel } = await dispatch(readModel, {
-      type: "space.create",
-      commandId: CommandId.makeUnsafe("cmd-space-work"),
-      spaceId,
-      name: "Work",
-      icon: "bag",
-      createdAt,
-    }));
+    for (const [targetId, name] of [
+      [spaceId, "Work"],
+      [targetSpaceId, "Target"],
+    ] as const) {
+      ({ readModel } = await dispatch(readModel, {
+        type: "space.create",
+        commandId: CommandId.makeUnsafe(`cmd-space-${targetId}`),
+        spaceId: targetId,
+        name,
+        icon: "bag",
+        createdAt,
+      }));
+    }
     ({ readModel } = await dispatch(readModel, {
       type: "project.create",
       commandId: CommandId.makeUnsafe("cmd-create-project"),
       projectId,
       title: "Doomed",
       workspaceRoot: "/tmp/doomed",
-      createdAt,
-    }));
-    ({ readModel } = await dispatch(readModel, {
-      type: "project.meta.update",
-      commandId: CommandId.makeUnsafe("cmd-assign-project"),
-      projectId,
       spaceId,
+      createdAt,
     }));
     ({ readModel } = await dispatch(readModel, {
       type: "project.delete",
@@ -690,12 +723,40 @@ describe("Spaces", () => {
       spaceId,
     });
     expect(deletion.events.map((event) => event.type)).toEqual(["space.deleted"]);
-    expect(deletion.readModel.projects[0]?.spaceId).toBeNull();
+    expect(deletion.events[0]?.payload).toMatchObject({ reassignSpaceId: targetSpaceId });
+    expect(deletion.readModel.projects[0]?.spaceId).toBe(targetSpaceId);
     expect(deletion.readModel.projects[0]?.deletedAt).not.toBeNull();
+  });
+
+  it("rejects deleting the last active Space", async () => {
+    const createdAt = "2026-07-15T10:00:00.000Z";
+    const spaceId = SpaceId.makeUnsafe("space-only");
+    const { readModel } = await dispatch(createEmptyReadModel(createdAt), {
+      type: "space.create",
+      commandId: CommandId.makeUnsafe("cmd-space-only"),
+      spaceId,
+      name: "Only",
+      icon: "bag",
+      createdAt,
+    });
+
+    await expect(
+      Effect.runPromise(
+        decideOrchestrationCommand({
+          command: {
+            type: "space.delete",
+            commandId: CommandId.makeUnsafe("cmd-delete-last-space"),
+            spaceId,
+          },
+          readModel,
+        }),
+      ),
+    ).rejects.toThrow(/last Space cannot be deleted/i);
   });
 
   it("preserves a newer project timestamp when deleting its space", async () => {
     const spaceId = SpaceId.makeUnsafe("space-clock-skew");
+    const targetSpaceId = SpaceId.makeUnsafe("space-clock-skew-target");
     const projectId = ProjectId.makeUnsafe("project-clock-skew");
     const futureCreatedAt = "2099-07-15T10:00:00.000Z";
     let readModel = createEmptyReadModel("2026-07-15T10:00:00.000Z");
@@ -707,6 +768,14 @@ describe("Spaces", () => {
       name: "Future",
       icon: "bag",
       createdAt: "2026-07-15T10:00:00.000Z",
+    }));
+    ({ readModel } = await dispatch(readModel, {
+      type: "space.create",
+      commandId: CommandId.makeUnsafe("cmd-space-clock-skew-target"),
+      spaceId: targetSpaceId,
+      name: "Target",
+      icon: "bag",
+      createdAt: "2026-07-15T10:00:01.000Z",
     }));
     ({ readModel } = await dispatch(readModel, {
       type: "project.create",
@@ -726,7 +795,7 @@ describe("Spaces", () => {
 
     expect(deletion.readModel.projects[0]).toMatchObject({
       id: projectId,
-      spaceId: null,
+      spaceId: targetSpaceId,
       updatedAt: futureCreatedAt,
     });
   });

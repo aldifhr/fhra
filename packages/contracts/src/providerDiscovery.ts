@@ -19,6 +19,7 @@ const ProviderDiscoveryKind = Schema.Literals([
   "pi",
   "devin",
   "omp",
+  "customEndpoint",
 ]);
 
 export const ProviderSkillInterface = Schema.Struct({
@@ -367,6 +368,15 @@ export const ProviderModelVariantDescriptor = Schema.Struct({
 });
 export type ProviderModelVariantDescriptor = typeof ProviderModelVariantDescriptor.Type;
 
+// Whether the upstream provider behind this model currently has credentials
+// Pi/OpenCode-style catalogs can advertise models whose provider has no
+// configured credential; discovery alone must not imply the model can run.
+//   ready   – a credential is configured for the model's provider
+//   missing – no credential is configured; dispatch would fail before the turn
+//   unknown – the provider does not expose per-model credential readiness
+export const ProviderModelCredentialStatus = Schema.Literals(["ready", "missing", "unknown"]);
+export type ProviderModelCredentialStatus = typeof ProviderModelCredentialStatus.Type;
+
 export const ProviderModelDescriptor = Schema.Struct({
   slug: TrimmedNonEmptyString,
   resolvedModel: Schema.optional(TrimmedNonEmptyString),
@@ -374,6 +384,9 @@ export const ProviderModelDescriptor = Schema.Struct({
   description: Schema.optional(TrimmedNonEmptyString),
   upstreamProviderId: Schema.optional(TrimmedNonEmptyString),
   upstreamProviderName: Schema.optional(TrimmedNonEmptyString),
+  credentialStatus: Schema.optional(ProviderModelCredentialStatus),
+  // Human-readable remediation when credentialStatus is "missing".
+  credentialHint: Schema.optional(TrimmedNonEmptyString),
   optionDescriptors: Schema.optional(Schema.Array(ProviderOptionDescriptor)),
   // Codex model/list results are normalized here so the web app can consume both
   // the legacy string array and Remodex-style reasoning objects uniformly.

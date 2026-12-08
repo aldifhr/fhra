@@ -497,7 +497,7 @@ export function projectEvent(
             project.spaceId === payload.spaceId
               ? {
                   ...project,
-                  spaceId: null,
+                  spaceId: payload.reassignSpaceId,
                   updatedAt:
                     project.updatedAt > payload.deletedAt ? project.updatedAt : payload.deletedAt,
                 }
@@ -518,7 +518,7 @@ export function projectEvent(
             defaultModelSelection: payload.defaultModelSelection,
             scripts: payload.scripts,
             isPinned: payload.isPinned ?? false,
-            spaceId: payload.spaceId ?? null,
+            spaceId: payload.spaceId,
             additionalFolders: payload.additionalFolders ?? [],
             createdAt: payload.createdAt,
             updatedAt: payload.updatedAt,

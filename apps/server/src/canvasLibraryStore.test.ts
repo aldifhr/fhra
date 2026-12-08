@@ -285,6 +285,37 @@ describe("works and persistence", () => {
     expect(pageOf(moved).viewport).toEqual({ x: 5, y: 6, zoom: 2 });
   });
 
+  it("deletes a work permanently, keeping its folder and shared assets", async () => {
+    const { store, directory } = await setup();
+    const bytes = Buffer.from("shared image");
+    await store.createFolder({ id: "folder", title: "Folder" });
+    await store.create({ id: "work", title: "Work", folderId: "folder" });
+    await store.putAssets("work", [upload("photo", bytes)]);
+    await store.create({ id: "other", title: "Other" });
+
+    const events: CanvasChangedEvent[] = [];
+    const unsubscribe = store.subscribe((event) => {
+      if (event.type === "changed") events.push(event);
+    });
+    await store.delete({ workId: "work" });
+    unsubscribe();
+
+    expect(events).toEqual([{ type: "changed", scope: "library" }]);
+    expect((await store.list({ folderId: "folder" })).works).toEqual([]);
+    expect((await store.list()).works.map((work) => work.id)).toEqual(["other"]);
+    await expect(store.get("work")).rejects.toThrow("ENOENT");
+    await expect(stat(fileFor(directory, "work"))).rejects.toMatchObject({ code: "ENOENT" });
+    // The content-addressed bytes may still serve another work or a later paste.
+    expect((await stat(path.join(assetDirectory(directory), sha256(bytes)))).isFile()).toBe(true);
+    // Only works are permanent-deleted; a folder archives instead.
+    await expect(store.delete({ workId: "folder" })).rejects.toThrow("Only a canvas");
+    await expect(store.delete({ workId: "missing" })).rejects.toThrow("Canvas not found");
+
+    const cold = await reopen(directory);
+    expect((await cold.store.list()).works.map((work) => work.id)).toEqual(["other"]);
+    await expect(cold.store.get("work")).rejects.toThrow();
+  });
+
   it("never falls back over a corrupt or pre-redesign document", async () => {
     const { directory, store } = await setup();
     await store.create({ id: "work", title: "Work" });

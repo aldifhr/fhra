@@ -78,14 +78,14 @@ it("previews an inactive light preset and applies it only when the user chooses 
   const saved = parseStoredThemeState(localStorage.getItem("fhra:theme"));
   expect(saved.mode).toBe("light");
   expect(saved.codeThemeIds.dark).toBe("fhra");
-  expect(saved.systemUiFont).toBe(true);
+  expect(saved.systemUiFont).toBe(false);
 });
 
 it.each(["dark", "light"] as const)(
-  "replaces Linear completely with Codex and an orange accent when selecting Fhra (%s)",
+  "replaces Linear completely with the current Fhra identity when selecting Fhra (%s)",
   async (variant) => {
     const title = variant === "dark" ? "Dark" : "Light";
-    const accent = variant === "dark" ? "#f2612d" : "#c74614";
+    const accent = variant === "dark" ? "#e8794a" : "#a8431c";
     const otherVariant = variant === "dark" ? "light" : "dark";
     const stored = {
       ...DEFAULT_THEME_STATE,
@@ -111,13 +111,13 @@ it.each(["dark", "light"] as const)(
     await expect.poll(() => root.getAttribute("data-code-theme-id")).toBe("fhra");
 
     const saved = parseStoredThemeState(localStorage.getItem("fhra:theme"));
-    const codex = getCodeThemeSeed("codex", variant);
-    expect(saved.chromeThemes[variant]).toEqual({ ...codex, accent });
+    const fhra = getCodeThemeSeed("fhra", variant);
+    expect(saved.chromeThemes[variant]).toEqual(fhra);
     expect(saved.chromeThemes[otherVariant]).toEqual(stored.chromeThemes[otherVariant]);
     expect(root.style.getPropertyValue("--codex-base-accent")).toBe(accent);
-    expect(root.style.getPropertyValue("--codex-base-surface")).toBe(codex.surface);
-    expect(root.style.getPropertyValue("--codex-base-ink")).toBe(codex.ink);
-    expect(root.style.getPropertyValue("--color-accent-purple")).toBe(codex.semanticColors.skill);
-    expect(root.style.getPropertyValue("--theme-font-ui-family")).toBe("");
+    expect(root.style.getPropertyValue("--codex-base-surface")).toBe(fhra.surface);
+    expect(root.style.getPropertyValue("--codex-base-ink")).toBe(fhra.ink);
+    expect(root.style.getPropertyValue("--color-accent-purple")).toBe(fhra.semanticColors.skill);
+    expect(root.style.getPropertyValue("--theme-font-ui-family")).toBe('"DM Sans"');
   },
 );

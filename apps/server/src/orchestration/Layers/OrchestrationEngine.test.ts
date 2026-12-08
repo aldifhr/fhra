@@ -521,7 +521,11 @@ describe("OrchestrationEngine", () => {
       const receipt = await system.run(system.receiptRepository.getByCommandId({ commandId }));
       expect(Option.isSome(receipt) && receipt.value.status).toBe("rejected");
       const events = Array.from(await system.run(Stream.runCollect(system.engine.readEvents(0))));
-      expect(events.map((event) => event.type)).toEqual(["project.created", "thread.created"]);
+      expect(events.map((event) => event.type)).toEqual([
+        "space.created",
+        "project.created",
+        "thread.created",
+      ]);
     } finally {
       release();
       await Promise.allSettled(pending);
@@ -723,7 +727,7 @@ describe("OrchestrationEngine", () => {
       });
       expect(
         Array.from(await system.run(Stream.runCollect(system.engine.readEvents(0)))),
-      ).toHaveLength(4);
+      ).toHaveLength(5);
     } finally {
       releasePublication();
       publish.mockRestore();
@@ -1259,7 +1263,7 @@ describe("OrchestrationEngine", () => {
           );
         release();
         const liveEvents = await published;
-        expect(Array.from(liveEvents).map((event) => event.sequence)).toEqual([3, 4, 5]);
+        expect(Array.from(liveEvents).map((event) => event.sequence)).toEqual([4, 5, 6]);
       } finally {
         release();
         await Promise.allSettled(pending);
@@ -1932,9 +1936,11 @@ describe("OrchestrationEngine", () => {
     });
 
     const events = await system.run(Stream.runCollect(system.engine.readEvents(0)));
-    expect(Array.from(events)).toHaveLength(1);
+    expect(Array.from(events)).toHaveLength(2);
     expect(
-      Array.from(events).filter((event) => event.commandId === command.commandId),
+      Array.from(events).filter(
+        (event) => event.type === "project.created" && event.commandId === command.commandId,
+      ),
     ).toHaveLength(1);
     expect((await system.run(system.engine.getReadModel())).projects[0]?.title).toBe(
       "Fingerprint project",
@@ -2932,8 +2938,8 @@ describe("OrchestrationEngine", () => {
       }),
     );
 
-    expect(result.sequence).toBe(2);
-    expect((await runtime.runPromise(engine.getReadModel())).snapshotSequence).toBe(2);
+    expect(result.sequence).toBe(3);
+    expect((await runtime.runPromise(engine.getReadModel())).snapshotSequence).toBe(3);
     await runtime.dispose();
   });
 
@@ -3033,13 +3039,14 @@ describe("OrchestrationEngine", () => {
       ),
     );
     expect(eventsAfterFailure.map((event) => event.type)).toEqual([
+      "space.created",
       "project.created",
       "thread.created",
     ]);
-    expect((await runtime.runPromise(engine.getReadModel())).snapshotSequence).toBe(2);
+    expect((await runtime.runPromise(engine.getReadModel())).snapshotSequence).toBe(3);
 
     const retryResult = await runtime.runPromise(engine.dispatch(turnStartCommand));
-    expect(retryResult.sequence).toBe(4);
+    expect(retryResult.sequence).toBe(5);
 
     const eventsAfterRetry = await runtime.runPromise(
       Stream.runCollect(engine.readEvents(0)).pipe(
@@ -3047,6 +3054,7 @@ describe("OrchestrationEngine", () => {
       ),
     );
     expect(eventsAfterRetry.map((event) => event.type)).toEqual([
+      "space.created",
       "project.created",
       "thread.created",
       "thread.message-sent",
@@ -3167,7 +3175,7 @@ describe("OrchestrationEngine", () => {
       CommandId.makeUnsafe("cmd-project-defect-1"),
       CommandId.makeUnsafe("cmd-project-defect-2"),
     ]);
-    expect(eventsAfterRecovery.every((event) => event.type === "project.created")).toBe(true);
+    expect(eventsAfterRecovery.some((event) => event.type === "project.created")).toBe(true);
 
     await runtime.dispose();
   });
@@ -3286,7 +3294,7 @@ describe("OrchestrationEngine", () => {
     const updatedThread = readModelAfterFailure.threads.find(
       (thread) => thread.id === "thread-sync",
     );
-    expect(readModelAfterFailure.snapshotSequence).toBe(3);
+    expect(readModelAfterFailure.snapshotSequence).toBe(4);
     expect(updatedThread?.title).toBe("sync-after-failed-projection");
 
     await runtime.dispose();
@@ -3412,7 +3420,7 @@ describe("OrchestrationEngine", () => {
     const beforeRepair = await runtime.runPromise(engine.getReadModel());
 
     await expect(runtime.runPromise(engine.repairState())).rejects.toThrow(
-      "did not reach captured event fence 1",
+      "did not reach captured event fence 2",
     );
     await expect(runtime.runPromise(engine.getReadModel())).resolves.toEqual(beforeRepair);
 
@@ -3509,7 +3517,7 @@ describe("OrchestrationEngine", () => {
           createdAt,
         }),
       ),
-    ).resolves.toEqual({ sequence: 3 });
+    ).resolves.toEqual({ sequence: 4 });
 
     const readModel = await system.run(engine.getReadModel());
     expect(

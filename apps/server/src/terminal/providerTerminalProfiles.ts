@@ -197,6 +197,8 @@ export async function deriveManagedTerminalProfiles(input: {
       );
       environment = selectedProfileEnvironment(generated, configured);
     } else if (instance.driver !== "devin") {
+      // An endpoint runs in process, so it has no CLI profile or child environment.
+      if (instance.driver === "customEndpoint") continue;
       const genericDriver = GENERIC_DRIVER_BY_PROVIDER[instance.driver];
       const generated = buildProviderProcessEnv({
         driver: genericDriver,

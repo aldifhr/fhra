@@ -157,6 +157,23 @@ export const writeFileStringAtomically = (input: {
 };
 
 /**
+ * Deletes a file and syncs its directory entry, after optional mutation authority is
+ * revalidated. The entry disappears in one step: no reader sees a half-written file.
+ */
+export const removeFileAtomically = (input: {
+  readonly filePath: string;
+  readonly beforeCommit?: () => Promise<void>;
+}) =>
+  Effect.tryPromise({
+    try: async () => {
+      await input.beforeCommit?.();
+      await fs.rm(input.filePath);
+      await syncDirectoryEntry(path.dirname(input.filePath));
+    },
+    catch: (cause) => cause,
+  });
+
+/**
  * Like {@link writeFileStringAtomically}, but only ever CREATES the file: the
  * fully written temp file is hard-linked into place, which fails when the
  * path already exists instead of replacing it. Resolves `true` when this call

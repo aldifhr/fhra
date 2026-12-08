@@ -17,7 +17,6 @@ import {
 import { Duration, Effect, Exit, Layer, Schema, Scope } from "effect";
 import { HttpRouter } from "effect/unstable/http";
 import { describe, expect, it, vi } from "vitest";
-import { SessionExpiredError } from "../accountAuth";
 import { RemoteSessionRegistryLive } from "../remoteSessions/sessionRegistry";
 import {
   AuthError,
@@ -138,7 +137,6 @@ const ownerHeaders = { authorization: "Bearer owner", origin: desktopOrigin };
 describe("remote negotiation failures", () => {
   it.each([
     { state: "revoked", failure: new RemoteHostTrustError("private trust detail") },
-    { state: "needs-sign-in", failure: new SessionExpiredError() },
   ] as const)(
     "returns only typed $state metadata on initial and subsequent refusal",
     async ({ state, failure }) => {

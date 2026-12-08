@@ -6,8 +6,16 @@
 //             items and their handlers and portals the rail into the slot the route shell
 //             places left of the panel, so no handler moves out of ThreadSidebar.
 
-import { type ComponentType, createContext, type ReactNode, useContext } from "react";
+import {
+  type ComponentType,
+  createContext,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  useContext,
+  useId,
+} from "react";
 import { createPortal } from "react-dom";
+import { motion } from "framer-motion";
 
 import { TasksCoachmark } from "./OneTimeCoachmark";
 import type { RailItemId } from "~/appRail.logic";
@@ -19,7 +27,6 @@ import {
   CodeReviewIcon,
   FoldersIcon,
   HomeIcon,
-  HubIcon,
   InboxIcon,
   TasksIcon,
 } from "~/lib/icons";
@@ -29,8 +36,8 @@ import {
   type ProjectAppearance,
 } from "~/lib/projectAppearance";
 import { cn } from "~/lib/utils";
+import { MOTION_TRANSITION } from "~/lib/motion";
 import {
-  SIDEBAR_ROW_ACTIVE_CLASS_NAME,
   SIDEBAR_ROW_HOVER_CLASS_NAME,
   SIDEBAR_SECTION_LABEL_TONE_CLASS_NAME,
 } from "~/sidebarRowStyles";
@@ -40,8 +47,23 @@ import { SidebarIconButton } from "./SidebarIconButton";
 import { useTranslation } from "~/i18n";
 
 type RailGlyph = ComponentType<{ className?: string }>;
-/** A rail button's glyph pair: outline at rest, filled while active (like Codex). */
-export type AppRailGlyphs = { readonly idle: RailGlyph; readonly active: RailGlyph };
+/** A rail button's glyph pair — outline at rest, filled while active (like Codex) — with the
+ *  glyph box it paints at (see APP_RAIL_GLYPH_CLASS_NAME). */
+export type AppRailGlyphs = {
+  readonly idle: RailGlyph;
+  readonly active: RailGlyph;
+  readonly className: string;
+};
+
+/** Rail glyph box for art that fills ~85% of its 24 grid (Home, Canvas, Inbox, Code review,
+ *  Automations, the editor's Files, the project initials discs). At 22px those paint ~19px
+ *  of ink, which is the weight the whole rail is tuned to. */
+export const APP_RAIL_GLYPH_CLASS_NAME = "size-5.5";
+
+/** Rail glyph box for art that keeps more padding in the same 24 grid: every masked Central
+ *  glyph (75–83% ink) and the Hugeicons drawn that inset (Tasks, Spaces). One step up paints
+ *  the same ~19px of ink, instead of reading lighter than the item beside it. */
+export const APP_RAIL_INSET_GLYPH_CLASS_NAME = "size-6";
 
 // Glyph components are cached so a shortcut keeps one component identity across renders.
 const glyphCache = new Map<string, AppRailGlyphs>();
@@ -54,6 +76,7 @@ export function railCentralGlyphs(name: string): AppRailGlyphs {
   const glyphs = {
     idle: createCentralIconComponent(name),
     active: createCentralIconComponent(name, "fill"),
+    className: APP_RAIL_INSET_GLYPH_CLASS_NAME,
   };
   glyphCache.set(cacheKey, glyphs);
   return glyphs;
@@ -80,13 +103,21 @@ export function railProjectGlyphs(
       />
     );
   }
-  const glyphs = { idle: ProjectRailGlyph, active: ProjectRailGlyph };
+  const glyphs = {
+    idle: ProjectRailGlyph,
+    active: ProjectRailGlyph,
+    className: APP_RAIL_GLYPH_CLASS_NAME,
+  };
   glyphCache.set(cacheKey, glyphs);
   return glyphs;
 }
 
-/** A rail item whose glyph has no solid twin: the same icon at rest and while active. */
-const sameGlyphs = (glyph: RailGlyph): AppRailGlyphs => ({ idle: glyph, active: glyph });
+/** A rail item whose glyph has no solid twin: the same icon at rest and while active. The
+ *  box follows the glyph's art — pass the inset box for a masked or inset glyph. */
+const sameGlyphs = (
+  glyph: RailGlyph,
+  className: string = APP_RAIL_GLYPH_CLASS_NAME,
+): AppRailGlyphs => ({ idle: glyph, active: glyph, className });
 
 /** Hugeicons rail items: the same stroke glyph at rest and active. */
 type HugeiconRailItemId =
@@ -96,25 +127,26 @@ type HugeiconRailItemId =
   | "pullRequests"
   | "automations"
   | "tasks"
-  | "spaces"
-  | "studio";
+  | "spaces";
 const RAIL_HUGEICON_GLYPHS: Record<HugeiconRailItemId, AppRailGlyphs> = {
   home: sameGlyphs(HomeIcon),
   canvas: sameGlyphs(CanvasIcon),
   inbox: sameGlyphs(InboxIcon),
   pullRequests: sameGlyphs(CodeReviewIcon),
   automations: sameGlyphs(ClockIcon),
-  tasks: sameGlyphs(TasksIcon),
-  spaces: sameGlyphs(FoldersIcon),
-  // Hubs (stored id "studio"): the Hugeicons `dashboard-circle` circles.
-  studio: sameGlyphs(HubIcon),
+  // Tasks and Spaces draw their art inset in the grid like the Central glyphs do.
+  tasks: sameGlyphs(TasksIcon, APP_RAIL_INSET_GLYPH_CLASS_NAME),
+  spaces: sameGlyphs(FoldersIcon, APP_RAIL_INSET_GLYPH_CLASS_NAME),
 };
 
 /** Central glyphs matching the Codex rail for the remaining fixed rail items. */
 const RAIL_ITEM_GLYPH_NAMES: Record<Exclude<RailItemId, HugeiconRailItemId>, string> = {
   kanban: "columns-3-wide",
-  skills: "building-blocks",
-  plugins: "plugin-1",
+  notes: "notes",
+  whiteboards: "board",
+  apps: "apps",
+  // Hubs (stored id "studio") use a connected-node glyph so they do not read as Apps.
+  studio: "agent-network",
   settings: "settings-gear-4",
 };
 
@@ -137,6 +169,8 @@ export type AppRailItem = {
   readonly onSelect: () => void;
   readonly onMouseEnter?: (() => void) | undefined;
   readonly onFocus?: (() => void) | undefined;
+  /** Right-click on the icon; project and Space items open their row's context menu. */
+  readonly onContextMenu?: ((event: ReactMouseEvent<HTMLElement>) => void) | undefined;
 };
 
 type AppRailProps = {
@@ -148,17 +182,15 @@ type AppRailProps = {
   bottomSlot?: ReactNode;
 };
 
-/** Rail glyph size, shared with controls rendered into the rail slot (the Help menu). */
-export const APP_RAIL_GLYPH_CLASS_NAME = "size-5";
-
 /** Rail button box and active/idle tone, shared with controls rendered into the rail slot and
  *  with the sidebar footer's usage rings. Idle glyphs rest on the section-label grey; hover and
- *  the active item are full ink. */
+ *  the active item are full ink. AppRailButton draws the active item's accent rule on the
+ *  rail's outer edge instead of a filled pill, so navigation reads as an index, not a row list. */
 export function appRailButtonClassName(active: boolean): string {
   return cn(
-    "size-9 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-focus)]",
+    "relative size-10 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-focus)]",
     active
-      ? SIDEBAR_ROW_ACTIVE_CLASS_NAME
+      ? "text-foreground"
       : cn(SIDEBAR_SECTION_LABEL_TONE_CLASS_NAME, SIDEBAR_ROW_HOVER_CLASS_NAME),
   );
 }
@@ -168,12 +200,13 @@ export const APP_RAIL_LABEL_KEYS = {
   spaces: "common:spaces",
   inbox: "workspace:inbox",
   canvas: "workspace:canvasTitle",
+  notes: "workspace:notes_title",
+  whiteboards: "workspace:whiteboards_title",
   kanban: "workspace:view_kanban",
   tasks: "chat:tasks",
   pullRequests: "workspace:codeReview",
   automations: "automation:detail_breadcrumb",
-  skills: "settings:nav_skills",
-  plugins: "common:plugin_pluginsTab",
+  apps: "workspace:apps_title",
   studio: "common:hubs",
   settings: "workspace:toast_settings",
   "editor:file": "workspace:toolCallDetails_filesSection",
@@ -181,7 +214,14 @@ export const APP_RAIL_LABEL_KEYS = {
   "editor:search": "workspace:primaryActions_search",
 } as const satisfies Record<RailItemId | `editor:${EditorRailItem["id"]}`, string>;
 
-function AppRailButton({ item }: { item: AppRailItem }) {
+function AppRailButton({
+  item,
+  activeIndicatorLayoutId,
+}: {
+  item: AppRailItem;
+  /** Shared layout id so the active accent rule slides between items in one rail. */
+  activeIndicatorLayoutId: string;
+}) {
   const { t } = useTranslation();
 
   const labelKey = Object.hasOwn(APP_RAIL_LABEL_KEYS, item.id)
@@ -195,7 +235,7 @@ function AppRailButton({ item }: { item: AppRailItem }) {
   const button = (
     <SidebarIconButton
       icon={item.active ? glyphs.active : glyphs.idle}
-      iconClassName={APP_RAIL_GLYPH_CLASS_NAME}
+      iconClassName={glyphs.className}
       label={label}
       size="lg"
       tooltip={item.id === "tasks" ? undefined : label}
@@ -205,11 +245,21 @@ function AppRailButton({ item }: { item: AppRailItem }) {
       onClick={item.onSelect}
       {...(item.onMouseEnter ? { onMouseEnter: item.onMouseEnter } : {})}
       {...(item.onFocus ? { onFocus: item.onFocus } : {})}
+      {...(item.onContextMenu ? { onContextMenu: item.onContextMenu } : {})}
     />
   );
   return (
     // The app tour finds rail destinations by their item id.
     <div className="relative shrink-0" data-app-tour={item.id}>
+      {item.active ? (
+        <span aria-hidden className="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2">
+          <motion.span
+            className="block h-5 w-[2px] bg-[var(--color-text-accent)]"
+            layoutId={activeIndicatorLayoutId}
+            transition={MOTION_TRANSITION}
+          />
+        </span>
+      ) : null}
       {item.id === "tasks" ? <TasksCoachmark tooltip={label}>{button}</TasksCoachmark> : button}
       {/* Same corner dot as the Activity bell's unread marker; the count is in the tooltip. */}
       {item.badge ? (
@@ -226,7 +276,7 @@ function AppRailButton({ item }: { item: AppRailItem }) {
 function editorRailItem(item: EditorRailItem): AppRailItem {
   return {
     id: `editor:${item.id}`,
-    glyphs: sameGlyphs(item.glyph),
+    glyphs: sameGlyphs(item.glyph, item.glyphClassName ?? APP_RAIL_GLYPH_CLASS_NAME),
     label: item.label,
     badge: null,
     active: item.active,
@@ -236,6 +286,8 @@ function editorRailItem(item: EditorRailItem): AppRailItem {
 
 export function AppRail({ items, shortcuts, bottomItems, bottomSlot }: AppRailProps) {
   const { t } = useTranslation();
+  // Scoped per rail instance so two rails on one page never share the sliding rule.
+  const activeIndicatorLayoutId = useId();
 
   // While an editor view is open its panes take the rail's active slot: the
   // fixed items stay reachable but none reads as the current section.
@@ -248,7 +300,11 @@ export function AppRail({ items, shortcuts, bottomItems, bottomSlot }: AppRailPr
     >
       <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto [scrollbar-width:none]">
         {fixedItems.map((item) => (
-          <AppRailButton key={item.id} item={item} />
+          <AppRailButton
+            key={item.id}
+            item={item}
+            activeIndicatorLayoutId={activeIndicatorLayoutId}
+          />
         ))}
         {editorItems && editorItems.length > 0 ? (
           <div
@@ -261,7 +317,11 @@ export function AppRail({ items, shortcuts, bottomItems, bottomSlot }: AppRailPr
               className="my-0.5 h-px w-5 shrink-0 bg-[var(--app-rail-inset-border)]"
             />
             {editorItems.map((item) => (
-              <AppRailButton key={item.id} item={editorRailItem(item)} />
+              <AppRailButton
+                key={item.id}
+                item={editorRailItem(item)}
+                activeIndicatorLayoutId={activeIndicatorLayoutId}
+              />
             ))}
           </div>
         ) : null}
@@ -272,7 +332,11 @@ export function AppRail({ items, shortcuts, bottomItems, bottomSlot }: AppRailPr
               className="my-0.5 h-px w-5 shrink-0 bg-[var(--app-rail-inset-border)]"
             />
             {shortcuts.map((item) => (
-              <AppRailButton key={item.id} item={item} />
+              <AppRailButton
+                key={item.id}
+                item={item}
+                activeIndicatorLayoutId={activeIndicatorLayoutId}
+              />
             ))}
           </>
         ) : null}
@@ -280,7 +344,11 @@ export function AppRail({ items, shortcuts, bottomItems, bottomSlot }: AppRailPr
       <div className="flex shrink-0 flex-col items-center gap-1.5">
         {bottomSlot}
         {bottomItems.map((item) => (
-          <AppRailButton key={item.id} item={item} />
+          <AppRailButton
+            key={item.id}
+            item={item}
+            activeIndicatorLayoutId={activeIndicatorLayoutId}
+          />
         ))}
       </div>
     </nav>

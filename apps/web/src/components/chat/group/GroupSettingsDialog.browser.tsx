@@ -188,21 +188,6 @@ describe("GroupSettingsDialog", () => {
     expect(api.orchestration.dispatchCommand).not.toHaveBeenCalled();
   });
 
-  it("seeds the default role roster and saves it", async () => {
-    await renderDialog();
-
-    await page.getByRole("button", { name: "Use default roles" }).click();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-
-    await vi.waitFor(() => expect(api.projectAgent.configure).toHaveBeenCalledOnce());
-    const payload = api.projectAgent.configure.mock.calls[0]?.[0] as {
-      workerRouting?: { roles?: Array<{ id: string; readOnly?: boolean }> };
-    };
-    const roles = payload.workerRouting?.roles ?? [];
-    expect(roles.map((role) => role.id)).toEqual(["cto", "frontend", "backend", "designer", "qa"]);
-    expect(roles.find((role) => role.id === "qa")?.readOnly).toBe(true);
-  });
-
   it("shows the effective ceiling for a legacy limit while preserving the saved value until explicitly changed", async () => {
     const existing = overview();
     const legacy = overview({
@@ -419,13 +404,14 @@ describe("GroupSettingsDialog", () => {
     );
   });
 
-  it("shows the onboarding copy and Create hub button", async () => {
+  it("shows the onboarding copy and Finish setup button", async () => {
     api.projectAgent.getOverview.mockResolvedValue(
       overview({ configured: false, config: null, coordinatorStatus: "unconfigured" }),
     );
     await renderDialog({ mode: "onboarding" });
     expect(document.body.textContent).toContain("Set up your hub");
-    await expect.element(page.getByRole("button", { name: "Create hub" })).toBeInTheDocument();
+    // The name step already created the hub, so setup only finishes it.
+    await expect.element(page.getByRole("button", { name: "Finish setup" })).toBeInTheDocument();
   });
 
   it("keeps the hub and closes onboarding when discard is declined", async () => {

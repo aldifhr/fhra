@@ -21,6 +21,7 @@ import { makeGrokAdapterLive } from "./Layers/GrokAdapter";
 import { makeOpenCodeAdapterLive } from "./Layers/OpenCodeAdapter";
 import { makePiAdapterLive } from "./Layers/PiAdapter";
 import { makeOmpAdapterLive } from "./Layers/OmpAdapter";
+import { CustomEndpointAdapterLive } from "./Layers/CustomEndpointAdapter";
 import { ProviderAdapterRegistryLive } from "./Layers/ProviderAdapterRegistry";
 import { ProviderDiscoveryServiceLive } from "./Layers/ProviderDiscoveryService";
 import { ProviderHealthLive } from "./Layers/ProviderHealth";
@@ -72,6 +73,8 @@ export function makeServerProviderLayer(
       }),
       makePiAdapterLive(nativeEventLogger ? { nativeEventLogger } : undefined),
       makeOmpAdapterLive({}, nativeEventLogger ? { nativeEventLogger } : undefined),
+      // An endpoint runs its turns in Fhra itself: no process, no credentials layer.
+      CustomEndpointAdapterLive,
     ).pipe(Layer.provide(agentGatewayCredentialsLayer));
     const adapterRegistryLayer = ProviderAdapterRegistryLive.pipe(
       Layer.provide(Layer.mergeAll(adaptersLayer, providerSessionDirectoryLayer, settingsLayer)),

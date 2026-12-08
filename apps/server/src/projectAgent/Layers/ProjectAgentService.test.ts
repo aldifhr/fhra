@@ -15,6 +15,7 @@ import {
   ProjectId,
   ProjectInboxEventId,
   ProjectTaskId,
+  SpaceId,
   ThreadId,
   TurnId,
   type HubRole,
@@ -254,7 +255,7 @@ function makeTestLayer(options?: {
           defaultModelSelection: null;
           scripts: never[];
           isPinned: boolean;
-          spaceId: null;
+          spaceId: SpaceId;
           createdAt: string;
           updatedAt: string;
         }>
@@ -269,7 +270,7 @@ function makeTestLayer(options?: {
               defaultModelSelection: null,
               scripts: [],
               isPinned: false,
-              spaceId: null,
+              spaceId: SpaceId.makeUnsafe("space-project-agent"),
               createdAt: now,
               updatedAt: now,
             }),
@@ -285,7 +286,7 @@ function makeTestLayer(options?: {
               defaultModelSelection: null,
               scripts: [],
               isPinned: false,
-              spaceId: null,
+              spaceId: SpaceId.makeUnsafe("space-project-agent"),
               createdAt: now,
               updatedAt: now,
             }),
@@ -301,7 +302,7 @@ function makeTestLayer(options?: {
               defaultModelSelection: null,
               scripts: [],
               isPinned: false,
-              spaceId: null,
+              spaceId: SpaceId.makeUnsafe("space-project-agent"),
               createdAt: now,
               updatedAt: now,
             }),
@@ -317,7 +318,7 @@ function makeTestLayer(options?: {
               defaultModelSelection: null,
               scripts: [],
               isPinned: false,
-              spaceId: null,
+              spaceId: SpaceId.makeUnsafe("space-project-agent"),
               createdAt: now,
               updatedAt: now,
             }),
@@ -3810,7 +3811,7 @@ it.effect("gives the coordinator thread its playbook packet on every turn", () =
   }).pipe(Effect.provide(harness.layer));
 });
 
-it.effect("turns a coordinator-chat @role mention into a routing directive", () => {
+it.effect("turns a coordinator-chat @bot mention into a handoff directive", () => {
   const harness = makeTestLayer();
   return Effect.gen(function* () {
     const service = yield* ProjectAgentService;
@@ -3826,7 +3827,7 @@ it.effect("turns a coordinator-chat @role mention into a routing directive", () 
       coordinatorThreadId,
       "@Frontend build the login form",
     );
-    assert.include(mentioned, sectionHeading("Role mentions", "host-policy"));
+    assert.include(mentioned, sectionHeading("Bot mentions", "host-policy"));
     assert.include(mentioned, 'roleId "frontend"');
     assert.include(mentioned, "fhra_create_thread");
 
@@ -3835,7 +3836,7 @@ it.effect("turns a coordinator-chat @role mention into a routing directive", () 
       groupMemberThreadId,
       "@Frontend build the login form",
     );
-    assert.notInclude(memberPacket, sectionHeading("Role mentions", "host-policy"));
+    assert.notInclude(memberPacket, sectionHeading("Bot mentions", "host-policy"));
 
     // The composer autocompletes the same roster the router uses.
     const listed = yield* service.listSummaries({}, { kind: "user" });

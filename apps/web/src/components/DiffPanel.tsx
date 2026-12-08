@@ -1204,8 +1204,8 @@ export default function DiffPanel({
         return;
       }
       void navigate({
-        to: "/$threadId",
-        params: { threadId: activeThreadContext.id },
+        to: "/chat/$chatId",
+        params: { chatId: activeThreadContext.id },
         search: (previous) => {
           const rest = stripDiffSearchParams(previous);
           return {

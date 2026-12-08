@@ -154,7 +154,7 @@ function tileSpanClassName(index: number, count: number): string {
 }
 
 function Tile({ className, children }: { className?: string | undefined; children: ReactNode }) {
-  return <section className={cn("min-w-0 rounded-2xl bg-muted", className)}>{children}</section>;
+  return <section className={cn("min-w-0 rounded-lg bg-muted", className)}>{children}</section>;
 }
 
 /** A provider logo or project favicon sized by the caller (text-sized in the digest). */
@@ -421,11 +421,11 @@ function useQuotaSummaries(snapshots: readonly ServerProviderUsageSnapshot[]): I
 function RecapSkeleton() {
   return (
     <div className="flex flex-col gap-3">
-      <Skeleton className="h-48 rounded-2xl" />
+      <Skeleton className="h-48 rounded-lg" />
       <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-3">
-        <Skeleton className="h-28 rounded-2xl" />
-        <Skeleton className="h-28 rounded-2xl" />
-        <Skeleton className="col-span-2 h-28 rounded-2xl @2xl:col-span-1" />
+        <Skeleton className="h-28 rounded-lg" />
+        <Skeleton className="h-28 rounded-lg" />
+        <Skeleton className="col-span-2 h-28 rounded-lg @2xl:col-span-1" />
       </div>
     </div>
   );
@@ -636,7 +636,7 @@ export default function InboxView() {
   const needsYouCount = groups.needsYou.length + reviewRequestCount + automationAttention;
 
   const openThread = (threadId: ThreadId) => {
-    void navigate({ to: "/$threadId", params: { threadId } });
+    void navigate({ to: "/chat/$chatId", params: { chatId: threadId } });
   };
   // Same set as the Activity view's "Mark all as read": finished and failed alike.
   const unreadThreads = useMemo(
@@ -766,6 +766,7 @@ export default function InboxView() {
                               type: "pullRequest",
                               involvement: "reviewRequested",
                               state: "open",
+                              ...(scopedProjectId === null ? {} : { projectId: scopedProjectId }),
                             },
                           })
                         }

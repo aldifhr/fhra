@@ -25,16 +25,9 @@ import {
 
 import type { Space } from "~/types";
 import { createClientPointMenuAnchor } from "~/lib/clientPointMenuAnchor";
-import {
-  DEFAULT_VOID_SPACE,
-  resolveActiveSpaceId,
-  spaceDisplayName,
-  spaceKey,
-  type VoidSpacePresentation,
-} from "~/lib/spaceGrouping";
+import { resolveActiveSpaceId, spaceDisplayName, spaceKey } from "~/lib/spaceGrouping";
 import { cn } from "~/lib/utils";
-import { PencilIcon, PlusIcon, ResetIcon, Trash2 } from "~/lib/icons";
-import { SIDEBAR_SECTION_LABEL_CLASS_NAME } from "~/sidebarRowStyles";
+import { PencilIcon, PlusIcon, Trash2 } from "~/lib/icons";
 import { SpaceIcon, type SpaceIconValue } from "./SpaceIcon";
 import { ComposerPickerMenuPopup } from "./chat/ComposerPickerMenuPopup";
 import {
@@ -136,7 +129,7 @@ interface SpaceTabSortable {
 function SpaceTab(props: {
   icon: SpaceIconValue;
   name: string;
-  /** Extra tooltip/spoken context that the icon alone cannot carry (Void). */
+  /** Extra tooltip/spoken context that the icon alone cannot carry. */
   hint?: string;
   /** Rendered jump-chord label (e.g. "⌘⌥2") appended to the tooltip. */
   shortcutLabel?: string | null;
@@ -331,13 +324,11 @@ function useTabStripOverflow(dependencyKey: string) {
 
 /**
  * The active space's name doubles as its rename affordance: double-click edits in
- * place, Enter or blur commits when valid, Escape cancels. Void has no stored row but
- * renames the same way — its name is a local presentation preference, and being unable
- * to rename the one group every install starts in is exactly the wrong asymmetry.
+ * place, Enter or blur commits when valid, Escape cancels.
  */
 function SpaceNameLabel(props: {
   displayName: string;
-  /** Names held by the other spaces (and by Void), which this rename may not collide with. */
+  /** Names held by the other spaces, which this rename may not collide with. */
   takenNames: ReadonlyArray<string>;
   onRename: (name: string) => void;
 }) {
@@ -400,27 +391,19 @@ interface SpaceSwitcherProps {
   spaces: ReadonlyArray<Space>;
   activeSpaceId: SpaceId | null;
   activityBySpaceId: ReadonlyMap<SpaceId | null, SpaceActivityTone>;
-  /** How the unfiled group presents itself; user-set, so never the constant. */
-  voidSpace: VoidSpacePresentation;
   onSelect: (spaceId: SpaceId | null) => void;
   onCreate: () => void;
   onEdit: (space: Space) => void;
   onDelete: (space: Space) => void;
   onReorder: (orderedSpaceIds: ReadonlyArray<SpaceId>, movedSpaceId: SpaceId) => void;
   onRenameSpace: (space: Space, name: string) => void;
-  /** Void edits are presentation-only, so they take a separate path from a Space rename. */
-  onEditVoid: () => void;
-  onRenameVoid: (name: string) => void;
-  onResetVoid: () => void;
-  onDropProject: (projectId: ProjectId, spaceId: SpaceId | null) => void;
-  /** Jump-chord label for a tab position (0 = Void), shown in the tab tooltip. */
+  onDropProject: (projectId: ProjectId, spaceId: SpaceId) => void;
+  /** Jump-chord label for a tab position, shown in the tab tooltip. */
   jumpShortcutLabelForTab?: (tabIndex: number) => string | null;
 }
 
 export function SpaceSwitcher(props: SpaceSwitcherProps) {
-  // Zero spaces means zero chrome: the strip (and the Void tab it would carry) only
-  // exists once there is a second place for a project to be. Creation lives in the
-  // project context menu and the command palette until then.
+  // Zero spaces means zero chrome: the strip only exists once there is a Space to show.
   if (props.spaces.length === 0) {
     return null;
   }
@@ -433,8 +416,7 @@ function SpaceSwitcherStrip(props: SpaceSwitcherProps) {
   const { onSelect } = props;
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const [contextState, setContextState] = useState<{
-    /** `null` targets Void, which has no row but still owns a name and an icon. */
-    space: Space | null;
+    space: Space;
     position: { x: number; y: number };
   } | null>(null);
   /**
@@ -452,25 +434,18 @@ function SpaceSwitcherStrip(props: SpaceSwitcherProps) {
   /**
    * `activeSpaceId` can name a Space this strip has no tab for: the selection is restored
    * from session storage synchronously on reload while `spaces` is still empty, and another
-   * window can delete the Space we are sitting in. Every other Space id in the app resolves
-   * to "unassigned" when it cannot be found, so this one does too — otherwise the header
-   * would name one Space while no tab looked selected, and, because the tab stop rides on
-   * the selected tab, the whole strip would silently drop out of the Tab order. Presenting
-   * Void is also the state the store reconciles itself to a moment later.
+   * window can delete the Space we are sitting in. Resolve it to the first real Space so the
+   * header and the selected tab stay in agreement.
    */
   const activeSpaceId = resolveActiveSpaceId(props.activeSpaceId, props.spaces);
   const activeSpace = activeSpaceId
     ? (props.spaces.find((space) => space.id === activeSpaceId) ?? null)
     : null;
-  const activeSpaceName = spaceDisplayName(activeSpaceId, props.spaces, props.voidSpace, t);
-  /** Every name the header rename must not land on: the other spaces, plus Void or itself. */
-  const takenNames = [
-    ...props.spaces.filter((space) => space.id !== activeSpaceId).map((space) => space.name),
-    ...(activeSpace ? [props.voidSpace.name] : []),
-  ];
-  const voidIsCustomized =
-    props.voidSpace.name !== DEFAULT_VOID_SPACE.name ||
-    props.voidSpace.icon !== DEFAULT_VOID_SPACE.icon;
+  const activeSpaceName = spaceDisplayName(activeSpaceId, props.spaces, t);
+  /** Every name the header rename must not land on: the other spaces or itself. */
+  const takenNames = props.spaces
+    .filter((space) => space.id !== activeSpaceId)
+    .map((space) => space.name);
 
   /**
    * A tab click that only ends a drag is dropped rather than navigating (see `dragEndedRef`).
@@ -513,7 +488,7 @@ function SpaceSwitcherStrip(props: SpaceSwitcherProps) {
     tabs[nextIndex]?.focus();
   }, []);
 
-  // Void sits outside the scroller, so it can never need revealing.
+  // The active Space sits in the scroller, so reveal it after a selection change.
   useEffect(() => {
     if (activeSpaceId === null) return;
     scrollerRef.current
@@ -523,12 +498,7 @@ function SpaceSwitcherStrip(props: SpaceSwitcherProps) {
 
   return (
     <div className="mb-2">
-      <div
-        className={cn(
-          "flex h-7 min-w-0 items-center px-2 py-0.5",
-          SIDEBAR_SECTION_LABEL_CLASS_NAME,
-        )}
-      >
+      <div className="flex h-8 min-w-0 items-center px-2 py-0.5 font-display text-[20px] leading-none tracking-[-0.01em] text-foreground">
         <SpaceNameLabel
           // Keyed by the active space so switching spaces mid-edit discards the draft
           // instead of leaving an input bound to a different space's rename handler.
@@ -537,7 +507,6 @@ function SpaceSwitcherStrip(props: SpaceSwitcherProps) {
           takenNames={takenNames}
           onRename={(name) => {
             if (activeSpace) props.onRenameSpace(activeSpace, name);
-            else props.onRenameVoid(name);
           }}
         />
       </div>
@@ -558,26 +527,6 @@ function SpaceSwitcherStrip(props: SpaceSwitcherProps) {
             dragEndedRef.current = false;
           }}
         >
-          {/* Void keeps its place at the head of the strip even when renamed: it is not a
-              stored row, so it has no sort order to move, and "everything not filed" reads
-              as the origin of the list rather than one entry within it. */}
-          <SpaceTab
-            icon={props.voidSpace.icon}
-            name={props.voidSpace.name}
-            hint="Unassigned projects"
-            gestureHint="Double-click to edit"
-            shortcutLabel={props.jumpShortcutLabelForTab?.(0) ?? null}
-            active={activeSpaceId === null}
-            activityTone={props.activityBySpaceId.get(null) ?? null}
-            onSelect={() => selectFromClick(null)}
-            onEdit={props.onEditVoid}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              setContextState({ space: null, position: { x: event.clientX, y: event.clientY } });
-            }}
-            onProjectDrop={(projectId) => props.onDropProject(projectId, null)}
-          />
-
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
@@ -612,7 +561,7 @@ function SpaceSwitcherStrip(props: SpaceSwitcherProps) {
                   <SortableSpaceTab
                     key={space.id}
                     space={space}
-                    shortcutLabel={props.jumpShortcutLabelForTab?.(index + 1) ?? null}
+                    shortcutLabel={props.jumpShortcutLabelForTab?.(index) ?? null}
                     active={activeSpaceId === space.id}
                     activityTone={props.activityBySpaceId.get(space.id) ?? null}
                     onSelect={() => selectFromClick(space.id)}
@@ -664,46 +613,26 @@ function SpaceSwitcherStrip(props: SpaceSwitcherProps) {
                 onClick={() => {
                   const target = contextState.space;
                   setContextState(null);
-                  if (target) props.onEdit(target);
-                  else props.onEditVoid();
+                  props.onEdit(target);
                 }}
               >
                 <SidebarContextMenuIcon icon={PencilIcon} />
-                <span>
-                  {contextState.space ? t("common:editSpace2") : t("common:editNameAndIcon")}
-                </span>
+                <span>{t("common:editSpace2")}</span>
               </MenuItem>
-              {contextState.space ? (
-                // Neutral, not red: deleting a space only files its projects back into
-                // Void, and the sibling project menu keeps its harder "Delete project"
-                // neutral too. Reddening the milder action would invert the hierarchy.
-                <MenuItem
-                  className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME}
-                  onClick={() => {
-                    const target = contextState.space;
-                    setContextState(null);
-                    if (target) props.onDelete(target);
-                  }}
-                >
-                  <SidebarContextMenuIcon icon={Trash2} />
-                  <span>{t("common:deleteSpace")}</span>
-                </MenuItem>
-              ) : voidIsCustomized ? (
-                // Void cannot be deleted — it is where projects live when they are nowhere —
-                // so the slot below "Edit" is the way back to the shipped name and icon.
-                <MenuItem
-                  className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME}
-                  onClick={() => {
-                    setContextState(null);
-                    props.onResetVoid();
-                  }}
-                >
-                  <SidebarContextMenuIcon icon={ResetIcon} />
-                  <span>
-                    {t("common:resetTo")} {DEFAULT_VOID_SPACE.name}
-                  </span>
-                </MenuItem>
-              ) : null}
+              {/* Neutral, not red: deleting a space only files its projects into another
+                  Space, and the sibling project menu keeps its harder "Delete project"
+                  neutral too. Reddening the milder action would invert the hierarchy. */}
+              <MenuItem
+                className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME}
+                onClick={() => {
+                  const target = contextState.space;
+                  setContextState(null);
+                  props.onDelete(target);
+                }}
+              >
+                <SidebarContextMenuIcon icon={Trash2} />
+                <span>{t("common:deleteSpace")}</span>
+              </MenuItem>
             </MenuGroup>
           </ComposerPickerMenuPopup>
         </Menu>

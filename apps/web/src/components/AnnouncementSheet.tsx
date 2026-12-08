@@ -32,7 +32,7 @@ import {
   DialogTitle,
 } from "./ui/dialog";
 
-const ACTION_BUTTON_CLASS_NAME = "flex-1 rounded-[10px] text-ui-lg sm:text-ui-lg";
+const ACTION_BUTTON_CLASS_NAME = "flex-1 rounded-[2px] text-ui-lg sm:text-ui-lg";
 const FEATURE_ACTION_BUTTON_CLASS_NAME = "min-w-28 px-5 text-ui-lg sm:text-ui-lg";
 
 interface AnnouncementSheetContent {
@@ -61,7 +61,7 @@ export function AnnouncementSheetPopup(props: AnnouncementSheetContent) {
     <DialogPopup
       showCloseButton={false}
       initialFocus={sheetRef}
-      className="max-w-[420px] overflow-hidden rounded-[20px]"
+      className="max-w-[420px] overflow-hidden rounded-[4px]"
     >
       {/* Take initial focus here rather than on the first button: the sheet opens
           unprompted at startup, and a ring on the dismiss button points at the wrong
@@ -113,7 +113,7 @@ function FeatureAnnouncementPopup(props: AnnouncementSheetContent) {
     <DialogPopup
       showCloseButton={false}
       initialFocus={sheetRef}
-      className="max-w-[480px] overflow-hidden rounded-[20px]"
+      className="max-w-[480px] overflow-hidden rounded-[4px]"
     >
       <div
         ref={sheetRef}
@@ -127,7 +127,7 @@ function FeatureAnnouncementPopup(props: AnnouncementSheetContent) {
           {/* Frosted so it reads on any hero art; Escape and the backdrop close too. */}
           <DialogClose
             aria-label="Close"
-            className="absolute end-3 top-3 rounded-lg bg-white/25 text-neutral-900 ring-1 ring-white/55 ring-inset backdrop-blur-sm [:hover,[data-pressed]]:bg-white/45 [:hover,[data-pressed]]:text-neutral-900"
+            className="absolute end-3 top-3 rounded-sm bg-white/25 text-neutral-900 ring-1 ring-white/55 ring-inset backdrop-blur-sm [:hover,[data-pressed]]:bg-white/45 [:hover,[data-pressed]]:text-neutral-900"
             render={<Button size="icon-xs" variant="ghost" />}
           >
             <XIcon />

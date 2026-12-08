@@ -73,6 +73,7 @@ export type {
   SharedNewThreadDefaults,
 } from "./composerDraftDomain";
 export type { BrowserAnnotationDraft } from "./lib/browserAnnotations";
+export type { ComposerReplyQuoteDraft } from "./lib/replyQuote";
 export {
   deriveEffectiveComposerModelState,
   providerInstanceModelSelectionKey,

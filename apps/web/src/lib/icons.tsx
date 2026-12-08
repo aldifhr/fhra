@@ -57,6 +57,7 @@ import {
   IconPaperclip,
   IconPlus,
   IconRefresh,
+  IconRoute,
   IconRotate2,
   IconSelector,
   IconStar,
@@ -229,6 +230,8 @@ export const DeviceRecordStopIcon: LucideIcon = centralIconWrapper("stop", "fill
 export const DeviceRotateIcon = adaptIcon(IconDeviceMobileRotated);
 export const DevicePowerIcon = adaptIcon(IconPower);
 export const DeviceDetachIcon = adaptIcon(IconPlugOff);
+// An endpoint is a route to someone else's models, so it gets a route glyph.
+export const RouteIcon = adaptIcon(IconRoute);
 export const McpIcon: LucideIcon = (props) => (
   <VscMcp className={props.className} style={props.style} />
 );
@@ -265,6 +268,8 @@ export const PENCIL_ICON_NAME = "pencil";
 export const PencilIcon: LucideIcon = centralIconWrapper(PENCIL_ICON_NAME);
 export const PIN_ICON_NAME = "pin";
 export const PinIcon: LucideIcon = centralIconWrapper(PIN_ICON_NAME);
+// Reply glyph (Central "reversed" set) for quoting an assistant message from the footer.
+export const ReplyIcon: LucideIcon = centralIconWrapper("arrow-corner-down-left");
 // Solid pin from the fill set — used wherever a pin reflects "pinned" status
 // (project + thread rows and their hover cards) rather than a neutral action.
 export const PinFilledIcon: LucideIcon = centralIconWrapper("pin", "fill");

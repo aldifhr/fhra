@@ -259,6 +259,7 @@ it("keeps queued follow-ups editable while disabling Resume and Steer during a h
         onSteer={vi.fn()}
         onEdit={vi.fn()}
         onRemove={vi.fn()}
+        onMove={vi.fn()}
         resumeDisabled
       />
     </ComposerColumnFrame>,

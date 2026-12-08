@@ -189,6 +189,10 @@ export const ServerSettings = Schema.Struct({
       model: DEFAULT_GIT_TEXT_GENERATION_MODEL,
     })),
   ),
+  // Null means project memory uses `textGenerationModelSelection`.
+  projectMemoryModelSelection: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(() => null),
+  ),
   providers: Schema.Struct({
     codex: CodexServerProviderSettings.pipe(Schema.withDecodingDefault(() => ({}))),
     claudeAgent: ClaudeServerProviderSettings.pipe(Schema.withDecodingDefault(() => ({}))),
@@ -200,6 +204,11 @@ export const ServerSettings = Schema.Struct({
     opencode: OpenCodeServerProviderSettings.pipe(Schema.withDecodingDefault(() => ({}))),
     pi: PiServerProviderSettings.pipe(Schema.withDecodingDefault(() => ({}))),
     omp: OmpServerProviderSettings.pipe(Schema.withDecodingDefault(() => ({}))),
+    // An endpoint's connection and enablement live in `customProviders`; this row
+    // only carries the shared provider settings every agent has.
+    customEndpoint: Schema.Struct(ProviderSettingsBase).pipe(
+      Schema.withDecodingDefault(() => ({})),
+    ),
   }).pipe(Schema.withDecodingDefault(() => ({}))),
   providerInstances: ProviderInstanceConfigMap.pipe(Schema.withDecodingDefault(() => ({}))),
   // User-defined OpenAI-compatible endpoints (base URL, API key, model) that sit
@@ -251,6 +260,7 @@ export const ServerSettingsPatch = Schema.Struct({
   sourceControlCustomInstructions: Schema.optionalKey(SourceControlCustomInstructions),
   gitAttributionEnabled: Schema.optionalKey(Schema.Boolean),
   textGenerationModelSelection: Schema.optionalKey(ModelSelectionPatch),
+  projectMemoryModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelectionPatch)),
   providers: Schema.optionalKey(
     Schema.Struct({
       codex: Schema.optionalKey(
@@ -302,6 +312,7 @@ export const ServerSettingsPatch = Schema.Struct({
           agentDir: Schema.optionalKey(StringSetting),
         }),
       ),
+      customEndpoint: Schema.optionalKey(Schema.Struct(ProviderSettingsBasePatch)),
     }),
   ),
   providerInstances: Schema.optionalKey(ProviderInstanceConfigMap),

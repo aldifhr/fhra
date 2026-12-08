@@ -43,6 +43,7 @@ const EMPTY_BY_PROVIDER: Record<ProviderKind, never[]> = {
   droid: [],
   omp: [],
   opencode: [],
+  customEndpoint: [],
   pi: [],
 };
 

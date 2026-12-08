@@ -32,7 +32,7 @@ function AutomationsRouteView() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const { refetch, createMutation } = useAutomations(
-    (threadId) => void navigate({ to: "/$threadId", params: { threadId } }),
+    (threadId) => void navigate({ to: "/chat/$chatId", params: { chatId: threadId } }),
   );
 
   const openCreateDialog = () => setDialogOpen(true);

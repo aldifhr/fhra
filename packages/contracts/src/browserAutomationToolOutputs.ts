@@ -255,6 +255,16 @@ export const BrowserLogsOutput = closedStruct({
   ...optionalDialogFields,
 }).check(Schema.makeFilter((value) => browserJsonBytes(value) <= 512 * 1024));
 
+export const BrowserHistoryEntry = closedStruct({
+  url: BoundedUrl,
+  title: BoundedTitle,
+  visitedAt: Schema.DateTimeUtcFromString,
+});
+export const BrowserHistoryOutput = closedStruct({
+  entries: Schema.Array(BrowserHistoryEntry).check(Schema.isMaxLength(50)),
+  truncated: Schema.Boolean,
+});
+
 const BrowserResolvedTarget = closedStruct({
   ref: Schema.optional(BrowserElementRef),
   role: Schema.optional(BrowserAriaRole),
@@ -410,6 +420,8 @@ export type BrowserConsoleLogEntry = typeof BrowserConsoleLogEntry.Type;
 export type BrowserNetworkLogEntry = typeof BrowserNetworkLogEntry.Type;
 export type BrowserLogEntry = typeof BrowserLogEntry.Type;
 export type BrowserLogsOutput = typeof BrowserLogsOutput.Type;
+export type BrowserHistoryEntry = typeof BrowserHistoryEntry.Type;
+export type BrowserHistoryOutput = typeof BrowserHistoryOutput.Type;
 export type BrowserClickOutput = typeof BrowserClickOutput.Type;
 export type BrowserHoverOutput = typeof BrowserHoverOutput.Type;
 export type BrowserDragOutput = typeof BrowserDragOutput.Type;

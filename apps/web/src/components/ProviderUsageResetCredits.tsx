@@ -18,18 +18,23 @@ import {
 } from "~/lib/codexResetAttempt";
 import { consumeCodexResetCredit, serverQueryKeys } from "~/lib/serverReactQuery";
 import { readNativeApi } from "~/nativeApi";
-import { useTranslation } from "~/i18n";
+import { t as translate, useTranslation } from "~/i18n";
 import { settleAttempt } from "~/lib/settle";
 
 function formatExpiry(expiresAt: string | undefined, now: number): string {
-  if (!expiresAt) return "No expiry listed";
+  if (!expiresAt) return translate("settings:usageReset_noExpiryListed");
   const ms = Date.parse(expiresAt) - now;
-  if (!Number.isFinite(ms) || ms <= 0) return "Expired";
+  if (!Number.isFinite(ms) || ms <= 0) return translate("settings:usageReset_expired");
   const mins = Math.floor(ms / 60_000);
-  if (mins < 60) return `Expires in ${mins}m`;
+  if (mins < 60) return translate("settings:usageReset_expiresInMinutes", { mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 48) return `Expires in ${hours}h ${mins % 60}m`;
-  return `Expires in ${Math.floor(hours / 24)}d ${hours % 24}h`;
+  if (hours < 48) {
+    return translate("settings:usageReset_expiresInHours", { hours, mins: mins % 60 });
+  }
+  return translate("settings:usageReset_expiresInDays", {
+    days: Math.floor(hours / 24),
+    hours: hours % 24,
+  });
 }
 
 // Module scope: React Compiler cannot lower a try (with a value block or a finally) inside
@@ -74,10 +79,10 @@ export function ProviderUsageResetCredits({
         /* Retaining the same key remains safe. */
       }
       const messages: Record<CodexResetCreditOutcome, string> = {
-        reset: "Codex limits reset.",
-        nothingToReset: "Codex limits do not need a reset right now.",
-        noCredit: "No banked resets available.",
-        alreadyRedeemed: "That reset was already used.",
+        reset: t("settings:usageReset_reset"),
+        nothingToReset: t("settings:usageReset_nothingToReset"),
+        noCredit: t("settings:usageReset_noCredit"),
+        alreadyRedeemed: t("settings:usageReset_alreadyRedeemed"),
       };
       toastManager.add({
         type:

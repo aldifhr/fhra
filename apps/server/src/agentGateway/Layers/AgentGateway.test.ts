@@ -32,6 +32,7 @@ import {
   MessageId,
   ModelSelection,
   ProjectId,
+  SpaceId,
   THREAD_GOAL_MAX_CHARS,
   ThreadId,
   TurnId,
@@ -121,6 +122,7 @@ function makeProjectShell(
     defaultModelSelection: null,
     scripts,
     isPinned: false,
+    spaceId: SpaceId.makeUnsafe("space-1"),
     createdAt: NOW,
     updatedAt: NOW,
   };
@@ -1790,7 +1792,7 @@ describe("AgentGateway", () => {
               construction.optionsByModel[model.value]?.find(
                 (rule) => rule.key === "autoCompactWindow",
               )?.allowedValues,
-              ["auto", "200k", "1m"],
+              ["auto", "200k", "400k", "1m"],
             );
 
             // A rejected window must fail before creating a thread or starting a turn.

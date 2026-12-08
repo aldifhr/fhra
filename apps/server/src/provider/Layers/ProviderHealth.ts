@@ -14,6 +14,7 @@ import type {
   ProviderInstanceId,
   ServerSettings,
   ServerProviderAuthStatus,
+  ServerProviderRunnable,
   ServerProviderStatus,
   ServerProviderStatusState,
   ServerProviderUpdateState,
@@ -168,6 +169,9 @@ const PROVIDERS = [
   OPENCODE_PROVIDER,
   PI_PROVIDER,
   OMP_PROVIDER,
+  // A custom endpoint is a provider of its own: without it here the projection
+  // drops the endpoint's probed status and its account row waits forever.
+  "customEndpoint",
 ] as const satisfies ReadonlyArray<ProviderKind>;
 
 const providerChildKind = (provider: ProviderKind): ProviderChildKind =>
@@ -936,6 +940,9 @@ export const makeProviderUpdateEnv = (
     case "pi":
     case "omp":
       return makeProviderProbeEnv(instance.driver, environment, instance.instanceId, paths);
+    case "customEndpoint":
+      // No CLI runs for an endpoint, so there is no command environment to build.
+      return {};
   }
 };
 
@@ -2620,6 +2627,30 @@ function comparableProviderVersionAdvisory(
   return comparableAdvisory;
 }
 
+// Dispatch readiness derived from the probe evidence Fhra already has. The
+// probe proves installation; authentication evidence proves a credential
+// exists. For providers whose auth cannot be verified without starting a
+// session (Pi, OpenCode, Pi-model-registry catalogs), runnable stays "unknown"
+// so the UI warns instead of claiming runnable — and instead of blocking.
+export function deriveProviderRunnable(
+  status: Pick<ServerProviderStatus, "available" | "installed" | "authStatus" | "runnable">,
+): ServerProviderRunnable {
+  if (status.runnable !== undefined) {
+    return status.runnable;
+  }
+  if (status.installed === false || !status.available || status.authStatus === "unauthenticated") {
+    return "not_runnable";
+  }
+  return status.authStatus === "authenticated" ? "runnable" : "unknown";
+}
+
+export function withDerivedProviderRunnable(status: ServerProviderStatus): ServerProviderStatus {
+  if (status.runnable !== undefined) {
+    return status;
+  }
+  return { ...status, runnable: deriveProviderRunnable(status) };
+}
+
 export function providerStatusesEqual(
   left: ReadonlyArray<ServerProviderStatus>,
   right: ReadonlyArray<ServerProviderStatus>,
@@ -2638,6 +2669,7 @@ export function providerStatusesEqual(
       (status.enabled ?? null) === (next.enabled ?? null) &&
       status.status === next.status &&
       status.available === next.available &&
+      (status.runnable ?? null) === (next.runnable ?? null) &&
       status.authStatus === next.authStatus &&
       (status.authType ?? null) === (next.authType ?? null) &&
       (status.authLabel ?? null) === (next.authLabel ?? null) &&
@@ -2725,6 +2757,7 @@ export function makeDisabledProviderStatus(
     driver: provider,
     status: "warning" as const,
     available: false,
+    runnable: "not_runnable" as const,
     authStatus: "unknown" as const,
     checkedAt,
     message: DISABLED_PROVIDER_STATUS_MESSAGE,
@@ -2777,6 +2810,9 @@ function projectStatusForProviderInstance(
   return {
     ...withoutAuthMetadata,
     status: projected.status === "ready" ? "warning" : projected.status,
+    // Credential evidence belongs to the probed account, not this unchecked
+    // sibling, so dispatch readiness cannot be inherited either.
+    runnable: "unknown",
     authStatus: "unknown",
     message: projected.message ?? "Authentication has not been checked for this provider instance.",
   } satisfies ServerProviderStatus;
@@ -2795,6 +2831,7 @@ function makeUncheckedProviderInstanceStatus(
     enabled: instance.enabled,
     status: "warning",
     available: false,
+    runnable: "unknown",
     authStatus: "unknown",
     checkedAt,
     message: "Provider instance has not been checked yet.",
@@ -2816,6 +2853,7 @@ function makeUnsupportedProviderInstanceStatus(
     available: false,
     availability: "unavailable",
     unavailableReason,
+    runnable: "not_runnable",
     authStatus: "unknown",
     checkedAt,
     message: unavailableReason,
@@ -3127,7 +3165,7 @@ export function makeProviderHealthLive(options?: { readonly providerUpdateTimeou
         status: ServerProviderStatus,
         instance: ResolvedProviderInstance,
       ): ServerProviderStatus =>
-        ({
+        withDerivedProviderRunnable({
           ...status,
           instanceId: instance.instanceId,
           driver: instance.driver,
@@ -3230,7 +3268,7 @@ export function makeProviderHealthLive(options?: { readonly providerUpdateTimeou
       ): Effect.Effect<ProviderStatuses> =>
         Effect.forEach(statuses, applyVolatileProviderState, {
           concurrency: "unbounded",
-        });
+        }).pipe(Effect.map((applied) => applied.map(withDerivedProviderRunnable)));
 
       const projectStatusesForCurrentSettings = Effect.fn(
         "projectProviderStatusesForCurrentSettings",
@@ -3486,6 +3524,32 @@ export function makeProviderHealthLive(options?: { readonly providerUpdateTimeou
                 instance.instanceId,
                 { homeDir: serverConfig.homeDir, isolationRootDir: serverConfig.stateDir },
               ),
+            );
+          }
+          case "customEndpoint": {
+            // Nothing outside the endpoint's own settings can be probed, so a
+            // complete connection is what makes it usable.
+            const baseUrl = readInstanceConfigString(instance, "baseUrl") ?? "";
+            const model = readInstanceConfigString(instance, "model") ?? "";
+            const configured = baseUrl.length > 0 && model.length > 0;
+            return checkProviderInstanceWhenEnabled(
+              instance,
+              Effect.gen(function* () {
+                const checkedAt = yield* nowIso;
+                return {
+                  provider: "customEndpoint",
+                  instanceId: instance.instanceId,
+                  driver: "customEndpoint",
+                  status: configured ? ("ready" as const) : ("warning" as const),
+                  available: configured,
+                  installed: true,
+                  authStatus: "authenticated" as const,
+                  checkedAt,
+                  message: configured
+                    ? "The endpoint is configured and runs its turns in Fhra."
+                    : "The endpoint needs a base URL and a model before it can run.",
+                };
+              }),
             );
           }
         }

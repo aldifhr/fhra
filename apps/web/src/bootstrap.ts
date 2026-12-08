@@ -22,6 +22,7 @@ import { deactivateHost } from "./lib/hosts/activeHost";
 import { bootstrapSignedOutScreen } from "./authSignedOut";
 import { bootstrapPairingSession } from "./pairingBootstrap";
 import { releaseBootSplash } from "./lib/bootSplash";
+import { renderConnectionUnavailableScreen } from "./connectionUnavailableScreen";
 
 // Starts downloading and V8-compiling the post-connect boot chunks + CSS while
 // `bootstrapExecutionContext()` waits for the backend WebSocket handshake.
@@ -61,8 +62,8 @@ function preloadBootAssets(): void {
   head.append(fragment);
 }
 
-// The thread the app will open first: the remembered one when booting onto `/` (the app
-// restores it) or onto that thread's own route. Mirrors `speculativeRestoredThreadId`.
+// The thread the app prefetches at startup: only a direct route to the remembered thread.
+// `/` is the Home landing now, so it must not warm the last-visited thread.
 function readStartupThreadId(): string | null {
   const remembered = readSidebarUiState().lastThreadRoute?.threadId?.trim();
   if (!remembered) return null;
@@ -73,7 +74,7 @@ function readStartupThreadId(): string | null {
       ? window.location.hash.slice(1).split("?")[0]
       : "/"
     : window.location.pathname;
-  return path === "/" || path === `/${remembered}` ? remembered : null;
+  return path === `/${remembered}` ? remembered : null;
 }
 
 // The signed-out and pairing screens replace the app root without mounting React, so no
@@ -145,25 +146,16 @@ if (bootstrapSignedOutScreen()) {
           readWorkspaceFrame()?.fail(
             error instanceof Error ? error.message : "This computer is unavailable.",
           );
-          const main = document.createElement("main");
-          main.style.cssText = "font:16px system-ui;max-width:32rem;margin:12vh auto;padding:2rem";
-          const cached = readVerifiedControllerForRecovery();
-          const title = document.createElement("h1");
-          const label = readWorkspaceFrame()?.host.hostName ?? cached?.label;
-          title.textContent = label
-            ? `${label} · connection unavailable`
-            : "Connection unavailable";
-          const detail = document.createElement("p");
-          detail.textContent =
-            error instanceof Error ? error.message : "The execution host could not be verified.";
-          const local = document.createElement("button");
-          local.textContent = "Return to this computer";
-          local.addEventListener("click", deactivateHost);
-          const retry = document.createElement("button");
-          retry.textContent = "Retry";
-          retry.addEventListener("click", () => window.location.reload());
-          main.append(title, detail, local, retry);
-          document.body.replaceChildren(main);
+          renderConnectionUnavailableScreen({
+            label:
+              readWorkspaceFrame()?.host.hostName ??
+              readVerifiedControllerForRecovery()?.label ??
+              null,
+            detail:
+              error instanceof Error ? error.message : "The execution host could not be verified.",
+            onReturn: deactivateHost,
+            onRetry: () => window.location.reload(),
+          });
         });
     } else {
       // Redirecting to the paired host, or showing the pairing failure screen.

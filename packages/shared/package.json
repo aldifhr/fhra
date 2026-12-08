@@ -88,10 +88,6 @@
       "types": "./src/git.ts",
       "import": "./src/git.ts"
     },
-    "./account": {
-      "types": "./src/account.ts",
-      "import": "./src/account.ts"
-    },
     "./kanban": {
       "types": "./src/kanban.ts",
       "import": "./src/kanban.ts"
@@ -264,6 +260,10 @@
       "types": "./src/threadSummary.ts",
       "import": "./src/threadSummary.ts"
     },
+    "./agentLiveness": {
+      "types": "./src/agentLiveness.ts",
+      "import": "./src/agentLiveness.ts"
+    },
     "./pendingInteractions": {
       "types": "./src/pendingInteractions.ts",
       "import": "./src/pendingInteractions.ts"
@@ -347,6 +347,10 @@
     "./workspaceFileWrite": {
       "types": "./src/workspaceFileWrite.ts",
       "import": "./src/workspaceFileWrite.ts"
+    },
+    "./workspacePathErrors": {
+      "types": "./src/workspacePathErrors.ts",
+      "import": "./src/workspacePathErrors.ts"
     },
     "./localPreviewFiles": {
       "types": "./src/localPreviewFiles.ts",
@@ -591,6 +595,10 @@
     "./sshRuntime": {
       "types": "./src/sshRuntime.ts",
       "import": "./src/sshRuntime.ts"
+    },
+    "./universalToolCalling": {
+      "types": "./src/universalToolCalling.ts",
+      "import": "./src/universalToolCalling.ts"
     }
   },
   "scripts": {

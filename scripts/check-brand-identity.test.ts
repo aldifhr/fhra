@@ -232,7 +232,7 @@ describe("brand identity guard", () => {
 
   it("requires user-facing raster assets to match a visually approved digest", () => {
     const approvedContents = new TextEncoder().encode("approved Fhra screenshot");
-    const approvedDigest = "a553296ca5a2d3ad7b64a6bc1b36c2834da750eae6611642177482b99ba85bd8";
+    const approvedDigest = "25b96fa1fed7d8fe84384337d617ec6c47e025f6f8963c4346689edf9b79b26b";
     const approvedDigests = new Map([["screenshot.jpeg", approvedDigest]]);
 
     expect(

@@ -3,6 +3,7 @@ import type { ThreadId } from "@fhra/contracts";
 
 import { CircleCheckIcon, Undo2Icon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
+import type { ThreadNoun } from "~/lib/threadNoun";
 import { useTranslation } from "~/i18n";
 import { SidebarIconButton } from "./SidebarIconButton";
 import { SIDEBAR_TRAILING_ICON_CLASS } from "./sidebarGlyphs";
@@ -17,6 +18,7 @@ function stopActivation(event: MouseEvent) {
 /** The same pin, archive and completion controls serve local and remote thread rows. */
 export function ThreadRowQuickActions({
   threadId,
+  noun = "thread",
   isPinned,
   isSettled,
   isSnoozed = false,
@@ -28,6 +30,8 @@ export function ThreadRowQuickActions({
   onDone,
 }: {
   threadId: ThreadId;
+  /** The row's noun: a chat outside a project, a thread inside one. */
+  noun?: ThreadNoun;
   isPinned: boolean;
   isSettled: boolean;
   isSnoozed?: boolean;
@@ -39,6 +43,7 @@ export function ThreadRowQuickActions({
   onDone: () => void;
 }) {
   const { t } = useTranslation();
+  const targetLabel = noun === "chat" ? t("common:chat") : t("common:thread");
 
   const doneLabel = isSnoozed
     ? t("workspace:returnNow")
@@ -54,6 +59,7 @@ export function ThreadRowQuickActions({
       <ThreadPinToggleButton
         pinned={isPinned}
         presentation="inline"
+        targetLabel={targetLabel}
         disabled={disabled}
         toneClassName={toneClassName}
         onToggle={(event) => {
@@ -63,6 +69,7 @@ export function ThreadRowQuickActions({
       />
       <ThreadArchiveActionButton
         threadId={threadId}
+        noun={noun}
         disabled={disabled || archiveDisabled}
         toneClassName={toneClassName}
         onArchive={onArchive}

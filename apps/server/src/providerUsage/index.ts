@@ -318,7 +318,10 @@ function instanceUsageContext(
   baseDir: string,
 ): ProviderUsageContext {
   const start = providerStartOptionsFromInstance(instance);
-  const options = start?.[instance.driver];
+  // Only the CLI runtimes carry a child environment; an endpoint has none.
+  const options = start?.[instance.driver] as
+    | { readonly environment?: Readonly<Record<string, string>> }
+    | undefined;
   const selectedEnvironment =
     options?.environment === undefined
       ? undefined

@@ -53,6 +53,11 @@ interface QueuedSelection {
 
 interface ThreadSyncState {
   view: ThreadModelSelectionView | null;
+  /**
+   * The composer pick that a send still has to hand off. A repainted thread
+   * carries its old provider until then, and must not pull the composer back.
+   */
+  unsentHandoffSelection: ModelSelection | null;
   timer: ReturnType<typeof setTimeout> | null;
   stopWaitingForSend: (() => void) | null;
   inFlight: number;
@@ -93,6 +98,7 @@ export function createThreadModelSelectionSync(deps: {
     if (!state) {
       state = {
         view: null,
+        unsentHandoffSelection: null,
         timer: null,
         stopWaitingForSend: null,
         inFlight: 0,
@@ -163,6 +169,15 @@ export function createThreadModelSelectionSync(deps: {
     const view = state.view;
     // Our own pending write is newer than whatever the server reports meanwhile.
     if (!view?.serverModelSelection || isPending(state)) return;
+    // A pick of another provider or account is an unsent handoff: only a send
+    // performs it, so the thread's older selection must not repaint the composer.
+    if (
+      state.unsentHandoffSelection !== null &&
+      modelSelectionStorageKey(state.unsentHandoffSelection) ===
+        modelSelectionStorageKey(view.composerModelSelection)
+    ) {
+      return;
+    }
     const stored = view.serverModelSelection;
     // Starting a queued turn stores the selection it was queued with. A pick made
     // after queueing it still stands for the turns that follow, so it is stored again.
@@ -203,6 +218,13 @@ export function createThreadModelSelectionSync(deps: {
           currentTime - entry.leftQueueAt < QUEUED_TURN_START_WINDOW_MS,
       );
       state.view = view;
+      // The composer still shows the other provider until a send hands it off.
+      state.unsentHandoffSelection =
+        view.serverModelSelection &&
+        modelSelectionStorageKey(view.serverModelSelection) !==
+          modelSelectionStorageKey(view.composerModelSelection)
+          ? view.composerModelSelection
+          : null;
     },
     committed(threadId) {
       schedule(threadId);

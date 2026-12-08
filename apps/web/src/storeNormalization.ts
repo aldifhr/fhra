@@ -953,6 +953,8 @@ function readModelSessionFromThreadSession(
       ? { supportsNativeTurnSteering: previousSession.supportsNativeTurnSteering }
       : {}),
     activeTurnId: previousSession.activeTurnId ?? null,
+    lastActivityAt: previousSession.lastActivityAt ?? null,
+    lastProgressAt: previousSession.lastProgressAt ?? null,
     lastError: previousSession.lastError ?? null,
     updatedAt: previousSession.updatedAt,
   };
@@ -1782,6 +1784,8 @@ export function normalizeThreadSession(
       ? { supportsNativeTurnSteering: incoming.supportsNativeTurnSteering }
       : {}),
     activeTurnId: incoming.activeTurnId ?? undefined,
+    lastActivityAt: incoming.lastActivityAt ?? null,
+    lastProgressAt: incoming.lastProgressAt ?? null,
     createdAt: incoming.updatedAt,
     updatedAt: incoming.updatedAt,
     ...(nextLastError ? { lastError: nextLastError } : {}),
@@ -1795,6 +1799,8 @@ export function normalizeThreadSession(
     previous.runtimeMode === nextSession.runtimeMode &&
     previous.supportsNativeTurnSteering === nextSession.supportsNativeTurnSteering &&
     previous.activeTurnId === nextSession.activeTurnId &&
+    previous.lastActivityAt === nextSession.lastActivityAt &&
+    previous.lastProgressAt === nextSession.lastProgressAt &&
     previous.createdAt === nextSession.createdAt &&
     previous.updatedAt === nextSession.updatedAt &&
     previous.lastError === nextSession.lastError
@@ -2375,7 +2381,8 @@ export function toLegacyProvider(providerName: string | null): ProviderKind {
     providerName === "opencode" ||
     providerName === "pi" ||
     providerName === "devin" ||
-    providerName === "omp"
+    providerName === "omp" ||
+    providerName === "customEndpoint"
   ) {
     return providerName;
   }

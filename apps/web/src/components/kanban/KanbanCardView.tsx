@@ -235,7 +235,9 @@ function KanbanCardViewComponent({
         {card.branch ? (
           <span className="flex min-w-0 items-center gap-1 text-ui-sm leading-snug text-muted-foreground">
             <GitBranchIcon className="size-3 shrink-0" aria-hidden />
-            <span className="max-w-32 truncate">{card.branch}</span>
+            <span title={card.branch} className="max-w-32 truncate">
+              {card.branch}
+            </span>
           </span>
         ) : null}
         {worktreeBadgeLabel ? (

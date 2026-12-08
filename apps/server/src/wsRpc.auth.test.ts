@@ -43,49 +43,6 @@ it.effect("reserves provider account labels for owner sessions", () =>
   }),
 );
 
-it.effect(
-  "requires positive local-token proof when a paid policy is known, even with a browser cookie",
-  () =>
-    Effect.gen(function* () {
-      const remoteSessions = new RemoteSessionRegistry();
-      remoteSessions.setRemoteBillingEnforced(true);
-      const authenticateWebSocketUpgrade = vi.fn(() =>
-        Effect.fail(new AuthError({ message: "Remote authorization unavailable.", status: 503 })),
-      );
-      const config = { host: "127.0.0.1", authToken: "desktop-secret", publicUrl: undefined };
-      const input = {
-        config,
-        remoteSessions,
-        legacyToken: "desktop-secret",
-        request: {
-          headers: {},
-          cookies: { fhra_session: "stale-browser-session" },
-          url: new URL("http://127.0.0.1/ws?token=desktop-secret"),
-        },
-        serverAuth: { authenticateWebSocketUpgrade },
-      };
-      assert.equal(yield* authenticateRpcWebSocketUpgrade(input), null);
-      assert.equal(authenticateWebSocketUpgrade.mock.calls.length, 0);
-
-      for (const invalid of [
-        { config: { ...config, authToken: undefined }, legacyToken: null },
-        { config: { ...config, authToken: "" }, legacyToken: "" },
-        { config, legacyToken: "different" },
-        { config: { ...config, host: "0.0.0.0" }, legacyToken: "desktop-secret" },
-        {
-          config: { ...config, publicUrl: new URL("https://public.example.test") },
-          legacyToken: "desktop-secret",
-        },
-      ]) {
-        const error = yield* authenticateRpcWebSocketUpgrade({ ...input, ...invalid }).pipe(
-          Effect.flip,
-        );
-        assert.equal(error.status, 503);
-      }
-      assert.equal(authenticateWebSocketUpgrade.mock.calls.length, 5);
-    }),
-);
-
 it.effect("rejects an unauthorized websocket upgrade on a non-loopback bind", () =>
   Effect.gen(function* () {
     const authenticateWebSocketUpgrade = vi.fn(() =>

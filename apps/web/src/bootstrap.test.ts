@@ -1,12 +1,17 @@
 import * as FS from "node:fs";
 import * as Path from "node:path";
+import * as VM from "node:vm";
 
 import { describe, expect, it } from "vitest";
 
 import {
-  FHRA_LOADING_FULL_STOP,
-  FHRA_LOADING_WORDMARK_PATHS,
+  FHRA_WORDMARK_FONT_FAMILY,
+  FHRA_WORDMARK_FONT_SIZE_PX,
+  FHRA_WORDMARK_FONT_WEIGHT,
+  FHRA_WORDMARK_LETTER_SPACING_EM,
+  FHRA_WORDMARK_TEXT,
 } from "./components/FhraLoadingWordmark";
+import { FHRA_THEME_SEEDS } from "./theme/theme.seed.generated";
 
 const WEB_ROOT = Path.resolve(import.meta.dirname, "..");
 const INDEX_SOURCE = FS.readFileSync(Path.join(WEB_ROOT, "index.html"), "utf8");
@@ -15,6 +20,43 @@ const BOOT_WARMUP_SOURCES = ["bootWarmupCss.ts", "bootWarmupCore.ts", "bootWarmu
   (file) => FS.readFileSync(Path.join(import.meta.dirname, file), "utf8"),
 );
 const MAIN_SOURCE = FS.readFileSync(Path.join(import.meta.dirname, "main.tsx"), "utf8");
+
+// Runs index.html's inline pre-paint theme script against the tiny DOM surface it touches, so
+// its resolution is covered without a browser.
+function runBootThemeScript({
+  stored,
+  systemDark = false,
+}: {
+  stored: string | null;
+  systemDark?: boolean;
+}) {
+  const script = INDEX_SOURCE.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  if (!script) throw new Error("index.html no longer has an inline boot theme script");
+  const classes = new Set<string>();
+  const properties = new Map<string, string>();
+  VM.runInNewContext(script, {
+    document: {
+      documentElement: {
+        classList: {
+          toggle: (name: string, force?: boolean) =>
+            force ? classes.add(name) : classes.delete(name),
+        },
+        style: {
+          setProperty: (name: string, value: string) => properties.set(name, value),
+        },
+      },
+    },
+    localStorage: { getItem: (key: string) => (key === "fhra:theme" ? stored : null) },
+    window: { matchMedia: () => ({ matches: systemDark }) },
+    // Rejects anything a browser would not accept as a color, like the real CSS API.
+    CSS: { supports: (_property: string, value: string) => /^#[0-9a-f]{6}$/iu.test(value) },
+  });
+  return {
+    dark: classes.has("dark"),
+    surface: properties.get("--boot-splash-surface"),
+    ink: properties.get("--boot-splash-ink"),
+  };
+}
 
 describe("renderer bootstrap ordering", () => {
   it("migrates desktop storage before loading modules that hydrate app stores", () => {
@@ -50,11 +92,69 @@ describe("renderer bootstrap ordering", () => {
     expect(bootSplashIndex).toBeGreaterThan(appRootIndex);
   });
 
-  it("draws the app's own wordmark on the boot face", () => {
-    // The boot face is markup only, so its paths are a copy: a change to the wordmark has
-    // to land in both, or the loading face redraws itself once React takes over.
-    for (const path of [...FHRA_LOADING_WORDMARK_PATHS, FHRA_LOADING_FULL_STOP]) {
-      expect(INDEX_SOURCE).toContain(path);
-    }
+  it("paints the app's own wordmark on the boot face", () => {
+    // The boot face is markup only, so its lockup is a copy: a change to the wordmark has
+    // to land in both, or the loading face reflows once React takes over.
+    expect(INDEX_SOURCE).toContain(
+      `<span class="app-boot-splash__wordmark">${FHRA_WORDMARK_TEXT}</span>`,
+    );
+
+    const bootStyles = INDEX_SOURCE.slice(
+      INDEX_SOURCE.indexOf(".app-boot-splash__wordmark {"),
+      INDEX_SOURCE.indexOf("@keyframes app-boot-splash-ink"),
+    );
+    expect(bootStyles).toContain(`font-family: ${FHRA_WORDMARK_FONT_FAMILY};`);
+    expect(bootStyles).toContain(`font-size: ${FHRA_WORDMARK_FONT_SIZE_PX}px;`);
+    expect(bootStyles).toContain(`font-weight: ${FHRA_WORDMARK_FONT_WEIGHT};`);
+    expect(bootStyles).toContain(`letter-spacing: ${FHRA_WORDMARK_LETTER_SPACING_EM}em;`);
+  });
+
+  it("wears the applied theme pack on the boot face", () => {
+    const result = runBootThemeScript({
+      stored: JSON.stringify({
+        mode: "dark",
+        chromeThemes: {
+          dark: { surface: "#102030", ink: "#e0e0e0" },
+          light: { surface: "#ffffff", ink: "#000000" },
+        },
+      }),
+    });
+
+    expect(result).toEqual({ dark: true, surface: "#102030", ink: "#e0e0e0" });
+  });
+
+  it("falls back to Fhra's seed when no pack is stored", () => {
+    expect(runBootThemeScript({ stored: null, systemDark: true })).toEqual({
+      dark: true,
+      surface: FHRA_THEME_SEEDS.dark.surface,
+      ink: FHRA_THEME_SEEDS.dark.ink,
+    });
+    expect(runBootThemeScript({ stored: "light" })).toEqual({
+      dark: false,
+      surface: FHRA_THEME_SEEDS.light.surface,
+      ink: FHRA_THEME_SEEDS.light.ink,
+    });
+  });
+
+  it("ignores a stored color the browser cannot parse", () => {
+    const result = runBootThemeScript({
+      stored: JSON.stringify({
+        mode: "light",
+        chromeThemes: { light: { surface: "not-a-color", ink: "#123456" } },
+      }),
+    });
+
+    expect(result.surface).toBe(FHRA_THEME_SEEDS.light.surface);
+    expect(result.ink).toBe("#123456");
+  });
+
+  it("paints the boot face from the resolved theme variables", () => {
+    const splashStyles = INDEX_SOURCE.slice(
+      INDEX_SOURCE.indexOf(".app-boot-splash {"),
+      INDEX_SOURCE.indexOf(".app-boot-splash__wordmark {"),
+    );
+
+    expect(splashStyles).toContain("background: var(--boot-splash-surface");
+    expect(splashStyles).toContain("color: var(--boot-splash-ink");
   });
 });

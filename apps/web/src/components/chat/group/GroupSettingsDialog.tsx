@@ -83,7 +83,8 @@ const GROUP_SETTINGS_SECTION_ICONS: Record<
 export function GroupSettingsDialog(props: {
   readonly open: boolean;
   readonly mode: "onboarding" | "edit";
-  readonly projectId: ProjectId;
+  /** Null while creating a hub: `createProject` makes it when setup saves. */
+  readonly projectId: ProjectId | null;
   readonly projectName: string;
   readonly workspacePath: string;
   readonly defaultModelSelection: ModelSelection | null;
@@ -92,12 +93,17 @@ export function GroupSettingsDialog(props: {
   // Only set when this dialog opening also created the group — discard is
   // "undo create", never an offer for a group that already existed.
   readonly allowDiscard?: boolean | undefined;
+  /** Creates the hub on save; only used while `projectId` is null. */
+  readonly createProject?: ((name: string) => Promise<ProjectId | null>) | undefined;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSaved?: ((overview: ProjectAgentOverview) => void) | undefined;
 }) {
   const { t } = useTranslation();
 
-  const agent = useProjectAgent({ projectId: props.projectId, enabled: props.open });
+  const agent = useProjectAgent({
+    projectId: props.projectId,
+    enabled: props.open && props.projectId !== null,
+  });
   const homeDir = useWorkspacePathsStore((store) => store.homeDir);
   const renameProjectLocally = useStore((store) => store.renameProjectLocally);
   const { name: userDisplayName } = useProfileName(
@@ -149,7 +155,20 @@ export function GroupSettingsDialog(props: {
   }, [props.open, props.initialSection, props.projectName]);
 
   useEffect(() => {
-    if (!props.open || draft !== null || agent.overview === null) return;
+    if (!props.open || draft !== null) return;
+    // A hub that does not exist yet has no overview to wait for: seed the draft
+    // from the name the user typed, and create the hub when setup saves.
+    if (props.projectId === null) {
+      const base = buildGroupSettingsBaseline({
+        config: null,
+        projectName: props.projectName,
+        defaultModelSelection: props.defaultModelSelection,
+      });
+      setBaseline(base);
+      setDraft(base.draft);
+      return;
+    }
+    if (agent.overview === null) return;
     const base = buildGroupSettingsBaseline({
       config,
       projectName: props.projectName,
@@ -157,7 +176,15 @@ export function GroupSettingsDialog(props: {
     });
     setBaseline(base);
     setDraft(base.draft);
-  }, [agent.overview, config, draft, props.defaultModelSelection, props.open, props.projectName]);
+  }, [
+    agent.overview,
+    config,
+    draft,
+    props.defaultModelSelection,
+    props.open,
+    props.projectId,
+    props.projectName,
+  ]);
 
   // Pause, Resume, and Archive (from this dialog or elsewhere) bump the config revision.
   // Keep Save's expected revision current when nothing else changed.
@@ -201,6 +228,20 @@ export function GroupSettingsDialog(props: {
     }
     setSaving(true);
     setSaveError(null);
+    // Setup is where a hub comes into being: the name step only picks the title,
+    // so cancelling setup never leaves a half-created hub in the sidebar.
+    let projectId = props.projectId;
+    if (projectId === null) {
+      const created = await (
+        props.createProject?.(draft.name.trim()) ?? Promise.resolve(null)
+      ).catch(() => null);
+      if (!created) {
+        setSaving(false);
+        setSaveError(t("workspace:unableToCreateHub"));
+        return;
+      }
+      projectId = created;
+    }
     const importedInstructions =
       props.mode === "onboarding" &&
       !instructionsSource.serverBacked &&
@@ -219,7 +260,7 @@ export function GroupSettingsDialog(props: {
       fingerprint,
     });
     const result = await saveGroupSettings({
-      projectId: props.projectId,
+      projectId,
       requestId,
       mode: props.mode,
       draft,
@@ -230,48 +271,52 @@ export function GroupSettingsDialog(props: {
       expectedRevision:
         props.mode === "edit"
           ? (baseline.config?.revision ??
-            useProjectAgentSummariesStore.getState().summariesByProjectId.get(props.projectId)
+            useProjectAgentSummariesStore.getState().summariesByProjectId.get(projectId)
               ?.revision ??
             0)
           : undefined,
       importedInstructions,
       userDisplayName,
-      projectRemoteName: useStore
-        .getState()
-        .projects.find((project) => project.id === props.projectId)?.remoteName,
-      renameProject: async (title) => {
-        await api.orchestration.dispatchCommand({
-          type: "project.meta.update",
-          commandId: newCommandId(),
-          projectId: props.projectId,
-          title,
-        });
-        renameProjectLocally(props.projectId, title);
-        // A coordinator thread still titled with the previous default name
-        // follows the rename; a thread the user renamed keeps its own title.
-        const coordinatorThreadId = useProjectAgentSummariesStore
-          .getState()
-          .summariesByProjectId.get(props.projectId)?.coordinatorThreadId;
-        if (coordinatorThreadId) {
-          const summaryTitle =
-            useStore.getState().sidebarThreadSummaryById[coordinatorThreadId]?.title;
-          if (
-            summaryTitle &&
-            isDefaultGroupCoordinatorName(summaryTitle, [
-              useStore.getState().projects.find((project) => project.id === props.projectId)
-                ?.remoteName,
-              baseline.draft.name,
-            ])
-          ) {
-            await api.orchestration.dispatchCommand({
-              type: "thread.meta.update",
-              commandId: newCommandId(),
-              threadId: coordinatorThreadId,
-              title,
-            });
-          }
-        }
-      },
+      projectRemoteName: useStore.getState().projects.find((project) => project.id === projectId)
+        ?.remoteName,
+      // A hub created by this save already carries its typed name; only an
+      // existing hub follows a rename.
+      renameProject:
+        props.projectId === null
+          ? undefined
+          : async (title) => {
+              await api.orchestration.dispatchCommand({
+                type: "project.meta.update",
+                commandId: newCommandId(),
+                projectId: props.projectId as ProjectId,
+                title,
+              });
+              renameProjectLocally(props.projectId as ProjectId, title);
+              // A coordinator thread still titled with the previous default name
+              // follows the rename; a thread the user renamed keeps its own title.
+              const coordinatorThreadId = useProjectAgentSummariesStore
+                .getState()
+                .summariesByProjectId.get(props.projectId as ProjectId)?.coordinatorThreadId;
+              if (coordinatorThreadId) {
+                const summaryTitle =
+                  useStore.getState().sidebarThreadSummaryById[coordinatorThreadId]?.title;
+                if (
+                  summaryTitle &&
+                  isDefaultGroupCoordinatorName(summaryTitle, [
+                    useStore.getState().projects.find((project) => project.id === props.projectId)
+                      ?.remoteName,
+                    baseline.draft.name,
+                  ])
+                ) {
+                  await api.orchestration.dispatchCommand({
+                    type: "thread.meta.update",
+                    commandId: newCommandId(),
+                    threadId: coordinatorThreadId,
+                    title,
+                  });
+                }
+              }
+            },
       configure: (payload) => api.projectAgent.configure(payload),
     }).finally(() => setSaving(false));
     if (!result.ok) {
@@ -290,22 +335,23 @@ export function GroupSettingsDialog(props: {
   // as "Set up coordinator". When nothing was ever added to it (no threads,
   // no user files, no linked repos), offer to discard the group outright.
   const requestClose = () => {
-    if (props.mode !== "onboarding" || props.allowDiscard !== true) {
+    const projectId = props.projectId;
+    if (projectId === null || props.mode !== "onboarding" || props.allowDiscard !== true) {
       props.onOpenChange(false);
       return;
     }
     const projectAgent = readNativeApi()?.projectAgent;
     const sidebarThreadCount = Object.values(useStore.getState().sidebarThreadSummaryById).filter(
-      (summary) => summary?.projectId === props.projectId,
+      (summary) => summary?.projectId === projectId,
     ).length;
     void (async () => {
       let empty = false;
       try {
         if (projectAgent) {
           const [overview, index, docs] = await Promise.all([
-            projectAgent.getOverview({ projectId: props.projectId }),
-            projectAgent.listThreadIndex({ projectId: props.projectId }),
-            projectAgent.listDocuments({ projectId: props.projectId }),
+            projectAgent.getOverview({ projectId }),
+            projectAgent.listThreadIndex({ projectId }),
+            projectAgent.listDocuments({ projectId }),
           ]);
           empty = isGroupOnboardingDiscardable({
             threadIndexCount: index.threads.length,
@@ -328,7 +374,7 @@ export function GroupSettingsDialog(props: {
   };
 
   const confirmDiscard = async () => {
-    if (discarding) return;
+    if (discarding || props.projectId === null) return;
     setDiscarding(true);
     setDiscardError(null);
     const result = await agent.deleteGroup(props.projectId, props.projectName, {
@@ -478,7 +524,9 @@ export function GroupSettingsDialog(props: {
               disabled={saving || draft === null || (props.mode === "edit" && !dirty)}
               onClick={() => void handleSave()}
             >
-              {props.mode === "onboarding" ? t("workspace:createHub") : t("computer:form_save")}
+              {props.mode === "onboarding"
+                ? t("workspace:finishHubSetup")
+                : t("computer:form_save")}
             </Button>
           </DialogFooter>
         </DialogPopup>
